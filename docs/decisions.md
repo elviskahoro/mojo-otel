@@ -182,3 +182,71 @@ tick it flushes logs and spans and calls `MetricReader.maybe_collect` (the
 reader's interval is set from `background_interval_ms`). Call it from the
 application's loop/idle point. `0` disables it. A real thread can be added
 later behind the same option once the Mojo thread story is stable.
+
+## Delivery semantics of the pipelined OtapStream (#8)
+
+**The OTAP protocol gives no dedupe; delivery is at-least-once.** Read from
+the Go receiver (`receiver/otelarrowreceiver/internal/arrow/arrow.go`, v0.166):
+
+- `BatchArrowRecords.batch_id` is only copied into the `BatchStatus` reply
+  (`inFlightData.batchID` -> `batchResp.id`). The receiver keeps no table of
+  seen ids, per stream or across streams, so a batch resent on a new stream
+  (or the same id on the same stream) is processed again.
+- `headers` is **HPACK-encoded request metadata** (`hpack.Decoder.Write`), not
+  an opaque field. It is decoded into per-request client metadata (auth,
+  `grpc-timeout`, propagator fields such as `traceparent`). Undecodable bytes
+  break the stream (`Internal: arrow metadata error`); valid extra headers are
+  only visible to auth/header-setter extensions. Nothing reads them for
+  idempotency, so stamping a per-exporter `batch_id` namespace there would
+  be ignored at best and a stream-breaking error at worst. **Not implemented.**
+- A nack is a per-batch status; the stream continues. A retryable nack means
+  the batch was NOT accepted; resending it cannot duplicate.
+- Acks are not durable: the receiver acks after the pipeline consumer
+  returns. Observed: with the contrib `file` exporter at its default 1 s write
+  buffer, SIGKILL of the Collector lost 2 batches that had already been acked
+  (the e2e config sets `flush_interval: 1ms` to measure transport delivery).
+  Persistent queues / exporters on the Collector side decide durability.
+- SIGTERM on the Collector is graceful: it keeps serving live streams (a
+  3.8 s pipelined export finished normally after SIGTERM, 0 reconnects) and
+  only ends them when the exporter closes. To cut a stream mid-export the test
+  follows SIGTERM by SIGKILL after 100 ms.
+
+**What the client does** (`src/otap/stream.mojo`): a batch whose ack was not
+received when the stream broke has an unknown fate. By default it is resent on
+the new stream (fresh encoder, schemas re-sent); batches already acked are
+never resent. Opt-in `at_most_once=True` (all three exporters) instead drops
+those unacked batches (counted in `dropped`) and never resends them; retryable
+nacks are still resent (known unprocessed). Counters on the stream and on every
+exporter (`OtapLogExporter`, `OtapTraceExporter`, `OtapMetricExporter`):
+
+- `resent`: batches transmitted again after an earlier transmission (nack or
+  disconnect).
+- `resend_unacked`: batches in flight without an ack when a stream broke
+  (unknown fate).
+- `duplicates_possible`: of those, the ones resent (at-least-once only); an
+  upper bound on duplicate batches (a failed write counts too). It is 0 after
+  a clean nack and in `at_most_once` mode.
+
+Consumers that need exactly-once must dedupe downstream (e.g. on trace/span
+id, or on (resource, timestamp, body) for logs); duplicates arrive as whole
+batches, so a dedupe window of `max_inflight` batches suffices per disconnect.
+
+**Tests.** `tests/test_otap_delivery.mojo` (OTAP-DELIVERY-001..005): pipelined
+(max_inflight=8) traces and metrics with nack of batch 5, disconnect, TLS with
+delayed acks + disconnect, and `at_most_once`; every record must arrive >= 1
+time (`tests/pyref/check_otap_delivery.py`), counters exact. The Python fake
+servers `otap_trace_server.py` / `otap_metric_server.py` now take the same
+options as `otap_server.py` (`--ack-delay-ms`, `--nack-id`, `--drop-after`) and
+store nacked batches too (byte ranges in `nacked.txt`), like the Go receiver.
+`tests/test_e2e_delivery.mojo` (OTAP-DELIVERY-009..012, port 14467,
+`tests/pyref/otelcol_delivery.yaml`): real Collector SIGTERM+SIGKILLed 40 ms
+into the export and restarted 1.2 s later while the exporter keeps sending
+(retries 200, backoff <= 100 ms). Logs (40000), traces (10000) and metrics
+(4000 batches): all records arrived, **0 duplicates** observed in each (8
+batches resent as `duplicates_possible`: the killed receiver had not processed
+them), 24 reconnects while the Collector was down.
+
+Limitations: duplicates are counted per batch (an upper bound), not per
+record; the e2e relies on timing (kill at 40 ms; it asserts reconnects >= 1)
+and on the file exporter's output being truncated at restart (the test copies
+the first run's file to `.jsonl.pre`); the e2e takes ~100 s.

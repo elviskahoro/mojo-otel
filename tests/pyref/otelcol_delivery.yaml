@@ -1,0 +1,31 @@
+receivers:
+  otelarrow:
+    protocols:
+      grpc:
+        endpoint: 127.0.0.1:14467
+# flush_interval: the file exporter buffers writes (default 1s): a SIGKILL would
+# lose ACKED data from the buffer, which is not what this test measures.
+exporters:
+  file/logs:
+    path: /tmp/otelcol_delivery_logs.jsonl
+    flush_interval: 1ms
+  file/traces:
+    path: /tmp/otelcol_delivery_traces.jsonl
+    flush_interval: 1ms
+  file/metrics:
+    path: /tmp/otelcol_delivery_metrics.jsonl
+    flush_interval: 1ms
+service:
+  telemetry:
+    metrics:
+      level: none
+  pipelines:
+    logs:
+      receivers: [otelarrow]
+      exporters: [file/logs]
+    traces:
+      receivers: [otelarrow]
+      exporters: [file/traces]
+    metrics:
+      receivers: [otelarrow]
+      exporters: [file/metrics]

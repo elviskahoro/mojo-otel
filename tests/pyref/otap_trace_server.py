@@ -2,7 +2,9 @@
   otap_server.py --name N [--tls] [--fail-first K] [--max-secs S]
 Saves each stream's payload bytes to /tmp/mojo_otel_N_out/<stream>/<type>.bin
 (batches concatenated, schema only in the first) and acks every batch OK,
-except the first K batches (global count) which get UNAVAILABLE."""
+except the first K batches (global count) which get UNAVAILABLE.
+Options as otap_server.py: --ack-delay-ms, --nack-id, --drop-after. Nacked
+batches are stored too; their byte ranges go to <stream>/nacked.txt."""
 import argparse, os, sys, threading, time
 from concurrent import futures
 import grpc
@@ -43,12 +45,20 @@ def arrow_traces(req_iter, ctx):
         with lock:
             nack_now = b.batch_id == a.nack_id and not state["nacked"]
             if nack_now: state["nacked"] = True
-        if n < a.fail_first or nack_now:
+        # Like the Go receiver, decode (= keep the IPC stream state) before
+        # nacking: payload bytes are stored either way and a nacked batch's
+        # byte ranges are listed in nacked.txt; its records are resent.
+        nack = n < a.fail_first or nack_now
+        for p in b.arrow_payloads:
+            fp = f"{d}/{p.type}.bin"
+            start = os.path.getsize(fp) if os.path.exists(fp) else 0
+            with open(fp, "ab") as f: f.write(p.record)
+            if nack:
+                with open(f"{d}/nacked.txt", "a") as f: f.write(f"{p.type} {start} {start + len(p.record)}\n")
+        if nack:
             st.status_code = 14; st.status_message = "unavailable (test)"
         else:
             st.status_code = 0; st.status_message = ""
-            for p in b.arrow_payloads:
-                with open(f"{d}/{p.type}.bin", "ab") as f: f.write(p.record)
         yield st.SerializeToString()
 
 ident = lambda x: x

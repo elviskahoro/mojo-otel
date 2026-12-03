@@ -53,6 +53,9 @@ struct OtapMetricExporter(Movable, MetricExporter):
     var exported: Int
     var dropped: Int
     var reconnects: Int
+    var resent: Int
+    var resend_unacked: Int
+    var duplicates_possible: Int
 
     def __init__(
         out self,
@@ -68,6 +71,7 @@ struct OtapMetricExporter(Movable, MetricExporter):
         backoff_base_us: Int = 1000,
         backoff_max_us: Int = 50000,
         compression: String = "",
+        at_most_once: Bool = False,
     ):
         self.host = host
         self.port = port
@@ -85,12 +89,16 @@ struct OtapMetricExporter(Movable, MetricExporter):
         self.stream = OtapStream(
             host, port, METRICS_PATH, use_tls, ca_file, verify, max_retries,
             max_inflight, backoff_base_us, backoff_max_us, compression,
+            at_most_once,
         )
         self.src = _MetricSource()
         self.sizes = List[Int]()
         self.exported = 0
         self.dropped = 0
         self.reconnects = 0
+        self.resent = 0
+        self.resend_unacked = 0
+        self.duplicates_possible = 0
 
     def add_group(mut self, resource: Resource, scope: Scope) -> Int:
         """Register another resource/scope; returns the group index."""
@@ -143,6 +151,9 @@ struct OtapMetricExporter(Movable, MetricExporter):
             self.exported = self.stream.exported
             self.dropped = self.stream.dropped
             self.reconnects = self.stream.reconnects
+            self.resent = self.stream.resent
+            self.resend_unacked = self.stream.resend_unacked
+            self.duplicates_possible = self.stream.duplicates_possible
 
     def flush(mut self) raises:
         self._seal()

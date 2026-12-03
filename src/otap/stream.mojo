@@ -9,6 +9,15 @@ retryable nack the stream is dropped (after draining outstanding acks on a
 nack), a new stream is opened, the source is reset (fresh encoder, schemas
 re-sent) and every not-yet-acked batch is re-encoded and resent. Retries use
 exponential backoff with jitter.
+
+Delivery semantics (see docs/decisions.md, "Delivery semantics"): the default
+is at-least-once. A batch whose ack was not received when the stream broke has
+an unknown fate (the server may have processed it); it is resent and counted
+in `duplicates_possible`. A retryable nack means the server did NOT accept the
+batch, so resending it cannot duplicate. `at_most_once=True` instead drops
+(counts in `dropped`) every unacked batch after a disconnect and never resends
+it. The protocol has no server-side dedupe: batch_id is only echoed in the ack
+and `headers` carries HPACK request metadata, not an idempotency key.
 """
 
 from std.ffi import external_call
@@ -64,6 +73,10 @@ struct OtapStream(Movable):
     var reconnects: Int
     var compression: String  # "" or "gzip"
     var rng: UInt64
+    var at_most_once: Bool
+    var resent: Int  # batches sent again after an earlier send (any cause)
+    var resend_unacked: Int  # batches whose ack was missing when a stream broke
+    var duplicates_possible: Int  # of those, resent (server may hold a copy)
 
     def __init__(
         out self,
@@ -78,7 +91,12 @@ struct OtapStream(Movable):
         backoff_base_us: Int = 1000,
         backoff_max_us: Int = 50000,
         compression: String = "",
+        at_most_once: Bool = False,
     ):
+        self.at_most_once = at_most_once
+        self.resent = 0
+        self.resend_unacked = 0
+        self.duplicates_possible = 0
         self.host = host
         self.port = port
         self.path = path
@@ -134,15 +152,20 @@ struct OtapStream(Movable):
         var done = List[Bool]()
         for _ in range(n):
             done.append(False)
+        var sent_before = List[Bool]()  # sent on some stream already
+        var unknown = List[Bool]()  # sent, ack missing when a stream broke
+        for _ in range(n):
+            sent_before.append(False)
+            unknown.append(False)
         var remaining = n
         var attempt = 0
         while remaining > 0:
             var failed = False
             var progress = False
+            var inflight_idx = List[Int]()
             try:
                 self._ensure(src)
                 var ptr = 0
-                var inflight_idx = List[Int]()
                 var inflight_id = List[Int64]()
                 var stop_sending = False
                 while True:
@@ -155,10 +178,18 @@ struct OtapStream(Movable):
                             break
                         var bar = src.encode_batch(ptr)
                         var msg = bar.encode()
-                        self.channel.value().send_message(Span(msg))
+                        # Track before the write: a failed write may still
+                        # have reached the server (unknown fate).
                         inflight_idx.append(ptr)
                         inflight_id.append(bar.batch_id)
+                        if sent_before[ptr]:
+                            self.resent += 1
+                            if unknown[ptr]:
+                                self.duplicates_possible += 1
+                                unknown[ptr] = False
+                        sent_before[ptr] = True
                         ptr += 1
+                        self.channel.value().send_message(Span(msg))
                     if len(inflight_idx) == 0:
                         break
                     var reply = List[UInt8]()
@@ -194,6 +225,20 @@ struct OtapStream(Movable):
             if not failed:
                 break
             self._drop_stream()
+            # Batches still in flight have no ack: the server may or may not
+            # have processed them.
+            for k in range(len(inflight_idx)):
+                var u = inflight_idx[k]
+                self.resend_unacked += 1
+                if self.at_most_once:
+                    done[u] = True
+                    remaining -= 1
+                    self.dropped += sizes[u]
+                else:
+                    unknown[u] = True
+            if remaining == 0:
+                self.reconnects += 1
+                break
             attempt = 0 if progress else attempt + 1
             if attempt > self.max_retries:
                 for i in range(n):
