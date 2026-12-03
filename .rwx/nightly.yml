@@ -15,7 +15,6 @@ tasks:
     with:
       repository: https://github.com/elviskahoro/mojo-otel.git
       ref: ${{ init.commit-sha }}
-      github-token: ${{ github.token }}
   - key: pixi
     run: |
       curl -fsSL --retry 3 https://pixi.sh/install.sh -o /tmp/pixi-install.sh
