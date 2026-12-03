@@ -20,6 +20,18 @@ for i in "${!files[@]}"; do
     if [ $((i % total)) -eq "$index" ]; then mine+=("${files[$i]}"); fi
 done
 
+# Collector process tests need the built binary: under `mojo run` the wrapper
+# does not forward SIGTERM to the collector and its larger RSS trips the
+# memory_limiter. Build it once if this shard has such a test.
+need_bin=0
+for f in "${mine[@]}"; do
+    case "$f" in tests/test_collector_serve.mojo|tests/test_collector_interop.mojo|tests/test_collector_clickstack.mojo|tests/test_collector_cli.mojo) need_bin=1 ;; esac
+done
+if [ "$need_bin" = 1 ] && [ -z "${MOJO_OTELCOL_BIN:-}" ]; then
+    echo "== building build/mojo-otelcol"
+    mojo build -I build -I . cmd/mojo-otelcol/main.mojo -o build/mojo-otelcol && export MOJO_OTELCOL_BIN="$PWD/build/mojo-otelcol"
+fi
+
 fail=0
 for f in "${mine[@]}"; do
     echo "== $f"
