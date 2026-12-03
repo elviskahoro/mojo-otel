@@ -82,7 +82,8 @@ def main():
 
     assert recvn(s, 24) == b"PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n"
     st = dict(bytes=0, frames=0, maxframe=0, viol=0, hdr_frames=0, cont=0, hdr_bytes=0,
-              ping_ack=0, settings_ack=0, window_updates=0, peer_push=-1)
+              ping_ack=0, settings_ack=0, window_updates=0, peer_push=-1,
+              flag0=-1, hdr_gzip=0)
     granted = 1000 if sc == "window" else 1 << 30
     sid = 0
     ended = False
@@ -109,6 +110,8 @@ def main():
             sid = fsid
             st["hdr_frames"] += 1
             st["hdr_bytes"] += len(pl)
+            if b"gzip" in pl:
+                st["hdr_gzip"] = 1
             if sc == "goaway":
                 s.sendall(frame(7, 0, 0, struct.pack(">II", 0, 11) + b"calm down"))
                 break
@@ -119,6 +122,8 @@ def main():
             st["cont"] += 1
             st["hdr_bytes"] += len(pl)
         elif t == 0:
+            if st["flag0"] < 0 and pl:
+                st["flag0"] = pl[0]
             st["bytes"] += len(pl); st["frames"] += 1
             st["maxframe"] = max(st["maxframe"], len(pl))
             if st["bytes"] > granted:

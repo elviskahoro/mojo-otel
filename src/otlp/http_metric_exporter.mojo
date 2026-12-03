@@ -28,10 +28,13 @@ struct HttpMetricExporter(Movable, MetricExporter):
         backoff_base_us: Int = 1000,
         backoff_max_us: Int = 50000,
         retry_after_cap_us: Int = 5000000,
+        compression: String = "",
+        keep_alive: Bool = True,
+        proxy: String = "",
     ):
         self.sender = HttpSender(
             endpoint, max_retries, ca_file, verify, backoff_base_us,
-            backoff_max_us, retry_after_cap_us,
+            backoff_max_us, retry_after_cap_us, compression, keep_alive, proxy,
         )
         self.resource = resource.copy()
         self.scope = Scope()

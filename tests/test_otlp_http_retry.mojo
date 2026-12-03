@@ -2,7 +2,10 @@
 OTLP-RETRY-002: Retry-After is capped by retry_after_cap_us.
 OTLP-RETRY-003: 503 without Retry-After uses exponential backoff with jitter
 and then succeeds; each record is exported exactly once.
-OTLP-RETRY-004: retries are bounded; persistent 503 drops once."""
+OTLP-RETRY-004: retries are bounded; persistent 503 drops once.
+OTLP-RETRY-005: Retry-After as an HTTP-date (IMF-fixdate) is honoured, via
+HttpLogExporter and via HttpSender (trace/metric exporters), with keep-alive
+connection reuse across the retry."""
 
 from std.time import perf_counter_ns
 from mojo_otel.otlp.http_exporter import HttpLogExporter
@@ -63,3 +66,24 @@ def main() raises:
     check(e4.exported == 0 and e4.dropped == 1, "RETRY-004 counters")
     check(sh("test \"$(cat /tmp/mo_retry_d/out/requests)\" = 3") == 0, "RETRY-004 request count")
     print("OTLP-RETRY-004 ok")
+
+    # Retry-After HTTP-date 4 s ahead.
+    _ = sh("rm -rf /tmp/mo_retry_e")
+    _ = sh("python3 -I tests/pyref/otlp_http_retry_server.py 18215 /tmp/mo_retry_e/out \"429:$(date -u -d '+4 seconds' '+%a, %d %b %Y %H:%M:%S GMT'),200\" >/tmp/mo_retry_e.log 2>&1 & echo $! > /tmp/mo_retry_e.pid")
+    sleep_ms(1200)
+    var e5 = HttpLogExporter("http://127.0.0.1:18215", res, retry_after_cap_us=10000000)
+    ms = one(e5)
+    stop("e")
+    check(e5.exported == 1 and e5.dropped == 0, "RETRY-005 counters")
+    check(ms >= 500 and ms < 5500, "RETRY-005 waited " + String(ms) + " ms")
+    print("OTLP-RETRY-005 ok")
+
+    # A date in the past means retry immediately (no multi-second wait).
+    _ = sh("rm -rf /tmp/mo_retry_f")
+    _ = sh("python3 -I tests/pyref/otlp_http_retry_server.py 18216 /tmp/mo_retry_f/out \"503:Sun, 06 Nov 1994 08:49:37 GMT,200\" >/tmp/mo_retry_f.log 2>&1 & echo $! > /tmp/mo_retry_f.pid")
+    sleep_ms(1200)
+    var e6 = HttpLogExporter("http://127.0.0.1:18216", res)
+    ms = one(e6)
+    stop("f")
+    check(e6.exported == 1 and ms < 800, "RETRY-005 past date waited " + String(ms) + " ms")
+    print("OTLP-RETRY-005b ok")

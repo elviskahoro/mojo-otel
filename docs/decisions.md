@@ -65,3 +65,20 @@ Newest Mojo, nightly 1.3 line (`mojo = "*"` on the max-nightly channel), pinned 
   adds bytes), integer columns (`severity_number`, `status.code`), `parent_id`.
 - A server must decode a payload before nacking it (the Go receiver does), or
   later delta dictionaries of the same stream cannot be resolved.
+
+## zlib, gzip and HTTP client features
+
+- `src/zlib.mojo` binds the conda `libz.so.1` with `RTLD_NOW | RTLD_DEEPBIND`:
+  Mojo's `libLLVMSupport` exports its own zlib, and without DEEPBIND libz's
+  internal `deflateInit_ -> deflateInit2_` call binds to it and the deflate
+  state is corrupt (`Z_STREAM_ERROR`). Compression uses the 4-arg
+  `deflateInit_` and wraps the raw deflate body in a gzip header/CRC-32/ISIZE
+  (byte-identical to zlib's windowBits=31 output); decompression uses
+  `inflateInit2_(31)` with an output cap.
+- gRPC: `compression="gzip"` (channel or `start_call`) sets flag byte 1 and
+  `grpc-encoding: gzip`; gzip replies are always decoded.
+- HTTP: `HttpClient` reuses one connection per origin and reconnects once if an
+  idle connection was closed. `Conn.__init__` ignores SIGPIPE so a write to a
+  closed socket is an error, not process death. Proxies: explicit `proxy=` or
+  `HTTP(S)_PROXY`/`NO_PROXY`; loopback destinations bypass env proxies (as in
+  Go). Retry-After accepts delta-seconds and IMF-fixdate.

@@ -2,7 +2,8 @@
 
 from std.ffi import external_call
 
-from mojo_otel.http.client import post
+from mojo_otel.http.client import HttpClient
+from mojo_otel.otlp.http_send import now_epoch_s, retry_after_seconds
 from mojo_otel.otlp.json import encode_logs
 from mojo_otel.sdk.logger import LogExporter
 from mojo_otel.sdk.types import LogRecord, Resource, Scope
@@ -23,6 +24,8 @@ struct HttpLogExporter(LogExporter):
     var backoff_max_us: Int
     var retry_after_cap_us: Int
     var rng: UInt64
+    var client: HttpClient
+    var compression: String
 
     def __init__(
         out self,
@@ -35,7 +38,14 @@ struct HttpLogExporter(LogExporter):
         backoff_base_us: Int = 1000,
         backoff_max_us: Int = 50000,
         retry_after_cap_us: Int = 5000000,
+        compression: String = "",
+        keep_alive: Bool = True,
+        proxy: String = "",
     ):
+        self.client = HttpClient(
+            verify, ca_file, keep_alive=keep_alive, proxy=proxy
+        )
+        self.compression = compression
         self.endpoint = endpoint
         self.resource = resource.copy()
         self.scope = Scope()
@@ -88,24 +98,20 @@ struct HttpLogExporter(LogExporter):
             var retryable = True
             var retry_after = -1
             try:
-                var r = post(
+                var r = self.client.post(
                     self.endpoint + "/v1/logs",
                     payload.as_bytes(),
                     "application/json",
-                    verify=self.verify,
-                    ca_file=self.ca_file,
+                    compression=self.compression,
                 )
                 if r.status >= 200 and r.status < 300:
                     ok = True
                 elif r.status == 429 or r.status == 502 or r.status == 503 or r.status == 504:
                     retryable = True
                     if r.status == 429 or r.status == 503:
-                        var ra = r.header("retry-after")
-                        if ra.byte_length() > 0:
-                            try:
-                                retry_after = Int(atol(ra))
-                            except:
-                                pass  # HTTP-date form: fall back to backoff
+                        retry_after = retry_after_seconds(
+                            r.header("retry-after"), now_epoch_s()
+                        )
                 else:
                     retryable = False  # 4xx other: permanent per OTLP spec
             except:

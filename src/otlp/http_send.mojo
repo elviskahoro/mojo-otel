@@ -3,10 +3,81 @@ metric exporters; same policy as HttpLogExporter)."""
 
 from std.ffi import external_call
 
-from mojo_otel.http.client import post
+from mojo_otel.http.client import HttpClient
 
 
-struct HttpSender(Copyable, Movable):
+def _days_from_civil(y_in: Int, m: Int, d: Int) -> Int:
+    """Days since 1970-01-01 of a proleptic Gregorian date."""
+    var y = y_in - 1 if m <= 2 else y_in
+    var era = (y if y >= 0 else y - 399) // 400
+    var yoe = y - era * 400
+    var mp = (m + 9) % 12
+    var doy = (153 * mp + 2) // 5 + d - 1
+    var doe = yoe * 365 + yoe // 4 - yoe // 100 + doy
+    return era * 146097 + doe - 719468
+
+
+def parse_http_date(v: String) -> Int:
+    """Epoch seconds of an IMF-fixdate (`Sun, 06 Nov 1994 08:49:37 GMT`),
+    or -1 if `v` is not one."""
+    var comma = v.find(",")
+    var rest = String(v[byte=comma.value() + 1 :]) if comma else v
+    var tok = List[String]()
+    for t in rest.split(" "):
+        if t.byte_length() > 0:
+            tok.append(String(t))
+    if len(tok) < 5 or tok[4] != "GMT":
+        return -1
+    var months = String("JanFebMarAprMayJunJulAugSepOctNovDec")
+    var mon = -1
+    for i in range(12):
+        if String(months[byte=i * 3 : i * 3 + 3]) == tok[1]:
+            mon = i + 1
+    var hms = tok[3].split(":")
+    if mon < 0 or len(hms) != 3:
+        return -1
+    try:
+        var day = Int(atol(tok[0]))
+        var year = Int(atol(tok[2]))
+        var h = Int(atol(String(hms[0])))
+        var mi = Int(atol(String(hms[1])))
+        var sec = Int(atol(String(hms[2])))
+        if day < 1 or day > 31 or year < 1970 or h > 23 or mi > 59 or sec > 60:
+            return -1
+        return _days_from_civil(year, mon, day) * 86400 + h * 3600 + mi * 60 + sec
+    except:
+        return -1
+
+
+def retry_after_seconds(value: String, now_s: Int) -> Int:
+    """Delay in seconds from a Retry-After value (delta-seconds or HTTP-date,
+    RFC 9110 10.2.3); -1 if absent/unparsable. Past dates give 0."""
+    var v = String(value.strip())
+    if v.byte_length() == 0:
+        return -1
+    var all_digits = True
+    for b in v.as_bytes():
+        if b < 48 or b > 57:
+            all_digits = False
+    if all_digits:
+        try:
+            return Int(atol(v))
+        except:
+            return -1
+    var t = parse_http_date(v)
+    if t < 0:
+        return -1
+    var d = t - now_s
+    return d if d > 0 else 0
+
+
+def now_epoch_s() -> Int:
+    return external_call["time", Int](Int(0))
+
+
+struct HttpSender(Movable):
+    var client: HttpClient
+    var compression: String
     var endpoint: String
     var max_retries: Int
     var ca_file: String
@@ -25,7 +96,14 @@ struct HttpSender(Copyable, Movable):
         backoff_base_us: Int = 1000,
         backoff_max_us: Int = 50000,
         retry_after_cap_us: Int = 5000000,
+        compression: String = "",
+        keep_alive: Bool = True,
+        proxy: String = "",
     ):
+        self.client = HttpClient(
+            verify, ca_file, keep_alive=keep_alive, proxy=proxy
+        )
+        self.compression = compression
         self.endpoint = endpoint
         self.max_retries = max_retries
         self.ca_file = ca_file
@@ -62,23 +140,19 @@ struct HttpSender(Copyable, Movable):
             var retryable = True
             var retry_after = -1
             try:
-                var r = post(
+                var r = self.client.post(
                     self.endpoint + path,
                     payload.as_bytes(),
                     "application/json",
-                    verify=self.verify,
-                    ca_file=self.ca_file,
+                    compression=self.compression,
                 )
                 if r.status >= 200 and r.status < 300:
                     ok = True
                 elif r.status == 429 or r.status == 502 or r.status == 503 or r.status == 504:
                     if r.status == 429 or r.status == 503:
-                        var ra = r.header("retry-after")
-                        if ra.byte_length() > 0:
-                            try:
-                                retry_after = Int(atol(ra))
-                            except:
-                                pass
+                        retry_after = retry_after_seconds(
+                            r.header("retry-after"), now_epoch_s()
+                        )
                 else:
                     retryable = False
             except:

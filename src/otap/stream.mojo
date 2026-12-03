@@ -62,6 +62,7 @@ struct OtapStream(Movable):
     var exported: Int
     var dropped: Int
     var reconnects: Int
+    var compression: String  # "" or "gzip"
     var rng: UInt64
 
     def __init__(
@@ -76,6 +77,7 @@ struct OtapStream(Movable):
         max_inflight: Int = 1,
         backoff_base_us: Int = 1000,
         backoff_max_us: Int = 50000,
+        compression: String = "",
     ):
         self.host = host
         self.port = port
@@ -87,6 +89,7 @@ struct OtapStream(Movable):
         self.max_inflight = max_inflight if max_inflight > 0 else 1
         self.backoff_base_us = backoff_base_us
         self.backoff_max_us = backoff_max_us
+        self.compression = compression
         self.channel = None
         self.exported = 0
         self.dropped = 0
@@ -117,7 +120,8 @@ struct OtapStream(Movable):
         if self.channel:
             return
         var ch = GrpcChannel(
-            self.host, self.port, self.use_tls, self.verify, self.ca_file
+            self.host, self.port, self.use_tls, self.verify, self.ca_file,
+            compression=self.compression,
         )
         ch.start_call(self.path)
         self.channel = Optional(ch^)

@@ -80,6 +80,22 @@ def arrow_logs(req_iter, ctx):
         yield st.SerializeToString()
 
 
+def echo_gzip(req_iter, ctx):
+    """Echo, compressing responses with gzip (grpc-encoding: gzip)."""
+    ctx.set_compression(grpc.Compression.Gzip)
+    for m in req_iter:
+        yield m
+
+
+def encoding_report(req_iter, ctx):
+    """Reply with the request's grpc-encoding / grpc-accept-encoding metadata."""
+    md = dict(ctx.invocation_metadata())
+    for m in req_iter:
+        yield ("enc=%s;accept=%s;len=%d" % (
+            md.get("grpc-encoding", ""), md.get("grpc-accept-encoding", ""),
+            len(m))).encode()
+
+
 def server_streams_many(req_iter, ctx):
     for m in req_iter:
         n = int(m.decode())
@@ -95,6 +111,8 @@ METHODS = {
     "/test.Echo/EchoThenStatus": grpc.stream_stream_rpc_method_handler(echo_then_status, IDENT, IDENT),
     "/test.Echo/Slow": grpc.stream_stream_rpc_method_handler(slow, IDENT, IDENT),
     "/test.Echo/Headers": grpc.stream_stream_rpc_method_handler(headers_echo, IDENT, IDENT),
+    "/test.Echo/EchoGzip": grpc.stream_stream_rpc_method_handler(echo_gzip, IDENT, IDENT),
+    "/test.Echo/Encoding": grpc.stream_stream_rpc_method_handler(encoding_report, IDENT, IDENT),
     "/test.Echo/Many": grpc.stream_stream_rpc_method_handler(server_streams_many, IDENT, IDENT),
     "/opentelemetry.proto.experimental.arrow.v1.ArrowLogsService/ArrowLogs":
         grpc.stream_stream_rpc_method_handler(arrow_logs, IDENT, IDENT),

@@ -63,6 +63,7 @@ struct OtapTraceExporter(Movable, SpanExporter):
         max_inflight: Int = 1,
         backoff_base_us: Int = 1000,
         backoff_max_us: Int = 50000,
+        compression: String = "",
     ):
         self.host = host
         self.port = port
@@ -76,7 +77,7 @@ struct OtapTraceExporter(Movable, SpanExporter):
         self.pending = 0
         self.stream = OtapStream(
             host, port, TRACES_PATH, use_tls, ca_file, verify, max_retries,
-            max_inflight, backoff_base_us, backoff_max_us,
+            max_inflight, backoff_base_us, backoff_max_us, compression,
         )
         self.src = _TraceSource()
         self.sizes = List[Int]()

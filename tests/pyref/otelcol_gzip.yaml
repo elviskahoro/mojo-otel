@@ -1,0 +1,25 @@
+receivers:
+  otelarrow:
+    protocols:
+      grpc:
+        endpoint: 127.0.0.1:14417
+  otlp:
+    protocols:
+      http:
+        endpoint: 127.0.0.1:14418
+exporters:
+  file/otap:
+    path: /tmp/otelcol_gzip_otap.jsonl
+  file/otlp:
+    path: /tmp/otelcol_gzip_otlp.jsonl
+service:
+  telemetry:
+    metrics:
+      level: none
+  pipelines:
+    logs/otap:
+      receivers: [otelarrow]
+      exporters: [file/otap]
+    logs/otlp:
+      receivers: [otlp]
+      exporters: [file/otlp]

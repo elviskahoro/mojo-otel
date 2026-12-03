@@ -134,6 +134,9 @@ struct Conn(Movable):
         self.tls = use_tls
         self.ssl = 0
         self.ctx = 0
+        # Writing to a connection the peer closed (stale keep-alive) must
+        # fail with EPIPE, not kill the process with SIGPIPE.
+        _ = external_call["signal", Int](Int(13), Int(1))  # SIGPIPE, SIG_IGN
         var prefix = getenv("CONDA_PREFIX")
         var libdir = prefix + "/lib"
         var ext = ".dylib" if CompilationTarget.is_macos() else ".so"
@@ -281,6 +284,25 @@ struct Conn(Movable):
                         ok = False
             if not ok:
                 raise Error("tls: peer did not negotiate ALPN " + alpn)
+
+    def upgrade_tls(
+        mut self,
+        host: String,
+        verify: Bool = True,
+        ca_file: String = "",
+        alpn: String = "",
+    ) raises:
+        """Start TLS on an already connected plain socket (CONNECT tunnel)."""
+        if self.tls:
+            return
+        var prefix = getenv("CONDA_PREFIX")
+        var libdir = prefix + "/lib"
+        var sslname = libdir + "/libssl.3.dylib" if CompilationTarget.is_macos() else libdir + "/libssl.so.3"
+        var cryptoname = libdir + "/libcrypto.3.dylib" if CompilationTarget.is_macos() else libdir + "/libcrypto.so.3"
+        self.lib = OwnedDLHandle(sslname)
+        self.crypto = OwnedDLHandle(cryptoname)
+        self.tls = True
+        self._handshake(host, verify, ca_file, prefix, alpn)
 
     def send_all(mut self, data: Span[UInt8, _]) raises:
         var off = 0

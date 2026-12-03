@@ -2,9 +2,9 @@
   otlp_http_retry_server.py PORT OUTDIR SCRIPT   e.g. "429:1,503:,200"
 Each request consumes the next STATUS[:RETRY_AFTER] entry (last one repeats);
 accepted (2xx) bodies are written to OUTDIR/<n>.body."""
-import http.server, os, sys
+import http.server, os, re, sys
 port, outdir = int(sys.argv[1]), sys.argv[2]
-script = [e.split(":") + [""] for e in sys.argv[3].split(",")]
+script = [e.split(":", 1) + [""] for e in re.split(r",(?=\d{3}\b)", sys.argv[3])]  # HTTP-dates contain commas
 os.makedirs(outdir, exist_ok=True)
 st = {"req": 0, "ok": 0}
 class H(http.server.BaseHTTPRequestHandler):

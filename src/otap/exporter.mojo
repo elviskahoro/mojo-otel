@@ -64,6 +64,7 @@ struct OtapLogExporter(LogExporter):
         max_inflight: Int = 1,
         backoff_base_us: Int = 1000,
         backoff_max_us: Int = 50000,
+        compression: String = "",
     ):
         self.host = host
         self.port = port
@@ -77,7 +78,7 @@ struct OtapLogExporter(LogExporter):
         self.buffer = List[LogRecord]()
         self.stream = OtapStream(
             host, port, LOGS_PATH, use_tls, ca_file, verify, max_retries,
-            max_inflight, backoff_base_us, backoff_max_us,
+            max_inflight, backoff_base_us, backoff_max_us, compression,
         )
         self.src = _LogSource(resource)
         self.sizes = List[Int]()
