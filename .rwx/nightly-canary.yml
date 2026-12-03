@@ -32,6 +32,8 @@ tasks:
       sudo apt-get install -y -qq build-essential git
   - key: test-newest-nightly
     use: [code, pixi, build-tools]
+    parallel: 6
+    timeout: 30m
     run: |
       pixi update mojo
       pixi run mojo --version

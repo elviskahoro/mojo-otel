@@ -36,6 +36,9 @@ tasks:
     use: [code, pixi]
     filter: [pixi.toml, pixi.lock]
     run: pixi install --locked
+  # Sharded: the suite is ~60 files and exceeded a single task's time limit.
   - key: test
     use: [code, pixi, build-tools, pixi-install]
+    parallel: 6
+    timeout: 25m
     run: pixi run test
