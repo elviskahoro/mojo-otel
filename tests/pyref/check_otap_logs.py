@@ -28,8 +28,7 @@ assert logs.num_rows == 6
 assert logs.schema.names == ["id", "resource", "scope", "time_unix_nano", "observed_time_unix_nano",
     "trace_id", "span_id", "severity_number", "severity_text", "body"], logs.schema.names
 assert str(logs.schema.field("time_unix_nano").type) == "timestamp[ns, tz=UTC]"
-assert logs.schema.field("id").metadata[b"encoding"] == b"plain"
-assert logs.column("id").to_pylist() == [0, 1, 2, 0, 1, 2]
+assert logs.column("id").to_pylist() == [0, 1, 1, 0, 1, 1]  # delta encoded ids
 assert logs.column("body").to_pylist()[4] == {"type": 1, "str": "line 4"}
 assert logs.column("scope").to_pylist()[0] == {"id": 0, "name": "mojo-otel", "version": "0.1.0"}
 assert logs.column("severity_text").to_pylist() == ["INFO"] * 6
@@ -37,13 +36,22 @@ assert logs.column("trace_id").null_count == 6
 
 la = read(31)
 assert la.num_rows == 24, la.num_rows
-rows = la.to_pylist()
-first = rows[:4]
-assert [r["key"] for r in first] == ["n", "ok", "f", "s"]
-assert [r["type"] for r in first] == [2, 4, 3, 1]
-assert first[0]["int"] == 0 and first[1]["bool"] is True and first[2]["double"] == 1.5 and first[3]["str"] == "v"
-assert all(r["parent_id"] in (0, 1, 2) for r in rows)
-assert la.schema.field("parent_id").metadata[b"encoding"] == b"plain"
+KIND = {1: "str", 2: "int", 3: "double", 4: "bool"}
+
+def decode_batch(rb):
+    """Undo quasi-delta (spec 6.4.3): delta while type, key, value match."""
+    out, prev, parent = {}, None, 0
+    for r in rb.to_pylist():
+        val = r[KIND[r["type"]]]
+        ident = (r["type"], r["key"], val)
+        parent = parent + r["parent_id"] if ident == prev else r["parent_id"]
+        prev = ident
+        out.setdefault(parent, {})[r["key"]] = val
+    return out
+
+for rb in la.to_batches():
+    got = decode_batch(rb)
+    assert got == {i: {"n": i, "ok": True, "f": 1.5, "s": "v"} for i in range(3)}, got
 
 ra = read(1)
 assert ra.num_rows == 2

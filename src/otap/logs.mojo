@@ -2,7 +2,8 @@
 
 Produces the LOGS, LOG_ATTRS, RESOURCE_ATTRS and SCOPE_ATTRS tables of the
 OTel Arrow protocol (otel-arrow docs/otap-spec.md, section 5.1 and 5.4).
-Id columns use `encoding: plain` metadata (spec 6.4), AnyValue type codes
+Id columns use the default transport encodings (spec 6.4: delta for `id`,
+quasi-delta for `parent_id`, no metadata), AnyValue type codes
 follow the reference implementation (docs/decisions.md).
 
 One `OtapLogsEncoder` owns one persistent Arrow IPC stream per payload type:
@@ -28,15 +29,10 @@ comptime T_DOUBLE = 3
 comptime T_BOOL = 4
 
 
-def _plain(var f: Field) -> Field:
-    f.add_metadata("encoding", "plain")
-    return f^
-
-
 def attrs_schema() -> Schema:
     """U16 attributes schema (spec 5.4.2), without bytes/ser columns."""
     var s = Schema()
-    s.add_field(_plain(int_field("parent_id", 16, False, nullable=False)))
+    s.add_field(int_field("parent_id", 16, False, nullable=False))
     s.add_field(utf8_field("key", nullable=False))
     s.add_field(int_field("type", 8, False, nullable=False))
     s.add_field(utf8_field("str"))
@@ -48,12 +44,12 @@ def attrs_schema() -> Schema:
 
 def logs_schema() -> Schema:
     var s = Schema()
-    s.add_field(_plain(int_field("id", 16, False)))
+    s.add_field(int_field("id", 16, False))
     var res = List[Field]()
-    res.append(_plain(int_field("id", 16, False)))
+    res.append(int_field("id", 16, False))
     s.add_field(struct_field("resource", res^))
     var sc = List[Field]()
-    sc.append(_plain(int_field("id", 16, False)))
+    sc.append(int_field("id", 16, False))
     sc.append(utf8_field("name"))
     sc.append(utf8_field("version"))
     s.add_field(struct_field("scope", sc^))
@@ -70,61 +66,136 @@ def logs_schema() -> Schema:
     return s^
 
 
+struct _Row(Copyable, Movable):
+    var parent: Int
+    var kind: Int
+    var key: String
+    var s: String
+    var i: Int
+    var d: Float64
+
+    def __init__(out self, parent: Int, kv: KeyValue):
+        self.parent = parent
+        self.key = kv.key
+        self.s = ""
+        self.i = 0
+        self.d = 0.0
+        var k = kv.value.kind
+        if k == AnyValue.STR:
+            self.kind = T_STR
+            self.s = kv.value.s
+        elif k == AnyValue.INT:
+            self.kind = T_INT
+            self.i = kv.value.i
+        elif k == AnyValue.DOUBLE:
+            self.kind = T_DOUBLE
+            self.d = kv.value.d
+        else:
+            self.kind = T_BOOL
+            self.i = kv.value.i
+
+
+def _same_value(a: _Row, b: _Row) -> Bool:
+    """type, key and active value equal (the quasi-delta equality columns)."""
+    if a.kind != b.kind or a.key != b.key:
+        return False
+    if a.kind == T_STR:
+        return a.s == b.s
+    if a.kind == T_DOUBLE:
+        return a.d == b.d
+    return a.i == b.i
+
+
+def _less(a: _Row, b: _Row) -> Bool:
+    """Sort order: type, key, value, then parent id."""
+    if a.kind != b.kind:
+        return a.kind < b.kind
+    if a.key != b.key:
+        return a.key < b.key
+    if a.kind == T_STR:
+        if a.s != b.s:
+            return a.s < b.s
+    elif a.kind == T_DOUBLE:
+        if a.d != b.d:
+            return a.d < b.d
+    elif a.i != b.i:
+        return a.i < b.i
+    return a.parent < b.parent
+
+
+def _sort_rows(mut rows: List[_Row]):
+    """Stable insertion/merge hybrid: binary-insertion sort, fine for batches."""
+    for i in range(1, len(rows)):
+        var cur = rows[i].copy()
+        var lo = 0
+        var hi = i
+        while lo < hi:
+            var mid = (lo + hi) // 2
+            if _less(cur, rows[mid]):
+                hi = mid
+            else:
+                lo = mid + 1
+        var j = i
+        while j > lo:
+            rows[j] = rows[j - 1].copy()
+            j -= 1
+        rows[lo] = cur^
+
+
 struct _AttrRows(Movable):
-    var parent: ArrayBuilder
-    var key: ArrayBuilder
-    var kind: ArrayBuilder
-    var vs: ArrayBuilder
-    var vi: ArrayBuilder
-    var vd: ArrayBuilder
-    var vb: ArrayBuilder
+    var rows: List[_Row]
     var n: Int
 
     def __init__(out self):
-        self.parent = ArrayBuilder.fixed(2)
-        self.key = ArrayBuilder.varlen()
-        self.kind = ArrayBuilder.fixed(1)
-        self.vs = ArrayBuilder.varlen()
-        self.vi = ArrayBuilder.fixed(8)
-        self.vd = ArrayBuilder.fixed(8)
-        self.vb = ArrayBuilder.boolean()
+        self.rows = List[_Row]()
         self.n = 0
 
     def add(mut self, parent_id: Int, kv: KeyValue) raises:
-        self.parent.append_int(parent_id)
-        self.key.append_str(kv.key)
-        var k = kv.value.kind
-        if k == AnyValue.STR:
-            self.kind.append_int(T_STR)
-            self.vs.append_str(kv.value.s)
-        else:
-            self.vs.append_null()
-        if k == AnyValue.INT:
-            self.kind.append_int(T_INT)
-            self.vi.append_int(kv.value.i)
-        else:
-            self.vi.append_null()
-        if k == AnyValue.DOUBLE:
-            self.kind.append_int(T_DOUBLE)
-            self.vd.append_f64(kv.value.d)
-        else:
-            self.vd.append_null()
-        if k == AnyValue.BOOL:
-            self.kind.append_int(T_BOOL)
-            self.vb.append_bool(kv.value.i != 0)
-        else:
-            self.vb.append_null()
+        self.rows.append(_Row(parent_id, kv))
         self.n += 1
 
     def finish(mut self) raises -> RecordBatchBuilder:
+        """Sort, then quasi-delta encode parent_id (spec 6.4.3)."""
+        _sort_rows(self.rows)
+        var parent = ArrayBuilder.fixed(2)
+        var key = ArrayBuilder.varlen()
+        var kind = ArrayBuilder.fixed(1)
+        var vs = ArrayBuilder.varlen()
+        var vi = ArrayBuilder.fixed(8)
+        var vd = ArrayBuilder.fixed(8)
+        var vb = ArrayBuilder.boolean()
+        for r in range(len(self.rows)):
+            ref row = self.rows[r]
+            if r > 0 and _same_value(row, self.rows[r - 1]):
+                parent.append_int(row.parent - self.rows[r - 1].parent)
+            else:
+                parent.append_int(row.parent)
+            key.append_str(row.key)
+            kind.append_int(row.kind)
+            if row.kind == T_STR:
+                vs.append_str(row.s)
+            else:
+                vs.append_null()
+            if row.kind == T_INT:
+                vi.append_int(row.i)
+            else:
+                vi.append_null()
+            if row.kind == T_DOUBLE:
+                vd.append_f64(row.d)
+            else:
+                vd.append_null()
+            if row.kind == T_BOOL:
+                vb.append_bool(row.i != 0)
+            else:
+                vb.append_null()
         var rb = RecordBatchBuilder()
-        rb.add_column(self.parent.finish())
-        rb.add_column(self.key.finish())
-        rb.add_column(self.kind.finish())
-        rb.add_column(self.vs.finish())
-        rb.add_column(self.vi.finish())
-        rb.add_column(self.vd.finish())
-        rb.add_column(self.vb.finish())
+        rb.add_column(parent.finish())
+        rb.add_column(key.finish())
+        rb.add_column(kind.finish())
+        rb.add_column(vs.finish())
+        rb.add_column(vi.finish())
+        rb.add_column(vd.finish())
+        rb.add_column(vb.finish())
         return rb^
 
 
@@ -193,8 +264,8 @@ struct OtapLogsEncoder(Movable):
         var la = _AttrRows()
         for i in range(n):
             var r = records[i].copy()
-            id.append_int(i)
-            res_id.append_int(0)
+            id.append_int(0 if i == 0 else 1)  # delta of ids 0..n-1
+            res_id.append_int(0)  # delta: resource id stays 0
             sc_id.append_int(0)
             sc_name.append_str(scope.name)
             sc_ver.append_str(scope.version)
@@ -245,7 +316,7 @@ struct OtapLogsEncoder(Movable):
         if la.n > 0:
             bar.arrow_payloads.append(
                 ArrowPayload(
-                    "attrs-v1",
+                    "log-attrs-v1",
                     PAYLOAD_LOG_ATTRS,
                     self.log_attrs.encode(attrs_schema(), la.finish()),
                 )
@@ -256,7 +327,7 @@ struct OtapLogsEncoder(Movable):
         if ra.n > 0:
             bar.arrow_payloads.append(
                 ArrowPayload(
-                    "attrs-v1",
+                    "resource-attrs-v1",
                     PAYLOAD_RESOURCE_ATTRS,
                     self.res_attrs.encode(attrs_schema(), ra.finish()),
                 )

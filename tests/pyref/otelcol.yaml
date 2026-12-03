@@ -1,0 +1,16 @@
+receivers:
+  otelarrow:
+    protocols:
+      grpc:
+        endpoint: 127.0.0.1:14317
+exporters:
+  file:
+    path: /tmp/otelcol_out.jsonl
+service:
+  telemetry:
+    metrics:
+      level: none
+  pipelines:
+    logs:
+      receivers: [otelarrow]
+      exporters: [file]
