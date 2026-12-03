@@ -1,0 +1,290 @@
+"""The data-path engine (COL-110..COL-139): pipelines, exporter slots with
+queue/retry, self-metrics. Receivers live outside (collector.mojo/pipeline.mojo)
+so network handlers can reach the engine through its address without aliasing
+the receiver list.
+
+Data path: receiver -> `Engine.dispatch` -> for each pipeline of the signal that
+lists the receiver: processors in order (each may emit 0..n batches) -> fan-out
+to every exporter (a copy per exporter). Exporter failures are isolated: each
+exporter has its own sending queue and retry state. Backpressure: a refusing
+processor (memory_limiter) or a fan-out where every exporter's queue is full
+makes `dispatch` return (False, message); receivers answer UNAVAILABLE / 503.
+"""
+
+from std.ffi import external_call
+
+from mojo_otel.collector.batch import Batch
+from mojo_otel.collector.config import CollectorConfig, Kind, Signal
+from mojo_otel.collector.exporters import ExporterVariant, exp_consume, exp_shutdown
+from mojo_otel.collector.processors import (
+    ProcessorVariant,
+    proc_deadline,
+    proc_drain,
+    proc_process,
+    proc_tick,
+)
+from mojo_otel.collector.stats import SelfMetrics
+from mojo_otel.collector.util import mono_ms
+from mojo_otel.collector.yaml import Node
+
+
+struct QueueItem(Copyable, Movable):
+    var batch: Batch
+    var items: Int
+    var attempts: Int
+    var next_at: Int
+    var first_at: Int
+
+    def __init__(out self, var batch: Batch, items: Int, now: Int):
+        self.batch = batch^
+        self.items = items
+        self.attempts = 0
+        self.next_at = now
+        self.first_at = now
+
+
+struct ExporterSlot(Movable):
+    """An exporter plus `sending_queue` / `retry_on_failure` handling."""
+
+    var id: String
+    var exp: ExporterVariant
+    var queue_enabled: Bool
+    var queue_size: Int
+    var retry_enabled: Bool
+    var initial_ms: Int
+    var max_interval_ms: Int
+    var max_elapsed_ms: Int
+    var queue: List[QueueItem]
+    var stat: Int
+
+    def __init__(out self, id: String, var exp: ExporterVariant, settings: Node, stat: Int) raises:
+        self.id = id
+        self.exp = exp^
+        self.stat = stat
+        var sq = settings.get("sending_queue")
+        self.queue_enabled = sq.bool_("enabled", True)
+        self.queue_size = sq.int_("queue_size", 1000)
+        var rt = settings.get("retry_on_failure")
+        self.retry_enabled = rt.bool_("enabled", True)
+        self.initial_ms = rt.dur_ms("initial_interval", 5000)
+        self.max_interval_ms = rt.dur_ms("max_interval", 30000)
+        self.max_elapsed_ms = rt.dur_ms("max_elapsed_time", 300000)
+        if self.queue_size <= 0:
+            raise Error("exporter '" + id + "': sending_queue.queue_size must be > 0")
+        self.queue = List[QueueItem]()
+
+    def _backoff(self, attempts: Int) -> Int:
+        var d = self.initial_ms
+        for _ in range(attempts - 1):
+            d *= 2
+            if d >= self.max_interval_ms:
+                break
+        return d if d < self.max_interval_ms else self.max_interval_ms
+
+    def offer(mut self, batch: Batch, now: Int, mut metrics: SelfMetrics) -> Bool:
+        """Hand a batch to the exporter. False = refused (queue full)."""
+        var items = batch.item_count()
+        if self.queue_enabled:
+            if len(self.queue) >= self.queue_size:
+                metrics.stats[self.stat].refused += items
+                return False
+            self.queue.append(QueueItem(batch.copy(), items, now))
+            metrics.stats[self.stat].accepted += items
+            self.drain_queue(now, metrics, False)
+            return True
+        metrics.stats[self.stat].accepted += items
+        var attempts = 0
+        var start = now
+        while True:
+            try:
+                exp_consume(self.exp, batch)
+                metrics.stats[self.stat].sent += items
+                return True
+            except:
+                attempts += 1
+                var wait = self._backoff(attempts)
+                if not self.retry_enabled or (mono_ms() - start) + wait > self.max_elapsed_ms:
+                    metrics.stats[self.stat].failed += items
+                    return True
+                _ = external_call["usleep", Int32](UInt32(wait * 1000))
+
+    def drain_queue(mut self, now: Int, mut metrics: SelfMetrics, force: Bool):
+        """Try the head item(s) whose retry time has come. `force` ignores the
+        retry time and gives up after one failed attempt (shutdown)."""
+        while len(self.queue) > 0:
+            if not force and self.queue[0].next_at > now:
+                break
+            var ok = True
+            try:
+                exp_consume(self.exp, self.queue[0].batch)
+            except:
+                ok = False
+            var items = self.queue[0].items
+            if ok:
+                metrics.stats[self.stat].sent += items
+                _ = self.queue.pop(0)
+                continue
+            self.queue[0].attempts += 1
+            var wait = self._backoff(self.queue[0].attempts)
+            var elapsed = now - self.queue[0].first_at
+            if force or not self.retry_enabled or elapsed + wait > self.max_elapsed_ms:
+                metrics.stats[self.stat].failed += items
+                _ = self.queue.pop(0)
+                continue
+            self.queue[0].next_at = now + wait
+            break
+        metrics.stats[self.stat].queued = len(self.queue)
+
+    def deadline(self) -> Int:
+        if len(self.queue) == 0:
+            return -1
+        return self.queue[0].next_at
+
+
+struct Pipeline(Movable):
+    var id: String
+    var signal: Int
+    var receivers: List[Int]
+    var processors: List[ProcessorVariant]
+    var proc_stats: List[Int]
+    var exporters: List[Int]
+
+    def __init__(out self, id: String, signal: Int):
+        self.id = id
+        self.signal = signal
+        self.receivers = List[Int]()
+        self.processors = List[ProcessorVariant]()
+        self.proc_stats = List[Int]()
+        self.exporters = List[Int]()
+
+
+def _only_signal(b: Batch, signal: Int) -> Batch:
+    var out = Batch()
+    if signal == Signal.LOGS:
+        out.logs = b.logs.copy()
+    elif signal == Signal.TRACES:
+        out.spans = b.spans.copy()
+    else:
+        out.metrics = b.metrics.copy()
+    return out^
+
+
+struct Engine(Movable):
+    var rx_stats: List[Int]
+    var pipelines: List[Pipeline]
+    var exporters: List[ExporterSlot]
+    var metrics: SelfMetrics
+
+    def __init__(out self):
+        self.rx_stats = List[Int]()
+        self.pipelines = List[Pipeline]()
+        self.exporters = List[ExporterSlot]()
+        self.metrics = SelfMetrics()
+
+    def _fanout(mut self, pi: Int, b: Batch, now: Int) raises:
+        var accepted = 0
+        var n = len(self.pipelines[pi].exporters)
+        for k in range(n):
+            var ei = self.pipelines[pi].exporters[k]
+            if self.exporters[ei].offer(b, now, self.metrics):
+                accepted += 1
+        if accepted == 0 and n > 0:
+            raise Error("all exporters refused the data (sending queues full)")
+
+
+    def _run_from(mut self, pi: Int, stage: Int, var batches: List[Batch], now: Int) raises:
+        var cur = batches^
+        var n = len(self.pipelines[pi].processors)
+        for s in range(stage, n):
+            var next = List[Batch]()
+            for i in range(len(cur)):
+                var items = cur[i].item_count()
+                var st = self.pipelines[pi].proc_stats[s]
+                try:
+                    proc_process(self.pipelines[pi].processors[s], cur[i].copy(), now, next)
+                    self.metrics.stats[st].accepted += items
+                except e:
+                    self.metrics.stats[st].refused += items
+                    raise e^
+            cur = next^
+        for i in range(len(cur)):
+            if not cur[i].is_empty():
+                self._fanout(pi, cur[i], now)
+
+
+    def dispatch(mut self, rx: Int, b: Batch, now: Int) -> Tuple[Bool, String]:
+        """Run a received batch through every pipeline listing receiver `rx`.
+        Returns (accepted, message)."""
+        var items = b.item_count()
+        var st = self.rx_stats[rx]
+        var ok = True
+        var msg = String("")
+        for pi in range(len(self.pipelines)):
+            var listed = False
+            for k in range(len(self.pipelines[pi].receivers)):
+                if self.pipelines[pi].receivers[k] == rx:
+                    listed = True
+            if not listed:
+                continue
+            var part = _only_signal(b, self.pipelines[pi].signal)
+            if part.is_empty():
+                continue
+            var l = List[Batch]()
+            l.append(part^)
+            try:
+                self._run_from(pi, 0, l^, now)
+            except e:
+                ok = False
+                msg = String(e)
+        if ok:
+            self.metrics.stats[st].accepted += items
+        else:
+            self.metrics.stats[st].refused += items
+        return (ok, msg)
+
+
+    def next_deadline(self) -> Int:
+        var best = -1
+        for pi in range(len(self.pipelines)):
+            for s in range(len(self.pipelines[pi].processors)):
+                var d = proc_deadline(self.pipelines[pi].processors[s])
+                if d >= 0 and (best < 0 or d < best):
+                    best = d
+        for i in range(len(self.exporters)):
+            var d = self.exporters[i].deadline()
+            if d >= 0 and (best < 0 or d < best):
+                best = d
+        return best
+
+    def tick(mut self, now: Int):
+        for pi in range(len(self.pipelines)):
+            for s in range(len(self.pipelines[pi].processors)):
+                var out = List[Batch]()
+                proc_tick(self.pipelines[pi].processors[s], now, out)
+                if len(out) > 0:
+                    try:
+                        self._run_from(pi, s + 1, out^, now)
+                    except:
+                        pass  # no receiver to push back to; counted by the stage
+        for i in range(len(self.exporters)):
+            self.exporters[i].drain_queue(now, self.metrics, False)
+
+    def drain_all(mut self, now: Int):
+        """Flush processors in pipeline order into their exporters, then drain
+        exporter queues (one last attempt) and shut the exporters down."""
+        for pi in range(len(self.pipelines)):
+            for s in range(len(self.pipelines[pi].processors)):
+                var out = List[Batch]()
+                proc_drain(self.pipelines[pi].processors[s], out)
+                if len(out) > 0:
+                    try:
+                        self._run_from(pi, s + 1, out^, now)
+                    except:
+                        pass
+        for i in range(len(self.exporters)):
+            self.exporters[i].drain_queue(now, self.metrics, True)
+            try:
+                exp_shutdown(self.exporters[i].exp)
+            except:
+                pass
+

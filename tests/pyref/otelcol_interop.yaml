@@ -1,0 +1,36 @@
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 127.0.0.1:14531
+exporters:
+  otlp/g:
+    endpoint: 127.0.0.1:14540
+    tls:
+      insecure: true
+  otlphttp/h:
+    endpoint: http://127.0.0.1:14541
+  otelarrow/a:
+    endpoint: 127.0.0.1:14542
+    compression: none
+    arrow:
+      num_streams: 1
+      disable_downgrade: true
+    tls:
+      insecure: true
+  file/real:
+    path: /tmp/col_interop_real.jsonl
+service:
+  telemetry:
+    metrics:
+      level: none
+  pipelines:
+    logs:
+      receivers: [otlp]
+      exporters: [otlp/g, otlphttp/h, otelarrow/a, file/real]
+    traces:
+      receivers: [otlp]
+      exporters: [otlp/g, otlphttp/h, otelarrow/a, file/real]
+    metrics:
+      receivers: [otlp]
+      exporters: [otlp/g, otlphttp/h, otelarrow/a, file/real]

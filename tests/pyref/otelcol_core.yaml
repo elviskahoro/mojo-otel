@@ -1,0 +1,45 @@
+receivers:
+  otelarrow:
+    protocols:
+      grpc:
+        endpoint: 127.0.0.1:14517
+  otlp:
+    protocols:
+      http:
+        endpoint: 127.0.0.1:14518
+exporters:
+  file/arrow_logs:
+    path: /tmp/col_real_arrow_logs.jsonl
+  file/arrow_traces:
+    path: /tmp/col_real_arrow_traces.jsonl
+  file/arrow_metrics:
+    path: /tmp/col_real_arrow_metrics.jsonl
+  file/http_logs:
+    path: /tmp/col_real_http_logs.jsonl
+  file/http_traces:
+    path: /tmp/col_real_http_traces.jsonl
+  file/http_metrics:
+    path: /tmp/col_real_http_metrics.jsonl
+service:
+  telemetry:
+    metrics:
+      level: none
+  pipelines:
+    logs/arrow:
+      receivers: [otelarrow]
+      exporters: [file/arrow_logs]
+    traces/arrow:
+      receivers: [otelarrow]
+      exporters: [file/arrow_traces]
+    metrics/arrow:
+      receivers: [otelarrow]
+      exporters: [file/arrow_metrics]
+    logs/http:
+      receivers: [otlp]
+      exporters: [file/http_logs]
+    traces/http:
+      receivers: [otlp]
+      exporters: [file/http_traces]
+    metrics/http:
+      receivers: [otlp]
+      exporters: [file/http_metrics]
