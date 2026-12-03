@@ -132,6 +132,23 @@ def dict_field(
     return f^
 
 
+def dict_int_field(
+    name: String,
+    dict_id: Int,
+    value_bits: Int,
+    value_signed: Bool,
+    index_bits: Int,
+    nullable: Bool = True,
+) -> Field:
+    """Dictionary<UIntN, Int32/Int64/..> field: values are integers."""
+    var f = Field(name, K_INT, nullable)
+    f.bits = value_bits
+    f.signed = value_signed
+    f.dict_id = dict_id
+    f.index_bits = index_bits
+    return f^
+
+
 def struct_field(
     name: String, var children: List[Field], nullable: Bool = True
 ) -> Field:

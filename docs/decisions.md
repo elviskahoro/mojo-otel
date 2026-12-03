@@ -40,9 +40,14 @@ Newest Mojo, nightly 1.3 line (`mojo = "*"` on the max-nightly channel), pinned 
 
 - Exemplar `parent_id` is quasi-delta encoded exactly as the Go receiver's
   `ExemplarParentIdDecoder` decodes it (equality on `int_value` /
-  `double_value`; an exemplar with no value always deltas). Rows stay in data
-  point order instead of being sorted by value, so exemplars of one data point
-  keep their input order.
+  `double_value`; an exemplar with no value always deltas). Rows are sorted per
+  spec 6.4.3 (`ExemplarTable.batch`): no value, then int values ascending, then
+  double values ascending, then data point id, so equal values form runs of
+  small deltas (a value shared by many data points costs 0/1 per row). Exemplar
+  ids (and `*_EXEMPLAR_ATTRS` parents) are assigned after sorting. The order of
+  exemplars inside one data point is therefore the value order, not the input
+  order (exemplars are a set; verified against the Collector, which keeps row
+  order).
 - `METRIC_ATTRS` (26) is implemented (`OtapMetricsEncoder.emit_metric_attrs`,
   from `Metric.metadata`) but off by default: the Go otelarrow receiver
   (`RelatedDataFrom`) fails the whole batch with an unknown payload type.
@@ -56,13 +61,31 @@ Newest Mojo, nightly 1.3 line (`mojo = "*"` on the max-nightly channel), pinned 
   column) become `Dictionary<UIntN, T>`. Width: u8 up to 256 distinct values,
   u16 up to 65536, plain above. `str`/`bytes`/`ser`/`body.*` are Dict(u16)
   only (spec). Dictionaries persist across batches as delta dictionaries.
+- Integer dictionaries: `Dictionary<UIntN, Int32|Int64>` for `severity_number`
+  (Int32, u8/u16), `body.int` and attribute `int` (Int64, u16 only),
+  `status.code` (Int32), exemplar `int_value` (Int64, u8/u16). `DictSpec` picks
+  them by the column type; values are stored as little-endian bytes
+  (`DictValues.integer`, `DictBuilder.integer`, `dict_int_field`), same width
+  rules, schema ids and resets as string dictionaries. The real Collector
+  decodes them (E2E-IDICT-001).
+- Delta cost: `Table` remembers how many entries of each dictionary were sent in
+  the current stream; `DictValues.offset` lets it hand the writer only the new
+  tail (the writer rejects a tail when a full dictionary is needed), so a batch
+  costs O(new entries), not O(dictionary size). `DictBuilder.dictionary()` still
+  returns the full dictionary (offset 0).
+- EOS: not sent when a stream is abandoned at a schema reset. OTAP streams are
+  keyed by schema_id on the receiver; a reset never reuses an id, so the old
+  reader is simply never fed again and is freed with the gRPC stream. An EOS
+  payload under the old id carries no record and is not defined by the OTAP
+  spec; its effect on the Go receiver was not tested, so it is not sent. The
+  exporter's `shutdown` closes the gRPC stream, which ends every IPC stream.
 - A width change is a schema reset: the `schema_id` is `<base>/<w1>.<w2>...`
   (per-column widths, `p` = plain), a new `StreamWriter` sends a fresh schema,
   dictionaries restart from the current batch. Widths never shrink, so a
   schema_id is never reused (the receiver keys IPC streams by type + id). The
-  old stream is simply abandoned (no EOS is sent for it).
+  old stream is simply abandoned (no EOS is sent for it, see below).
 - Not dictionary encoded: `span_id` in SPANS (unique per span, a dictionary only
-  adds bytes), integer columns (`severity_number`, `status.code`), `parent_id`.
+  adds bytes), `parent_id` (quasi-delta), and the Int64 data point values.
 - A server must decode a payload before nacking it (the Go receiver does), or
   later delta dictionaries of the same stream cannot be resolved.
 
@@ -109,3 +132,53 @@ Newest Mojo, nightly 1.3 line (`mojo = "*"` on the max-nightly channel), pinned 
   part of the base schema id (`spans-v1+<letters>`); `Table.payload` starts a
   fresh IPC stream when the base id changes. Span-level schema_url does not
   exist in OTLP (it is the scope's).
+
+## Implicit span context (#18)
+
+- No globals in Mojo, so the current-span stack lives in the `TracerProvider`'s
+  shared state (`_Shared.ctx_stack`); all `Tracer`s of one provider see it.
+  Single threaded.
+- `Tracer.start_span(name, kind, parent, attributes, links)`: valid `parent`,
+  else `tracer.current()`, else a new trace. `start_root_span` forces a new
+  trace. `with tracer.in_span("x") as span:` starts a child of the current
+  span, makes it current, records a raised error and ends it.
+  `with tracer.use_span(ctx):` activates a remote/other context.
+  Both pop on exit, including on error.
+- Sampler: `Sampler.decide(parent, trace_id, name, kind, attributes, links)`
+  returns `DROP`, `RECORD_ONLY_DECISION` or `RECORD_AND_SAMPLE`.
+  RECORD_ONLY spans record attributes/events and carry flags 0 (not sampled in
+  `traceparent`) but are never exported (`record_only_count()`).
+  `Sampler.record_only()`, `Sampler.by_attribute(key, value, decision)`.
+  Parent-based drops when the parent is not sampled. `should_sample` (Bool)
+  is kept.
+- `normalize_tracestate` / `is_valid_tracestate` follow W3C: <= 32 members,
+  `key=value` syntax (simple and `tenant@system` keys, value 1..256 printable
+  chars without `,`/`=`, no trailing space), no duplicate keys, optional
+  whitespace trimmed. `parse_traceparent` / `extract_context` discard an
+  invalid `tracestate` (the traceparent still applies), per the spec.
+
+## Background export (#20): cooperative `tick()`, no thread
+
+Investigated raw pthreads (the tui repo's `tea/ffi.mojo` spike; Mojo 1.3 has no
+usable stdlib thread/mutex for this). A `BackgroundFlusher` thread is not
+safe here:
+
+- `Telemetry` is `Movable` and its exporters are plain fields used directly
+  (`t.logger.info(..)`, `reader`, `MeterProvider`). A flusher thread would need
+  a stable pointer to them (a move invalidates it) and every emit path would
+  need the same mutex; `Logger`/`BatchSpanProcessor`/`MetricReader` are
+  generic non-Copyable structs with no lock.
+- tui learnings: passing a function value through a generic into
+  `pthread_create` crashes the thread when compiled in another module (so the
+  spawn must be in each application module); values are destroyed after last
+  use (the thread's raw pointer then dangles); `mojo run` can segfault at exit
+  with a live thread.
+- Exporters block on socket I/O (gRPC/h2 client state), so racing with the
+  application thread is not just a counter race.
+
+Implemented instead: `Telemetry(..., background_interval_ms: Int = 0)` plus
+`Telemetry.tick(now=0) -> Bool`. When the interval has elapsed since the last
+tick it flushes logs and spans and calls `MetricReader.maybe_collect` (the
+reader's interval is set from `background_interval_ms`). Call it from the
+application's loop/idle point. `0` disables it. A real thread can be added
+later behind the same option once the Mojo thread story is stable.

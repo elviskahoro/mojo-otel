@@ -225,6 +225,7 @@ def spans_specs() -> List[DictSpec]:
     l.append(dspec("trace_id"))
     l.append(dspec("parent_span_id"))
     l.append(dspec("name"))
+    l.append(dspec("status.code"))
     l.append(dspec("status.status_message"))
     return l^
 

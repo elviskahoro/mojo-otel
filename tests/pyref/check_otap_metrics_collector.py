@@ -48,6 +48,10 @@ def common(p, wp):
     assert p.get("flags", 0) == wp.get("flags", 0), (p, wp)
     ges, wes = p.get("exemplars", []), wp.get("exemplars", [])
     assert len(ges) == len(wes), (ges, wes)
+    # exemplar rows are sorted by value (spec 6.4.3): compare per data point
+    # in canonical order, not input order.
+    ges = sorted(ges, key=lambda e: (("asInt" in e, "asDouble" in e), float(e.get("asInt", e.get("asDouble", 0))), int(e["timeUnixNano"])))
+    wes = sorted(wes, key=lambda e: (("int" in e, "double" in e), float(e.get("int", e.get("double", 0))), e["time"]))
     for ge, we in zip(ges, wes):
         assert int(ge["timeUnixNano"]) == we["time"], (ge, we)
         assert attrs(ge.get("filteredAttributes")) == we["attrs"], (ge, we)

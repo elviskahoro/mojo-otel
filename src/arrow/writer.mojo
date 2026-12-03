@@ -306,7 +306,7 @@ struct StreamWriter(Movable):
         var ab = ArrayBuilder.varlen()
         if d.fixed_width > 0:
             ab = ArrayBuilder.fixed(d.fixed_width)
-        for i in range(start, len(d.values)):
+        for i in range(start, len(d.values)):  # `start` is relative to d.offset
             if d.fixed_width > 0:
                 ab.append_fixed(d.values[i])
             else:
@@ -333,16 +333,20 @@ struct StreamWriter(Movable):
                 raise Error("column length mismatch in record batch")
         var out = List[UInt8]()
         for i in range(len(batch.dicts)):
-            var d = batch.dicts[i].copy()
+            ref d = batch.dicts[i]
             var prev = -1
             var got = self.emitted.get(d.id)
             if got:
                 prev = got.value()
-            var n = len(d.values)
+            var n = d.total()
             if prev < 0 or d.replace or not self.delta_dictionaries or n < prev:
+                if d.offset > 0:
+                    raise Error("full dictionary needed but only a tail was given")
                 self._dictionary_batch(d, 0, False, out)
             elif n > prev:
-                self._dictionary_batch(d, prev, True, out)
+                if prev < d.offset:
+                    raise Error("dictionary tail starts after the sent entries")
+                self._dictionary_batch(d, prev - d.offset, True, out)
             self.emitted[d.id] = n
         var b = FlatBuilder()
         var body = List[UInt8]()

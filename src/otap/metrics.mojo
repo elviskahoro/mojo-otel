@@ -174,6 +174,7 @@ def metrics_specs() -> List[DictSpec]:
 
 def exemplar_specs() -> List[DictSpec]:
     var l = List[DictSpec]()
+    l.append(dspec("int_value"))
     l.append(dspec("span_id"))
     l.append(dspec("trace_id"))
     return l^
@@ -193,7 +194,8 @@ def exemplar_schema() -> Schema:
 
 struct ExemplarTable(Movable):
     """Builds one *_DP_EXEMPLARS table plus its *_EXEMPLAR_ATTRS. `add` must be
-    called in non-decreasing data point id order."""
+    called in non-decreasing data point id order; `batch()` sorts the rows by
+    exemplar value so the quasi-delta `parent_id` compresses."""
 
     var id: ArrayBuilder
     var par: ArrayBuilder
@@ -204,6 +206,8 @@ struct ExemplarTable(Movable):
     var trace: ArrayBuilder
     var attrs: AttrRows
     var n: Int
+    var pend: List[Exemplar]
+    var pend_dp: List[Int]
     # mirror of the receiver's parent id decoder state
     var prev_parent: Int
     var prev_type: Int  # 0 none, 1 int, 2 double
@@ -220,13 +224,38 @@ struct ExemplarTable(Movable):
         self.trace = ArrayBuilder.fixed(16)
         self.attrs = AttrRows(4)
         self.n = 0
+        self.pend = List[Exemplar]()
+        self.pend_dp = List[Int]()
         self.prev_parent = 0
         self.prev_type = 0
         self.prev_i = 0
         self.prev_d = 0.0
 
     def add(mut self, dp_id: Int, e: Exemplar) raises:
-        self.id.append_int(0 if self.n == 0 else 1)
+        """Queue an exemplar; rows are sorted and encoded by `batch()`."""
+        self.pend.append(e.copy())
+        self.pend_dp.append(dp_id)
+        self.n += 1
+
+    def _ex_less(self, a: Int, b: Int) -> Bool:
+        """Sort order of spec 6.4.3: no value, then int values, then double
+        values (ascending), then data point id (so deltas are >= 0)."""
+        ref x = self.pend[a]
+        ref y = self.pend[b]
+        var kx = 0 if not x.has_value else (1 if x.is_int else 2)
+        var ky = 0 if not y.has_value else (1 if y.is_int else 2)
+        if kx != ky:
+            return kx < ky
+        if kx == 1 and x.int_value != y.int_value:
+            return x.int_value < y.int_value
+        if kx == 2 and x.double_value != y.double_value:
+            return x.double_value < y.double_value
+        if self.pend_dp[a] != self.pend_dp[b]:
+            return self.pend_dp[a] < self.pend_dp[b]
+        return a < b  # stable
+
+    def _emit(mut self, dp_id: Int, e: Exemplar, row: Int) raises:
+        self.id.append_int(0 if row == 0 else 1)
         var enc = dp_id
         if e.has_value and e.is_int:
             if self.prev_type == 1 and self.prev_i == e.int_value:
@@ -260,10 +289,28 @@ struct ExemplarTable(Movable):
         else:
             self.trace.append_null()
         for k in range(len(e.filtered_attributes)):
-            self.attrs.add(self.n, e.filtered_attributes[k])
-        self.n += 1
+            self.attrs.add(row, e.filtered_attributes[k])
 
-    def batch(self) -> RecordBatchBuilder:
+    def batch(mut self) raises -> RecordBatchBuilder:
+        """Sort the queued exemplars (spec 6.4.3: equality columns int_value /
+        double_value), assign ids in sorted order and encode. Exemplar attrs
+        are added here, so call before `attrs.finish()`."""
+        var order = List[Int]()
+        for i in range(len(self.pend)):
+            var lo = 0
+            var hi = i
+            while lo < hi:
+                var mid = (lo + hi) // 2
+                if self._ex_less(i, order[mid]):
+                    hi = mid
+                else:
+                    lo = mid + 1
+            order.insert(lo, i)
+        for r in range(len(order)):
+            var i = order[r]
+            self._emit(self.pend_dp[i], self.pend[i].copy(), r)
+        self.pend = List[Exemplar]()
+        self.pend_dp = List[Int]()
         var b = RecordBatchBuilder()
         b.add_column(self.id.finish())
         b.add_column(self.par.finish())

@@ -108,7 +108,10 @@ for b in range(2):
         if et is not None:
             gex = decode_exemplars(T[et][b], T[eat][b])
             wex = {n: p["exemplars"] for n, (_, p) in enumerate(pts) if p.get("exemplars")}
-            assert gex == wex, (dpt, gex, wex)
+            # rows are sorted by exemplar value (spec 6.4.3), so the order
+            # inside one data point is not the input order: compare as sets.
+            canon = lambda d: {k: sorted(v, key=lambda e: repr(sorted(e.items()))) for k, v in d.items()}
+            assert canon(gex) == canon(wex), (dpt, gex, wex)
         else:
             assert dpt == SUM
         if dpt == NUM:

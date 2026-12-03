@@ -235,6 +235,7 @@ def attrs_specs() -> List[DictSpec]:
     var l = List[DictSpec]()
     l.append(dspec("key", 8))
     l.append(dspec("str", 16))
+    l.append(dspec("int", 16))  # Int64 values: Dict(u16) only
     l.append(dspec("bytes", 16))
     l.append(dspec("ser", 16))
     return l^
@@ -255,7 +256,7 @@ struct _Raw(Movable):
 
     var rows: List[List[UInt8]]
     var valid: List[Bool]
-    var fixed_width: Int
+    var fixed_width: Int  # FixedSizeBinary width or integer byte width
     var is_string: Bool
 
     def __init__(out self):
@@ -313,6 +314,8 @@ def _le32(b: List[UInt8], at: Int) -> Int:
 def _fill_raw(f: Field, c: Column, mut raw: _Raw):
     raw.is_string = f.kind == K_UTF8
     raw.fixed_width = f.byte_width if f.kind == K_FIXED_BINARY else 0
+    if f.kind == K_INT:
+        raw.fixed_width = f.bits // 8  # integer dictionary: LE value bytes
     for r in range(c.length):
         var ok = True
         if c.null_count > 0:
@@ -320,8 +323,8 @@ def _fill_raw(f: Field, c: Column, mut raw: _Raw):
         raw.valid.append(ok)
         var v = List[UInt8]()
         if ok:
-            if f.kind == K_FIXED_BINARY:
-                var w = f.byte_width
+            if f.kind == K_FIXED_BINARY or f.kind == K_INT:
+                var w = raw.fixed_width
                 for j in range(w):
                     v.append(c.buffers[0][r * w + j])
             else:
@@ -399,7 +402,8 @@ struct Table(Movable):
 
     Eligible columns (`DictSpec`) are dictionary encoded with the narrowest
     index type (u8 up to 256 distinct values, then u16, then plain Utf8 /
-    Binary above 65536). Dictionaries persist across batches (delta
+    Binary / integer above 65536). Integer columns (Int32/Int64) use integer
+    dictionaries whose values are stored as little-endian bytes. Dictionaries persist across batches (delta
     dictionaries). Any change of a column's encoding is a schema reset: the
     `schema_id` (base id plus the per-column widths) changes, a new IPC stream
     starts with a fresh schema message, and all dictionary state restarts.
@@ -408,6 +412,7 @@ struct Table(Movable):
     var writer: StreamWriter
     var started: Bool
     var states: List[_DState]
+    var sent: List[Int]  # per column: dictionary entries already sent in this stream
     var schema_id: String
     var resets: Int
     var base_id: String  # base schema id of the current stream
@@ -418,6 +423,7 @@ struct Table(Movable):
         self.writer = StreamWriter()
         self.started = False
         self.states = List[_DState]()
+        self.sent = List[Int]()
         self.schema_id = String("")
         self.resets = 0
         self.base_id = String("")
@@ -447,6 +453,7 @@ struct Table(Movable):
         var n = len(specs)
         while len(self.states) < n:
             self.states.append(_DState())
+            self.sent.append(0)
         var raws = List[_Raw]()
         for _ in range(n):
             raws.append(_Raw())
@@ -485,6 +492,7 @@ struct Table(Movable):
             # this batch alone; the new widths are never narrower.
             for k in range(n):
                 self.states[k].clear()
+                self.sent[k] = 0
                 if want[k] != PLAIN:
                     self.states[k].intern(raws[k])
             self.resets += 1
@@ -513,8 +521,13 @@ struct Table(Movable):
             nb.add_column(nc^)
         for k in range(n):
             if self.states[k].bits != PLAIN:
+                # Only entries not yet sent in this stream are copied.
                 var d = DictValues(k, raws[k].is_string, raws[k].fixed_width)
-                d.values = self.states[k].values.copy()
+                var total = len(self.states[k].values)
+                d.offset = self.sent[k]
+                for j in range(self.sent[k], total):
+                    d.values.append(self.states[k].values[j].copy())
+                self.sent[k] = total
                 nb.add_dictionary(d^)
 
         var out = List[UInt8]()

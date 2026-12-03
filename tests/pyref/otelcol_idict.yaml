@@ -1,0 +1,26 @@
+receivers:
+  otelarrow:
+    protocols:
+      grpc:
+        endpoint: 127.0.0.1:14437
+exporters:
+  file/logs:
+    path: /tmp/otelcol_idict_logs.jsonl
+  file/traces:
+    path: /tmp/otelcol_idict_traces.jsonl
+  file/metrics:
+    path: /tmp/otelcol_idict_metrics.jsonl
+service:
+  telemetry:
+    metrics:
+      level: none
+  pipelines:
+    logs:
+      receivers: [otelarrow]
+      exporters: [file/logs]
+    traces:
+      receivers: [otelarrow]
+      exporters: [file/traces]
+    metrics:
+      receivers: [otelarrow]
+      exporters: [file/metrics]

@@ -13,6 +13,7 @@ from .schema import (
     timestamp_field,
     duration_field,
     dict_field,
+    dict_int_field,
     struct_field,
     list_field,
     dense_union_field,

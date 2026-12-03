@@ -75,8 +75,10 @@ def logs_specs() -> List[DictSpec]:
     l.append(dspec("scope.version"))
     l.append(dspec("trace_id"))
     l.append(dspec("span_id"))
+    l.append(dspec("severity_number"))
     l.append(dspec("severity_text"))
     l.append(dspec("body.str", 16))
+    l.append(dspec("body.int", 16))
     l.append(dspec("body.bytes", 16))
     l.append(dspec("body.ser", 16))
     return l^
