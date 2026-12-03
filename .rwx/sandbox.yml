@@ -1,0 +1,52 @@
+# Cloud sandbox for fast, repeatable Mojo runs (RWX sandboxes).
+#   rwx sandbox exec -- pixi run test
+#   rwx sandbox push                                   # sync local edits without running
+#   rwx sandbox stop                                   # tear down when finished
+# Local edits sync up before every exec and results sync back. The sandbox is
+# keyed by git branch + this file's path, so each worktree gets its own.
+# The environment is the same as CI (.rwx/tui-landscape.yml): the pixi install
+# is cached on pixi.toml/pixi.lock only, so after the first start it is instant.
+on:
+  cli:
+    init:
+      commit-sha: ${{ event.git.sha }}
+
+base:
+  image: ubuntu:26.04
+  config: rwx/base 1.2.2
+
+tasks:
+  - key: code
+    call: git/clone 2.4.1
+    with:
+      preserve-git-dir: true
+      repository: https://github.com/elviskahoro/mojo-otel.git
+      ref: ${{ init.commit-sha }}
+      github-token: ${{ github.token }}
+
+  - key: pixi
+    run: |
+      curl -fsSL --retry 3 https://pixi.sh/install.sh -o /tmp/pixi-install.sh
+      PIXI_VERSION=v0.84.2 PIXI_NO_PATH_UPDATE=1 DO_NOT_TRACK=1 bash /tmp/pixi-install.sh
+      echo "$HOME/.pixi/bin" >> "$RWX_ENV/PATH"
+      echo "1" > "$RWX_ENV/DO_NOT_TRACK"
+
+  - key: build-tools
+    run: |
+      sudo apt-get update -qq
+      sudo apt-get install -y -qq build-essential git
+
+  # Only pixi.toml and pixi.lock feed the cache key, so source edits never
+  # re-download the Mojo toolchain.
+  - key: pixi-install
+    use: [code, pixi]
+    filter:
+      - pixi.toml
+      - pixi.lock
+    run: pixi install --locked
+
+  - key: sandbox
+    use: [code, pixi, build-tools, pixi-install]
+    runner:
+      cpus: 4
+    run: rwx-sandbox

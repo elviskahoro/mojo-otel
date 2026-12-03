@@ -1,0 +1,42 @@
+# CI for elviskahoro/mojo-otel: install the pinned toolchain, run the suite.
+#   rwx run .rwx/ci.yml --wait --fail-fast
+on:
+  github:
+    push:
+      init:
+        commit-sha: ${{ event.git.sha }}
+      if: ${{ event.git.branch == 'main' }}
+    pull_request:
+      init:
+        commit-sha: ${{ event.git.sha }}
+  cli:
+    init:
+      commit-sha: ${{ event.git.sha }}
+
+base:
+  image: ubuntu:26.04
+  config: rwx/base 1.2.2
+
+tasks:
+  - key: code
+    call: git/clone 2.4.1
+    with:
+      repository: https://github.com/elviskahoro/mojo-otel.git
+      ref: ${{ init.commit-sha }}
+      github-token: ${{ github.token }}
+  - key: pixi
+    run: |
+      curl -fsSL --retry 3 https://pixi.sh/install.sh -o /tmp/pixi-install.sh
+      PIXI_VERSION=v0.84.2 PIXI_NO_PATH_UPDATE=1 DO_NOT_TRACK=1 bash /tmp/pixi-install.sh
+      echo "$HOME/.pixi/bin" >> "$RWX_ENV/PATH"
+  - key: build-tools
+    run: |
+      sudo apt-get update -qq
+      sudo apt-get install -y -qq build-essential git
+  - key: pixi-install
+    use: [code, pixi]
+    filter: [pixi.toml, pixi.lock]
+    run: pixi install --locked
+  - key: test
+    use: [code, pixi, build-tools, pixi-install]
+    run: pixi run test
