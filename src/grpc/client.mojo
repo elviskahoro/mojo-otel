@@ -13,9 +13,10 @@ reported through `status_code` / `status_message` after `recv_message`
 returns False; transport failures (connection closed, protocol errors) raise.
 """
 
+from std.ffi import external_call
 from std.time import monotonic
 
-from mojo_otel.h2.client import H2Client, header_value
+from mojo_otel.h2.client import H2Client, header_value, DEADLINE_PREFIX, ERR_CANCEL
 from mojo_otel.h2.hpack import Header
 from mojo_otel.zlib import gzip_compress, gzip_decompress
 
@@ -82,6 +83,57 @@ def _http_to_grpc(code: Int) -> Int:
     if code == 429 or code == 502 or code == 503 or code == 504:
         return GRPC_UNAVAILABLE
     return GRPC_UNKNOWN
+
+
+struct GrpcCall(Movable):
+    """Handle of one multiplexed call (`GrpcChannel.open_call`). Any number of
+    calls may be open on one channel; drive each with the channel's `call_*`
+    methods. Single-threaded: whichever call waits pumps frames for all."""
+
+    var slot: Int
+    var inbuf: List[UInt8]
+    var inpos: Int
+    var finished: Bool
+    var released: Bool
+    var status_code: Int  # -1 until finished
+    var status_message: String
+    var deadline_ns: Int
+    var compression: String
+    var resp_encoding: String
+    var resp_headers: List[Header]
+    var trailers: List[Header]
+    # REFUSED_STREAM retry: request headers + bytes sent so far, kept only
+    # until the first response headers arrive (the server then processed it)
+    var replay_on: Bool
+    var replay_end: Bool
+    var replay: List[UInt8]
+    var req_headers: List[Header]
+    var retries: Int
+
+    def __init__(
+        out self,
+        slot: Int,
+        deadline_ns: Int,
+        compression: String,
+        var req_headers: List[Header],
+    ):
+        self.replay_on = True
+        self.replay_end = False
+        self.replay = List[UInt8]()
+        self.req_headers = req_headers^
+        self.retries = 0
+        self.slot = slot
+        self.inbuf = List[UInt8]()
+        self.inpos = 0
+        self.finished = False
+        self.released = False
+        self.status_code = -1
+        self.status_message = String("")
+        self.deadline_ns = deadline_ns
+        self.compression = compression
+        self.resp_encoding = String("")
+        self.resp_headers = List[Header]()
+        self.trailers = List[Header]()
 
 
 struct GrpcChannel(Movable):
@@ -337,6 +389,259 @@ struct GrpcChannel(Movable):
         if not got:
             raise Error("grpc: no response message")
         return resp^
+
+    # ------------------------------------------------------------------
+    # multiplexed calls
+    # ------------------------------------------------------------------
+    def open_call(
+        mut self,
+        path: String,
+        deadline_ms: Int = 0,
+        metadata: List[Header] = List[Header](),
+        compression: String = "",
+    ) raises -> GrpcCall:
+        """Open a call and return its handle; many may be open concurrently.
+        Blocks while the peer's MAX_CONCURRENT_STREAMS is reached."""
+        var comp = compression if compression != "" else self.compression
+        if comp != "" and comp != "gzip":
+            raise Error("grpc: unsupported compression " + comp)
+        var hs = List[Header]()
+        hs.append(Header(":method", "POST"))
+        hs.append(Header(":scheme", self.scheme))
+        hs.append(Header(":path", path))
+        hs.append(Header(":authority", self.authority))
+        hs.append(Header("content-type", "application/grpc"))
+        hs.append(Header("te", "trailers"))
+        hs.append(Header("user-agent", "mojo-otel-grpc/0.1"))
+        if comp == "gzip":
+            hs.append(Header("grpc-encoding", "gzip"))
+        hs.append(Header("grpc-accept-encoding", "gzip,identity"))
+        var dl = 0
+        if deadline_ms > 0:
+            if deadline_ms > 99999999:
+                hs.append(Header("grpc-timeout", String(deadline_ms // 1000) + "S"))
+            else:
+                hs.append(Header("grpc-timeout", String(deadline_ms) + "m"))
+            dl = Int(monotonic()) + deadline_ms * 1000000
+        for i in range(len(metadata)):
+            hs.append(Header(metadata[i].name, metadata[i].value))
+        self.h2.deadline_ns = dl
+        var slot: Int
+        try:
+            slot = self.h2.open_call(hs)
+        except e:
+            if String(e) == DEADLINE_PREFIX:
+                raise Error("grpc: DEADLINE_EXCEEDED")
+            raise e^
+        return GrpcCall(slot, dl, comp, hs^)
+
+    def _call_finish(mut self, mut c: GrpcCall, code: Int, msg: String, rst: Int):
+        if not c.released:
+            self._call_drain(c)
+            self.h2.release_call(c.slot, rst)
+            c.released = True
+        c.finished = True
+        c.status_code = code
+        c.status_message = msg
+
+    def _call_drain(mut self, mut c: GrpcCall):
+        if c.released:
+            return
+        ref st = self.h2.streams[c.slot]
+        if st.got_headers:
+            if c.replay_on:
+                c.replay_on = False
+                c.replay = List[UInt8]()
+                c.req_headers = List[Header]()
+            c.resp_headers = st.resp_headers.copy()
+            c.resp_encoding = header_value(st.resp_headers, "grpc-encoding")
+        if st.got_trailers:
+            c.trailers = st.trailers.copy()
+        if len(st.data_buf) > 0:
+            for i in range(len(st.data_buf)):
+                c.inbuf.append(st.data_buf[i])
+            st.data_buf.clear()
+
+    def _call_expired(mut self, mut c: GrpcCall):
+        self.h2.cancel_on(c.slot)
+        self._call_finish(c, GRPC_DEADLINE_EXCEEDED, "deadline exceeded", ERR_CANCEL)
+
+    def call_send(mut self, mut c: GrpcCall, msg: Span[UInt8, _], end: Bool = False) raises:
+        """Send one length-prefixed message; `end` also half-closes."""
+        if c.finished or c.released:
+            raise Error("grpc: no active call")
+        var compress = c.compression == "gzip"
+        var packed = gzip_compress(msg) if compress else List[UInt8]()
+        var body = Span(packed) if compress else msg
+        var n = len(body)
+        var framed = List[UInt8](capacity=n + 5)
+        framed.append(UInt8(1 if compress else 0))
+        framed.append(UInt8((n >> 24) & 0xFF))
+        framed.append(UInt8((n >> 16) & 0xFF))
+        framed.append(UInt8((n >> 8) & 0xFF))
+        framed.append(UInt8(n & 0xFF))
+        for i in range(n):
+            framed.append(body[i])
+        if c.replay_on:
+            for i in range(len(framed)):
+                c.replay.append(framed[i])
+            if end:
+                c.replay_end = True
+        self.h2.deadline_ns = c.deadline_ns
+        try:
+            self.h2.send_on(c.slot, Span(framed), end)
+        except e:
+            if String(e) == DEADLINE_PREFIX:
+                self._call_expired(c)
+                raise Error("grpc: DEADLINE_EXCEEDED")
+            if self._refused(c) and self._call_retry(c):
+                return
+            if self.h2.streams[c.slot].reset_code >= 0:
+                # peer reset this stream: surface via recv/status, not as a
+                # connection failure
+                raise Error("grpc: stream reset by peer")
+            raise e^
+
+    def call_close_send(mut self, mut c: GrpcCall) raises:
+        if c.finished or c.released:
+            return
+        if c.replay_on:
+            c.replay_end = True
+        self.h2.deadline_ns = c.deadline_ns
+        try:
+            self.h2.end_send_on(c.slot)
+        except e:
+            if String(e) == DEADLINE_PREFIX:
+                self._call_expired(c)
+                raise Error("grpc: DEADLINE_EXCEEDED")
+            raise e^
+
+    def _refused(self, c: GrpcCall) -> Bool:
+        """The server refused the stream (REFUSED_STREAM, e.g. its concurrent
+        stream count lags ours) before processing it: safe to retry."""
+        return (
+            c.replay_on
+            and not c.released
+            and self.h2.streams[c.slot].reset_code == 7
+            and not self.h2.streams[c.slot].got_headers
+        )
+
+    def _call_retry(mut self, mut c: GrpcCall) raises -> Bool:
+        if c.retries >= 20:
+            return False
+        c.retries += 1
+        _ = external_call["usleep", Int32](UInt32(2000 * c.retries))
+        self.h2.release_call(c.slot, 0)
+        self.h2.deadline_ns = c.deadline_ns
+        c.slot = self.h2.open_call(c.req_headers)
+        if len(c.replay) > 0 or c.replay_end:
+            self.h2.send_on(c.slot, Span(c.replay), c.replay_end)
+        return True
+
+    def _call_finalize(mut self, mut c: GrpcCall):
+        self._call_drain(c)
+        var rc = self.h2.streams[c.slot].reset_code
+        var got = self.h2.streams[c.slot].got_headers
+        var hs = c.trailers.copy() if self.h2.streams[c.slot].got_trailers else c.resp_headers.copy()
+        var gs = header_value(hs, "grpc-status")
+        if gs.byte_length() > 0:
+            var code = _parse_int(gs)
+            if code < 0:
+                self._call_finish(c, GRPC_INTERNAL, "invalid grpc-status: " + gs, 0)
+                return
+            self._call_finish(c, code, percent_decode(header_value(hs, "grpc-message")), 0)
+            return
+        if rc >= 0 and not got:
+            self._call_finish(
+                c,
+                GRPC_CANCELLED if rc == 8 else GRPC_UNAVAILABLE,
+                "stream reset by peer (h2 error " + String(rc) + ")",
+                0,
+            )
+            return
+        var http = _parse_int(header_value(c.resp_headers, ":status"))
+        if http >= 0 and http != 200:
+            self._call_finish(c, _http_to_grpc(http), "http status " + String(http), 0)
+            return
+        if rc >= 0:
+            self._call_finish(
+                c, GRPC_UNAVAILABLE, "stream reset by peer (h2 error " + String(rc) + ")", 0
+            )
+            return
+        self._call_finish(c, GRPC_INTERNAL, "missing grpc-status in response", 0)
+
+    def _call_take(mut self, mut c: GrpcCall, mut out: List[UInt8]) raises -> Bool:
+        var avail = len(c.inbuf) - c.inpos
+        if avail < 5:
+            return False
+        var p = c.inpos
+        var flag = Int(c.inbuf[p])
+        var n = (
+            (Int(c.inbuf[p + 1]) << 24)
+            | (Int(c.inbuf[p + 2]) << 16)
+            | (Int(c.inbuf[p + 3]) << 8)
+            | Int(c.inbuf[p + 4])
+        )
+        if avail < 5 + n:
+            return False
+        if flag > 1:
+            raise Error("grpc: invalid message compressed-flag")
+        if flag == 1:
+            if c.resp_encoding != "gzip":
+                raise Error("grpc: unsupported grpc-encoding '" + c.resp_encoding + "'")
+            var raw = List[UInt8](capacity=n)
+            for i in range(n):
+                raw.append(c.inbuf[p + 5 + i])
+            out = gzip_decompress(Span(raw), self.max_recv_size)
+        else:
+            out = List[UInt8](capacity=n)
+            for i in range(n):
+                out.append(c.inbuf[p + 5 + i])
+        c.inpos += 5 + n
+        if c.inpos > 65536 and c.inpos * 2 > len(c.inbuf):
+            var nb = List[UInt8]()
+            for i in range(c.inpos, len(c.inbuf)):
+                nb.append(c.inbuf[i])
+            c.inbuf = nb^
+            c.inpos = 0
+        return True
+
+    def call_recv(mut self, mut c: GrpcCall, mut out: List[UInt8]) raises -> Bool:
+        """Block for the next message of this call (other calls' frames are
+        buffered meanwhile). False once the call ended; then `c.status_code`."""
+        if c.finished:
+            return self._call_take(c, out)
+        while True:
+            self._call_drain(c)
+            if self._call_take(c, out):
+                return True
+            if self.h2.streams[c.slot].remote_closed:
+                if self._refused(c) and self._call_retry(c):
+                    continue
+                if len(c.inbuf) - c.inpos > 0:
+                    self._call_finish(c, GRPC_INTERNAL, "truncated message at end of stream", 0)
+                    return False
+                self._call_finalize(c)
+                return False
+            self.h2.deadline_ns = c.deadline_ns
+            try:
+                self.h2.pump()
+            except e:
+                if String(e) == DEADLINE_PREFIX:
+                    self._call_expired(c)
+                    return False
+                raise e^
+
+    def call_wait(mut self, mut c: GrpcCall) raises:
+        """Drain remaining messages until the call finishes."""
+        var m = List[UInt8]()
+        while not c.finished:
+            if not self.call_recv(c, m):
+                break
+
+    def call_cancel(mut self, mut c: GrpcCall):
+        if not c.finished:
+            self._call_finish(c, GRPC_CANCELLED, "cancelled by client", ERR_CANCEL)
 
     def close(mut self):
         self.h2.close()

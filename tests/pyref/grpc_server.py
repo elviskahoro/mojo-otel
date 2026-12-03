@@ -103,7 +103,35 @@ def server_streams_many(req_iter, ctx):
             yield (b"%d:" % i) + b"x" * 1000
 
 
+def delay_echo(req_iter, ctx):
+    """First message = decimal milliseconds to sleep before echoing the rest
+    (out-of-order completion tests)."""
+    first = True
+    delay = 0
+    for m in req_iter:
+        if first:
+            delay = int(m.decode()) / 1000.0
+            first = False
+            continue
+        time.sleep(delay)
+        yield m
+
+
+def cancel_rpc(req_iter, ctx):
+    """Cancel the RPC on the first message (server sends RST_STREAM)."""
+    for m in req_iter:
+        ctx.cancel()
+        return
+
+
+def unary_len(req, ctx):
+    return str(len(req)).encode()
+
+
 METHODS = {
+    "/test.Echo/DelayEcho": grpc.stream_stream_rpc_method_handler(delay_echo, IDENT, IDENT),
+    "/test.Echo/Cancel": grpc.stream_stream_rpc_method_handler(cancel_rpc, IDENT, IDENT),
+    "/test.Echo/UnaryLen": grpc.unary_unary_rpc_method_handler(unary_len, IDENT, IDENT),
     "/test.Echo/Bidi": grpc.stream_stream_rpc_method_handler(echo_bidi, IDENT, IDENT),
     "/test.Echo/Len": grpc.stream_stream_rpc_method_handler(length_bidi, IDENT, IDENT),
     "/test.Echo/Unary": grpc.unary_unary_rpc_method_handler(echo_unary, IDENT, IDENT),
@@ -162,14 +190,18 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--name", required=True)
     ap.add_argument("--tls", action="store_true")
+    ap.add_argument("--max-streams", type=int, default=0)
     ap.add_argument("--max-secs", type=int, default=120)
     a = ap.parse_args()
     prefix = "/tmp/mojo_otel_" + a.name
+    opts = [("grpc.max_receive_message_length", -1),
+            ("grpc.max_send_message_length", -1)]
+    if a.max_streams > 0:
+        opts.append(("grpc.max_concurrent_streams", a.max_streams))
     server = grpc.server(
-        futures.ThreadPoolExecutor(max_workers=16),
+        futures.ThreadPoolExecutor(max_workers=32),
         handlers=[Handler()],
-        options=[("grpc.max_receive_message_length", -1),
-                 ("grpc.max_send_message_length", -1)],
+        options=opts,
     )
     if a.tls:
         key, cert = make_certs(prefix)

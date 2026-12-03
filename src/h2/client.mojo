@@ -93,6 +93,67 @@ def make_frame(
     return o^
 
 
+struct H2Stream(Movable):
+    """Per-stream state of a multiplexed call (see `H2Client.open_call`)."""
+
+    var used: Bool
+    var id: Int
+    var send_window: Int
+    var recv_window: Int
+    var resp_headers: List[Header]
+    var trailers: List[Header]
+    var got_headers: Bool
+    var got_trailers: Bool
+    var data_buf: List[UInt8]
+    var remote_closed: Bool
+    var local_closed: Bool
+    var reset_code: Int  # -1 if not reset
+
+    def __init__(out self):
+        self.used = False
+        self.id = 0
+        self.send_window = 0
+        self.recv_window = 0
+        self.resp_headers = List[Header]()
+        self.trailers = List[Header]()
+        self.got_headers = False
+        self.got_trailers = False
+        self.data_buf = List[UInt8]()
+        self.remote_closed = False
+        self.local_closed = False
+        self.reset_code = -1
+
+    def reset(mut self, id: Int, send_window: Int, local_closed: Bool):
+        self.used = True
+        self.id = id
+        self.send_window = send_window
+        self.recv_window = DEFAULT_WINDOW
+        self.resp_headers = List[Header]()
+        self.trailers = List[Header]()
+        self.got_headers = False
+        self.got_trailers = False
+        self.data_buf = List[UInt8]()
+        self.remote_closed = False
+        self.local_closed = local_closed
+        self.reset_code = -1
+
+    def on_headers(mut self, var hs: List[Header], end_stream: Bool):
+        if not self.got_headers:
+            if len(hs) > 0 and hs[0].name == ":status" and hs[0].value.byte_length() == 3:
+                if hs[0].value.as_bytes()[0] == UInt8(ord("1")):
+                    return
+            self.resp_headers = hs^
+            self.got_headers = True
+        else:
+            self.trailers = hs^
+            self.got_trailers = True
+        if end_stream:
+            self.remote_closed = True
+
+    def wire_closed(self) -> Bool:
+        return self.remote_closed and self.local_closed
+
+
 struct H2Client(Movable):
     var conn: Conn
     var enc: HpackEncoder
@@ -133,6 +194,10 @@ struct H2Client(Movable):
     var deadline_ns: Int
     var timeout_secs: Int
     var got_settings: Bool
+    # multiplexed calls (open_call API); handle = index into `streams`
+    var streams: List[H2Stream]
+    var peer_max_streams: Int
+    var rcv_custom: Bool
 
     def __init__(
         out self,
@@ -189,6 +254,9 @@ struct H2Client(Movable):
         self.deadline_ns = 0
         self.timeout_secs = timeout_secs
         self.got_settings = False
+        self.streams = List[H2Stream]()
+        self.peer_max_streams = 0x7FFFFFFF
+        self.rcv_custom = False
         var out = _preface()
         # SETTINGS: ENABLE_PUSH = 0
         var sp = List[UInt8]()
@@ -224,6 +292,10 @@ struct H2Client(Movable):
             if rem <= 0:
                 raise Error(DEADLINE_PREFIX)
             self._set_recv_timeout_ms(rem + 1)
+            self.rcv_custom = True
+        elif self.rcv_custom:
+            self._set_recv_timeout_ms(self.timeout_secs * 1000)
+            self.rcv_custom = False
         var n: Int
         try:
             n = self.conn.recv_some(Int(self.tmp.unsafe_ptr()), len(self.tmp))
@@ -307,7 +379,12 @@ struct H2Client(Movable):
                     if val > 0x7FFFFFFF:
                         raise Error("h2: bad initial window size")
                     self.stream_send_window += val - self.peer_initial_window
+                    for k in range(len(self.streams)):
+                        if self.streams[k].used:
+                            self.streams[k].send_window += val - self.peer_initial_window
                     self.peer_initial_window = val
+                elif ident == SETTINGS_MAX_CONCURRENT_STREAMS:
+                    self.peer_max_streams = val
                 elif ident == SETTINGS_MAX_FRAME_SIZE:
                     if val < 16384 or val > 16777215:
                         raise Error("h2: bad max frame size")
@@ -324,6 +401,10 @@ struct H2Client(Movable):
                 self.conn_send_window += inc
             elif sid == self.stream_id:
                 self.stream_send_window += inc
+            else:
+                var k = self._slot(sid)
+                if k >= 0:
+                    self.streams[k].send_window += inc
         elif ftype == FRAME_GOAWAY:
             self.goaway_received = True
             self.goaway_last_stream = _get32(payload, 0) & 0x7FFFFFFF
@@ -331,11 +412,26 @@ struct H2Client(Movable):
             if self.stream_id > self.goaway_last_stream and not self.remote_closed:
                 self.reset_code = self.goaway_code
                 self.remote_closed = True
+            for k in range(len(self.streams)):
+                if (
+                    self.streams[k].used
+                    and self.streams[k].id > self.goaway_last_stream
+                    and not self.streams[k].remote_closed
+                ):
+                    self.streams[k].reset_code = self.goaway_code
+                    self.streams[k].remote_closed = True
+                    self.streams[k].local_closed = True
         elif ftype == FRAME_RST_STREAM:
             if sid == self.stream_id and len(payload) == 4:
                 self.reset_code = _get32(payload, 0)
                 self.remote_closed = True
                 self.local_closed = True
+            elif len(payload) == 4:
+                var k = self._slot(sid)
+                if k >= 0:
+                    self.streams[k].reset_code = _get32(payload, 0)
+                    self.streams[k].remote_closed = True
+                    self.streams[k].local_closed = True
         elif ftype == FRAME_DATA:
             var n = len(payload)
             var start = 0
@@ -353,6 +449,21 @@ struct H2Client(Movable):
                     self.data_buf.append(payload[i])
                 if (flags & FLAG_END_STREAM) != 0:
                     self.remote_closed = True
+            else:
+                var k = self._slot(sid)
+                if k >= 0 and not self.streams[k].remote_closed:
+                    self.streams[k].recv_window -= n
+                    for i in range(start, end):
+                        self.streams[k].data_buf.append(payload[i])
+                    if (flags & FLAG_END_STREAM) != 0:
+                        self.streams[k].remote_closed = True
+                    if (
+                        not self.streams[k].remote_closed
+                        and self.streams[k].recv_window < DEFAULT_WINDOW // 2
+                    ):
+                        var inc = DEFAULT_WINDOW - self.streams[k].recv_window
+                        self.streams[k].recv_window += inc
+                        self._send_window_update(sid, inc)
             # replenish windows eagerly
             if self.conn_recv_window < DEFAULT_WINDOW // 2:
                 var inc = DEFAULT_WINDOW - self.conn_recv_window
@@ -391,6 +502,10 @@ struct H2Client(Movable):
                 var hs = self.dec.decode(Span(self.hb_buf))
                 if self.hb_stream == self.stream_id:
                     self._on_header_block(hs^, self.hb_end_stream)
+                else:
+                    var k = self._slot(self.hb_stream)
+                    if k >= 0:
+                        self.streams[k].on_headers(hs^, self.hb_end_stream)
             else:
                 self.hb_active = True
         elif ftype == FRAME_PUSH_PROMISE:
@@ -510,6 +625,140 @@ struct H2Client(Movable):
     def wait_headers(mut self) raises:
         while not self.got_headers and not self.remote_closed:
             self.pump()
+
+    # ------------------------------------------------------------------
+    # multiplexed calls: any number of concurrent streams, single-threaded.
+    # Whichever caller is waiting calls `pump()`, which dispatches frames
+    # to every stream's buffers. A handle is an index into `streams`.
+    # ------------------------------------------------------------------
+    def _slot(self, sid: Int) -> Int:
+        for k in range(len(self.streams)):
+            if self.streams[k].used and self.streams[k].id == sid:
+                return k
+        return -1
+
+    def active_calls(self) -> Int:
+        """Multiplexed streams still open on the wire (count against the
+        peer's MAX_CONCURRENT_STREAMS)."""
+        var n = 0
+        for k in range(len(self.streams)):
+            if self.streams[k].used and not self.streams[k].wire_closed():
+                n += 1
+        return n
+
+    def open_call(mut self, headers: List[Header], end_stream: Bool = False) raises -> Int:
+        """Open a stream and return its handle. Blocks (pumping frames) while
+        the peer's MAX_CONCURRENT_STREAMS is reached."""
+        while not self.got_settings:
+            self.pump()
+        while self.active_calls() >= self.peer_max_streams:
+            self.pump()
+        if self.goaway_received:
+            raise Error("h2: connection going away")
+        var slot = -1
+        for k in range(len(self.streams)):
+            if not self.streams[k].used:
+                slot = k
+                break
+        if slot < 0:
+            self.streams.append(H2Stream())
+            slot = len(self.streams) - 1
+        var sid = self.next_stream_id
+        self.next_stream_id += 2
+        self.streams[slot].reset(sid, self.peer_initial_window, end_stream)
+        var block = self.enc.encode(headers)
+        var maxf = self.peer_max_frame
+        var off = 0
+        var first = True
+        while True:
+            var n = min(maxf, len(block) - off)
+            var last = off + n >= len(block)
+            var chunk = List[UInt8](capacity=n)
+            for i in range(n):
+                chunk.append(block[off + i])
+            var flags = FLAG_END_HEADERS if last else 0
+            if first and end_stream:
+                flags |= FLAG_END_STREAM
+            var ft = FRAME_HEADERS if first else FRAME_CONTINUATION
+            self._write(make_frame(ft, flags, sid, Span(chunk)))
+            off += n
+            first = False
+            if last:
+                break
+        return slot
+
+    def send_on(
+        mut self, slot: Int, data: Span[UInt8, _], end_stream: Bool = False
+    ) raises:
+        """DATA on a multiplexed stream, honouring stream + connection windows."""
+        if self.streams[slot].local_closed:
+            if self.streams[slot].reset_code >= 0:
+                raise Error(
+                    "h2: stream reset by peer (code "
+                    + String(self.streams[slot].reset_code)
+                    + ")"
+                )
+            raise Error("h2: stream already closed for sending")
+        var off = 0
+        var n = len(data)
+        var sid = self.streams[slot].id
+        while True:
+            if self.streams[slot].reset_code >= 0:
+                raise Error(
+                    "h2: stream reset by peer (code "
+                    + String(self.streams[slot].reset_code)
+                    + ")"
+                )
+            var remaining = n - off
+            if remaining == 0 and not end_stream:
+                return
+            var avail = min(
+                min(self.conn_send_window, self.streams[slot].send_window),
+                self.peer_max_frame,
+            )
+            if remaining > 0 and avail <= 0:
+                self.pump()
+                continue
+            var chunk = min(avail, remaining) if remaining > 0 else 0
+            var payload = List[UInt8](capacity=chunk)
+            for i in range(chunk):
+                payload.append(data[off + i])
+            var last = off + chunk >= n
+            var flags = FLAG_END_STREAM if (last and end_stream) else 0
+            self._write(make_frame(FRAME_DATA, flags, sid, Span(payload)))
+            self.conn_send_window -= chunk
+            self.streams[slot].send_window -= chunk
+            off += chunk
+            if last:
+                if end_stream:
+                    self.streams[slot].local_closed = True
+                return
+
+    def end_send_on(mut self, slot: Int) raises:
+        if not self.streams[slot].local_closed:
+            self.send_on(slot, Span(List[UInt8]()), True)
+
+    def cancel_on(mut self, slot: Int, code: Int = ERR_CANCEL):
+        """RST_STREAM on one multiplexed stream; others are unaffected."""
+        if not self.streams[slot].wire_closed():
+            try:
+                var p = List[UInt8]()
+                _put32(p, code)
+                self._write(make_frame(FRAME_RST_STREAM, 0, self.streams[slot].id, Span(p)))
+            except:
+                pass
+        self.streams[slot].local_closed = True
+        self.streams[slot].remote_closed = True
+
+    def release_call(mut self, slot: Int, code: Int = ERR_CANCEL):
+        """Free the slot of a finished call for reuse. A stream still open on
+        the wire is reset first."""
+        if not self.streams[slot].used:
+            return
+        if not self.streams[slot].wire_closed():
+            self.cancel_on(slot, code)
+        self.streams[slot].used = False
+        self.streams[slot].data_buf = List[UInt8]()
 
     def ping(mut self) raises:
         var p = List[UInt8](length=8, fill=0)
