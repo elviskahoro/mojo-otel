@@ -36,6 +36,7 @@ struct Field(Copyable, Movable):
     var byte_width: Int
     var dict_id: Int
     var index_bits: Int
+    var index_signed: Bool  # reader: dictionary index type is signed
     var children: List[ArcPointer[Field]]
     var union_ids: List[Int]
     var meta_keys: List[String]
@@ -52,6 +53,7 @@ struct Field(Copyable, Movable):
         self.byte_width = 0
         self.dict_id = -1
         self.index_bits = 0
+        self.index_signed = False
         self.children = List[ArcPointer[Field]]()
         self.union_ids = List[Int]()
         self.meta_keys = List[String]()

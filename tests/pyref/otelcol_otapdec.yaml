@@ -1,0 +1,32 @@
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 127.0.0.1:14498
+exporters:
+  otelarrow:
+    endpoint: 127.0.0.1:14497
+    compression: none
+    tls:
+      insecure: true
+    arrow:
+      num_streams: 1
+      disable_downgrade: true
+    sending_queue:
+      enabled: false
+    retry_on_failure:
+      enabled: false
+service:
+  telemetry:
+    metrics:
+      level: none
+  pipelines:
+    logs:
+      receivers: [otlp]
+      exporters: [otelarrow]
+    traces:
+      receivers: [otlp]
+      exporters: [otelarrow]
+    metrics:
+      receivers: [otlp]
+      exporters: [otelarrow]
