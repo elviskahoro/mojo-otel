@@ -54,7 +54,7 @@ def mk_payload(sid: String, t: Int, n: Int, seed: Int) -> ArrowPayload:
 
 def test_001_varint() raises:
     """PROTO-001: varint encode/decode edge values."""
-    var vals = [UInt64(0), 1, 127, 128, 300, 16383, 16384, (UInt64(1) << 63), UInt64.max_finite()]
+    var vals = [UInt64(0), 1, 127, 128, 300, 16383, 16384, (UInt64(1) << 63), UInt64.max_finite]
     for i in range(len(vals)):
         var b = List[UInt8]()
         put_varint(b, vals[i])
@@ -104,7 +104,7 @@ def test_003_encode_matches_python(refs: String) raises:
     i1.batch_id = (Int64(1) << 62) + 12345
     check(hexs(i1.encode()) == lookup(refs, "bar_bigid"), "bar_bigid")
     var i2 = BatchArrowRecords()
-    i2.batch_id = Int64.min_finite()
+    i2.batch_id = Int64.min_finite
     check(hexs(i2.encode()) == lookup(refs, "bar_minid"), "bar_minid")
 
     var g = BatchArrowRecords()
@@ -145,7 +145,7 @@ def test_004_decode_python_bytes(refs: String) raises:
     check(hexs(d.encode()) == lookup(refs, "bar_multi"), "re-encode identical")
 
     var mn = BatchArrowRecords.decode(Span(unhex(lookup(refs, "bar_minid"))))
-    check(mn.batch_id == Int64.min_finite(), "min id")
+    check(mn.batch_id == Int64.min_finite, "min id")
     var big = BatchArrowRecords.decode(Span(unhex(lookup(refs, "bar_big"))))
     check(len(big.arrow_payloads) == 2 and len(big.arrow_payloads[1].record) == 70000, "big")
 
