@@ -19,3 +19,6 @@ cryptography = "*"
 [tasks]
 test = "bash scripts/test.sh"
 format = "find src tests -name '*.mojo' -print0 | xargs -0 mojo format -l 88"
+
+[pypi-dependencies]
+opentelemetry-proto = ">=1.45.3, <2"

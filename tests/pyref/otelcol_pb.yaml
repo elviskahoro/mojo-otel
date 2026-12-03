@@ -1,0 +1,26 @@
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 127.0.0.1:14487
+exporters:
+  file/logs:
+    path: /tmp/otelcol_pb/logs.jsonl
+  file/traces:
+    path: /tmp/otelcol_pb/traces.jsonl
+  file/metrics:
+    path: /tmp/otelcol_pb/metrics.jsonl
+service:
+  telemetry:
+    metrics:
+      level: none
+  pipelines:
+    logs:
+      receivers: [otlp]
+      exporters: [file/logs]
+    traces:
+      receivers: [otlp]
+      exporters: [file/traces]
+    metrics:
+      receivers: [otlp]
+      exporters: [file/metrics]

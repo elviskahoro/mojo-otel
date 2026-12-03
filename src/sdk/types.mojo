@@ -138,6 +138,7 @@ struct LogRecord(Copyable, Movable):
     var span_id: List[UInt8]  # empty or 8 bytes
     var flags: UInt32
     var dropped_attributes_count: Int
+    var event_name: String  # OTLP LogRecord.event_name (field 12)
 
     def __init__(out self, body: String, severity_number: Int = 9):
         self.time_unix_nano = 0
@@ -152,6 +153,7 @@ struct LogRecord(Copyable, Movable):
         self.span_id = List[UInt8]()
         self.flags = 0
         self.dropped_attributes_count = 0
+        self.event_name = ""
 
     def set_body(mut self, v: AnyValue):
         """Use any AnyValue (scalar, bytes, array, map) as the body."""

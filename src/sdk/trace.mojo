@@ -34,11 +34,13 @@ struct SpanEvent(Copyable, Movable):
     var time_unix_nano: UInt64
     var name: String
     var attributes: List[KeyValue]
+    var dropped_attributes_count: Int
 
     def __init__(out self, name: String, time_unix_nano: UInt64 = 0):
         self.time_unix_nano = time_unix_nano
         self.name = name
         self.attributes = List[KeyValue]()
+        self.dropped_attributes_count = 0
 
 
 struct SpanLink(Copyable, Movable):
@@ -46,12 +48,16 @@ struct SpanLink(Copyable, Movable):
     var span_id: List[UInt8]  # 8 bytes
     var trace_state: String
     var attributes: List[KeyValue]
+    var dropped_attributes_count: Int
+    var flags: UInt32
 
     def __init__(out self, var trace_id: List[UInt8], var span_id: List[UInt8]):
         self.trace_id = trace_id^
         self.span_id = span_id^
         self.trace_state = ""
         self.attributes = List[KeyValue]()
+        self.dropped_attributes_count = 0
+        self.flags = 0
 
 
 struct Span(Copyable, Movable):
