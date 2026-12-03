@@ -138,6 +138,7 @@ struct Conn(Movable):
         verify: Bool = True,
         ca_file: String = "",
         timeout_secs: Int = 10,
+        alpn: String = "",
     ) raises:
         self.tls = use_tls
         self.ssl = 0
@@ -175,10 +176,15 @@ struct Conn(Movable):
             _ = external_call["close", Int32](self.fd)
             raise Error("connect to " + host + ":" + String(port) + " failed")
         if use_tls:
-            self._handshake(host, verify, ca_file, prefix)
+            self._handshake(host, verify, ca_file, prefix, alpn)
 
     def _handshake(
-        mut self, host: String, verify: Bool, ca_file: String, prefix: String
+        mut self,
+        host: String,
+        verify: Bool,
+        ca_file: String,
+        prefix: String,
+        alpn: String = "",
     ) raises:
         var method = self.lib.call["TLS_client_method", Int]()
         self.ctx = self.lib.call["SSL_CTX_new", Int](method)
@@ -225,6 +231,17 @@ struct Conn(Movable):
             self.lib.call["SSL_CTX_set_verify", NoneType](
                 self.ctx, SSL_VERIFY_PEER, Int(0)
             )
+        if alpn.byte_length() > 0:
+            # ALPN wire format: one length-prefixed protocol name.
+            var proto = List[UInt8]()
+            proto.append(UInt8(alpn.byte_length()))
+            for b in alpn.as_bytes():
+                proto.append(b)
+            var arc = self.lib.call["SSL_CTX_set_alpn_protos", Int32](
+                self.ctx, proto.unsafe_ptr(), Int32(len(proto))
+            )
+            if arc != 0:
+                raise Error("tls: SSL_CTX_set_alpn_protos failed")
         self.ssl = self.lib.call["SSL_new", Int](self.ctx)
         if self.ssl == 0:
             raise Error("tls: SSL_new failed")
@@ -254,6 +271,23 @@ struct Conn(Movable):
                 "tls: handshake with " + host + " failed (verify result "
                 + String(verr) + ")"
             )
+        if alpn.byte_length() > 0:
+            var sel = alloc[Int](2)  # [0] = pointer, [1] = length
+            sel[0] = 0
+            sel[1] = 0
+            self.lib.call["SSL_get0_alpn_selected", NoneType](
+                self.ssl, sel, sel + 1
+            )
+            var ok = sel[0] != 0 and sel[1] == alpn.byte_length()
+            if ok:
+                var p = UnsafePointer[UInt8, MutAnyOrigin](unsafe_from_address=sel[0])
+                var ab = alpn.as_bytes()
+                for i in range(len(ab)):
+                    if p[i] != ab[i]:
+                        ok = False
+            sel.free()
+            if not ok:
+                raise Error("tls: peer did not negotiate ALPN " + alpn)
 
     def send_all(mut self, data: Span[UInt8, _]) raises:
         var off = 0
