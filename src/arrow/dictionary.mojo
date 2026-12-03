@@ -13,12 +13,14 @@ struct DictValues(Copyable, Movable):
     var is_string: Bool
     var values: List[List[UInt8]]
     var replace: Bool
+    var fixed_width: Int  # > 0: FixedSizeBinary(width) values, else varlen
 
-    def __init__(out self, id: Int, is_string: Bool):
+    def __init__(out self, id: Int, is_string: Bool, fixed_width: Int = 0):
         self.id = id
         self.is_string = is_string
         self.values = List[List[UInt8]]()
         self.replace = False
+        self.fixed_width = fixed_width
 
 
 def _key(b: List[UInt8]) -> String:

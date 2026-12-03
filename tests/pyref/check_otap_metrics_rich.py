@@ -136,8 +136,9 @@ for b in range(2):
                 assert [(c["offset"], c["bucket_counts"]) for c in col] == [p[side] for _, p in pts], side
     # exemplar tables are only present for batches that have them (all do here)
     assert T[NUM_E][b].schema.field("parent_id").type == pa.uint32()
-    assert T[NUM_E][b].schema.field("span_id").type == pa.binary(8)
-    assert T[NUM_E][b].schema.field("trace_id").type == pa.binary(16)
+    vt = lambda n: (lambda t: t.value_type if pa.types.is_dictionary(t) else t)(T[NUM_E][b].schema.field(n).type)
+    assert vt("span_id") == pa.binary(8)  # Dict(u8) or plain
+    assert vt("trace_id") == pa.binary(16)
 
 # opt-in METRIC_ATTRS
 mb = load(ARGS[2])

@@ -33,6 +33,9 @@ from mojo_otel.proto.arrow import (
 )
 from mojo_otel.otap.common import (
     attrs_schema,
+    attrs_specs,
+    dspec,
+    DictSpec,
     AttrRows,
     Table,
     T_EMPTY,
@@ -91,6 +94,29 @@ def links_schema() -> Schema:
     return s^
 
 
+def spans_specs() -> List[DictSpec]:
+    var l = List[DictSpec]()
+    l.append(dspec("scope.name"))
+    l.append(dspec("scope.version"))
+    l.append(dspec("trace_id"))
+    l.append(dspec("parent_span_id"))
+    l.append(dspec("name"))
+    l.append(dspec("status.status_message"))
+    return l^
+
+
+def events_specs() -> List[DictSpec]:
+    var l = List[DictSpec]()
+    l.append(dspec("name"))
+    return l^
+
+
+def links_specs() -> List[DictSpec]:
+    var l = List[DictSpec]()
+    l.append(dspec("trace_id"))
+    return l^
+
+
 def _sort_order(keys: List[String], parents: List[Int]) -> List[Int]:
     """Indices ordered by (key, parent, original index)."""
     var order = List[Int]()
@@ -143,9 +169,17 @@ struct OtapTracesEncoder(Movable):
         self.res_attrs = Table()
         self.next_batch_id = 0
 
-    def encode(
-        mut self, groups: List[SpanGroup]
-    ) raises -> BatchArrowRecords:
+    def set_dictionaries(mut self, on: Bool):
+        """Disable dictionary encoding (plain columns), e.g. as a size baseline."""
+        self.spans.dictionaries = on
+        self.span_attrs.dictionaries = on
+        self.events.dictionaries = on
+        self.links.dictionaries = on
+        self.event_attrs.dictionaries = on
+        self.link_attrs.dictionaries = on
+        self.res_attrs.dictionaries = on
+
+    def encode(mut self, groups: List[SpanGroup]) raises -> BatchArrowRecords:
         """Encode all spans of `groups` into one BatchArrowRecords. Each
         non-empty group becomes one resource id and one scope id."""
         var bar = BatchArrowRecords()
@@ -270,16 +304,18 @@ struct OtapTracesEncoder(Movable):
         stc.append(st_msg.finish())
         rb.add_column(struct_column(total, stc^))
         bar.arrow_payloads.append(
-            ArrowPayload(
-                "spans-v1", PAYLOAD_SPANS, self.spans.encode(spans_schema(), rb)
+            self.spans.payload(
+                "spans-v1", PAYLOAD_SPANS, spans_schema(), rb, spans_specs()
             )
         )
         if sa.n > 0:
             bar.arrow_payloads.append(
-                ArrowPayload(
+                self.span_attrs.payload(
                     "span-attrs-v1",
                     PAYLOAD_SPAN_ATTRS,
-                    self.span_attrs.encode(attrs_schema(16), sa.finish()),
+                    attrs_schema(16),
+                    sa.finish(),
+                    attrs_specs(),
                 )
             )
 
@@ -309,18 +345,22 @@ struct OtapTracesEncoder(Movable):
             erb.add_column(etime.finish())
             erb.add_column(ename.finish())
             bar.arrow_payloads.append(
-                ArrowPayload(
+                self.events.payload(
                     "span-events-v1",
                     PAYLOAD_SPAN_EVENTS,
-                    self.events.encode(events_schema(), erb),
+                    events_schema(),
+                    erb,
+                    events_specs(),
                 )
             )
             if ea.n > 0:
                 bar.arrow_payloads.append(
-                    ArrowPayload(
+                    self.event_attrs.payload(
                         "span-event-attrs-v1",
                         PAYLOAD_SPAN_EVENT_ATTRS,
-                        self.event_attrs.encode(attrs_schema(32), ea.finish()),
+                        attrs_schema(32),
+                        ea.finish(),
+                        attrs_specs(),
                     )
                 )
 
@@ -356,27 +396,33 @@ struct OtapTracesEncoder(Movable):
             lrb.add_column(lsid.finish())
             lrb.add_column(lts.finish())
             bar.arrow_payloads.append(
-                ArrowPayload(
+                self.links.payload(
                     "span-links-v1",
                     PAYLOAD_SPAN_LINKS,
-                    self.links.encode(links_schema(), lrb),
+                    links_schema(),
+                    lrb,
+                    links_specs(),
                 )
             )
             if la.n > 0:
                 bar.arrow_payloads.append(
-                    ArrowPayload(
+                    self.link_attrs.payload(
                         "span-link-attrs-v1",
                         PAYLOAD_SPAN_LINK_ATTRS,
-                        self.link_attrs.encode(attrs_schema(32), la.finish()),
+                        attrs_schema(32),
+                        la.finish(),
+                        attrs_specs(),
                     )
                 )
 
         if ra.n > 0:
             bar.arrow_payloads.append(
-                ArrowPayload(
+                self.res_attrs.payload(
                     "resource-attrs-v1",
                     PAYLOAD_RESOURCE_ATTRS,
-                    self.res_attrs.encode(attrs_schema(16), ra.finish()),
+                    attrs_schema(16),
+                    ra.finish(),
+                    attrs_specs(),
                 )
             )
         return bar^

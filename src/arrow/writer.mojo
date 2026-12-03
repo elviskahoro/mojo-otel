@@ -302,10 +302,15 @@ struct StreamWriter(Movable):
 
     def _dictionary_batch(
         mut self, d: DictValues, start: Int, delta: Bool, mut out: List[UInt8]
-    ):
+    ) raises:
         var ab = ArrayBuilder.varlen()
+        if d.fixed_width > 0:
+            ab = ArrayBuilder.fixed(d.fixed_width)
         for i in range(start, len(d.values)):
-            ab.append_bytes(d.values[i])
+            if d.fixed_width > 0:
+                ab.append_fixed(d.values[i])
+            else:
+                ab.append_bytes(d.values[i])
         var cols = List[Column]()
         cols.append(ab.finish())
         var b = FlatBuilder()

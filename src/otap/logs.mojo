@@ -21,6 +21,9 @@ from mojo_otel.proto.arrow import (
 )
 from mojo_otel.otap.common import (
     attrs_schema,
+    attrs_specs,
+    dspec,
+    DictSpec,
     AttrRows,
     Table,
     T_EMPTY,
@@ -65,6 +68,19 @@ def logs_schema() -> Schema:
     return s^
 
 
+def logs_specs() -> List[DictSpec]:
+    var l = List[DictSpec]()
+    l.append(dspec("scope.name"))
+    l.append(dspec("scope.version"))
+    l.append(dspec("trace_id"))
+    l.append(dspec("span_id"))
+    l.append(dspec("severity_text"))
+    l.append(dspec("body.str", 16))
+    l.append(dspec("body.bytes", 16))
+    l.append(dspec("body.ser", 16))
+    return l^
+
+
 struct OtapLogsEncoder(Movable):
     var logs: Table
     var log_attrs: Table
@@ -78,6 +94,13 @@ struct OtapLogsEncoder(Movable):
         self.res_attrs = Table()
         self.scope_attrs = Table()
         self.next_batch_id = 0
+
+    def set_dictionaries(mut self, on: Bool):
+        """Disable dictionary encoding (plain columns), e.g. as a size baseline."""
+        self.logs.dictionaries = on
+        self.log_attrs.dictionaries = on
+        self.res_attrs.dictionaries = on
+        self.scope_attrs.dictionaries = on
 
     def encode(
         mut self,
@@ -200,15 +223,17 @@ struct OtapLogsEncoder(Movable):
         bc.append(bser.finish())
         rb.add_column(struct_column(n, bc^))
         bar.arrow_payloads.append(
-            ArrowPayload("logs-v1", PAYLOAD_LOGS, self.logs.encode(logs_schema(), rb))
+            self.logs.payload("logs-v1", PAYLOAD_LOGS, logs_schema(), rb, logs_specs())
         )
 
         if la.n > 0:
             bar.arrow_payloads.append(
-                ArrowPayload(
+                self.log_attrs.payload(
                     "log-attrs-v1",
                     PAYLOAD_LOG_ATTRS,
-                    self.log_attrs.encode(attrs_schema(16), la.finish()),
+                    attrs_schema(16),
+                    la.finish(),
+                    attrs_specs(),
                 )
             )
         var ra = AttrRows(2)
@@ -216,10 +241,12 @@ struct OtapLogsEncoder(Movable):
             ra.add(0, resource.attributes[j])
         if ra.n > 0:
             bar.arrow_payloads.append(
-                ArrowPayload(
+                self.res_attrs.payload(
                     "resource-attrs-v1",
                     PAYLOAD_RESOURCE_ATTRS,
-                    self.res_attrs.encode(attrs_schema(16), ra.finish()),
+                    attrs_schema(16),
+                    ra.finish(),
+                    attrs_specs(),
                 )
             )
         return bar^

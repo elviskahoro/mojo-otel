@@ -45,6 +45,9 @@ from mojo_otel.proto.arrow import (
 )
 from mojo_otel.otap.common import (
     attrs_schema,
+    attrs_specs,
+    dspec,
+    DictSpec,
     AttrRows,
     Table,
     T_EMPTY,
@@ -155,6 +158,23 @@ def exp_histogram_dp_schema() -> Schema:
     s.add_field(float64_field("max"))
     s.add_field(float64_field("zero_threshold"))
     return s^
+
+
+def metrics_specs() -> List[DictSpec]:
+    var l = List[DictSpec]()
+    l.append(dspec("scope.name"))
+    l.append(dspec("scope.version"))
+    l.append(dspec("name"))
+    l.append(dspec("description"))
+    l.append(dspec("unit"))
+    return l^
+
+
+def exemplar_specs() -> List[DictSpec]:
+    var l = List[DictSpec]()
+    l.append(dspec("span_id"))
+    l.append(dspec("trace_id"))
+    return l^
 
 
 def exemplar_schema() -> Schema:
@@ -324,26 +344,32 @@ def _side_tables(
     payloads for `dt` (each only when non-empty)."""
     if dt.attrs.n > 0:
         bar.arrow_payloads.append(
-            ArrowPayload(
+            attrs_t.payload(
                 name + "-dp-attrs-v1",
                 attrs_type,
-                attrs_t.encode(attrs_schema(32), dt.attrs.finish()),
+                attrs_schema(32),
+                dt.attrs.finish(),
+                attrs_specs(),
             )
         )
     if dt.ex.n > 0:
         bar.arrow_payloads.append(
-            ArrowPayload(
+            ex_t.payload(
                 name + "-dp-exemplars-v1",
                 ex_type,
-                ex_t.encode(exemplar_schema(), dt.ex.batch()),
+                exemplar_schema(),
+                dt.ex.batch(),
+                exemplar_specs(),
             )
         )
         if dt.ex.attrs.n > 0:
             bar.arrow_payloads.append(
-                ArrowPayload(
+                exa_t.payload(
                     name + "-dp-exemplar-attrs-v1",
                     exa_type,
-                    exa_t.encode(attrs_schema(32), dt.ex.attrs.finish()),
+                    attrs_schema(32),
+                    dt.ex.attrs.finish(),
+                    attrs_specs(),
                 )
             )
 
@@ -391,6 +417,26 @@ struct OtapMetricsEncoder(Movable):
         self.res_attrs = Table()
         self.next_batch_id = 0
         self.emit_metric_attrs = False
+
+    def set_dictionaries(mut self, on: Bool):
+        """Disable dictionary encoding (plain columns), e.g. as a size baseline."""
+        self.metrics.dictionaries = on
+        self.number_dps.dictionaries = on
+        self.hist_dps.dictionaries = on
+        self.exp_dps.dictionaries = on
+        self.summary_dps.dictionaries = on
+        self.number_attrs.dictionaries = on
+        self.hist_attrs.dictionaries = on
+        self.exp_attrs.dictionaries = on
+        self.summary_attrs.dictionaries = on
+        self.number_ex.dictionaries = on
+        self.hist_ex.dictionaries = on
+        self.exp_ex.dictionaries = on
+        self.number_ex_attrs.dictionaries = on
+        self.hist_ex_attrs.dictionaries = on
+        self.exp_ex_attrs.dictionaries = on
+        self.metric_attrs.dictionaries = on
+        self.res_attrs.dictionaries = on
 
     def encode(
         mut self,
@@ -611,18 +657,22 @@ struct OtapMetricsEncoder(Movable):
         rb.add_column(mtemp.finish())
         rb.add_column(mmono.finish())
         bar.arrow_payloads.append(
-            ArrowPayload(
+            self.metrics.payload(
                 "metrics-v1",
                 PAYLOAD_UNIVARIATE_METRICS,
-                self.metrics.encode(metrics_schema(), rb),
+                metrics_schema(),
+                rb,
+                metrics_specs(),
             )
         )
         if self.emit_metric_attrs and ma.n > 0:
             bar.arrow_payloads.append(
-                ArrowPayload(
+                self.metric_attrs.payload(
                     "metric-attrs-v1",
                     PAYLOAD_METRIC_ATTRS,
-                    self.metric_attrs.encode(attrs_schema(16), ma.finish()),
+                    attrs_schema(16),
+                    ma.finish(),
+                    attrs_specs(),
                 )
             )
 
@@ -633,10 +683,12 @@ struct OtapMetricsEncoder(Movable):
             b.add_column(ndbl.finish())
             b.add_column(nd.flags.finish())
             bar.arrow_payloads.append(
-                ArrowPayload(
+                self.number_dps.payload(
                     "number-dps-v1",
                     PAYLOAD_NUMBER_DATA_POINTS,
-                    self.number_dps.encode(number_dp_schema(), b),
+                    number_dp_schema(),
+                    b,
+                    List[DictSpec](),
                 )
             )
         if nd.n > 0:
@@ -662,10 +714,12 @@ struct OtapMetricsEncoder(Movable):
             b.add_column(hmin.finish())
             b.add_column(hmax.finish())
             bar.arrow_payloads.append(
-                ArrowPayload(
+                self.hist_dps.payload(
                     "histogram-dps-v1",
                     PAYLOAD_HISTOGRAM_DATA_POINTS,
-                    self.hist_dps.encode(histogram_dp_schema(), b),
+                    histogram_dp_schema(),
+                    b,
+                    List[DictSpec](),
                 )
             )
             _side_tables(
@@ -699,10 +753,12 @@ struct OtapMetricsEncoder(Movable):
             b.add_column(emax.finish())
             b.add_column(ezt.finish())
             bar.arrow_payloads.append(
-                ArrowPayload(
+                self.exp_dps.payload(
                     "exp-histogram-dps-v1",
                     PAYLOAD_EXP_HISTOGRAM_DATA_POINTS,
-                    self.exp_dps.encode(exp_histogram_dp_schema(), b),
+                    exp_histogram_dp_schema(),
+                    b,
+                    List[DictSpec](),
                 )
             )
             _side_tables(
@@ -727,20 +783,22 @@ struct OtapMetricsEncoder(Movable):
             b.add_column(list_column(soffs, struct_column(sq.__len__(), qc^)))
             b.add_column(sd.flags.finish())
             bar.arrow_payloads.append(
-                ArrowPayload(
+                self.summary_dps.payload(
                     "summary-dps-v1",
                     PAYLOAD_SUMMARY_DATA_POINTS,
-                    self.summary_dps.encode(summary_dp_schema(), b),
+                    summary_dp_schema(),
+                    b,
+                    List[DictSpec](),
                 )
             )
             if sd.attrs.n > 0:
                 bar.arrow_payloads.append(
-                    ArrowPayload(
+                    self.summary_attrs.payload(
                         "summary-dp-attrs-v1",
                         PAYLOAD_SUMMARY_DP_ATTRS,
-                        self.summary_attrs.encode(
-                            attrs_schema(32), sd.attrs.finish()
-                        ),
+                        attrs_schema(32),
+                        sd.attrs.finish(),
+                        attrs_specs(),
                     )
                 )
         var ra = AttrRows(2)
@@ -748,10 +806,12 @@ struct OtapMetricsEncoder(Movable):
             ra.add(0, resource.attributes[j])
         if ra.n > 0:
             bar.arrow_payloads.append(
-                ArrowPayload(
+                self.res_attrs.payload(
                     "resource-attrs-v1",
                     PAYLOAD_RESOURCE_ATTRS,
-                    self.res_attrs.encode(attrs_schema(16), ra.finish()),
+                    attrs_schema(16),
+                    ra.finish(),
+                    attrs_specs(),
                 )
             )
         return bar^

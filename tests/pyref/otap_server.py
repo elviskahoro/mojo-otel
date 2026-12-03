@@ -43,12 +43,21 @@ def arrow_logs(req_iter, ctx):
         with lock:
             nack_now = b.batch_id == a.nack_id and not state["nacked"]
             if nack_now: state["nacked"] = True
-        if n < a.fail_first or nack_now:
+        # Like the Go receiver, decode (= keep the IPC stream state) before
+        # nacking: payload bytes are stored either way, and a nacked batch's
+        # byte range is listed in nacked.txt (dictionary deltas of later
+        # batches refer to it); its records are resent on a new stream.
+        nack = n < a.fail_first or nack_now
+        for p in b.arrow_payloads:
+            fp = f"{d}/{p.type}.bin"
+            start = os.path.getsize(fp) if os.path.exists(fp) else 0
+            with open(fp, "ab") as f: f.write(p.record)
+            if nack:
+                with open(f"{d}/nacked.txt", "a") as f: f.write(f"{p.type} {start} {start + len(p.record)}\n")
+        if nack:
             st.status_code = 14; st.status_message = "unavailable (test)"
         else:
             st.status_code = 0; st.status_message = ""
-            for p in b.arrow_payloads:
-                with open(f"{d}/{p.type}.bin", "ab") as f: f.write(p.record)
         yield st.SerializeToString()
 
 ident = lambda x: x

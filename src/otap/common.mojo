@@ -8,6 +8,10 @@ AnyValue type codes follow docs/decisions.md.
 from mojo_otel.arrow import *
 from mojo_otel.sdk.types import AnyValue, KeyValue
 from mojo_otel.otap.cbor import encode_cbor
+from mojo_otel.proto.arrow import ArrowPayload
+from std.collections import Dict
+from mojo_otel.arrow.schema import K_INT, K_UTF8, K_FIXED_BINARY, K_STRUCT
+from std.memory import ArcPointer
 
 comptime T_EMPTY = 0
 comptime T_STR = 1
@@ -207,19 +211,217 @@ struct AttrRows(Movable):
         return rb^
 
 
+struct DictSpec(Copyable, Movable):
+    """A column eligible for dictionary encoding (spec section 5, "Optimized
+    Encodings"). `path` is the dotted field path ("key", "scope.name");
+    `min_bits` the smallest index width the spec allows (8 or 16)."""
+
+    var path: String
+    var min_bits: Int
+
+    def __init__(out self, path: String, min_bits: Int):
+        self.path = path
+        self.min_bits = min_bits
+
+
+def dspec(path: String, min_bits: Int = 8) -> DictSpec:
+    return DictSpec(path, min_bits)
+
+
+def attrs_specs() -> List[DictSpec]:
+    """Attribute tables: `key` Dict(u8/u16); str/bytes/ser Dict(u16) only."""
+    var l = List[DictSpec]()
+    l.append(dspec("key", 8))
+    l.append(dspec("str", 16))
+    l.append(dspec("bytes", 16))
+    l.append(dspec("ser", 16))
+    return l^
+
+
+comptime PLAIN = 99  # width marker: column is not dictionary encoded
+
+
+def dkey(b: List[UInt8]) -> String:
+    var s = String()
+    for i in range(len(b)):
+        s += chr(Int(b[i]))
+    return s^
+
+
+struct _Raw(Movable):
+    """Per-row values of one eligible column in the current batch."""
+
+    var rows: List[List[UInt8]]
+    var valid: List[Bool]
+    var fixed_width: Int
+    var is_string: Bool
+
+    def __init__(out self):
+        self.rows = List[List[UInt8]]()
+        self.valid = List[Bool]()
+        self.fixed_width = 0
+        self.is_string = True
+
+
+struct _DState(Movable):
+    """Persistent dictionary of one column within the current IPC stream."""
+
+    var values: List[List[UInt8]]
+    var lookup: Dict[String, Int]
+    var bits: Int  # 0 unset, 8, 16, PLAIN
+    var idx: List[Int]  # per-row dictionary index of the current batch, -1 null
+
+    def __init__(out self):
+        self.values = List[List[UInt8]]()
+        self.lookup = Dict[String, Int]()
+        self.bits = 0
+        self.idx = List[Int]()
+
+    def clear(mut self):
+        self.values = List[List[UInt8]]()
+        self.lookup = Dict[String, Int]()
+        self.idx = List[Int]()
+
+    def intern(mut self, raw: _Raw):
+        self.idx = List[Int]()
+        for r in range(len(raw.rows)):
+            if not raw.valid[r]:
+                self.idx.append(-1)
+                continue
+            var k = dkey(raw.rows[r])
+            var hit = self.lookup.get(k)
+            if hit:
+                self.idx.append(hit.value())
+            else:
+                var n = len(self.values)
+                self.values.append(raw.rows[r].copy())
+                self.lookup[k] = n
+                self.idx.append(n)
+
+
+def _le32(b: List[UInt8], at: Int) -> Int:
+    return (
+        Int(b[at])
+        | (Int(b[at + 1]) << 8)
+        | (Int(b[at + 2]) << 16)
+        | (Int(b[at + 3]) << 24)
+    )
+
+
+def _fill_raw(f: Field, c: Column, mut raw: _Raw):
+    raw.is_string = f.kind == K_UTF8
+    raw.fixed_width = f.byte_width if f.kind == K_FIXED_BINARY else 0
+    for r in range(c.length):
+        var ok = True
+        if c.null_count > 0:
+            ok = (Int(c.validity[r >> 3]) >> (r & 7)) & 1 == 1
+        raw.valid.append(ok)
+        var v = List[UInt8]()
+        if ok:
+            if f.kind == K_FIXED_BINARY:
+                var w = f.byte_width
+                for j in range(w):
+                    v.append(c.buffers[0][r * w + j])
+            else:
+                var a = _le32(c.buffers[0], r * 4)
+                var e = _le32(c.buffers[0], r * 4 + 4)
+                for j in range(a, e):
+                    v.append(c.buffers[1][j])
+        raw.rows.append(v^)
+
+
+def _extract(
+    f: Field, c: Column, path: String, specs: List[DictSpec], mut raws: List[_Raw]
+):
+    for k in range(len(specs)):
+        if specs[k].path == path:
+            _fill_raw(f, c, raws[k])
+            return
+    if f.kind == K_STRUCT:
+        for j in range(len(f.children)):
+            _extract(
+                f.children[j][],
+                c.children[j][],
+                path + "." + f.children[j][].name,
+                specs,
+                raws,
+            )
+
+
+def _rewrite(
+    f: Field,
+    c: Column,
+    path: String,
+    specs: List[DictSpec],
+    states: List[_DState],
+    mut nf: Field,
+    mut nc: Column,
+) raises:
+    for k in range(len(specs)):
+        if specs[k].path == path and states[k].bits != PLAIN:
+            nf = f.copy()
+            nf.dict_id = k
+            nf.index_bits = states[k].bits
+            var ab = ArrayBuilder.fixed(states[k].bits // 8)
+            for r in range(len(states[k].idx)):
+                if states[k].idx[r] < 0:
+                    ab.append_null()
+                else:
+                    ab.append_int(states[k].idx[r])
+            nc = ab.finish()
+            return
+    nf = f.copy()
+    nc = c.copy()
+    if f.kind == K_STRUCT:
+        nf.children = List[ArcPointer[Field]]()
+        nc.children = List[ArcPointer[Column]]()
+        for j in range(len(f.children)):
+            var cf = Field("", K_INT)
+            var cc = Column(0)
+            _rewrite(
+                f.children[j][],
+                c.children[j][],
+                path + "." + f.children[j][].name,
+                specs,
+                states,
+                cf,
+                cc,
+            )
+            nf.children.append(ArcPointer(cf^))
+            nc.children.append(ArcPointer(cc^))
+
+
 struct Table(Movable):
-    """One payload type's persistent IPC stream."""
+    """One payload type's persistent IPC stream with adaptive dictionary
+    encoding (spec 4.2, 4.3).
+
+    Eligible columns (`DictSpec`) are dictionary encoded with the narrowest
+    index type (u8 up to 256 distinct values, then u16, then plain Utf8 /
+    Binary above 65536). Dictionaries persist across batches (delta
+    dictionaries). Any change of a column's encoding is a schema reset: the
+    `schema_id` (base id plus the per-column widths) changes, a new IPC stream
+    starts with a fresh schema message, and all dictionary state restarts.
+    Widths only grow, so a schema id is never reused."""
 
     var writer: StreamWriter
     var started: Bool
+    var states: List[_DState]
+    var schema_id: String
+    var resets: Int
+    var dictionaries: Bool  # False: always plain columns (size baseline)
 
     def __init__(out self):
+        self.dictionaries = True
         self.writer = StreamWriter()
         self.started = False
+        self.states = List[_DState]()
+        self.schema_id = String("")
+        self.resets = 0
 
     def encode(
         mut self, schema: Schema, batch: RecordBatchBuilder
     ) raises -> List[UInt8]:
+        """Plain (no dictionary) encoding of one batch."""
         var out = List[UInt8]()
         if not self.started:
             out = self.writer.write_schema(schema)
@@ -228,3 +430,103 @@ struct Table(Movable):
         for x in b:
             out.append(x)
         return out^
+
+    def payload(
+        mut self,
+        base: String,
+        ptype: Int,
+        schema: Schema,
+        batch: RecordBatchBuilder,
+        all_specs: List[DictSpec],
+    ) raises -> ArrowPayload:
+        var specs = all_specs.copy() if self.dictionaries else List[DictSpec]()
+        var n = len(specs)
+        while len(self.states) < n:
+            self.states.append(_DState())
+        var raws = List[_Raw]()
+        for _ in range(n):
+            raws.append(_Raw())
+        for i in range(len(schema.fields)):
+            _extract(
+                schema.fields[i], batch.columns[i], schema.fields[i].name, specs, raws
+            )
+
+        # Intern into the running dictionaries and pick each column's width.
+        var reset = not self.started
+        var want = List[Int]()
+        for k in range(n):
+            if self.states[k].bits == PLAIN:
+                want.append(PLAIN)
+                continue
+            self.states[k].intern(raws[k])
+            var cnt = len(self.states[k].values)
+            var need = 8
+            if cnt > 65536:
+                need = PLAIN
+            elif cnt > 256:
+                need = 16
+            var w = specs[k].min_bits
+            if need > w:
+                w = need
+            if self.states[k].bits > w:
+                w = self.states[k].bits
+            want.append(w)
+            if w != self.states[k].bits:
+                reset = True
+        if reset and self.started:
+            # Schema reset: a fresh IPC stream, dictionaries restart from
+            # this batch alone; the new widths are never narrower.
+            for k in range(n):
+                self.states[k].clear()
+                if want[k] != PLAIN:
+                    self.states[k].intern(raws[k])
+            self.resets += 1
+        for k in range(n):
+            self.states[k].bits = want[k]
+            if want[k] == PLAIN:
+                self.states[k].clear()
+
+        var ns = Schema()
+        ns.meta_keys = schema.meta_keys.copy()
+        ns.meta_vals = schema.meta_vals.copy()
+        var nb = RecordBatchBuilder()
+        for i in range(len(schema.fields)):
+            var nf = Field("", K_INT)
+            var nc = Column(0)
+            _rewrite(
+                schema.fields[i],
+                batch.columns[i],
+                schema.fields[i].name,
+                specs,
+                self.states,
+                nf,
+                nc,
+            )
+            ns.add_field(nf^)
+            nb.add_column(nc^)
+        for k in range(n):
+            if self.states[k].bits != PLAIN:
+                var d = DictValues(k, raws[k].is_string, raws[k].fixed_width)
+                d.values = self.states[k].values.copy()
+                nb.add_dictionary(d^)
+
+        var out = List[UInt8]()
+        if reset:
+            var sid = base
+            sid += "/"
+            for k in range(n):
+                if k > 0:
+                    sid += "."
+                if want[k] == PLAIN:
+                    sid += "p"
+                else:
+                    sid += String(want[k])
+            self.schema_id = sid
+            if self.started:
+                self.writer = StreamWriter()
+            out = self.writer.write_schema(ns)
+            self.started = True
+        var bytes = self.writer.write_batch(nb)
+        for x in bytes:
+            out.append(x)
+        return ArrowPayload(self.schema_id, ptype, out^)

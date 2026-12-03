@@ -48,3 +48,20 @@ Newest Mojo, nightly 1.3 line (`mojo = "*"` on the max-nightly channel), pinned 
   (`RelatedDataFrom`) fails the whole batch with an unknown payload type.
 - Metric type codes follow pmetric (Gauge 1, Sum 2, Histogram 3,
   ExponentialHistogram 4, Summary 5). `flags` is null when 0.
+
+## Dictionary encoding (OTAP spec 4.2, 4.3, 5)
+
+- `Table.payload` (`src/otap/common.mojo`) post-processes a plain batch: columns
+  listed in a `DictSpec` list (per payload type, from the "Optimized Encodings"
+  column) become `Dictionary<UIntN, T>`. Width: u8 up to 256 distinct values,
+  u16 up to 65536, plain above. `str`/`bytes`/`ser`/`body.*` are Dict(u16)
+  only (spec). Dictionaries persist across batches as delta dictionaries.
+- A width change is a schema reset: the `schema_id` is `<base>/<w1>.<w2>...`
+  (per-column widths, `p` = plain), a new `StreamWriter` sends a fresh schema,
+  dictionaries restart from the current batch. Widths never shrink, so a
+  schema_id is never reused (the receiver keys IPC streams by type + id). The
+  old stream is simply abandoned (no EOS is sent for it).
+- Not dictionary encoded: `span_id` in SPANS (unique per span, a dictionary only
+  adds bytes), integer columns (`severity_number`, `status.code`), `parent_id`.
+- A server must decode a payload before nacking it (the Go receiver does), or
+  later delta dictionaries of the same stream cannot be resolved.

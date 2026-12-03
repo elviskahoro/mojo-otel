@@ -68,7 +68,8 @@ def check_otap(path):
     logs, la = rd(30), rd(31)
     n = logs.num_rows
     assert la.schema.names == ["parent_id", "key", "type", "str", "int", "double", "bool", "bytes", "ser"], la.schema.names
-    assert str(la.schema.field("ser").type) == "binary"
+    t = la.schema.field("ser").type  # Dict(u16) when encoded
+    assert (t.value_type if pa.types.is_dictionary(t) else t) == pa.binary()
     body_fields = [f.name for f in logs.schema.field("body").type]
     assert body_fields == ["type", "str", "int", "double", "bool", "bytes", "ser"], body_fields
     # attrs: decode with quasi-delta; map(5)/slice(6) rows keep absolute parent ids

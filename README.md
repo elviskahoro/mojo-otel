@@ -7,9 +7,9 @@ Mojo toolchain), HTTP/1.1, HTTP/2 + HPACK, gRPC, protobuf and the Arrow IPC
 writer are all in this repo.
 
 **Status: early.** Logs, traces and metrics work end to end over OTAP, and are
-checked against the real OpenTelemetry Collector's `otelarrow` receiver. Not
-implemented: CBOR
-(map/array) attribute values, dictionary-encoded columns, pipelined batches.
+checked against the real OpenTelemetry Collector's `otelarrow` receiver. Dictionary-encoded
+columns (Dict(u8) -> Dict(u16) -> plain, with schema resets) are used for
+attribute keys/values, scope, severity text, trace/span ids and names.
 
 | Piece | Where | Verified against |
 | --- | --- | --- |
