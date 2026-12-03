@@ -19,7 +19,11 @@ from std.collections import Dict
 from std.ffi import external_call
 from mojo_otel.sdk.logger import now_unix_nano
 from mojo_otel.mem import Buf
-from mojo_otel.sdk.metrics import Metric, MetricKind, NumberDataPoint, HistogramDataPoint, Temporality
+from mojo_otel.sdk.exemplar import ExemplarFilter, ExemplarReservoir
+from mojo_otel.sdk.exphist import ExpHistState
+from mojo_otel.sdk.metrics import Exemplar, Metric, MetricKind, NumberDataPoint, HistogramDataPoint, Temporality
+from mojo_otel.sdk.propagation import SpanContext
+from mojo_otel.sdk.views import Aggregation, View
 from mojo_otel.sdk.types import AnyValue, KeyValue, Scope
 
 
@@ -38,6 +42,14 @@ def default_histogram_bounds() -> List[Float64]:
     for v in [0, 5, 10, 25, 50, 75, 100, 250, 500, 750, 1000, 2500, 5000, 7500, 10000]:
         b.append(Float64(v))
     return b^
+
+
+def _default_agg(kind: Int) -> Int:
+    if kind == InstrumentKind.HISTOGRAM:
+        return Aggregation.EXPLICIT_HISTOGRAM
+    if kind == InstrumentKind.GAUGE or kind == InstrumentKind.OBSERVABLE_GAUGE:
+        return Aggregation.LAST_VALUE
+    return Aggregation.SUM
 
 
 def _canonical(attrs: List[KeyValue]) -> List[KeyValue]:
@@ -95,8 +107,10 @@ struct _Series(Copyable, Movable):
     var min: Float64
     var max: Float64
     var buckets: List[UInt64]
+    var eh: ExpHistState
+    var res: ExemplarReservoir
 
-    def __init__(out self, var attrs: List[KeyValue], nbuckets: Int):
+    def __init__(out self, var attrs: List[KeyValue], nbuckets: Int, max_size: Int = 160, max_scale: Int = 20, zero_threshold: Float64 = 0.0):
         self.attrs = attrs^
         self.ival = 0
         self.dval = 0.0
@@ -107,6 +121,8 @@ struct _Series(Copyable, Movable):
         self.sum = 0.0
         self.min = 0.0
         self.max = 0.0
+        self.eh = ExpHistState(max_size, max_scale, zero_threshold)
+        self.res = ExemplarReservoir()
         self.buckets = List[UInt64]()
         for _ in range(nbuckets):
             self.buckets.append(0)
@@ -126,6 +142,15 @@ struct _Instrument(Copyable, Movable):
     var index: Dict[String, Int]
     var scope_name: String
     var scope_version: String
+    var agg: Int  # resolved: SUM, LAST_VALUE, EXPLICIT_HISTOGRAM or EXPONENTIAL_HISTOGRAM
+    var monotonic: Bool
+    var has_keep: Bool
+    var keep: List[String]
+    var max_size: Int
+    var max_scale: Int
+    var zero_threshold: Float64
+    var ex_size: Int  # 0: exemplars off
+    var ex_seed: UInt64
 
     def __init__(
         out self,
@@ -142,6 +167,19 @@ struct _Instrument(Copyable, Movable):
     ):
         self.scope_name = scope_name
         self.scope_version = scope_version
+        self.agg = _default_agg(kind)
+        self.monotonic = (
+            kind == InstrumentKind.COUNTER
+            or kind == InstrumentKind.OBSERVABLE_COUNTER
+            or kind == InstrumentKind.HISTOGRAM
+        )
+        self.has_keep = False
+        self.keep = List[String]()
+        self.max_size = 160
+        self.max_scale = 20
+        self.zero_threshold = 0.0
+        self.ex_size = 0
+        self.ex_seed = 0
         self.name = name
         self.description = description
         self.unit = unit
@@ -155,12 +193,17 @@ struct _Instrument(Copyable, Movable):
         self.index = Dict[String, Int]()
 
     def _nbuckets(self) -> Int:
-        if self.kind == InstrumentKind.HISTOGRAM:
+        if self.agg == Aggregation.EXPLICIT_HISTOGRAM:
             return len(self.bounds) + 1
         return 0
 
+    def _new_series(self, var attrs: List[KeyValue]) -> _Series:
+        return _Series(attrs^, self._nbuckets(), self.max_size, self.max_scale, self.zero_threshold)
+
     def find(mut self, attrs: List[KeyValue], limit: Int) -> Int:
-        var canon = _canonical(attrs)
+        return self.find_canon(_canonical(attrs), limit)
+
+    def find_canon(mut self, var canon: List[KeyValue], limit: Int) -> Int:
         var key = _series_key(canon)
         var hit = self.index.get(key)
         if hit:
@@ -172,10 +215,10 @@ struct _Instrument(Copyable, Movable):
             var oh = self.index.get(okey)
             if oh:
                 return oh.value()
-            self.series.append(_Series(ov^, self._nbuckets()))
+            self.series.append(self._new_series(ov^))
             self.index[okey] = len(self.series) - 1
             return len(self.series) - 1
-        self.series.append(_Series(canon^, self._nbuckets()))
+        self.series.append(self._new_series(canon^))
         self.index[key] = len(self.series) - 1
         return len(self.series) - 1
 
@@ -210,6 +253,19 @@ struct Counter(Copyable, Movable):
         p._add(self.id, Int(value), value, attrs)
         return True
 
+    def add(self, mut p: MeterProvider, value: Int, attrs: List[KeyValue], ctx: SpanContext) -> Bool:
+        """Like `add`, with the span context an exemplar is linked to."""
+        if value < 0:
+            return False
+        p._add(self.id, value, Float64(value), attrs, ctx)
+        return True
+
+    def add(self, mut p: MeterProvider, value: Float64, attrs: List[KeyValue], ctx: SpanContext) -> Bool:
+        if not (value >= 0.0):
+            return False
+        p._add(self.id, Int(value), value, attrs, ctx)
+        return True
+
 
 struct UpDownCounter(Copyable, Movable):
     var id: Int
@@ -223,6 +279,12 @@ struct UpDownCounter(Copyable, Movable):
     def add(self, mut p: MeterProvider, value: Float64, attrs: List[KeyValue] = List[KeyValue]()):
         p._add(self.id, Int(value), value, attrs)
 
+    def add(self, mut p: MeterProvider, value: Int, attrs: List[KeyValue], ctx: SpanContext):
+        p._add(self.id, value, Float64(value), attrs, ctx)
+
+    def add(self, mut p: MeterProvider, value: Float64, attrs: List[KeyValue], ctx: SpanContext):
+        p._add(self.id, Int(value), value, attrs, ctx)
+
 
 struct Histogram(Copyable, Movable):
     var id: Int
@@ -232,6 +294,9 @@ struct Histogram(Copyable, Movable):
 
     def record(self, mut p: MeterProvider, value: Float64, attrs: List[KeyValue] = List[KeyValue]()):
         p._record_hist(self.id, value, attrs)
+
+    def record(self, mut p: MeterProvider, value: Float64, attrs: List[KeyValue], ctx: SpanContext):
+        p._record_hist(self.id, value, attrs, ctx)
 
 
 struct Gauge(Copyable, Movable):
@@ -245,6 +310,12 @@ struct Gauge(Copyable, Movable):
 
     def record(self, mut p: MeterProvider, value: Float64, attrs: List[KeyValue] = List[KeyValue]()):
         p._set(self.id, Int(value), value, attrs)
+
+    def record(self, mut p: MeterProvider, value: Int, attrs: List[KeyValue], ctx: SpanContext):
+        p._set(self.id, value, Float64(value), attrs, ctx)
+
+    def record(self, mut p: MeterProvider, value: Float64, attrs: List[KeyValue], ctx: SpanContext):
+        p._set(self.id, Int(value), value, attrs, ctx)
 
 
 struct Observable(Copyable, Movable):
@@ -341,16 +412,28 @@ struct Meter(Copyable, Movable):
 
 
 struct MeterProvider(Movable):
-    var insts: List[_Instrument]
+    var insts: List[_Instrument]  # streams (one instrument can have several)
+    var routes: List[List[Int]]  # instrument handle id -> stream indices
+    var views: List[View]
     var temporality: List[Int]  # indexed by InstrumentKind
     var cardinality_limit: Int
+    var exemplar_filter: Int
+    var exemplar_size: Int
+    var exemplar_seed: UInt64
+    var ambient: SpanContext
 
     def __init__(out self, cardinality_limit: Int = 2000):
         self.insts = List[_Instrument]()
+        self.routes = List[List[Int]]()
+        self.views = List[View]()
         self.temporality = List[Int]()
         for _ in range(7):
             self.temporality.append(Temporality.CUMULATIVE)
         self.cardinality_limit = cardinality_limit
+        self.exemplar_filter = ExemplarFilter.ALWAYS_OFF
+        self.exemplar_size = 1
+        self.exemplar_seed = 0x5EED
+        self.ambient = SpanContext()
 
     def meter(self, name: String, version: String = "") -> Meter:
         return Meter(name, version)
@@ -359,45 +442,204 @@ struct MeterProvider(Movable):
         """Applies to instruments created afterwards. Gauges ignore it."""
         self.temporality[instrument_kind] = temporality
 
-    def _create(mut self, name: String, unit: String, description: String, kind: Int, is_int: Bool, var bounds: List[Float64], scope_name: String = "", scope_version: String = "") -> Int:
-        self.insts.append(
-            _Instrument(name, description, unit, kind, is_int, self.temporality[kind], bounds^, now_unix_nano(), scope_name, scope_version)
-        )
+    def add_view(mut self, var view: View):
+        """Register a view; it applies to instruments created afterwards."""
+        self.views.append(view^)
+
+    def enable_exemplars(
+        mut self,
+        filter: Int = ExemplarFilter.TRACE_BASED,
+        size: Int = 1,
+        seed: UInt64 = 0x5EED,
+    ):
+        """Opt in to exemplars. `filter` decides which measurements are
+        offered (TRACE_BASED: only inside a sampled span). Number and
+        exponential streams use a simple fixed-size reservoir of `size`;
+        explicit histograms keep the latest measurement per bucket."""
+        self.exemplar_filter = filter
+        self.exemplar_size = size if size >= 1 else 1
+        self.exemplar_seed = seed
+        for i in range(len(self.insts)):
+            self.insts[i].ex_size = (
+                0 if filter == ExemplarFilter.ALWAYS_OFF else self.exemplar_size
+            )
+            self.insts[i].ex_seed = seed + UInt64(i) * 7919
+
+    def set_span_context(mut self, ctx: SpanContext):
+        """Span context (e.g. `tracer.current()`) that exemplars link to when a
+        record call does not pass one. Set by value; clear with
+        `clear_span_context`."""
+        self.ambient = ctx.copy()
+
+    def clear_span_context(mut self):
+        self.ambient = SpanContext()
+
+    def _stream(
+        mut self,
+        name: String,
+        unit: String,
+        description: String,
+        kind: Int,
+        is_int: Bool,
+        var bounds: List[Float64],
+        scope_name: String,
+        scope_version: String,
+        agg: Int,
+    ) -> Int:
+        var inst = _Instrument(name, description, unit, kind, is_int, self.temporality[kind], bounds^, now_unix_nano(), scope_name, scope_version)
+        inst.agg = agg
+        if agg == Aggregation.SUM:
+            inst.monotonic = (
+                kind == InstrumentKind.COUNTER
+                or kind == InstrumentKind.OBSERVABLE_COUNTER
+                or kind == InstrumentKind.HISTOGRAM
+            )
+        if self.exemplar_filter != ExemplarFilter.ALWAYS_OFF:
+            inst.ex_size = self.exemplar_size
+        inst.ex_seed = self.exemplar_seed + UInt64(len(self.insts)) * 7919
+        self.insts.append(inst^)
         return len(self.insts) - 1
 
-    def _add(mut self, id: Int, iv: Int, dv: Float64, attrs: List[KeyValue]):
-        var s = self.insts[id].find(attrs, self.cardinality_limit)
-        self.insts[id].series[s].ival += iv
-        self.insts[id].series[s].dval += dv
-        self.insts[id].series[s].touched = True
+    def _create(mut self, name: String, unit: String, description: String, kind: Int, is_int: Bool, var bounds: List[Float64], scope_name: String = "", scope_version: String = "") -> Int:
+        var route = List[Int]()
+        var matched = False
+        for v in range(len(self.views)):
+            if not self.views[v].matches(name, kind):
+                continue
+            matched = True
+            var view = self.views[v].copy()
+            if view.aggregation == Aggregation.DROP:
+                continue
+            var agg = view.aggregation
+            if agg == Aggregation.DEFAULT:
+                agg = _default_agg(kind)
+            var b = bounds.copy()
+            if agg == Aggregation.EXPLICIT_HISTOGRAM:
+                if len(view.bounds) > 0:
+                    b = view.bounds.copy()
+                elif len(b) == 0:
+                    b = default_histogram_bounds()
+            var nm = name
+            if view.name.byte_length() > 0 and not view.is_wildcard():
+                nm = view.name
+            var sid = self._stream(
+                nm,
+                view.unit if view.unit.byte_length() > 0 else unit,
+                view.description if view.description.byte_length() > 0 else description,
+                kind, is_int, b^, scope_name, scope_version, agg,
+            )
+            ref st = self.insts[sid]
+            st.has_keep = view.has_attribute_keys
+            st.keep = view.attribute_keys.copy()
+            st.max_size = view.max_size
+            st.max_scale = view.max_scale
+            st.zero_threshold = view.zero_threshold
+            route.append(sid)
+        if not matched:
+            route.append(self._stream(name, unit, description, kind, is_int, bounds^, scope_name, scope_version, _default_agg(kind)))
+        self.routes.append(route^)
+        return len(self.routes) - 1
 
-    def _set(mut self, id: Int, iv: Int, dv: Float64, attrs: List[KeyValue]):
-        var s = self.insts[id].find(attrs, self.cardinality_limit)
-        self.insts[id].series[s].ival = iv
-        self.insts[id].series[s].dval = dv
-        self.insts[id].series[s].touched = True
+    # modes of a measurement
+    comptime _ADD = 0
+    comptime _SET = 1
+    comptime _REC = 2
 
-    def _record_hist(mut self, id: Int, v: Float64, attrs: List[KeyValue]):
+    def _add(mut self, id: Int, iv: Int, dv: Float64, attrs: List[KeyValue], ctx: SpanContext = SpanContext()):
+        self._apply(id, MeterProvider._ADD, iv, dv, attrs, ctx)
+
+    def _set(mut self, id: Int, iv: Int, dv: Float64, attrs: List[KeyValue], ctx: SpanContext = SpanContext()):
+        self._apply(id, MeterProvider._SET, iv, dv, attrs, ctx)
+
+    def _record_hist(mut self, id: Int, v: Float64, attrs: List[KeyValue], ctx: SpanContext = SpanContext()):
         if v != v:
             return
-        var s = self.insts[id].find(attrs, self.cardinality_limit)
-        var b = 0
-        var n = len(self.insts[id].bounds)
-        while b < n and v > self.insts[id].bounds[b]:
-            b += 1
-        ref ser = self.insts[id].series[s]
-        ser.buckets[b] += 1
-        if ser.count == 0:
-            ser.min = v
-            ser.max = v
+        self._apply(id, MeterProvider._REC, Int(v), v, attrs, ctx)
+
+    def _apply(mut self, id: Int, mode: Int, iv: Int, dv: Float64, attrs: List[KeyValue], ctx: SpanContext):
+        var canon = _canonical(attrs)
+        var route = self.routes[id].copy()
+        for k in range(len(route)):
+            self._apply_stream(route[k], mode, iv, dv, canon, ctx)
+
+    def _apply_stream(mut self, sid: Int, mode: Int, iv: Int, dv: Float64, canon: List[KeyValue], ctx: SpanContext):
+        var kept = List[KeyValue]()
+        var filtered = List[KeyValue]()
+        if self.insts[sid].has_keep:
+            for i in range(len(canon)):
+                var keep = False
+                for j in range(len(self.insts[sid].keep)):
+                    if self.insts[sid].keep[j] == canon[i].key:
+                        keep = True
+                        break
+                if keep:
+                    kept.append(canon[i].copy())
+                else:
+                    filtered.append(canon[i].copy())
         else:
-            if v < ser.min:
-                ser.min = v
-            if v > ser.max:
-                ser.max = v
-        ser.count += 1
-        ser.sum += v
+            kept = canon.copy()
+        var s = self.insts[sid].find_canon(kept^, self.cardinality_limit)
+        var agg = self.insts[sid].agg
+        var observable = self.insts[sid].is_observable()
+        var bucket = 0
+        ref ser = self.insts[sid].series[s]
+        if agg == Aggregation.SUM:
+            if mode == MeterProvider._SET and observable:
+                ser.ival = iv
+                ser.dval = dv
+            else:
+                ser.ival += iv
+                ser.dval += dv
+        elif agg == Aggregation.LAST_VALUE:
+            ser.ival = iv
+            ser.dval = dv
+        elif agg == Aggregation.EXPLICIT_HISTOGRAM:
+            if dv != dv:
+                return
+            var n = len(self.insts[sid].bounds)
+            while bucket < n and dv > self.insts[sid].bounds[bucket]:
+                bucket += 1
+            ser.buckets[bucket] += 1
+            if ser.count == 0:
+                ser.min = dv
+                ser.max = dv
+            else:
+                if dv < ser.min:
+                    ser.min = dv
+                if dv > ser.max:
+                    ser.max = dv
+            ser.count += 1
+            ser.sum += dv
+        else:
+            ser.eh.record(dv)
         ser.touched = True
+        if self.insts[sid].ex_size > 0 and not observable:
+            self._offer(sid, s, iv, dv, bucket, filtered^, ctx)
+
+    def _offer(mut self, sid: Int, s: Int, iv: Int, dv: Float64, bucket: Int, var filtered: List[KeyValue], ctx: SpanContext):
+        var c = ctx.copy()
+        if not c.is_valid():
+            c = self.ambient.copy()
+        var pass_ = self.exemplar_filter == ExemplarFilter.ALWAYS_ON
+        if self.exemplar_filter == ExemplarFilter.TRACE_BASED:
+            pass_ = c.is_valid() and (c.trace_flags & 1) != 0
+        if not pass_:
+            return
+        var e: Exemplar
+        if self.insts[sid].is_int:
+            e = Exemplar(iv, now_unix_nano())
+        else:
+            e = Exemplar(dv, now_unix_nano())
+        if c.is_valid():
+            e.trace_id = c.trace_id.copy()
+            e.span_id = c.span_id.copy()
+        e.filtered_attributes = filtered^
+        ref ser = self.insts[sid].series[s]
+        if not ser.res.configured():
+            var aligned = self.insts[sid].agg == Aggregation.EXPLICIT_HISTOGRAM
+            var size = len(self.insts[sid].bounds) + 1 if aligned else self.insts[sid].ex_size
+            ser.res.configure(aligned, size, self.insts[sid].ex_seed + UInt64(s))
+        ser.res.offer(e^, bucket)
 
     def collect(mut self) raises -> List[Metric]:
         var cb = NoCallbacks()
@@ -415,7 +657,10 @@ struct MeterProvider(Movable):
         cb.observe(observer)
         for k in range(len(observer.obs)):
             var o = observer.obs[k].copy()
-            if o.id < 0 or o.id >= len(self.insts) or not self.insts[o.id].is_observable():
+            if o.id < 0 or o.id >= len(self.routes):
+                continue
+            var rt = self.routes[o.id].copy()
+            if len(rt) == 0 or not self.insts[rt[0]].is_observable():
                 continue
             self._set(o.id, o.ival, o.dval, o.attrs)
         var out = List[Metric]()
@@ -430,14 +675,12 @@ struct MeterProvider(Movable):
         var delta = inst.temporality == Temporality.DELTA
         var start = inst.last_collect if delta else inst.created
         var m: Metric
-        if inst.kind == InstrumentKind.HISTOGRAM:
+        if inst.agg == Aggregation.EXPLICIT_HISTOGRAM:
             m = Metric.histogram(inst.name, inst.temporality)
-        elif inst.is_sum():
-            var mono = (
-                inst.kind == InstrumentKind.COUNTER
-                or inst.kind == InstrumentKind.OBSERVABLE_COUNTER
-            )
-            m = Metric.sum(inst.name, inst.temporality, mono)
+        elif inst.agg == Aggregation.EXPONENTIAL_HISTOGRAM:
+            m = Metric.exp_histogram(inst.name, inst.temporality)
+        elif inst.agg == Aggregation.SUM:
+            m = Metric.sum(inst.name, inst.temporality, inst.monotonic)
         else:
             m = Metric.gauge(inst.name)
         m.description = inst.description
@@ -470,7 +713,15 @@ struct MeterProvider(Movable):
                 p.has_max = True
                 p.max = ser.max
                 p.attributes = ser.attrs.copy()
+                p.exemplars = ser.res.take()
                 m.histogram_points.append(p^)
+                continue
+            if m.kind == MetricKind.EXP_HISTOGRAM:
+                var ep = ser.eh.to_point(now)
+                ep.start_time_unix_nano = start
+                ep.attributes = ser.attrs.copy()
+                ep.exemplars = ser.res.take()
+                m.exp_histogram_points.append(ep^)
                 continue
             var iv = ser.ival
             var dv = ser.dval
@@ -486,6 +737,7 @@ struct MeterProvider(Movable):
                 p = NumberDataPoint(dv, now)
             p.start_time_unix_nano = 0 if is_gauge else start
             p.attributes = ser.attrs.copy()
+            p.exemplars = ser.res.take()
             m.number_points.append(p^)
         # post-collect state
         if delta and not observable:
