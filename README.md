@@ -6,7 +6,10 @@ and OTLP/HTTP. No Mojo dependencies: sockets, TLS (the OpenSSL shipped with the
 Mojo toolchain), HTTP/1.1, HTTP/2 + HPACK, gRPC, protobuf and the Arrow IPC
 writer are all in this repo.
 
-**Status: early.** Logs work end to end. Traces and metrics are not implemented.
+**Status: early.** Logs, traces and metrics work end to end over OTAP, and are
+checked against the real OpenTelemetry Collector's `otelarrow` receiver. Not
+implemented: summary and exponential-histogram metrics, exemplars, CBOR
+(map/array) attribute values, dictionary-encoded columns, pipelined batches.
 
 | Piece | Where | Verified against |
 | --- | --- | --- |
@@ -16,7 +19,8 @@ writer are all in this repo.
 | Arrow IPC stream writer | `src/arrow/` | `pyarrow.ipc.open_stream` |
 | protobuf (Arrow service messages) | `src/proto/` | Python `protobuf`, byte for byte |
 | HPACK, HTTP/2, gRPC streaming client | `src/h2/`, `src/grpc/` | `grpcio` server, plain + TLS |
-| OTAP logs (LOGS, LOG_ATTRS, RESOURCE_ATTRS) + gRPC exporter | `src/otap/` | pyarrow, and the **real OpenTelemetry Collector** (`otelarrow` receiver) |
+| OTAP logs, traces, metrics (gauge, sum, histogram) + gRPC exporters | `src/otap/` | pyarrow, and the **real OpenTelemetry Collector** (`otelarrow` receiver) |
+| `Logger` facade over any log exporter | `src/sdk/logger.mojo` | OTLP/HTTP server |
 
 ## Use
 
@@ -44,7 +48,8 @@ Mojo latest stable, pinned by `pixi.lock`.
 
 ```bash
 pixi install --locked
-pixi run test                       # whole suite (~needs python3 deps from pixi)
+pixi run test                       # whole suite
+pixi run -e nightly test            # newest nightly Mojo (canary; rwx run .rwx/nightly.yml)
 rwx sandbox exec -- pixi run test   # same, in the RWX sandbox (Linux, like CI)
 pixi run mojo run -I build -I . tests/test_otap_logs.mojo   # one file
 ```

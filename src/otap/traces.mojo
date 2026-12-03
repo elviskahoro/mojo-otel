@@ -31,27 +31,19 @@ from mojo_otel.proto.arrow import (
     PAYLOAD_SPAN_EVENT_ATTRS,
     PAYLOAD_SPAN_LINK_ATTRS,
 )
+from mojo_otel.otap.common import (
+    attrs_schema,
+    AttrRows,
+    Table,
+    T_EMPTY,
+    T_STR,
+    T_INT,
+    T_DOUBLE,
+    T_BOOL,
+    T_BYTES,
+)
 from mojo_otel.sdk.types import AnyValue, KeyValue, Resource, Scope
 from mojo_otel.sdk.trace import SpanGroup
-
-# AnyValue discriminants (docs/decisions.md).
-comptime T_STR = 1
-comptime T_INT = 2
-comptime T_DOUBLE = 3
-comptime T_BOOL = 4
-
-
-def attrs_schema(parent_bits: Int) -> Schema:
-    """Attributes schema (spec 5.4): 16 = U16 table, 32 = U32 table."""
-    var s = Schema()
-    s.add_field(int_field("parent_id", parent_bits, False, nullable=False))
-    s.add_field(utf8_field("key", nullable=False))
-    s.add_field(int_field("type", 8, False, nullable=False))
-    s.add_field(utf8_field("str"))
-    s.add_field(int_field("int", 64, True))
-    s.add_field(float64_field("double"))
-    s.add_field(bool_field("bool"))
-    return s^
 
 
 def spans_schema() -> Schema:
@@ -99,82 +91,6 @@ def links_schema() -> Schema:
     return s^
 
 
-struct _Row(Copyable, Movable):
-    var parent: Int
-    var kind: Int
-    var key: String
-    var s: String
-    var i: Int
-    var d: Float64
-
-    def __init__(out self, parent: Int, kv: KeyValue):
-        self.parent = parent
-        self.key = kv.key
-        self.s = ""
-        self.i = 0
-        self.d = 0.0
-        var k = kv.value.kind
-        if k == AnyValue.STR:
-            self.kind = T_STR
-            self.s = kv.value.s
-        elif k == AnyValue.INT:
-            self.kind = T_INT
-            self.i = kv.value.i
-        elif k == AnyValue.DOUBLE:
-            self.kind = T_DOUBLE
-            self.d = kv.value.d
-        else:
-            self.kind = T_BOOL
-            self.i = kv.value.i
-
-
-def _same_value(a: _Row, b: _Row) -> Bool:
-    """type, key and active value equal (the quasi-delta equality columns)."""
-    if a.kind != b.kind or a.key != b.key:
-        return False
-    if a.kind == T_STR:
-        return a.s == b.s
-    if a.kind == T_DOUBLE:
-        return a.d == b.d
-    return a.i == b.i
-
-
-def _less(a: _Row, b: _Row) -> Bool:
-    """Sort order: type, key, value, then parent id."""
-    if a.kind != b.kind:
-        return a.kind < b.kind
-    if a.key != b.key:
-        return a.key < b.key
-    if a.kind == T_STR:
-        if a.s != b.s:
-            return a.s < b.s
-    elif a.kind == T_DOUBLE:
-        if a.d != b.d:
-            return a.d < b.d
-    elif a.i != b.i:
-        return a.i < b.i
-    return a.parent < b.parent
-
-
-def _sort_rows(mut rows: List[_Row]):
-    """Stable binary-insertion sort."""
-    for i in range(1, len(rows)):
-        var cur = rows[i].copy()
-        var lo = 0
-        var hi = i
-        while lo < hi:
-            var mid = (lo + hi) // 2
-            if _less(cur, rows[mid]):
-                hi = mid
-            else:
-                lo = mid + 1
-        var j = i
-        while j > lo:
-            rows[j] = rows[j - 1].copy()
-            j -= 1
-        rows[lo] = cur^
-
-
 def _sort_order(keys: List[String], parents: List[Int]) -> List[Int]:
     """Indices ordered by (key, parent, original index)."""
     var order = List[Int]()
@@ -207,106 +123,24 @@ def _hex(b: List[UInt8]) -> String:
     return out^
 
 
-struct _AttrRows(Movable):
-    var rows: List[_Row]
-    var n: Int
-    var parent_width: Int  # bytes: 2 (U16) or 4 (U32)
-
-    def __init__(out self, parent_width: Int):
-        self.rows = List[_Row]()
-        self.n = 0
-        self.parent_width = parent_width
-
-    def add(mut self, parent_id: Int, kv: KeyValue) raises:
-        self.rows.append(_Row(parent_id, kv))
-        self.n += 1
-
-    def finish(mut self) raises -> RecordBatchBuilder:
-        """Sort, then quasi-delta encode parent_id (spec 6.4.3)."""
-        _sort_rows(self.rows)
-        var parent = ArrayBuilder.fixed(self.parent_width)
-        var key = ArrayBuilder.varlen()
-        var kind = ArrayBuilder.fixed(1)
-        var vs = ArrayBuilder.varlen()
-        var vi = ArrayBuilder.fixed(8)
-        var vd = ArrayBuilder.fixed(8)
-        var vb = ArrayBuilder.boolean()
-        for r in range(len(self.rows)):
-            ref row = self.rows[r]
-            if r > 0 and _same_value(row, self.rows[r - 1]):
-                parent.append_int(row.parent - self.rows[r - 1].parent)
-            else:
-                parent.append_int(row.parent)
-            key.append_str(row.key)
-            kind.append_int(row.kind)
-            if row.kind == T_STR:
-                vs.append_str(row.s)
-            else:
-                vs.append_null()
-            if row.kind == T_INT:
-                vi.append_int(row.i)
-            else:
-                vi.append_null()
-            if row.kind == T_DOUBLE:
-                vd.append_f64(row.d)
-            else:
-                vd.append_null()
-            if row.kind == T_BOOL:
-                vb.append_bool(row.i != 0)
-            else:
-                vb.append_null()
-        var rb = RecordBatchBuilder()
-        rb.add_column(parent.finish())
-        rb.add_column(key.finish())
-        rb.add_column(kind.finish())
-        rb.add_column(vs.finish())
-        rb.add_column(vi.finish())
-        rb.add_column(vd.finish())
-        rb.add_column(vb.finish())
-        return rb^
-
-
-struct _Table(Movable):
-    """One payload type's persistent IPC stream."""
-
-    var writer: StreamWriter
-    var started: Bool
-
-    def __init__(out self):
-        self.writer = StreamWriter()
-        self.started = False
-
-    def encode(
-        mut self, schema: Schema, batch: RecordBatchBuilder
-    ) raises -> List[UInt8]:
-        var out = List[UInt8]()
-        if not self.started:
-            out = self.writer.write_schema(schema)
-            self.started = True
-        var b = self.writer.write_batch(batch)
-        for x in b:
-            out.append(x)
-        return out^
-
-
 struct OtapTracesEncoder(Movable):
-    var spans: _Table
-    var span_attrs: _Table
-    var events: _Table
-    var links: _Table
-    var event_attrs: _Table
-    var link_attrs: _Table
-    var res_attrs: _Table
+    var spans: Table
+    var span_attrs: Table
+    var events: Table
+    var links: Table
+    var event_attrs: Table
+    var link_attrs: Table
+    var res_attrs: Table
     var next_batch_id: Int64
 
     def __init__(out self):
-        self.spans = _Table()
-        self.span_attrs = _Table()
-        self.events = _Table()
-        self.links = _Table()
-        self.event_attrs = _Table()
-        self.link_attrs = _Table()
-        self.res_attrs = _Table()
+        self.spans = Table()
+        self.span_attrs = Table()
+        self.events = Table()
+        self.links = Table()
+        self.event_attrs = Table()
+        self.link_attrs = Table()
+        self.res_attrs = Table()
         self.next_batch_id = 0
 
     def encode(
@@ -341,10 +175,10 @@ struct OtapTracesEncoder(Movable):
         var kind = ArrayBuilder.fixed(4)
         var st_code = ArrayBuilder.fixed(4)
         var st_msg = ArrayBuilder.varlen()
-        var sa = _AttrRows(2)
-        var ra = _AttrRows(2)
-        var ea = _AttrRows(4)
-        var la = _AttrRows(4)
+        var sa = AttrRows(2)
+        var ra = AttrRows(2)
+        var ea = AttrRows(4)
+        var la = AttrRows(4)
 
         # Event/link rows collected in span order, then sorted.
         var ev_key = List[String]()
