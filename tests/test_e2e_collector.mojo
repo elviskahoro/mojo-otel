@@ -4,6 +4,7 @@ the collector's file exporter output."""
 
 from mojo_otel.otap.exporter import OtapLogExporter
 from mojo_otel.sdk.types import AnyValue, KeyValue, LogRecord, Resource
+from tests.pyref.anyvalue_data import nested_record
 from tests.pyref.harness import check, sh, sleep_ms
 
 
@@ -34,10 +35,12 @@ def main() raises:
         raw.append(255)
         r.attributes.append(KeyValue("y", AnyValue(raw^)))
         ex.emit(r^)
+    for i in range(14):  # OTAP-CBOR-004: map/array attrs, map/array/scalar bodies
+        ex.emit(nested_record(i))
     ex.shutdown()
-    var good = ex.exported == 10 and ex.dropped == 0 and ex.reconnects == 0
+    var good = ex.exported == 24 and ex.dropped == 0 and ex.reconnects == 0
     sleep_ms(1500)
-    var rc = sh("python3 -I tests/pyref/check_collector_out.py /tmp/otelcol_out.jsonl 10")
+    var rc = sh("python3 -I tests/pyref/check_collector_out.py /tmp/otelcol_out.jsonl 10 14")
     _ = sh("kill $(cat /tmp/otelcol.pid) 2>/dev/null")
     check(good, "exporter counters")
     check(rc == 0, "collector output mismatch; see /tmp/otelcol.log")

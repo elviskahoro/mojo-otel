@@ -1,9 +1,9 @@
-"""usage: check_otap_metrics_collector.py FILE NBATCHES. Compares what the real
+"""usage: check_otap_metrics_collector.py FILE NBATCHES [NRICH]. Compares what the real
 collector decoded from OTAP (file exporter JSON) exactly with the reference
 metrics, in order, including resource, scope, metadata and data points."""
 import json, sys, os
 sys.path.insert(0, os.path.dirname(__file__))
-from check_otap_metrics_data import metrics as expected
+from check_otap_metrics_data import metrics as expected, rich
 
 def anyv(v):
     if "stringValue" in v: return v["stringValue"]
@@ -26,7 +26,13 @@ assert all(r == {"service.name": "mojo-demo"} for r in res), res
 want = []
 for b in range(int(sys.argv[2])):
     want += expected(b)
+for b in range(int(sys.argv[3]) if len(sys.argv) > 3 else 0):
+    want += rich(b)
 assert len(got) == len(want), (len(got), len(want))
+
+KEY = {"gauge": "gauge", "sum": "sum", "histogram": "histogram",
+       "exp_histogram": "exponentialHistogram", "summary": "summary"}
+
 
 def num(p, e):
     out = {"time": int(p["timeUnixNano"]), "start": int(p.get("startTimeUnixNano", 0)),
@@ -35,31 +41,59 @@ def num(p, e):
     if "asDouble" in p: out["double"] = p["asDouble"]
     return out
 
+def common(p, wp):
+    assert int(p["timeUnixNano"]) == wp["time"], (p, wp)
+    assert int(p.get("startTimeUnixNano", 0)) == wp.get("start", 0), (p, wp)
+    assert attrs(p.get("attributes")) == wp["attrs"], (p, wp)
+    assert p.get("flags", 0) == wp.get("flags", 0), (p, wp)
+    ges, wes = p.get("exemplars", []), wp.get("exemplars", [])
+    assert len(ges) == len(wes), (ges, wes)
+    for ge, we in zip(ges, wes):
+        assert int(ge["timeUnixNano"]) == we["time"], (ge, we)
+        assert attrs(ge.get("filteredAttributes")) == we["attrs"], (ge, we)
+        assert ge.get("spanId") == we["span"] and ge.get("traceId") == we["trace"], (ge, we)
+        assert ("asInt" in ge) == ("int" in we) and ("asDouble" in ge) == ("double" in we), (ge, we)
+        if "int" in we: assert int(ge["asInt"]) == we["int"], (ge, we)
+        if "double" in we: assert ge["asDouble"] == we["double"], (ge, we)
+
+
+def buckets(b):
+    return (int(b.get("offset", 0)), [int(x) for x in b.get("bucketCounts", [])])
+
+
 for g, w in zip(got, want):
     assert g["name"] == w["name"], (g, w)
     assert g.get("description", "") == w["desc"], (g, w)
     assert g.get("unit", "") == w["unit"], (g, w)
     kind = w["kind"]
-    assert [k for k in ("gauge", "sum", "histogram") if k in g] == [kind], g
-    body = g[kind]
+    assert [k for k in ("gauge", "sum", "histogram", "exponentialHistogram", "summary") if k in g] == [KEY[kind]], g
+    body = g[KEY[kind]]
     dps = body["dataPoints"]
     assert len(dps) == len(w["points"]), (g, w)
-    if kind != "gauge":
+    if kind not in ("gauge", "summary"):
         assert body["aggregationTemporality"] == w["temp"], body
     if kind == "sum":
         assert body.get("isMonotonic", False) == w["mono"], body
     for p, wp in zip(dps, w["points"]):
-        if kind == "histogram":
-            assert int(p["timeUnixNano"]) == wp["time"] and int(p["startTimeUnixNano"]) == wp["start"]
+        common(p, wp)
+        if kind == "summary":
+            assert int(p.get("count", 0)) == wp["count"] and p.get("sum", 0.0) == wp["sum"], (p, wp)
+            qv = [(q.get("quantile", 0.0), q.get("value", 0.0)) for q in p.get("quantileValues", [])]
+            assert qv == wp["quantiles"], (qv, wp)
+        elif kind == "exp_histogram":
+            assert int(p["count"]) == wp["count"] and p["sum"] == wp["sum"], (p, wp)
+            assert p.get("scale", 0) == wp["scale"] and int(p.get("zeroCount", 0)) == wp["zero"], (p, wp)
+            assert p.get("zeroThreshold", 0.0) == wp["zthr"], (p, wp)
+            assert buckets(p.get("positive", {})) == wp["pos"], (p, wp)
+            assert buckets(p.get("negative", {})) == wp["neg"], (p, wp)
+            assert p.get("min") == wp.get("min") and p.get("max") == wp.get("max"), (p, wp)
+        elif kind == "histogram":
             assert int(p["count"]) == wp["count"], (p, wp)
             assert p["sum"] == wp["sum"]
             assert [int(x) for x in p["bucketCounts"]] == wp["buckets"]
             assert p["explicitBounds"] == wp["bounds"]
             assert p.get("min") == wp.get("min") and p.get("max") == wp.get("max"), (p, wp)
-            assert attrs(p.get("attributes")) == wp["attrs"]
         else:
             n = num(p, w)
-            assert n["time"] == wp["time"] and n["start"] == wp.get("start", 0), (n, wp)
-            assert n["attrs"] == wp["attrs"], (n, wp)
             assert n.get("int") == wp.get("int") and n.get("double") == wp.get("double"), (n, wp)
 print("check_otap_metrics_collector ok", len(got), "metrics")

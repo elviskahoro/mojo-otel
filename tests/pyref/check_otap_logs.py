@@ -29,7 +29,7 @@ assert logs.schema.names == ["id", "resource", "scope", "time_unix_nano", "obser
     "trace_id", "span_id", "severity_number", "severity_text", "body"], logs.schema.names
 assert str(logs.schema.field("time_unix_nano").type) == "timestamp[ns, tz=UTC]"
 assert logs.column("id").to_pylist() == [0, 1, 1, 0, 1, 1]  # delta encoded ids
-assert logs.column("body").to_pylist()[4] == {"type": 1, "str": "line 4"}
+assert logs.column("body").to_pylist()[4] ["type"] == 1 and logs.column("body").to_pylist()[4]["str"] == "line 4"
 assert logs.column("scope").to_pylist()[0] == {"id": 0, "name": "mojo-otel", "version": "0.1.0"}
 assert logs.column("severity_text").to_pylist() == ["INFO"] * 6
 assert logs.column("trace_id").null_count == 6

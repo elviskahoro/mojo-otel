@@ -69,6 +69,23 @@ def _any_value(v: AnyValue) -> String:
         return '{"intValue":"' + String(v.i) + '"}'
     if v.kind == AnyValue.BYTES:
         return '{"bytesValue":"' + _b64(v.b) + '"}'
+    if v.kind == AnyValue.ARRAY:
+        var out = String('{"arrayValue":{"values":[')
+        for i in range(len(v.items)):
+            if i > 0:
+                out += ","
+            out += _any_value(v.items[i][])
+        out += "]}}"
+        return out^
+    if v.kind == AnyValue.MAP:
+        var out = String('{"kvlistValue":{"values":[')
+        for i in range(len(v.items)):
+            if i > 0:
+                out += ","
+            out += '{"key":' + json_string(v.keys[i]) + ',"value":'
+            out += _any_value(v.items[i][]) + "}"
+        out += "]}}"
+        return out^
     return '{"doubleValue":' + String(v.d) + "}"
 
 
@@ -89,7 +106,7 @@ def _record(r: LogRecord) -> String:
     out += ',"severityNumber":' + String(r.severity_number)
     if r.severity_text.byte_length() > 0:
         out += ',"severityText":' + json_string(r.severity_text)
-    out += ',"body":{"stringValue":' + json_string(r.body) + "}"
+    out += ',"body":' + _any_value(r.body_any())
     out += ',"attributes":' + _attrs(r.attributes)
     if len(r.trace_id) == 16:
         out += ',"traceId":"' + _hex(r.trace_id) + '"'

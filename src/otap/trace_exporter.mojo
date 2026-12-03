@@ -1,22 +1,35 @@
 """OTAP trace exporter over gRPC (OTAP-TRACE-EXP-*): ArrowTracesService.ArrowTraces.
 
-Same lock-step/retry/reconnect behaviour as `OtapLogExporter`: a retryable
-nack or transport failure drops the stream, opens a new one with a fresh
-encoder (schema reset) and resends the same spans, up to `max_retries` times.
+A thin wrapper over `OtapStream` (src/otap/stream.mojo); same behaviour and
+options as `OtapLogExporter`.
 
 Spans go to a resource/scope group: `emit` uses group 0 (the constructor's
 resource and the default scope); `add_group` registers more and `emit_to`
 targets one.
 """
 
-from mojo_otel.grpc.client import GrpcChannel
-from mojo_otel.otap.exporter import _retryable
+from mojo_otel.otap.stream import OtapSource, OtapStream, _retryable
 from mojo_otel.otap.traces import OtapTracesEncoder
-from mojo_otel.proto.arrow import BatchStatus, STATUS_OK
+from mojo_otel.proto.arrow import BatchArrowRecords
 from mojo_otel.sdk.trace import Span as TraceSpan, SpanGroup
 from mojo_otel.sdk.types import Resource, Scope
 
 comptime TRACES_PATH = "/opentelemetry.proto.experimental.arrow.v1.ArrowTracesService/ArrowTraces"
+
+
+struct _TraceSource(Movable, OtapSource):
+    var encoder: OtapTracesEncoder
+    var batches: List[List[SpanGroup]]
+
+    def __init__(out self):
+        self.encoder = OtapTracesEncoder()
+        self.batches = List[List[SpanGroup]]()
+
+    def reset(mut self):
+        self.encoder = OtapTracesEncoder()
+
+    def encode_batch(mut self, idx: Int) raises -> BatchArrowRecords:
+        return self.encoder.encode(self.batches[idx])
 
 
 struct OtapTraceExporter(Movable):
@@ -29,8 +42,9 @@ struct OtapTraceExporter(Movable):
     var max_retries: Int
     var groups: List[SpanGroup]
     var pending: Int
-    var channel: Optional[GrpcChannel]
-    var encoder: OtapTracesEncoder
+    var stream: OtapStream
+    var src: _TraceSource
+    var sizes: List[Int]
     var exported: Int
     var dropped: Int
     var reconnects: Int
@@ -45,6 +59,9 @@ struct OtapTraceExporter(Movable):
         verify: Bool = True,
         batch_size: Int = 512,
         max_retries: Int = 3,
+        max_inflight: Int = 1,
+        backoff_base_us: Int = 1000,
+        backoff_max_us: Int = 50000,
     ):
         self.host = host
         self.port = port
@@ -56,8 +73,12 @@ struct OtapTraceExporter(Movable):
         self.groups = List[SpanGroup]()
         self.groups.append(SpanGroup(resource, Scope()))
         self.pending = 0
-        self.channel = None
-        self.encoder = OtapTracesEncoder()
+        self.stream = OtapStream(
+            host, port, TRACES_PATH, use_tls, ca_file, verify, max_retries,
+            max_inflight, backoff_base_us, backoff_max_us,
+        )
+        self.src = _TraceSource()
+        self.sizes = List[Int]()
         self.exported = 0
         self.dropped = 0
         self.reconnects = 0
@@ -74,65 +95,37 @@ struct OtapTraceExporter(Movable):
         self.groups[group].spans.append(span^)
         self.pending += 1
         if self.pending >= self.batch_size:
-            self.flush()
+            self._seal()
+            if len(self.sizes) >= self.stream.max_inflight:
+                self._send()
 
-    def _drop_stream(mut self):
-        if self.channel:
-            self.channel.value().close()
-        self.channel = None
-
-    def _ensure_stream(mut self) raises:
-        if self.channel:
-            return
-        var ch = GrpcChannel(
-            self.host, self.port, self.use_tls, self.verify, self.ca_file
-        )
-        ch.start_call(TRACES_PATH)
-        self.channel = Optional(ch^)
-        self.encoder = OtapTracesEncoder()  # new stream: schemas are re-sent
-
-    def flush(mut self) raises:
+    def _seal(mut self):
         if self.pending == 0:
             return
-        var n = self.pending
-        var attempt = 0
-        while True:
-            var ok = False
-            var retry = True
-            try:
-                self._ensure_stream()
-                var bar = self.encoder.encode(self.groups)
-                var msg = bar.encode()
-                self.channel.value().send_message(Span(msg))
-                var reply = List[UInt8]()
-                if not self.channel.value().recv_message(reply):
-                    retry = True
-                else:
-                    var st = BatchStatus.decode(Span(reply))
-                    if st.status_code == STATUS_OK:
-                        ok = True
-                    else:
-                        retry = _retryable(st.status_code)
-            except:
-                retry = True
-            if ok:
-                self.exported += n
-                break
-            self._drop_stream()
-            attempt += 1
-            if not retry or attempt > self.max_retries:
-                self.dropped += n
-                break
-            self.reconnects += 1
+        var fresh = List[SpanGroup]()
         for g in range(len(self.groups)):
-            self.groups[g].spans.clear()
+            fresh.append(SpanGroup(self.groups[g].resource, self.groups[g].scope))
+        self.sizes.append(self.pending)
+        self.src.batches.append(self.groups^)
+        self.groups = fresh^
         self.pending = 0
+
+    def _send(mut self) raises:
+        if len(self.sizes) == 0:
+            return
+        try:
+            self.stream.send_all(self.src, self.sizes)
+        finally:
+            self.src.batches.clear()
+            self.sizes.clear()
+            self.exported = self.stream.exported
+            self.dropped = self.stream.dropped
+            self.reconnects = self.stream.reconnects
+
+    def flush(mut self) raises:
+        self._seal()
+        self._send()
 
     def shutdown(mut self) raises:
         self.flush()
-        if self.channel:
-            try:
-                self.channel.value().close_send()
-            except:
-                pass
-        self._drop_stream()
+        self.stream.shutdown()

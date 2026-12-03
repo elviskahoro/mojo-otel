@@ -1,36 +1,36 @@
 """OTAP log exporter over gRPC (OTAP-EXP-*): ArrowLogsService.ArrowLogs.
 
-Lock-step: each batch is sent and its BatchStatus awaited. A retryable nack
-(UNAVAILABLE, RESOURCE_EXHAUSTED, DEADLINE_EXCEEDED, ABORTED, CANCELED) or a
-transport failure drops the stream, opens a new one with a fresh encoder
-(schema reset) and resends the same records, up to `max_retries` times.
+A thin wrapper over `OtapStream` (src/otap/stream.mojo): batching here,
+connect/send/ack/retry/reconnect/schema-reset there. `max_inflight` > 1
+pipelines that many batches before reading acks.
 """
 
-from mojo_otel.grpc.client import GrpcChannel
 from mojo_otel.otap.logs import OtapLogsEncoder
-from mojo_otel.proto.arrow import (
-    BatchStatus,
-    STATUS_ABORTED,
-    STATUS_CANCELED,
-    STATUS_DEADLINE_EXCEEDED,
-    STATUS_OK,
-    STATUS_RESOURCE_EXHAUSTED,
-    STATUS_UNAVAILABLE,
-)
+from mojo_otel.otap.stream import OtapSource, OtapStream, _retryable
+from mojo_otel.proto.arrow import BatchArrowRecords
 from mojo_otel.sdk.logger import LogExporter
 from mojo_otel.sdk.types import LogRecord, Resource, Scope
 
 comptime LOGS_PATH = "/opentelemetry.proto.experimental.arrow.v1.ArrowLogsService/ArrowLogs"
 
 
-def _retryable(code: Int) -> Bool:
-    return (
-        code == STATUS_UNAVAILABLE
-        or code == STATUS_RESOURCE_EXHAUSTED
-        or code == STATUS_DEADLINE_EXCEEDED
-        or code == STATUS_ABORTED
-        or code == STATUS_CANCELED
-    )
+struct _LogSource(Movable, OtapSource):
+    var resource: Resource
+    var scope: Scope
+    var encoder: OtapLogsEncoder
+    var batches: List[List[LogRecord]]
+
+    def __init__(out self, resource: Resource):
+        self.resource = resource.copy()
+        self.scope = Scope()
+        self.encoder = OtapLogsEncoder()
+        self.batches = List[List[LogRecord]]()
+
+    def reset(mut self):
+        self.encoder = OtapLogsEncoder()
+
+    def encode_batch(mut self, idx: Int) raises -> BatchArrowRecords:
+        return self.encoder.encode(self.resource, self.scope, self.batches[idx])
 
 
 struct OtapLogExporter(LogExporter):
@@ -44,8 +44,9 @@ struct OtapLogExporter(LogExporter):
     var batch_size: Int
     var max_retries: Int
     var buffer: List[LogRecord]
-    var channel: Optional[GrpcChannel]
-    var encoder: OtapLogsEncoder
+    var stream: OtapStream
+    var src: _LogSource
+    var sizes: List[Int]
     var exported: Int
     var dropped: Int
     var reconnects: Int
@@ -60,6 +61,9 @@ struct OtapLogExporter(LogExporter):
         verify: Bool = True,
         batch_size: Int = 512,
         max_retries: Int = 3,
+        max_inflight: Int = 1,
+        backoff_base_us: Int = 1000,
+        backoff_max_us: Int = 50000,
     ):
         self.host = host
         self.port = port
@@ -71,72 +75,46 @@ struct OtapLogExporter(LogExporter):
         self.batch_size = batch_size
         self.max_retries = max_retries
         self.buffer = List[LogRecord]()
-        self.channel = None
-        self.encoder = OtapLogsEncoder()
+        self.stream = OtapStream(
+            host, port, LOGS_PATH, use_tls, ca_file, verify, max_retries,
+            max_inflight, backoff_base_us, backoff_max_us,
+        )
+        self.src = _LogSource(resource)
+        self.sizes = List[Int]()
         self.exported = 0
         self.dropped = 0
         self.reconnects = 0
 
+    def _seal(mut self):
+        if len(self.buffer) == 0:
+            return
+        self.sizes.append(len(self.buffer))
+        self.src.batches.append(self.buffer^)
+        self.buffer = List[LogRecord]()
+
     def emit(mut self, var record: LogRecord) raises:
         self.buffer.append(record^)
         if len(self.buffer) >= self.batch_size:
-            self.flush()
+            self._seal()
+            if len(self.sizes) >= self.stream.max_inflight:
+                self._send()
 
-    def _drop_stream(mut self):
-        if self.channel:
-            self.channel.value().close()
-        self.channel = None
-
-    def _ensure_stream(mut self) raises:
-        if self.channel:
+    def _send(mut self) raises:
+        if len(self.sizes) == 0:
             return
-        var ch = GrpcChannel(
-            self.host, self.port, self.use_tls, self.verify, self.ca_file
-        )
-        ch.start_call(LOGS_PATH)
-        self.channel = Optional(ch^)
-        self.encoder = OtapLogsEncoder()  # new stream: schemas are re-sent
+        try:
+            self.stream.send_all(self.src, self.sizes)
+        finally:
+            self.src.batches.clear()
+            self.sizes.clear()
+            self.exported = self.stream.exported
+            self.dropped = self.stream.dropped
+            self.reconnects = self.stream.reconnects
 
     def flush(mut self) raises:
-        if len(self.buffer) == 0:
-            return
-        var n = len(self.buffer)
-        var attempt = 0
-        while True:
-            var ok = False
-            var retry = True
-            try:
-                self._ensure_stream()
-                var bar = self.encoder.encode(self.resource, self.scope, self.buffer)
-                var msg = bar.encode()
-                self.channel.value().send_message(Span(msg))
-                var reply = List[UInt8]()
-                if not self.channel.value().recv_message(reply):
-                    retry = True
-                else:
-                    var st = BatchStatus.decode(Span(reply))
-                    if st.status_code == STATUS_OK:
-                        ok = True
-                    else:
-                        retry = _retryable(st.status_code)
-            except:
-                retry = True
-            if ok:
-                self.exported += n
-                break
-            self._drop_stream()
-            attempt += 1
-            if not retry or attempt > self.max_retries:
-                self.dropped += n
-                break
-            self.reconnects += 1
-        self.buffer.clear()
+        self._seal()
+        self._send()
 
     def shutdown(mut self) raises:
         self.flush()
-        if self.channel:
-            try:
-                self.channel.value().close_send()
-            except:
-                pass
-        self._drop_stream()
+        self.stream.shutdown()
