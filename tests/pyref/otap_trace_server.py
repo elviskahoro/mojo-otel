@@ -1,0 +1,57 @@
+"""Fake OTAP receiver (ArrowTracesService). usage:
+  otap_server.py --name N [--tls] [--fail-first K] [--max-secs S]
+Saves each stream's payload bytes to /tmp/mojo_otel_N_out/<stream>/<type>.bin
+(batches concatenated, schema only in the first) and acks every batch OK,
+except the first K batches (global count) which get UNAVAILABLE."""
+import argparse, os, sys, threading
+from concurrent import futures
+import grpc
+sys.path.insert(0, os.path.dirname(__file__))
+from arrow_pb import BatchArrowRecords, BatchStatus
+from grpc_server import make_certs
+
+lock = threading.Lock()
+state = {"batches": 0, "streams": 0}
+ap = argparse.ArgumentParser()
+ap.add_argument("--name", required=True)
+ap.add_argument("--tls", action="store_true")
+ap.add_argument("--fail-first", type=int, default=0)
+ap.add_argument("--max-secs", type=int, default=120)
+a = ap.parse_args()
+prefix = "/tmp/mojo_otel_" + a.name
+out = prefix + "_out"
+os.makedirs(out, exist_ok=True)
+
+def arrow_traces(req_iter, ctx):
+    with lock:
+        sid = state["streams"]; state["streams"] += 1
+    d = f"{out}/{sid}"; os.makedirs(d, exist_ok=True)
+    for m in req_iter:
+        b = BatchArrowRecords(); b.ParseFromString(m)
+        with lock:
+            n = state["batches"]; state["batches"] += 1
+        st = BatchStatus(); st.batch_id = b.batch_id
+        if n < a.fail_first:
+            st.status_code = 14; st.status_message = "unavailable (test)"
+        else:
+            st.status_code = 0; st.status_message = ""
+            for p in b.arrow_payloads:
+                with open(f"{d}/{p.type}.bin", "ab") as f: f.write(p.record)
+        yield st.SerializeToString()
+
+ident = lambda x: x
+class H(grpc.GenericRpcHandler):
+    def service(self, details):
+        if details.method == "/opentelemetry.proto.experimental.arrow.v1.ArrowTracesService/ArrowTraces":
+            return grpc.stream_stream_rpc_method_handler(arrow_traces, ident, ident)
+
+server = grpc.server(futures.ThreadPoolExecutor(max_workers=8), handlers=[H()])
+if a.tls:
+    key, cert = make_certs(prefix)
+    port = server.add_secure_port("127.0.0.1:0", grpc.ssl_server_credentials([(key, cert)]))
+else:
+    port = server.add_insecure_port("127.0.0.1:0")
+server.start()
+open(prefix + ".pid", "w").write(str(os.getpid()))
+open(prefix + ".port.tmp", "w").write(str(port)); os.rename(prefix + ".port.tmp", prefix + ".port")
+server.wait_for_termination(timeout=a.max_secs); os._exit(0)
