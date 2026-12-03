@@ -17,6 +17,7 @@ from mojo_otel.proto.arrow import (
     STATUS_RESOURCE_EXHAUSTED,
     STATUS_UNAVAILABLE,
 )
+from mojo_otel.sdk.logger import LogExporter
 from mojo_otel.sdk.types import LogRecord, Resource, Scope
 
 comptime LOGS_PATH = "/opentelemetry.proto.experimental.arrow.v1.ArrowLogsService/ArrowLogs"
@@ -32,7 +33,7 @@ def _retryable(code: Int) -> Bool:
     )
 
 
-struct OtapLogExporter(Movable):
+struct OtapLogExporter(LogExporter):
     var host: String
     var port: Int
     var use_tls: Bool

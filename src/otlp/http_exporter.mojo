@@ -2,10 +2,11 @@
 
 from mojo_otel.http.client import post
 from mojo_otel.otlp.json import encode_logs
+from mojo_otel.sdk.logger import LogExporter
 from mojo_otel.sdk.types import LogRecord, Resource, Scope
 
 
-struct HttpLogExporter(Movable):
+struct HttpLogExporter(LogExporter):
     var endpoint: String  # e.g. http://localhost:4318
     var resource: Resource
     var scope: Scope
