@@ -38,12 +38,15 @@ jobs:
           git add pixi.lock
           git commit -m "Bump Mojo to the newest nightly"
           git push -u origin "$branch"
+          cat > /tmp/pr-body.md <<EOF
+          ## Why
+
+          The project always targets the newest Mojo. \`pixi update mojo\` moved \`pixi.lock\` from \`$before\` to \`$after\`.
+
+          ## Checks
+
+          The RWX CI runs the sharded suite on this PR. Merge when it is green; if it is red, the nightly broke something and the failure shows what.
+          EOF
           gh pr create --base main --head "$branch" \
             --title "Move to the newest Mojo nightly to keep tracking the latest toolchain" \
-            --body "## Why
-
-The project always targets the newest Mojo. \`pixi update mojo\` moved \`pixi.lock\` from \`$before\` to \`$after\`.
-
-## Checks
-
-The RWX CI runs the sharded suite on this PR. Merge when it is green; if it is red, the nightly broke something and the failure shows what."
+            --body-file /tmp/pr-body.md
