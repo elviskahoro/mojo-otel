@@ -14,9 +14,21 @@ Default transport encodings (spec 6.4, no metadata):
   name, links by trace id, not in the order they were added.
 
 Each payload type has its own schema_id and its own persistent IPC stream
-(schema message only with the first batch). Optional columns that carry no
-information here (dropped_*_count, flags, schema_url) are not emitted, so the
-schemas never change during a stream.
+(schema message only with the first batch).
+
+Groups (resource, scope) get distinct `resource.id` / `scope.id` values (delta
+encoded: 0 on the first row, 1 on the first row of a later group, else 0);
+resource attributes go to RESOURCE_ATTRS and scope attributes to SCOPE_ATTRS,
+keyed by those ids.
+
+Optional columns (`dropped_attributes_count`, `dropped_events_count`,
+`dropped_links_count`, `flags`, `schema_url`, `resource.schema_url`,
+`resource.dropped_attributes_count`, `scope.dropped_attributes_count`) appear
+only once a span, resource or scope carries a non-zero / non-empty value, and
+then stay (null when zero). Adding a column changes the schema, so the
+payload's schema_id gets a suffix naming the column set and the table starts a
+fresh IPC stream (`Table.payload`); the set only grows, so a schema_id is never
+reused.
 """
 
 from mojo_otel.arrow import *
@@ -24,6 +36,7 @@ from mojo_otel.proto.arrow import (
     ArrowPayload,
     BatchArrowRecords,
     PAYLOAD_RESOURCE_ATTRS,
+    PAYLOAD_SCOPE_ATTRS,
     PAYLOAD_SPANS,
     PAYLOAD_SPAN_ATTRS,
     PAYLOAD_SPAN_EVENTS,
@@ -49,17 +62,94 @@ from mojo_otel.sdk.types import AnyValue, KeyValue, Resource, Scope
 from mojo_otel.sdk.trace import SpanGroup
 
 
-def spans_schema() -> Schema:
+struct SpanCols(Copyable, Movable):
+    """Which optional SPANS columns are present (sticky across batches)."""
+
+    var dropped_attrs: Bool
+    var dropped_events: Bool
+    var dropped_links: Bool
+    var flags: Bool
+    var schema_url: Bool
+    var res_schema_url: Bool
+    var res_dropped: Bool
+    var scope_dropped: Bool
+
+    def __init__(out self):
+        self.dropped_attrs = False
+        self.dropped_events = False
+        self.dropped_links = False
+        self.flags = False
+        self.schema_url = False
+        self.res_schema_url = False
+        self.res_dropped = False
+        self.scope_dropped = False
+
+    def suffix(self) -> String:
+        """Schema id suffix naming the present columns ("" when none)."""
+        var s = String()
+        if self.dropped_attrs:
+            s += "a"
+        if self.dropped_events:
+            s += "e"
+        if self.dropped_links:
+            s += "l"
+        if self.flags:
+            s += "f"
+        if self.schema_url:
+            s += "u"
+        if self.res_schema_url:
+            s += "r"
+        if self.res_dropped:
+            s += "d"
+        if self.scope_dropped:
+            s += "s"
+        return s^
+
+    def absorb(mut self, groups: List[SpanGroup]):
+        """Turn on every column that has a non-zero value in `groups`."""
+        for g in range(len(groups)):
+            ref grp = groups[g]
+            if len(grp.spans) == 0:
+                continue
+            if grp.resource.schema_url.byte_length() > 0:
+                self.res_schema_url = True
+            if grp.resource.dropped_attributes_count != 0:
+                self.res_dropped = True
+            if grp.scope.schema_url.byte_length() > 0:
+                self.schema_url = True
+            if grp.scope.dropped_attributes_count != 0:
+                self.scope_dropped = True
+            for s in range(len(grp.spans)):
+                ref sp = grp.spans[s]
+                if sp.dropped_attributes_count != 0:
+                    self.dropped_attrs = True
+                if sp.dropped_events_count != 0:
+                    self.dropped_events = True
+                if sp.dropped_links_count != 0:
+                    self.dropped_links = True
+                if sp.flags != 0:
+                    self.flags = True
+
+
+def spans_schema(o: SpanCols = SpanCols()) -> Schema:
     var s = Schema()
     s.add_field(int_field("id", 16, False))
     var res = List[Field]()
     res.append(int_field("id", 16, False))
+    if o.res_schema_url:
+        res.append(utf8_field("schema_url"))
+    if o.res_dropped:
+        res.append(int_field("dropped_attributes_count", 32, False))
     s.add_field(struct_field("resource", res^))
     var sc = List[Field]()
     sc.append(int_field("id", 16, False))
     sc.append(utf8_field("name"))
     sc.append(utf8_field("version"))
+    if o.scope_dropped:
+        sc.append(int_field("dropped_attributes_count", 32, False))
     s.add_field(struct_field("scope", sc^))
+    if o.schema_url:
+        s.add_field(utf8_field("schema_url"))
     s.add_field(timestamp_field("start_time_unix_nano", nullable=False))
     s.add_field(duration_field("duration_time_unix_nano", nullable=False))
     s.add_field(fixed_binary_field("trace_id", 16, nullable=False))
@@ -68,11 +158,45 @@ def spans_schema() -> Schema:
     s.add_field(fixed_binary_field("parent_span_id", 8))
     s.add_field(utf8_field("name", nullable=False))
     s.add_field(int_field("kind", 32, True))
+    if o.dropped_attrs:
+        s.add_field(int_field("dropped_attributes_count", 32, False))
+    if o.dropped_events:
+        s.add_field(int_field("dropped_events_count", 32, False))
+    if o.dropped_links:
+        s.add_field(int_field("dropped_links_count", 32, False))
+    if o.flags:
+        s.add_field(int_field("flags", 32, False))
     var st = List[Field]()
     st.append(int_field("code", 32, True))
     st.append(utf8_field("status_message"))
     s.add_field(struct_field("status", st^))
     return s^
+
+
+def split_span_groups(
+    var groups: List[SpanGroup], max_spans: Int = 65535
+) -> List[List[SpanGroup]]:
+    """Split `groups` into batches of at most `max_spans` spans each (the
+    OTAP u16 span id limit), keeping span order and every group's
+    resource/scope. A group's spans may continue in the next batch."""
+    var out = List[List[SpanGroup]]()
+    var cur = List[SpanGroup]()
+    var n = 0
+    for g in range(len(groups)):
+        var part = SpanGroup(groups[g].resource, groups[g].scope)
+        for s in range(len(groups[g].spans)):
+            if n == max_spans:
+                cur.append(part^)
+                out.append(cur^)
+                cur = List[SpanGroup]()
+                part = SpanGroup(groups[g].resource, groups[g].scope)
+                n = 0
+            part.spans.append(groups[g].spans[s].copy())
+            n += 1
+        cur.append(part^)
+    if n > 0:
+        out.append(cur^)
+    return out^
 
 
 def events_schema() -> Schema:
@@ -149,6 +273,20 @@ def _hex(b: List[UInt8]) -> String:
     return out^
 
 
+def _opt_str(mut b: ArrayBuilder, v: String):
+    if v.byte_length() > 0:
+        b.append_str(v)
+    else:
+        b.append_null()
+
+
+def _opt_u32(mut b: ArrayBuilder, v: Int):
+    if v != 0:
+        b.append_int(v)
+    else:
+        b.append_null()
+
+
 struct OtapTracesEncoder(Movable):
     var spans: Table
     var span_attrs: Table
@@ -157,6 +295,8 @@ struct OtapTracesEncoder(Movable):
     var event_attrs: Table
     var link_attrs: Table
     var res_attrs: Table
+    var scope_attrs: Table
+    var cols: SpanCols
     var next_batch_id: Int64
 
     def __init__(out self):
@@ -167,6 +307,8 @@ struct OtapTracesEncoder(Movable):
         self.event_attrs = Table()
         self.link_attrs = Table()
         self.res_attrs = Table()
+        self.scope_attrs = Table()
+        self.cols = SpanCols()
         self.next_batch_id = 0
 
     def set_dictionaries(mut self, on: Bool):
@@ -178,6 +320,16 @@ struct OtapTracesEncoder(Movable):
         self.event_attrs.dictionaries = on
         self.link_attrs.dictionaries = on
         self.res_attrs.dictionaries = on
+        self.scope_attrs.dictionaries = on
+
+    def encode_all(mut self, groups: List[SpanGroup]) raises -> List[BatchArrowRecords]:
+        """Like `encode`, but splits into several batches of at most 65535
+        spans (the u16 span id limit) when `groups` holds more."""
+        var out = List[BatchArrowRecords]()
+        var parts = split_span_groups(groups.copy())
+        for i in range(len(parts)):
+            out.append(self.encode(parts[i]))
+        return out^
 
     def encode(mut self, groups: List[SpanGroup]) raises -> BatchArrowRecords:
         """Encode all spans of `groups` into one BatchArrowRecords. Each
@@ -194,8 +346,17 @@ struct OtapTracesEncoder(Movable):
         if total > 65535:
             raise Error("OtapTracesEncoder: more than 65535 spans in one batch")
 
+        self.cols.absorb(groups)
         var id = ArrayBuilder.fixed(2)
         var res_id = ArrayBuilder.fixed(2)
+        var res_url = ArrayBuilder.varlen()
+        var res_drop = ArrayBuilder.fixed(4)
+        var sc_drop = ArrayBuilder.fixed(4)
+        var sc_url = ArrayBuilder.varlen()
+        var d_attrs = ArrayBuilder.fixed(4)
+        var d_events = ArrayBuilder.fixed(4)
+        var d_links = ArrayBuilder.fixed(4)
+        var sflags = ArrayBuilder.fixed(4)
         var sc_id = ArrayBuilder.fixed(2)
         var sc_name = ArrayBuilder.varlen()
         var sc_ver = ArrayBuilder.varlen()
@@ -211,6 +372,7 @@ struct OtapTracesEncoder(Movable):
         var st_msg = ArrayBuilder.varlen()
         var sa = AttrRows(2)
         var ra = AttrRows(2)
+        var sca = AttrRows(2)
         var ea = AttrRows(4)
         var la = AttrRows(4)
 
@@ -234,6 +396,8 @@ struct OtapTracesEncoder(Movable):
                 continue
             for j in range(len(grp.resource.attributes)):
                 ra.add(res_n, grp.resource.attributes[j])
+            for j in range(len(grp.scope.attributes)):
+                sca.add(res_n, grp.scope.attributes[j])
             for s in range(len(grp.spans)):
                 ref sp = grp.spans[s]
                 id.append_int(0 if row == 0 else 1)
@@ -242,6 +406,14 @@ struct OtapTracesEncoder(Movable):
                 sc_id.append_int(0 if (row == 0 or s > 0) else 1)
                 sc_name.append_str(grp.scope.name)
                 sc_ver.append_str(grp.scope.version)
+                _opt_str(res_url, grp.resource.schema_url)
+                _opt_u32(res_drop, grp.resource.dropped_attributes_count)
+                _opt_u32(sc_drop, grp.scope.dropped_attributes_count)
+                _opt_str(sc_url, grp.scope.schema_url)
+                _opt_u32(d_attrs, sp.dropped_attributes_count)
+                _opt_u32(d_events, sp.dropped_events_count)
+                _opt_u32(d_links, sp.dropped_links_count)
+                _opt_u32(sflags, Int(sp.flags))
                 start.append_int(Int(sp.start_time_unix_nano))
                 var d = 0
                 if sp.end_time_unix_nano > sp.start_time_unix_nano:
@@ -285,12 +457,20 @@ struct OtapTracesEncoder(Movable):
         rb.add_column(id.finish())
         var rc = List[Column]()
         rc.append(res_id.finish())
+        if self.cols.res_schema_url:
+            rc.append(res_url.finish())
+        if self.cols.res_dropped:
+            rc.append(res_drop.finish())
         rb.add_column(struct_column(total, rc^))
         var scc = List[Column]()
         scc.append(sc_id.finish())
         scc.append(sc_name.finish())
         scc.append(sc_ver.finish())
+        if self.cols.scope_dropped:
+            scc.append(sc_drop.finish())
         rb.add_column(struct_column(total, scc^))
+        if self.cols.schema_url:
+            rb.add_column(sc_url.finish())
         rb.add_column(start.finish())
         rb.add_column(dur.finish())
         rb.add_column(tid.finish())
@@ -299,13 +479,25 @@ struct OtapTracesEncoder(Movable):
         rb.add_column(psid.finish())
         rb.add_column(name.finish())
         rb.add_column(kind.finish())
+        if self.cols.dropped_attrs:
+            rb.add_column(d_attrs.finish())
+        if self.cols.dropped_events:
+            rb.add_column(d_events.finish())
+        if self.cols.dropped_links:
+            rb.add_column(d_links.finish())
+        if self.cols.flags:
+            rb.add_column(sflags.finish())
         var stc = List[Column]()
         stc.append(st_code.finish())
         stc.append(st_msg.finish())
         rb.add_column(struct_column(total, stc^))
         bar.arrow_payloads.append(
             self.spans.payload(
-                "spans-v1", PAYLOAD_SPANS, spans_schema(), rb, spans_specs()
+                self._spans_base(),
+                PAYLOAD_SPANS,
+                spans_schema(self.cols),
+                rb,
+                spans_specs(),
             )
         )
         if sa.n > 0:
@@ -425,4 +617,20 @@ struct OtapTracesEncoder(Movable):
                     attrs_specs(),
                 )
             )
+        if sca.n > 0:
+            bar.arrow_payloads.append(
+                self.scope_attrs.payload(
+                    "scope-attrs-v1",
+                    PAYLOAD_SCOPE_ATTRS,
+                    attrs_schema(16),
+                    sca.finish(),
+                    attrs_specs(),
+                )
+            )
         return bar^
+
+    def _spans_base(self) -> String:
+        var sfx = self.cols.suffix()
+        if sfx.byte_length() == 0:
+            return "spans-v1"
+        return "spans-v1+" + sfx

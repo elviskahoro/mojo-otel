@@ -26,6 +26,7 @@ from mojo_otel.otap.common import (
     DictSpec,
     AttrRows,
     Table,
+    id_delta,
     T_EMPTY,
     T_STR,
     T_INT,
@@ -36,7 +37,7 @@ from mojo_otel.otap.common import (
     T_SLICE,
 )
 from mojo_otel.otap.cbor import encode_cbor
-from mojo_otel.sdk.types import AnyValue, KeyValue, LogRecord, Resource, Scope
+from mojo_otel.sdk.types import AnyValue, KeyValue, LogGroup, LogRecord, Resource, Scope
 
 
 def logs_schema() -> Schema:
@@ -109,7 +110,19 @@ struct OtapLogsEncoder(Movable):
         records: List[LogRecord],
     ) raises -> BatchArrowRecords:
         """Encode records into one BatchArrowRecords (resource id 0, scope id 0)."""
-        var n = len(records)
+        var g = LogGroup(resource, scope)
+        g.records = records.copy()
+        var gs = List[LogGroup]()
+        gs.append(g^)
+        return self.encode_groups(gs)
+
+    def encode_groups(mut self, groups: List[LogGroup]) raises -> BatchArrowRecords:
+        """Encode the records of `groups` into one BatchArrowRecords. Each
+        non-empty group gets its own resource id and scope id (delta encoded),
+        RESOURCE_ATTRS / SCOPE_ATTRS rows keyed by them."""
+        var n = 0
+        for g in range(len(groups)):
+            n += len(groups[g].records)
         var bar = BatchArrowRecords()
         bar.batch_id = self.next_batch_id
         self.next_batch_id += 1
@@ -133,13 +146,25 @@ struct OtapLogsEncoder(Movable):
         var bbytes = ArrayBuilder.varlen()
         var bser = ArrayBuilder.varlen()
         var la = AttrRows(2)
-        for i in range(n):
-            var r = records[i].copy()
+        var ra = AttrRows(2)
+        var sca = AttrRows(2)
+        var i = 0
+        var gn = 0
+        for gi in range(len(groups)):
+          ref grp = groups[gi]
+          if len(grp.records) == 0:
+              continue
+          for j in range(len(grp.resource.attributes)):
+              ra.add(gn, grp.resource.attributes[j])
+          for j in range(len(grp.scope.attributes)):
+              sca.add(gn, grp.scope.attributes[j])
+          for k in range(len(grp.records)):
+            ref r = grp.records[k]
             id.append_int(0 if i == 0 else 1)  # delta of ids 0..n-1
-            res_id.append_int(0)  # delta: resource id stays 0
-            sc_id.append_int(0)
-            sc_name.append_str(scope.name)
-            sc_ver.append_str(scope.version)
+            res_id.append_int(id_delta(i, k == 0))
+            sc_id.append_int(id_delta(i, k == 0))
+            sc_name.append_str(grp.scope.name)
+            sc_ver.append_str(grp.scope.version)
             ts.append_int(Int(r.time_unix_nano))
             ots.append_int(Int(r.observed_time_unix_nano))
             if len(r.trace_id) == 16:
@@ -169,6 +194,8 @@ struct OtapLogsEncoder(Movable):
                 bt = T_MAP
             elif bk == AnyValue.ARRAY:
                 bt = T_SLICE
+            elif bk == AnyValue.EMPTY:
+                bt = T_EMPTY
             btype.append_int(bt)
             if bt == T_STR:
                 bstr.append_str(r.body_value.s if r.has_body_value else r.body)
@@ -196,6 +223,8 @@ struct OtapLogsEncoder(Movable):
                 bser.append_null()
             for j in range(len(r.attributes)):
                 la.add(i, r.attributes[j])
+            i += 1
+          gn += 1
 
         var rb = RecordBatchBuilder()
         rb.add_column(id.finish())
@@ -236,9 +265,6 @@ struct OtapLogsEncoder(Movable):
                     attrs_specs(),
                 )
             )
-        var ra = AttrRows(2)
-        for j in range(len(resource.attributes)):
-            ra.add(0, resource.attributes[j])
         if ra.n > 0:
             bar.arrow_payloads.append(
                 self.res_attrs.payload(
@@ -246,6 +272,16 @@ struct OtapLogsEncoder(Movable):
                     PAYLOAD_RESOURCE_ATTRS,
                     attrs_schema(16),
                     ra.finish(),
+                    attrs_specs(),
+                )
+            )
+        if sca.n > 0:
+            bar.arrow_payloads.append(
+                self.scope_attrs.payload(
+                    "scope-attrs-v1",
+                    PAYLOAD_SCOPE_ATTRS,
+                    attrs_schema(16),
+                    sca.finish(),
                     attrs_specs(),
                 )
             )

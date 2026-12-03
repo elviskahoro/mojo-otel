@@ -3,7 +3,7 @@
 int64/uint64 values are emitted as decimal strings, trace/span ids as hex.
 """
 
-from mojo_otel.sdk.types import AnyValue, KeyValue, LogRecord, Resource, Scope
+from mojo_otel.sdk.types import AnyValue, KeyValue, LogGroup, LogRecord, Resource, Scope
 
 
 def _hex(b: List[UInt8]) -> String:
@@ -61,6 +61,8 @@ def json_string(s: String) -> String:
 
 
 def _any_value(v: AnyValue) -> String:
+    if v.kind == AnyValue.EMPTY:
+        return "{}"
     if v.kind == AnyValue.STR:
         return '{"stringValue":' + json_string(v.s) + "}"
     if v.kind == AnyValue.BOOL:
@@ -108,6 +110,10 @@ def _record(r: LogRecord) -> String:
         out += ',"severityText":' + json_string(r.severity_text)
     out += ',"body":' + _any_value(r.body_any())
     out += ',"attributes":' + _attrs(r.attributes)
+    if r.dropped_attributes_count != 0:
+        out += ',"droppedAttributesCount":' + String(r.dropped_attributes_count)
+    if r.flags != 0:
+        out += ',"flags":' + String(r.flags)
     if len(r.trace_id) == 16:
         out += ',"traceId":"' + _hex(r.trace_id) + '"'
     if len(r.span_id) == 8:
@@ -116,17 +122,63 @@ def _record(r: LogRecord) -> String:
     return out^
 
 
+def resource_json(r: Resource) -> String:
+    """`"resource":{...}` member (attributes, droppedAttributesCount)."""
+    var o = String('"resource":{"attributes":') + _attrs(r.attributes)
+    if r.dropped_attributes_count != 0:
+        o += ',"droppedAttributesCount":' + String(r.dropped_attributes_count)
+    return o + "}"
+
+
+def scope_json(s: Scope) -> String:
+    """`"scope":{...}` member (name, version, attributes, dropped count)."""
+    var o = String('"scope":{"name":') + json_string(s.name)
+    o += ',"version":' + json_string(s.version)
+    if len(s.attributes) > 0:
+        o += ',"attributes":' + _attrs(s.attributes)
+    if s.dropped_attributes_count != 0:
+        o += ',"droppedAttributesCount":' + String(s.dropped_attributes_count)
+    return o + "}"
+
+
+def schema_url_json(url: String) -> String:
+    """`,"schemaUrl":"..."` or "" when empty."""
+    if url.byte_length() == 0:
+        return ""
+    return ',"schemaUrl":' + json_string(url)
+
+
+def encode_log_groups(groups: List[LogGroup]) -> String:
+    """Encode an ExportLogsServiceRequest, one ResourceLogs/ScopeLogs per
+    non-empty group."""
+    var out = String('{"resourceLogs":[')
+    var first = True
+    for g in range(len(groups)):
+        ref grp = groups[g]
+        if len(grp.records) == 0:
+            continue
+        if not first:
+            out += ","
+        first = False
+        out += "{" + resource_json(grp.resource)
+        out += schema_url_json(grp.resource.schema_url)
+        out += ',"scopeLogs":[{' + scope_json(grp.scope)
+        out += schema_url_json(grp.scope.schema_url) + ',"logRecords":['
+        for i in range(len(grp.records)):
+            if i > 0:
+                out += ","
+            out += _record(grp.records[i])
+        out += "]}]}"
+    out += "]}"
+    return out^
+
+
 def encode_logs(
     resource: Resource, scope: Scope, records: List[LogRecord]
 ) -> String:
     """Encode an ExportLogsServiceRequest with one ResourceLogs/ScopeLogs."""
-    var out = String('{"resourceLogs":[{"resource":{"attributes":')
-    out += _attrs(resource.attributes)
-    out += '},"scopeLogs":[{"scope":{"name":' + json_string(scope.name)
-    out += ',"version":' + json_string(scope.version) + '},"logRecords":['
-    for i in range(len(records)):
-        if i > 0:
-            out += ","
-        out += _record(records[i])
-    out += "]}]}]}"
-    return out^
+    var g = LogGroup(resource, scope)
+    g.records = records.copy()
+    var gs = List[LogGroup]()
+    gs.append(g^)
+    return encode_log_groups(gs)

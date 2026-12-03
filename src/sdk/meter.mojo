@@ -20,7 +20,7 @@ from std.ffi import external_call
 from mojo_otel.sdk.logger import now_unix_nano
 from mojo_otel.mem import Buf
 from mojo_otel.sdk.metrics import Metric, MetricKind, NumberDataPoint, HistogramDataPoint, Temporality
-from mojo_otel.sdk.types import AnyValue, KeyValue
+from mojo_otel.sdk.types import AnyValue, KeyValue, Scope
 
 
 struct InstrumentKind:
@@ -124,6 +124,8 @@ struct _Instrument(Copyable, Movable):
     var last_collect: UInt64
     var series: List[_Series]
     var index: Dict[String, Int]
+    var scope_name: String
+    var scope_version: String
 
     def __init__(
         out self,
@@ -135,7 +137,11 @@ struct _Instrument(Copyable, Movable):
         temporality: Int,
         var bounds: List[Float64],
         now: UInt64,
+        scope_name: String = "",
+        scope_version: String = "",
     ):
+        self.scope_name = scope_name
+        self.scope_version = scope_version
         self.name = name
         self.description = description
         self.unit = unit
@@ -306,30 +312,32 @@ struct Meter(Copyable, Movable):
     """Named scope handle that creates instruments in a MeterProvider."""
 
     var name: String
+    var version: String
 
-    def __init__(out self, name: String):
+    def __init__(out self, name: String, version: String = ""):
         self.name = name
+        self.version = version
 
     def counter(self, mut p: MeterProvider, name: String, unit: String = "", description: String = "", is_int: Bool = True) -> Counter:
-        return Counter(p._create(name, unit, description, InstrumentKind.COUNTER, is_int, List[Float64]()))
+        return Counter(p._create(name, unit, description, InstrumentKind.COUNTER, is_int, List[Float64](), self.name, self.version))
 
     def up_down_counter(self, mut p: MeterProvider, name: String, unit: String = "", description: String = "", is_int: Bool = True) -> UpDownCounter:
-        return UpDownCounter(p._create(name, unit, description, InstrumentKind.UP_DOWN_COUNTER, is_int, List[Float64]()))
+        return UpDownCounter(p._create(name, unit, description, InstrumentKind.UP_DOWN_COUNTER, is_int, List[Float64](), self.name, self.version))
 
     def histogram(self, mut p: MeterProvider, name: String, unit: String = "", description: String = "", var bounds: List[Float64] = default_histogram_bounds()) -> Histogram:
-        return Histogram(p._create(name, unit, description, InstrumentKind.HISTOGRAM, False, bounds^))
+        return Histogram(p._create(name, unit, description, InstrumentKind.HISTOGRAM, False, bounds^, self.name, self.version))
 
     def gauge(self, mut p: MeterProvider, name: String, unit: String = "", description: String = "", is_int: Bool = False) -> Gauge:
-        return Gauge(p._create(name, unit, description, InstrumentKind.GAUGE, is_int, List[Float64]()))
+        return Gauge(p._create(name, unit, description, InstrumentKind.GAUGE, is_int, List[Float64](), self.name, self.version))
 
     def observable_counter(self, mut p: MeterProvider, name: String, unit: String = "", description: String = "", is_int: Bool = True) -> Observable:
-        return Observable(p._create(name, unit, description, InstrumentKind.OBSERVABLE_COUNTER, is_int, List[Float64]()))
+        return Observable(p._create(name, unit, description, InstrumentKind.OBSERVABLE_COUNTER, is_int, List[Float64](), self.name, self.version))
 
     def observable_up_down_counter(self, mut p: MeterProvider, name: String, unit: String = "", description: String = "", is_int: Bool = True) -> Observable:
-        return Observable(p._create(name, unit, description, InstrumentKind.OBSERVABLE_UP_DOWN_COUNTER, is_int, List[Float64]()))
+        return Observable(p._create(name, unit, description, InstrumentKind.OBSERVABLE_UP_DOWN_COUNTER, is_int, List[Float64](), self.name, self.version))
 
     def observable_gauge(self, mut p: MeterProvider, name: String, unit: String = "", description: String = "", is_int: Bool = False) -> Observable:
-        return Observable(p._create(name, unit, description, InstrumentKind.OBSERVABLE_GAUGE, is_int, List[Float64]()))
+        return Observable(p._create(name, unit, description, InstrumentKind.OBSERVABLE_GAUGE, is_int, List[Float64](), self.name, self.version))
 
 
 struct MeterProvider(Movable):
@@ -344,16 +352,16 @@ struct MeterProvider(Movable):
             self.temporality.append(Temporality.CUMULATIVE)
         self.cardinality_limit = cardinality_limit
 
-    def meter(self, name: String) -> Meter:
-        return Meter(name)
+    def meter(self, name: String, version: String = "") -> Meter:
+        return Meter(name, version)
 
     def set_temporality(mut self, instrument_kind: Int, temporality: Int):
         """Applies to instruments created afterwards. Gauges ignore it."""
         self.temporality[instrument_kind] = temporality
 
-    def _create(mut self, name: String, unit: String, description: String, kind: Int, is_int: Bool, var bounds: List[Float64]) -> Int:
+    def _create(mut self, name: String, unit: String, description: String, kind: Int, is_int: Bool, var bounds: List[Float64], scope_name: String = "", scope_version: String = "") -> Int:
         self.insts.append(
-            _Instrument(name, description, unit, kind, is_int, self.temporality[kind], bounds^, now_unix_nano())
+            _Instrument(name, description, unit, kind, is_int, self.temporality[kind], bounds^, now_unix_nano(), scope_name, scope_version)
         )
         return len(self.insts) - 1
 
@@ -434,6 +442,8 @@ struct MeterProvider(Movable):
             m = Metric.gauge(inst.name)
         m.description = inst.description
         m.unit = inst.unit
+        m.scope = Scope(inst.scope_name, inst.scope_version)
+        m.has_scope = True
         var is_gauge = m.kind == MetricKind.GAUGE
         var observable = inst.is_observable()
         for s in range(len(self.insts[i].series)):

@@ -13,6 +13,7 @@ struct AnyValue(Copyable, Movable):
     comptime BYTES = 4
     comptime ARRAY = 5
     comptime MAP = 6
+    comptime EMPTY = 7  # unset AnyValue (OTLP `{}`, OTAP type 0, CBOR null)
     var kind: Int
     var s: String
     var i: Int
@@ -68,6 +69,21 @@ struct AnyValue(Copyable, Movable):
         self.keys = List[String]()
 
     @staticmethod
+    def empty() -> AnyValue:
+        """The empty (unset) value: OTLP `{}`, OTAP type 0, CBOR null."""
+        var v = AnyValue(0)
+        v.kind = Self.EMPTY
+        return v^
+
+    @staticmethod
+    def from_u64(v: UInt64) -> AnyValue:
+        """OTLP has no unsigned integer: values up to Int64.MAX are INT, larger
+        ones become their decimal STRING (lossless; a double would round)."""
+        if v <= UInt64(9223372036854775807):
+            return AnyValue(Int(v))
+        return AnyValue(String(v))
+
+    @staticmethod
     def array() -> AnyValue:
         """Empty array value; fill with `append`."""
         var v = AnyValue(0)
@@ -120,6 +136,8 @@ struct LogRecord(Copyable, Movable):
     var attributes: List[KeyValue]
     var trace_id: List[UInt8]  # empty or 16 bytes
     var span_id: List[UInt8]  # empty or 8 bytes
+    var flags: UInt32
+    var dropped_attributes_count: Int
 
     def __init__(out self, body: String, severity_number: Int = 9):
         self.time_unix_nano = 0
@@ -132,6 +150,8 @@ struct LogRecord(Copyable, Movable):
         self.attributes = List[KeyValue]()
         self.trace_id = List[UInt8]()
         self.span_id = List[UInt8]()
+        self.flags = 0
+        self.dropped_attributes_count = 0
 
     def set_body(mut self, v: AnyValue):
         """Use any AnyValue (scalar, bytes, array, map) as the body."""
@@ -146,15 +166,85 @@ struct LogRecord(Copyable, Movable):
 
 struct Resource(Copyable, Movable):
     var attributes: List[KeyValue]
+    var schema_url: String
+    var dropped_attributes_count: Int
 
     def __init__(out self):
         self.attributes = List[KeyValue]()
+        self.schema_url = ""
+        self.dropped_attributes_count = 0
 
 
 struct Scope(Copyable, Movable):
     var name: String
     var version: String
+    var attributes: List[KeyValue]
+    var schema_url: String
+    var dropped_attributes_count: Int
 
     def __init__(out self, name: String = "mojo-otel", version: String = "0.1.0"):
         self.name = name
         self.version = version
+        self.attributes = List[KeyValue]()
+        self.schema_url = ""
+        self.dropped_attributes_count = 0
+
+    def same_as(self, o: Scope) -> Bool:
+        """Equal name, version, attributes, schema URL and dropped count."""
+        if (
+            self.name != o.name
+            or self.version != o.version
+            or self.schema_url != o.schema_url
+            or self.dropped_attributes_count != o.dropped_attributes_count
+            or len(self.attributes) != len(o.attributes)
+        ):
+            return False
+        for i in range(len(self.attributes)):
+            if self.attributes[i].key != o.attributes[i].key:
+                return False
+            if not any_equal(self.attributes[i].value, o.attributes[i].value):
+                return False
+        return True
+
+
+def any_equal(a: AnyValue, b: AnyValue) -> Bool:
+    """Structural equality of two AnyValues."""
+    if a.kind != b.kind:
+        return False
+    var k = a.kind
+    if k == AnyValue.STR:
+        return a.s == b.s
+    if k == AnyValue.BOOL or k == AnyValue.INT:
+        return a.i == b.i
+    if k == AnyValue.DOUBLE:
+        return a.d == b.d
+    if k == AnyValue.BYTES:
+        if len(a.b) != len(b.b):
+            return False
+        for i in range(len(a.b)):
+            if a.b[i] != b.b[i]:
+                return False
+        return True
+    if k == AnyValue.EMPTY:
+        return True
+    if len(a.items) != len(b.items):
+        return False
+    for i in range(len(a.items)):
+        if k == AnyValue.MAP and a.keys[i] != b.keys[i]:
+            return False
+        if not any_equal(a.items[i][], b.items[i][]):
+            return False
+    return True
+
+
+struct LogGroup(Copyable, Movable):
+    """Log records sharing one resource and instrumentation scope."""
+
+    var resource: Resource
+    var scope: Scope
+    var records: List[LogRecord]
+
+    def __init__(out self, resource: Resource, scope: Scope):
+        self.resource = resource.copy()
+        self.scope = scope.copy()
+        self.records = List[LogRecord]()

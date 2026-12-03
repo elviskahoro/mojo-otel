@@ -5,11 +5,14 @@ options as `OtapLogExporter`.
 
 Spans go to a resource/scope group: `emit` uses group 0 (the constructor's
 resource and the default scope); `add_group` registers more and `emit_to`
-targets one.
+targets one. A span carrying its tracer's scope (`Span.has_scope`, set by the
+SDK `Tracer`) is routed by `emit` to the group of its (resource, scope),
+created on first use. More than 65535 buffered spans (the u16 span id limit)
+are split into several BatchArrowRecords.
 """
 
 from mojo_otel.otap.stream import OtapSource, OtapStream, _retryable
-from mojo_otel.otap.traces import OtapTracesEncoder
+from mojo_otel.otap.traces import OtapTracesEncoder, split_span_groups
 from mojo_otel.proto.arrow import BatchArrowRecords
 from mojo_otel.sdk.trace import Span as TraceSpan, SpanGroup
 from mojo_otel.sdk.tracer import SpanExporter
@@ -42,6 +45,7 @@ struct OtapTraceExporter(Movable, SpanExporter):
     var batch_size: Int
     var max_retries: Int
     var groups: List[SpanGroup]
+    var scoped: List[Int]  # indices of groups created for span scopes
     var pending: Int
     var stream: OtapStream
     var src: _TraceSource
@@ -74,6 +78,7 @@ struct OtapTraceExporter(Movable, SpanExporter):
         self.max_retries = max_retries
         self.groups = List[SpanGroup]()
         self.groups.append(SpanGroup(resource, Scope()))
+        self.scoped = List[Int]()
         self.pending = 0
         self.stream = OtapStream(
             host, port, TRACES_PATH, use_tls, ca_file, verify, max_retries,
@@ -91,7 +96,21 @@ struct OtapTraceExporter(Movable, SpanExporter):
         return len(self.groups) - 1
 
     def emit(mut self, var span: TraceSpan) raises:
-        self.emit_to(0, span^)
+        if span.has_scope:
+            var g = self._scope_group(span.scope)
+            self.emit_to(g, span^)
+        else:
+            self.emit_to(0, span^)
+
+    def _scope_group(mut self, scope: Scope) -> Int:
+        """Group of (constructor resource, scope); created on first use."""
+        for k in range(len(self.scoped)):
+            if self.groups[self.scoped[k]].scope.same_as(scope):
+                return self.scoped[k]
+        var r = self.groups[0].resource.copy()
+        var g = self.add_group(r, scope)
+        self.scoped.append(g)
+        return g
 
     def emit_to(mut self, group: Int, var span: TraceSpan) raises:
         self.groups[group].spans.append(span^)
@@ -107,10 +126,22 @@ struct OtapTraceExporter(Movable, SpanExporter):
         var fresh = List[SpanGroup]()
         for g in range(len(self.groups)):
             fresh.append(SpanGroup(self.groups[g].resource, self.groups[g].scope))
-        self.sizes.append(self.pending)
-        self.src.batches.append(self.groups^)
+        var old = self.groups^
         self.groups = fresh^
+        var n = self.pending
         self.pending = 0
+        if n <= 65535:
+            self.sizes.append(n)
+            self.src.batches.append(old^)
+            return
+        var parts = split_span_groups(old^)
+        while len(parts) > 0:
+            var p = parts.pop(0)
+            var cnt = 0
+            for g in range(len(p)):
+                cnt += len(p[g].spans)
+            self.sizes.append(cnt)
+            self.src.batches.append(p^)
 
     def _send(mut self) raises:
         if len(self.sizes) == 0:

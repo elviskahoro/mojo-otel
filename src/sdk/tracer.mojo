@@ -21,7 +21,7 @@ from mojo_otel.sdk.logger import now_unix_nano
 from mojo_otel.mem import Buf
 from mojo_otel.sdk.propagation import SpanContext
 from mojo_otel.sdk.trace import Span, SpanEvent, SpanKind, SpanLink, Status, StatusCode
-from mojo_otel.sdk.types import AnyValue, KeyValue
+from mojo_otel.sdk.types import AnyValue, KeyValue, Scope
 
 
 trait SpanExporter(Movable, Deinitable):
@@ -443,6 +443,9 @@ struct ActiveSpan[E: SpanExporter](Copyable, Movable):
         if not self.state[].recording:
             return
         self.state[].span.end_time_unix_nano = now_unix_nano()
+        self.state[].span.dropped_attributes_count = self.state[].dropped_attributes
+        self.state[].span.dropped_events_count = self.state[].dropped_events
+        self.state[].span.dropped_links_count = self.state[].dropped_links
         if self.shared[].is_shutdown:
             return
         self.shared[].processor.on_end(self.state[].span.copy())
@@ -496,6 +499,8 @@ struct Tracer[E: SpanExporter](Copyable, Movable):
         var ctx = SpanContext(tid.copy(), sid.copy(), flags, ts, False)
         var sp = Span(name, tid^, sid^, kind)
         sp.trace_state = ts
+        sp.scope = Scope(self.name, self.version)
+        sp.has_scope = True
         if has_parent:
             sp.parent_span_id = parent.span_id.copy()
         if sampled:

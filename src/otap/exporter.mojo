@@ -3,34 +3,34 @@
 A thin wrapper over `OtapStream` (src/otap/stream.mojo): batching here,
 connect/send/ack/retry/reconnect/schema-reset there. `max_inflight` > 1
 pipelines that many batches before reading acks.
+
+Records go to a resource/scope group: `emit` uses group 0 (the constructor's
+resource and the default scope); `add_group` registers more and `emit_to`
+targets one. Each non-empty group gets its own resource and scope id.
 """
 
 from mojo_otel.otap.logs import OtapLogsEncoder
 from mojo_otel.otap.stream import OtapSource, OtapStream, _retryable
 from mojo_otel.proto.arrow import BatchArrowRecords
 from mojo_otel.sdk.logger import LogExporter
-from mojo_otel.sdk.types import LogRecord, Resource, Scope
+from mojo_otel.sdk.types import LogGroup, LogRecord, Resource, Scope
 
 comptime LOGS_PATH = "/opentelemetry.proto.experimental.arrow.v1.ArrowLogsService/ArrowLogs"
 
 
 struct _LogSource(Movable, OtapSource):
-    var resource: Resource
-    var scope: Scope
     var encoder: OtapLogsEncoder
-    var batches: List[List[LogRecord]]
+    var batches: List[List[LogGroup]]
 
-    def __init__(out self, resource: Resource):
-        self.resource = resource.copy()
-        self.scope = Scope()
+    def __init__(out self):
         self.encoder = OtapLogsEncoder()
-        self.batches = List[List[LogRecord]]()
+        self.batches = List[List[LogGroup]]()
 
     def reset(mut self):
         self.encoder = OtapLogsEncoder()
 
     def encode_batch(mut self, idx: Int) raises -> BatchArrowRecords:
-        return self.encoder.encode(self.resource, self.scope, self.batches[idx])
+        return self.encoder.encode_groups(self.batches[idx])
 
 
 struct OtapLogExporter(LogExporter):
@@ -43,7 +43,8 @@ struct OtapLogExporter(LogExporter):
     var scope: Scope
     var batch_size: Int
     var max_retries: Int
-    var buffer: List[LogRecord]
+    var groups: List[LogGroup]
+    var pending: Int
     var stream: OtapStream
     var src: _LogSource
     var sizes: List[Int]
@@ -75,27 +76,42 @@ struct OtapLogExporter(LogExporter):
         self.scope = Scope()
         self.batch_size = batch_size
         self.max_retries = max_retries
-        self.buffer = List[LogRecord]()
+        self.groups = List[LogGroup]()
+        self.groups.append(LogGroup(resource, self.scope))
+        self.pending = 0
         self.stream = OtapStream(
             host, port, LOGS_PATH, use_tls, ca_file, verify, max_retries,
             max_inflight, backoff_base_us, backoff_max_us, compression,
         )
-        self.src = _LogSource(resource)
+        self.src = _LogSource()
         self.sizes = List[Int]()
         self.exported = 0
         self.dropped = 0
         self.reconnects = 0
 
+    def add_group(mut self, resource: Resource, scope: Scope) -> Int:
+        """Register another resource/scope; returns the group index."""
+        self.groups.append(LogGroup(resource, scope))
+        return len(self.groups) - 1
+
     def _seal(mut self):
-        if len(self.buffer) == 0:
+        if self.pending == 0:
             return
-        self.sizes.append(len(self.buffer))
-        self.src.batches.append(self.buffer^)
-        self.buffer = List[LogRecord]()
+        var fresh = List[LogGroup]()
+        for g in range(len(self.groups)):
+            fresh.append(LogGroup(self.groups[g].resource, self.groups[g].scope))
+        self.sizes.append(self.pending)
+        self.src.batches.append(self.groups^)
+        self.groups = fresh^
+        self.pending = 0
 
     def emit(mut self, var record: LogRecord) raises:
-        self.buffer.append(record^)
-        if len(self.buffer) >= self.batch_size:
+        self.emit_to(0, record^)
+
+    def emit_to(mut self, group: Int, var record: LogRecord) raises:
+        self.groups[group].records.append(record^)
+        self.pending += 1
+        if self.pending >= self.batch_size:
             self._seal()
             if len(self.sizes) >= self.stream.max_inflight:
                 self._send()

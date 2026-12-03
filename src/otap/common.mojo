@@ -67,6 +67,8 @@ struct Row(Copyable, Movable):
         elif k == AnyValue.BYTES:
             self.kind = T_BYTES
             self.b = kv.value.b.copy()
+        elif k == AnyValue.EMPTY:
+            self.kind = T_EMPTY  # type 0, every value column null
         elif k == AnyValue.MAP or k == AnyValue.ARRAY:
             self.kind = T_MAP if k == AnyValue.MAP else T_SLICE
             self.b = encode_cbor(kv.value)  # CBOR in the `ser` column
@@ -79,8 +81,8 @@ def same_value(a: Row, b: Row) -> Bool:
     """type, key and active value equal (the quasi-delta equality columns)."""
     if a.kind != b.kind or a.key != b.key:
         return False
-    if a.kind == T_MAP or a.kind == T_SLICE:
-        return False  # map/slice rows are never delta encoded (spec 6.4.3)
+    if a.kind == T_MAP or a.kind == T_SLICE or a.kind == T_EMPTY:
+        return False  # map/slice/empty rows are never delta encoded (spec 6.4.3)
     if a.kind == T_STR:
         return a.s == b.s
     if a.kind == T_DOUBLE:
@@ -408,6 +410,7 @@ struct Table(Movable):
     var states: List[_DState]
     var schema_id: String
     var resets: Int
+    var base_id: String  # base schema id of the current stream
     var dictionaries: Bool  # False: always plain columns (size baseline)
 
     def __init__(out self):
@@ -417,6 +420,7 @@ struct Table(Movable):
         self.states = List[_DState]()
         self.schema_id = String("")
         self.resets = 0
+        self.base_id = String("")
 
     def encode(
         mut self, schema: Schema, batch: RecordBatchBuilder
@@ -453,6 +457,9 @@ struct Table(Movable):
 
         # Intern into the running dictionaries and pick each column's width.
         var reset = not self.started
+        if self.started and base != self.base_id:
+            reset = True  # column set changed: new schema, new stream
+        self.base_id = base
         var want = List[Int]()
         for k in range(n):
             if self.states[k].bits == PLAIN:
@@ -530,3 +537,12 @@ struct Table(Movable):
         for x in bytes:
             out.append(x)
         return ArrowPayload(self.schema_id, ptype, out^)
+
+
+def id_delta(row: Int, first_in_group: Bool) -> Int:
+    """Delta-encoded `resource.id` / `scope.id` of one row when ids are
+    assigned 0, 1, 2.. per non-empty group: 0 for row 0, 1 on the first row of
+    a later group, else 0."""
+    if row == 0 or not first_in_group:
+        return 0
+    return 1

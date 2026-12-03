@@ -3,7 +3,7 @@
 int64/uint64 as decimal strings, ids as hex, enums (kind, status code) as ints.
 """
 
-from mojo_otel.otlp.json import _attrs, _hex, json_string
+from mojo_otel.otlp.json import _attrs, _hex, json_string, resource_json, scope_json, schema_url_json
 from mojo_otel.sdk.trace import Span, SpanGroup
 from mojo_otel.sdk.types import Resource, Scope
 
@@ -18,6 +18,14 @@ def _span(s: Span) -> String:
     o += ',"startTimeUnixNano":"' + String(s.start_time_unix_nano) + '"'
     o += ',"endTimeUnixNano":"' + String(s.end_time_unix_nano) + '"'
     o += ',"attributes":' + _attrs(s.attributes)
+    if s.dropped_attributes_count != 0:
+        o += ',"droppedAttributesCount":' + String(s.dropped_attributes_count)
+    if s.dropped_events_count != 0:
+        o += ',"droppedEventsCount":' + String(s.dropped_events_count)
+    if s.dropped_links_count != 0:
+        o += ',"droppedLinksCount":' + String(s.dropped_links_count)
+    if s.flags != 0:
+        o += ',"flags":' + String(s.flags)
     o += ',"events":['
     for i in range(len(s.events)):
         if i > 0:
@@ -51,9 +59,10 @@ def encode_trace_groups(groups: List[SpanGroup]) -> String:
         if not first:
             o += ","
         first = False
-        o += '{"resource":{"attributes":' + _attrs(groups[g].resource.attributes)
-        o += '},"scopeSpans":[{"scope":{"name":' + json_string(groups[g].scope.name)
-        o += ',"version":' + json_string(groups[g].scope.version) + '},"spans":['
+        o += "{" + resource_json(groups[g].resource)
+        o += schema_url_json(groups[g].resource.schema_url)
+        o += ',"scopeSpans":[{' + scope_json(groups[g].scope)
+        o += schema_url_json(groups[g].scope.schema_url) + ',"spans":['
         for i in range(len(groups[g].spans)):
             if i > 0:
                 o += ","

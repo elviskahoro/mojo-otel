@@ -82,3 +82,30 @@ Newest Mojo, nightly 1.3 line (`mojo = "*"` on the max-nightly channel), pinned 
   closed socket is an error, not process death. Proxies: explicit `proxy=` or
   `HTTP(S)_PROXY`/`NO_PROXY`; loopback destinations bypass env proxies (as in
   Go). Retry-After accepts delta-seconds and IMF-fixdate.
+
+## Resource/scope groups, scopes, splitting, empty values, optional columns
+
+- `LogGroup`, `SpanGroup`, `MetricGroup` hold records of one (resource, scope).
+  Encoders assign `resource.id` / `scope.id` 0, 1, 2.. per non-empty group
+  (delta encoded: 1 on the first row of a later group, else 0) and emit
+  RESOURCE_ATTRS and SCOPE_ATTRS keyed by them. `Scope.attributes`,
+  `schema_url`, `dropped_attributes_count` and `Resource.schema_url` /
+  `dropped_attributes_count` are additive fields.
+- `Span.scope` / `Metric.scope` (+ `has_scope`) are set by `Tracer` / `Meter`;
+  the exporter traits are unchanged. `emit` routes a scoped item to the group
+  of (constructor resource, scope), created on first use (`Scope.same_as`);
+  unscoped items go to group 0 (default `mojo-otel` scope).
+  `MeterProvider.meter(name, version="")`, `Meter(name, version="")`.
+- Span ids are u16: `OtapTraceExporter` splits a sealed batch above 65535
+  spans into several BatchArrowRecords (`split_span_groups`,
+  `OtapTracesEncoder.encode_all`); `encode` still raises above 65535.
+- `AnyValue.empty()` (kind EMPTY): OTAP type 0 with null value columns (never
+  quasi-delta encoded), OTLP/JSON `{}`, CBOR null. OTLP has no unsigned 64-bit
+  integer, so `AnyValue.from_u64` keeps values above Int64.MAX as a decimal
+  string; `AnyValue.INT` and CBOR ints are signed 64-bit (Int64.MIN/MAX verified).
+- Optional SPANS columns (dropped_*_count, flags, schema_url,
+  resource.schema_url / dropped_attributes_count, scope.dropped_attributes_count)
+  appear when first non-zero and then stay (null when zero). The column set is
+  part of the base schema id (`spans-v1+<letters>`); `Table.payload` starts a
+  fresh IPC stream when the base id changes. Span-level schema_url does not
+  exist in OTLP (it is the scope's).

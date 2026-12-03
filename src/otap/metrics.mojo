@@ -31,6 +31,7 @@ from mojo_otel.proto.arrow import (
     PAYLOAD_NUMBER_DP_ATTRS,
     PAYLOAD_HISTOGRAM_DP_ATTRS,
     PAYLOAD_RESOURCE_ATTRS,
+    PAYLOAD_SCOPE_ATTRS,
     PAYLOAD_SUMMARY_DATA_POINTS,
     PAYLOAD_EXP_HISTOGRAM_DATA_POINTS,
     PAYLOAD_SUMMARY_DP_ATTRS,
@@ -50,6 +51,7 @@ from mojo_otel.otap.common import (
     DictSpec,
     AttrRows,
     Table,
+    id_delta,
     T_EMPTY,
     T_STR,
     T_INT,
@@ -57,7 +59,7 @@ from mojo_otel.otap.common import (
     T_BOOL,
     T_BYTES,
 )
-from mojo_otel.sdk.metrics import Exemplar, Metric, MetricKind
+from mojo_otel.sdk.metrics import Exemplar, Metric, MetricGroup, MetricKind
 from mojo_otel.sdk.types import AnyValue, KeyValue, Resource, Scope
 
 
@@ -392,6 +394,7 @@ struct OtapMetricsEncoder(Movable):
     var exp_ex_attrs: Table
     var metric_attrs: Table
     var res_attrs: Table
+    var scope_attrs: Table
     var next_batch_id: Int64
     # Send Metric.metadata as METRIC_ATTRS (26). Off by default: the Go
     # otelarrow receiver fails the whole batch on that payload type.
@@ -415,6 +418,7 @@ struct OtapMetricsEncoder(Movable):
         self.exp_ex_attrs = Table()
         self.metric_attrs = Table()
         self.res_attrs = Table()
+        self.scope_attrs = Table()
         self.next_batch_id = 0
         self.emit_metric_attrs = False
 
@@ -437,6 +441,7 @@ struct OtapMetricsEncoder(Movable):
         self.exp_ex_attrs.dictionaries = on
         self.metric_attrs.dictionaries = on
         self.res_attrs.dictionaries = on
+        self.scope_attrs.dictionaries = on
 
     def encode(
         mut self,
@@ -444,14 +449,35 @@ struct OtapMetricsEncoder(Movable):
         scope: Scope,
         metrics: List[Metric],
     ) raises -> BatchArrowRecords:
-        """Encode metrics into one BatchArrowRecords (resource id 0, scope id 0).
+        """Encode metrics into one BatchArrowRecords (resource id 0, scope id 0)."""
+        var g = MetricGroup(resource, scope)
+        g.metrics = metrics.copy()
+        var gs = List[MetricGroup]()
+        gs.append(g^)
+        return self.encode_groups(gs)
 
-        Metric ids are the positions in `metrics`; data point ids restart at 0
-        per batch and are assigned in metric order."""
-        var n = len(metrics)
+    def encode_groups(
+        mut self, groups: List[MetricGroup]
+    ) raises -> BatchArrowRecords:
+        """Encode the metrics of `groups` into one BatchArrowRecords. Each
+        non-empty group gets its own resource id and scope id (delta encoded),
+        RESOURCE_ATTRS / SCOPE_ATTRS rows keyed by them.
+
+        Metric ids are the positions across all groups (in group order); data
+        point ids restart at 0 per batch and are assigned in metric order."""
+        var flat_g = List[Int]()
+        var flat_k = List[Int]()
+        for g in range(len(groups)):
+            for k in range(len(groups[g].metrics)):
+                flat_g.append(g)
+                flat_k.append(k)
+        var n = len(flat_g)
         var bar = BatchArrowRecords()
         bar.batch_id = self.next_batch_id
         self.next_batch_id += 1
+        var ra = AttrRows(2)
+        var sca = AttrRows(2)
+        var gn = -1
 
         var id = ArrayBuilder.fixed(2)
         var res_id = ArrayBuilder.fixed(2)
@@ -508,12 +534,20 @@ struct OtapMetricsEncoder(Movable):
         soffs.append(0)
 
         for i in range(n):
-            ref m = metrics[i]
+            ref grp = groups[flat_g[i]]
+            ref m = grp.metrics[flat_k[i]]
+            var first = flat_k[i] == 0
+            if first:
+                gn += 1
+                for j in range(len(grp.resource.attributes)):
+                    ra.add(gn, grp.resource.attributes[j])
+                for j in range(len(grp.scope.attributes)):
+                    sca.add(gn, grp.scope.attributes[j])
             id.append_int(0 if i == 0 else 1)  # delta of ids 0..n-1
-            res_id.append_int(0)
-            sc_id.append_int(0)
-            sc_name.append_str(scope.name)
-            sc_ver.append_str(scope.version)
+            res_id.append_int(id_delta(i, first))
+            sc_id.append_int(id_delta(i, first))
+            sc_name.append_str(grp.scope.name)
+            sc_ver.append_str(grp.scope.version)
             mname.append_str(m.name)
             if m.description.byte_length() > 0:
                 mdesc.append_str(m.description)
@@ -801,9 +835,6 @@ struct OtapMetricsEncoder(Movable):
                         attrs_specs(),
                     )
                 )
-        var ra = AttrRows(2)
-        for j in range(len(resource.attributes)):
-            ra.add(0, resource.attributes[j])
         if ra.n > 0:
             bar.arrow_payloads.append(
                 self.res_attrs.payload(
@@ -811,6 +842,16 @@ struct OtapMetricsEncoder(Movable):
                     PAYLOAD_RESOURCE_ATTRS,
                     attrs_schema(16),
                     ra.finish(),
+                    attrs_specs(),
+                )
+            )
+        if sca.n > 0:
+            bar.arrow_payloads.append(
+                self.scope_attrs.payload(
+                    "scope-attrs-v1",
+                    PAYLOAD_SCOPE_ATTRS,
+                    attrs_schema(16),
+                    sca.finish(),
                     attrs_specs(),
                 )
             )

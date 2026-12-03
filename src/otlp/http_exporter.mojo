@@ -4,9 +4,9 @@ from std.ffi import external_call
 
 from mojo_otel.http.client import HttpClient
 from mojo_otel.otlp.http_send import now_epoch_s, retry_after_seconds
-from mojo_otel.otlp.json import encode_logs
+from mojo_otel.otlp.json import encode_log_groups
 from mojo_otel.sdk.logger import LogExporter
-from mojo_otel.sdk.types import LogRecord, Resource, Scope
+from mojo_otel.sdk.types import LogGroup, LogRecord, Resource, Scope
 
 
 struct HttpLogExporter(LogExporter):
@@ -17,7 +17,8 @@ struct HttpLogExporter(LogExporter):
     var max_retries: Int
     var ca_file: String
     var verify: Bool
-    var buffer: List[LogRecord]
+    var groups: List[LogGroup]
+    var pending: Int
     var exported: Int
     var dropped: Int
     var backoff_base_us: Int
@@ -53,7 +54,9 @@ struct HttpLogExporter(LogExporter):
         self.max_retries = max_retries
         self.ca_file = ca_file
         self.verify = verify
-        self.buffer = List[LogRecord]()
+        self.groups = List[LogGroup]()
+        self.groups.append(LogGroup(resource, self.scope))
+        self.pending = 0
         self.exported = 0
         self.dropped = 0
         self.backoff_base_us = backoff_base_us
@@ -82,16 +85,25 @@ struct HttpLogExporter(LogExporter):
         if d > 0:
             _ = external_call["usleep", Int32](UInt32(d))
 
+    def add_group(mut self, resource: Resource, scope: Scope) -> Int:
+        """Register another resource/scope; returns the group index."""
+        self.groups.append(LogGroup(resource, scope))
+        return len(self.groups) - 1
+
     def emit(mut self, var record: LogRecord) raises:
-        self.buffer.append(record^)
-        if len(self.buffer) >= self.batch_size:
+        self.emit_to(0, record^)
+
+    def emit_to(mut self, group: Int, var record: LogRecord) raises:
+        self.groups[group].records.append(record^)
+        self.pending += 1
+        if self.pending >= self.batch_size:
             self.flush()
 
     def flush(mut self) raises:
-        if len(self.buffer) == 0:
+        if self.pending == 0:
             return
-        var payload = encode_logs(self.resource, self.scope, self.buffer)
-        var n = len(self.buffer)
+        var payload = encode_log_groups(self.groups)
+        var n = self.pending
         var attempt = 0
         while True:
             var ok = False
@@ -124,4 +136,6 @@ struct HttpLogExporter(LogExporter):
                 self.dropped += n
                 break
             self._sleep_before_retry(attempt, retry_after)
-        self.buffer.clear()
+        for g in range(len(self.groups)):
+            self.groups[g].records.clear()
+        self.pending = 0

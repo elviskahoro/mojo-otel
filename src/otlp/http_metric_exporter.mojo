@@ -2,9 +2,9 @@
 POST /v1/metrics. `batch_size` counts metrics."""
 
 from mojo_otel.otlp.http_send import HttpSender
-from mojo_otel.otlp.json_metrics import encode_metrics
+from mojo_otel.otlp.json_metrics import encode_metric_groups
 from mojo_otel.sdk.meter import MetricExporter
-from mojo_otel.sdk.metrics import Metric
+from mojo_otel.sdk.metrics import Metric, MetricGroup
 from mojo_otel.sdk.types import Resource, Scope
 
 
@@ -13,7 +13,9 @@ struct HttpMetricExporter(Movable, MetricExporter):
     var resource: Resource
     var scope: Scope
     var batch_size: Int
-    var buffer: List[Metric]
+    var groups: List[MetricGroup]
+    var scoped: List[Int]
+    var pending: Int
     var exported: Int
     var dropped: Int
 
@@ -39,25 +41,52 @@ struct HttpMetricExporter(Movable, MetricExporter):
         self.resource = resource.copy()
         self.scope = Scope()
         self.batch_size = batch_size
-        self.buffer = List[Metric]()
+        self.groups = List[MetricGroup]()
+        self.groups.append(MetricGroup(resource, self.scope))
+        self.scoped = List[Int]()
+        self.pending = 0
         self.exported = 0
         self.dropped = 0
 
+    def add_group(mut self, resource: Resource, scope: Scope) -> Int:
+        """Register another resource/scope; returns the group index."""
+        self.groups.append(MetricGroup(resource, scope))
+        return len(self.groups) - 1
+
+    def _scope_group(mut self, scope: Scope) -> Int:
+        for k in range(len(self.scoped)):
+            if self.groups[self.scoped[k]].scope.same_as(scope):
+                return self.scoped[k]
+        var r = self.groups[0].resource.copy()
+        var g = self.add_group(r, scope)
+        self.scoped.append(g)
+        return g
+
     def emit(mut self, var metric: Metric) raises:
-        self.buffer.append(metric^)
-        if len(self.buffer) >= self.batch_size:
+        if metric.has_scope:
+            var g = self._scope_group(metric.scope)
+            self.emit_to(g, metric^)
+        else:
+            self.emit_to(0, metric^)
+
+    def emit_to(mut self, group: Int, var metric: Metric) raises:
+        self.groups[group].metrics.append(metric^)
+        self.pending += 1
+        if self.pending >= self.batch_size:
             self.flush()
 
     def flush(mut self) raises:
-        if len(self.buffer) == 0:
+        if self.pending == 0:
             return
-        var n = len(self.buffer)
-        var payload = encode_metrics(self.resource, self.scope, self.buffer)
+        var n = self.pending
+        var payload = encode_metric_groups(self.groups)
         if self.sender.send("/v1/metrics", payload):
             self.exported += n
         else:
             self.dropped += n
-        self.buffer.clear()
+        for g in range(len(self.groups)):
+            self.groups[g].metrics.clear()
+        self.pending = 0
 
     def shutdown(mut self) raises:
         self.flush()

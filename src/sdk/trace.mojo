@@ -67,6 +67,14 @@ struct Span(Copyable, Movable):
     var events: List[SpanEvent]
     var links: List[SpanLink]
     var status: Status
+    var dropped_attributes_count: Int
+    var dropped_events_count: Int
+    var dropped_links_count: Int
+    var flags: UInt32
+    # Instrumentation scope of the tracer that made the span; exporters group
+    # spans by (resource, scope) when `has_scope` is set (else group 0).
+    var scope: Scope
+    var has_scope: Bool
 
     def __init__(
         out self,
@@ -87,6 +95,12 @@ struct Span(Copyable, Movable):
         self.events = List[SpanEvent]()
         self.links = List[SpanLink]()
         self.status = Status()
+        self.dropped_attributes_count = 0
+        self.dropped_events_count = 0
+        self.dropped_links_count = 0
+        self.flags = 0
+        self.scope = Scope()
+        self.has_scope = False
 
 
 struct SpanGroup(Copyable, Movable):

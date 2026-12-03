@@ -5,7 +5,7 @@ with exemplars on number/histogram/exponential-histogram points. Resource, Scope
 reuse `mojo_otel.sdk.types`.
 """
 
-from mojo_otel.sdk.types import KeyValue
+from mojo_otel.sdk.types import KeyValue, Resource, Scope
 
 
 struct Temporality:
@@ -231,6 +231,10 @@ struct Metric(Copyable, Movable):
     # Metric-level attributes (OTLP `metadata`); encoded as METRIC_ATTRS only
     # when OtapMetricsEncoder.emit_metric_attrs is set.
     var metadata: List[KeyValue]
+    # Scope of the meter that made the metric; exporters group by
+    # (resource, scope) when `has_scope` is set (else group 0).
+    var scope: Scope
+    var has_scope: Bool
 
     def __init__(
         out self,
@@ -250,6 +254,8 @@ struct Metric(Copyable, Movable):
         self.exp_histogram_points = List[ExpHistogramDataPoint]()
         self.summary_points = List[SummaryDataPoint]()
         self.metadata = List[KeyValue]()
+        self.scope = Scope()
+        self.has_scope = False
 
     @staticmethod
     def gauge(name: String) -> Metric:
@@ -287,3 +293,16 @@ struct Metric(Copyable, Movable):
         if self.kind == MetricKind.SUMMARY:
             return len(self.summary_points)
         return len(self.number_points)
+
+
+struct MetricGroup(Copyable, Movable):
+    """Metrics sharing one resource and instrumentation scope."""
+
+    var resource: Resource
+    var scope: Scope
+    var metrics: List[Metric]
+
+    def __init__(out self, resource: Resource, scope: Scope):
+        self.resource = resource.copy()
+        self.scope = scope.copy()
+        self.metrics = List[Metric]()

@@ -5,7 +5,7 @@ use the proto3 JSON strings "NaN", "Infinity", "-Infinity".
 """
 
 from std.math import isinf, isnan
-from mojo_otel.otlp.json import _attrs, _hex, json_string
+from mojo_otel.otlp.json import _attrs, _hex, json_string, resource_json, scope_json, schema_url_json
 from mojo_otel.sdk.metrics import (
     Exemplar,
     ExpHistogramBuckets,
@@ -14,6 +14,7 @@ from mojo_otel.sdk.metrics import (
     Metric,
     MetricKind,
     NumberDataPoint,
+    MetricGroup,
     SummaryDataPoint,
 )
 from mojo_otel.sdk.types import Resource, Scope
@@ -154,15 +155,35 @@ def _metric(m: Metric) -> String:
     return o^
 
 
+def encode_metric_groups(groups: List[MetricGroup]) -> String:
+    """Encode an ExportMetricsServiceRequest, one ResourceMetrics/ScopeMetrics
+    per non-empty group."""
+    var o = String('{"resourceMetrics":[')
+    var first = True
+    for g in range(len(groups)):
+        ref grp = groups[g]
+        if len(grp.metrics) == 0:
+            continue
+        if not first:
+            o += ","
+        first = False
+        o += "{" + resource_json(grp.resource)
+        o += schema_url_json(grp.resource.schema_url)
+        o += ',"scopeMetrics":[{' + scope_json(grp.scope)
+        o += schema_url_json(grp.scope.schema_url) + ',"metrics":['
+        for i in range(len(grp.metrics)):
+            if i > 0:
+                o += ","
+            o += _metric(grp.metrics[i])
+        o += "]}]}"
+    o += "]}"
+    return o^
+
+
 def encode_metrics(resource: Resource, scope: Scope, metrics: List[Metric]) -> String:
     """Encode an ExportMetricsServiceRequest with one ResourceMetrics/ScopeMetrics."""
-    var o = String('{"resourceMetrics":[{"resource":{"attributes":')
-    o += _attrs(resource.attributes)
-    o += '},"scopeMetrics":[{"scope":{"name":' + json_string(scope.name)
-    o += ',"version":' + json_string(scope.version) + '},"metrics":['
-    for i in range(len(metrics)):
-        if i > 0:
-            o += ","
-        o += _metric(metrics[i])
-    o += "]}]}]}"
-    return o^
+    var g = MetricGroup(resource, scope)
+    g.metrics = metrics.copy()
+    var gs = List[MetricGroup]()
+    gs.append(g^)
+    return encode_metric_groups(gs)
