@@ -139,9 +139,16 @@ struct Conn(Movable):
         _ = external_call["signal", Int](Int(13), Int(1))  # SIGPIPE, SIG_IGN
         var prefix = getenv("CONDA_PREFIX")
         var libdir = prefix + "/lib"
-        var ext = ".dylib" if CompilationTarget.is_macos() else ".so"
-        var sslname = libdir + "/libssl.3.dylib" if CompilationTarget.is_macos() else libdir + "/libssl.so.3"
-        var cryptoname = libdir + "/libcrypto.3.dylib" if CompilationTarget.is_macos() else libdir + "/libcrypto.so.3"
+        var sslname = (
+            libdir
+            + "/libssl.3.dylib" if CompilationTarget.is_macos() else libdir
+            + "/libssl.so.3"
+        )
+        var cryptoname = (
+            libdir
+            + "/libcrypto.3.dylib" if CompilationTarget.is_macos() else libdir
+            + "/libcrypto.so.3"
+        )
         if use_tls:
             self.lib = OwnedDLHandle(sslname)
             self.crypto = OwnedDLHandle(cryptoname)
@@ -149,7 +156,9 @@ struct Conn(Movable):
             # No TLS: keep a handle to libc so the field is always valid.
             self.lib = OwnedDLHandle()
             self.crypto = OwnedDLHandle()
-        var sa = _parse_ipv4(host, port) if _is_ip_literal(host) else _resolve_ipv4(host, port)
+        var sa = _parse_ipv4(host, port) if _is_ip_literal(host) else _resolve_ipv4(
+            host, port
+        )
         self.fd = external_call["socket", Int32](AF_INET, SOCK_STREAM, Int32(0))
         if self.fd < 0:
             raise Error("socket() failed")
@@ -259,16 +268,17 @@ struct Conn(Movable):
                     cstr(h),
                 )
             else:
-                _ = self.lib.call["SSL_set1_host", Int32](
-                    self.ssl, cstr(h)
-                )
+                _ = self.lib.call["SSL_set1_host", Int32](self.ssl, cstr(h))
         _ = h.byte_length()  # keepalive: C copies the host during the calls above
         var rc = self.lib.call["SSL_connect", Int32](self.ssl)
         if rc != 1:
             var verr = self.lib.call["SSL_get_verify_result", Int](self.ssl)
             raise Error(
-                "tls: handshake with " + host + " failed (verify result "
-                + String(verr) + ")"
+                "tls: handshake with "
+                + host
+                + " failed (verify result "
+                + String(verr)
+                + ")"
             )
         if alpn.byte_length() > 0:
             var sel = Buf(16)  # [0..8) = pointer, [8..16) = length
@@ -297,8 +307,16 @@ struct Conn(Movable):
             return
         var prefix = getenv("CONDA_PREFIX")
         var libdir = prefix + "/lib"
-        var sslname = libdir + "/libssl.3.dylib" if CompilationTarget.is_macos() else libdir + "/libssl.so.3"
-        var cryptoname = libdir + "/libcrypto.3.dylib" if CompilationTarget.is_macos() else libdir + "/libcrypto.so.3"
+        var sslname = (
+            libdir
+            + "/libssl.3.dylib" if CompilationTarget.is_macos() else libdir
+            + "/libssl.so.3"
+        )
+        var cryptoname = (
+            libdir
+            + "/libcrypto.3.dylib" if CompilationTarget.is_macos() else libdir
+            + "/libcrypto.so.3"
+        )
         self.lib = OwnedDLHandle(sslname)
         self.crypto = OwnedDLHandle(cryptoname)
         self.tls = True
@@ -326,9 +344,7 @@ struct Conn(Movable):
     def recv_some(mut self, buf: Int, cap: Int) raises -> Int:
         """Read up to `cap` bytes. Returns 0 at end of stream."""
         if self.tls:
-            var r = Int(
-                self.lib.call["SSL_read", Int32](self.ssl, buf, Int32(cap))
-            )
+            var r = Int(self.lib.call["SSL_read", Int32](self.ssl, buf, Int32(cap)))
             if r <= 0:
                 # 0 = closed, <0 = error or timeout; treat clean close as EOF.
                 var err = Int(self.lib.call["SSL_get_error", Int32](self.ssl, Int32(r)))
@@ -344,12 +360,9 @@ struct Conn(Movable):
     def close(mut self):
         if self.fd >= 0:
             if self.tls and self.ssl != 0:
-                try:
-                    _ = self.lib.call["SSL_shutdown", Int32](self.ssl)
-                    self.lib.call["SSL_free", NoneType](self.ssl)
-                    self.lib.call["SSL_CTX_free", NoneType](self.ctx)
-                except:
-                    pass
+                _ = self.lib.call["SSL_shutdown", Int32](self.ssl)
+                self.lib.call["SSL_free", NoneType](self.ssl)
+                self.lib.call["SSL_CTX_free", NoneType](self.ctx)
                 self.ssl = 0
             _ = external_call["close", Int32](self.fd)
             self.fd = -1

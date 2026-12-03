@@ -38,7 +38,7 @@ struct Response(Movable):
         var prefix = name.lower() + ":"
         for h in self.headers:
             if h.startswith(prefix):
-                return String(h[byte=prefix.byte_length() :].strip())
+                return String(h[byte = prefix.byte_length() :].strip())
         return ""
 
 
@@ -61,12 +61,12 @@ struct Url(Movable):
         else:
             raise Error("url: unsupported scheme in " + url)
         var slash = rest.find("/")
-        var authority = rest if not slash else String(rest[byte=:slash.value()])
-        self.path = "/" if not slash else String(rest[byte=slash.value():])
+        var authority = rest if not slash else String(rest[byte = : slash.value()])
+        self.path = "/" if not slash else String(rest[byte = slash.value() :])
         var colon = authority.rfind(":")
         if colon:
-            self.host = String(authority[byte=:colon.value()])
-            self.port = Int(String(authority[byte=colon.value() + 1 :]))
+            self.host = String(authority[byte = : colon.value()])
+            self.port = Int(String(authority[byte = colon.value() + 1 :]))
         else:
             self.host = authority
 
@@ -76,12 +76,7 @@ def _find_header_end(buf: List[UInt8]) -> Int:
     if n < 4:
         return -1
     for i in range(n - 3):
-        if (
-            buf[i] == 13
-            and buf[i + 1] == 10
-            and buf[i + 2] == 13
-            and buf[i + 3] == 10
-        ):
+        if buf[i] == 13 and buf[i + 1] == 10 and buf[i + 2] == 13 and buf[i + 3] == 10:
             return i
     return -1
 
@@ -95,7 +90,9 @@ def _tail(s: String, n: Int) -> String:
 
 
 def _b64(data: Span[UInt8, _]) -> String:
-    var tbl = String("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/").as_bytes()
+    var tbl = String(
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+    ).as_bytes()
     var o = List[UInt8]()
     var i = 0
     var n = len(data)
@@ -135,14 +132,14 @@ struct ProxyConfig(Copyable, Movable):
         self.auth = ""
         var at = rest.rfind("@")
         if at:
-            var cred = String(rest[byte=: at.value()])
+            var cred = String(rest[byte = : at.value()])
             self.auth = "Basic " + _b64(cred.as_bytes())
-            rest = _tail(rest, at.value() + 1 )
+            rest = _tail(rest, at.value() + 1)
         self.port = 80
         var colon = rest.rfind(":")
         if colon:
-            self.host = String(rest[byte=: colon.value()])
-            self.port = Int(String(rest[byte=colon.value() + 1 :]))
+            self.host = String(rest[byte = : colon.value()])
+            self.port = Int(String(rest[byte = colon.value() + 1 :]))
         else:
             self.host = rest
         if self.host.byte_length() == 0:
@@ -227,9 +224,7 @@ def _read_head(mut conn: Conn, mut buf: List[UInt8], chunk: Buf) raises -> Int:
     return header_end
 
 
-def _exchange(
-    mut conn: Conn, head: String, body: Span[UInt8, _]
-) raises -> Response:
+def _exchange(mut conn: Conn, head: String, body: Span[UInt8, _]) raises -> Response:
     """Send one request and read the complete response."""
     conn.send_all(head.as_bytes())
     if len(body) > 0:
@@ -253,7 +248,11 @@ def _exchange(
         var l = lines[i]
         var c = l.find(":")
         if c and c.value() > 0:
-            resp.headers.append(String(l[byte=:c.value()]).lower() + ":" + String(l[byte=c.value() + 1 :]))
+            resp.headers.append(
+                String(l[byte = : c.value()]).lower()
+                + ":"
+                + String(l[byte = c.value() + 1 :])
+            )
 
     var raw = List[UInt8]()
     for i in range(header_end + 4, len(buf)):
@@ -370,9 +369,7 @@ struct HttpClient(Movable):
         self.reuses = 0
         self.last_reused = False
 
-    def _acquire(
-        mut self, key: String, u: Url, proxy_url: String
-    ) raises -> Conn:
+    def _acquire(mut self, key: String, u: Url, proxy_url: String) raises -> Conn:
         self.last_reused = False
         if self.keep_alive:
             for i in range(len(self.keys)):
@@ -409,7 +406,9 @@ struct HttpClient(Movable):
         var proxy_url = self.proxy
         if proxy_url.byte_length() == 0 and self.use_env_proxy:
             proxy_url = env_proxy(u.tls, u.host)
-        var prx = ProxyConfig(proxy_url) if proxy_url.byte_length() > 0 else ProxyConfig()
+        var prx = (
+            ProxyConfig(proxy_url) if proxy_url.byte_length() > 0 else ProxyConfig()
+        )
         var authority = u.host + ":" + String(u.port)
         var plain_proxy = proxy_url.byte_length() > 0 and not u.tls
         var key: String
@@ -480,7 +479,7 @@ struct HttpClient(Movable):
             self.keep_alive = was
             raise e^
 
-    def __del__(deinit self):
+    def __deinit__(deinit self):
         for i in range(len(self.conns)):
             self.conns[i].close()
 
@@ -503,9 +502,7 @@ def post(
     proxy: String = "",
 ) raises -> Response:
     """One-shot POST on a fresh connection (closed afterwards)."""
-    var c = HttpClient(
-        verify, ca_file, timeout_secs, keep_alive=False, proxy=proxy
-    )
+    var c = HttpClient(verify, ca_file, timeout_secs, keep_alive=False, proxy=proxy)
     return c.post(url, body, content_type, extra_headers, compression)
 
 

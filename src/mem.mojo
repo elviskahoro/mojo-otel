@@ -13,7 +13,7 @@ struct Buf(Movable):
     var n: Int
 
     def __init__(out self, n: Int):
-        self.mem = alloc[UInt8](Layout[UInt8](count=n)).into_managed()
+        self.mem = alloc[UInt8](Layout[UInt8](length=n)).into_managed()
         self.n = n
         var p = self.mem.unsafe_ptr()
         for i in range(n):
