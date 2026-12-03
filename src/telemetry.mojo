@@ -10,7 +10,7 @@
 from mojo_otel.otap.exporter import OtapLogExporter
 from mojo_otel.otap.metric_exporter import OtapMetricExporter
 from mojo_otel.otap.trace_exporter import OtapTraceExporter
-from mojo_otel.sdk.logger import Logger
+from mojo_otel.sdk.logger import Logger, now_unix_nano
 from mojo_otel.sdk.meter import MeterProvider, MetricReader, NoCallbacks, Meter
 from mojo_otel.sdk.tracer import Tracer, TracerProvider
 from mojo_otel.sdk.types import AnyValue, KeyValue, Resource, Severity
@@ -21,6 +21,8 @@ struct Telemetry(Movable):
     var traces: TracerProvider[OtapTraceExporter]
     var meters: MeterProvider
     var reader: MetricReader[OtapMetricExporter, NoCallbacks]
+    var background_interval_ms: Int
+    var last_tick: UInt64
 
     def __init__(
         out self,
@@ -33,7 +35,10 @@ struct Telemetry(Movable):
         batch_size: Int = 512,
         max_inflight: Int = 1,
         min_log_severity: Int = Severity.INFO,
+        background_interval_ms: Int = 0,
     ):
+        """`background_interval_ms > 0` enables interval flushing driven by
+        `tick()` (cooperative; no thread, see docs/decisions.md)."""
         var res = Resource()
         res.attributes.append(KeyValue("service.name", AnyValue(service_name)))
         self.logger = Logger(
@@ -57,7 +62,28 @@ struct Telemetry(Movable):
                 max_inflight=max_inflight,
             ),
             NoCallbacks(),
+            UInt64(background_interval_ms) * 1_000_000
+            if background_interval_ms > 0
+            else UInt64(60_000_000_000),
         )
+        self.background_interval_ms = background_interval_ms
+        self.last_tick = now_unix_nano()
+
+    def tick(mut self, now: UInt64 = 0) raises -> Bool:
+        """Cooperative background export: call from the application's loop.
+        When `background_interval_ms` has elapsed since the last tick, flush
+        logs and spans and collect/export metrics (`maybe_collect`). Returns
+        True if a flush ran. Does nothing when the interval is 0."""
+        if self.background_interval_ms <= 0:
+            return False
+        var t = now if now != 0 else now_unix_nano()
+        if t - self.last_tick < UInt64(self.background_interval_ms) * 1_000_000:
+            return False
+        self.last_tick = t
+        self.logger.flush()
+        self.traces.flush()
+        _ = self.reader.maybe_collect(self.meters, t)
+        return True
 
     def tracer(mut self, name: String, version: String = "") -> Tracer[OtapTraceExporter]:
         return self.traces.tracer(name, version)

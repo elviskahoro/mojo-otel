@@ -131,16 +131,28 @@ struct Sampler(Copyable, Movable):
     comptime ALWAYS_OFF = 1
     comptime RATIO = 2
     comptime PARENT_BASED = 3
+    comptime RECORD_ONLY = 4
+    comptime ATTRIBUTE = 5
+    # Decisions (OTel SamplingDecision).
+    comptime DROP = 0
+    comptime RECORD_ONLY_DECISION = 1
+    comptime RECORD_AND_SAMPLE = 2
     var kind: Int
     var ratio: Float64
     var root_kind: Int  # PARENT_BASED: the sampler used for root spans
     var root_ratio: Float64
+    var attr_key: String  # ATTRIBUTE: span attribute (string or int) to match
+    var attr_value: String  # compared with its string form
+    var attr_decision: Int  # decision when it matches; otherwise RECORD_AND_SAMPLE
 
     def __init__(out self, kind: Int = 0, ratio: Float64 = 1.0):
         self.kind = kind
         self.ratio = ratio
         self.root_kind = Self.ALWAYS_ON
         self.root_ratio = 1.0
+        self.attr_key = ""
+        self.attr_value = ""
+        self.attr_decision = Self.RECORD_AND_SAMPLE
 
     @staticmethod
     def always_on() -> Sampler:
@@ -155,6 +167,21 @@ struct Sampler(Copyable, Movable):
         return Sampler(Self.RATIO, ratio)
 
     @staticmethod
+    def record_only() -> Sampler:
+        """Record every span (attributes, events) but never sample/export it."""
+        return Sampler(Self.RECORD_ONLY)
+
+    @staticmethod
+    def by_attribute(key: String, value: String, decision: Int) -> Sampler:
+        """`decision` for spans whose start attribute `key` equals `value`
+        (compared as text); everything else is recorded and sampled."""
+        var s = Sampler(Self.ATTRIBUTE)
+        s.attr_key = key
+        s.attr_value = value
+        s.attr_decision = decision
+        return s^
+
+    @staticmethod
     def parent_based(root: Sampler) -> Sampler:
         """Follow the parent's sampled flag; use `root` when there is no parent."""
         var s = Sampler(Self.PARENT_BASED)
@@ -163,30 +190,65 @@ struct Sampler(Copyable, Movable):
         return s^
 
     def should_sample(self, parent: SpanContext, trace_id: List[UInt8]) -> Bool:
+        return self.decide(
+            parent, trace_id, "", 0, List[KeyValue](), List[SpanContext]()
+        ) == Self.RECORD_AND_SAMPLE
+
+    def decide(
+        self,
+        parent: SpanContext,
+        trace_id: List[UInt8],
+        name: String,
+        kind: Int,
+        attributes: List[KeyValue],
+        links: List[SpanContext],
+    ) -> Int:
+        """DROP, RECORD_ONLY_DECISION or RECORD_AND_SAMPLE for a span about to
+        start (sees name, kind, start attributes and links)."""
         if self.kind == Self.PARENT_BASED:
             if parent.is_valid():
-                return parent.is_sampled()
+                return Self.RECORD_AND_SAMPLE if parent.is_sampled() else Self.DROP
             return _decide(self.root_kind, self.root_ratio, trace_id)
+        if self.kind == Self.RECORD_ONLY:
+            return Self.RECORD_ONLY_DECISION
+        if self.kind == Self.ATTRIBUTE:
+            for i in range(len(attributes)):
+                if attributes[i].key == self.attr_key:
+                    if _attr_text(attributes[i].value) == self.attr_value:
+                        return self.attr_decision
+            return Self.RECORD_AND_SAMPLE
         return _decide(self.kind, self.ratio, trace_id)
 
 
-def _decide(kind: Int, ratio: Float64, trace_id: List[UInt8]) -> Bool:
+def _attr_text(v: AnyValue) -> String:
+    if v.kind == AnyValue.STR:
+        return v.s
+    if v.kind == AnyValue.INT:
+        return String(v.i)
+    if v.kind == AnyValue.BOOL:
+        return "true" if v.i != 0 else "false"
+    return ""
+
+
+def _decide(kind: Int, ratio: Float64, trace_id: List[UInt8]) -> Int:
+    if kind == Sampler.RECORD_ONLY:
+        return Sampler.RECORD_ONLY_DECISION
     if kind == Sampler.ALWAYS_ON:
-        return True
+        return Sampler.RECORD_AND_SAMPLE
     if kind == Sampler.ALWAYS_OFF:
-        return False
+        return Sampler.DROP
     # Ratio: low 63 bits of the big-endian last 8 bytes of the trace id (the
     # OTel Go/Java TraceIdRatioBased rule) below ratio * 2^63.
     if ratio >= 1.0:
-        return True
+        return Sampler.RECORD_AND_SAMPLE
     if ratio <= 0.0:
-        return False
+        return Sampler.DROP
     var x: UInt64 = 0
     for i in range(8, 16):
         x = (x << 8) | UInt64(trace_id[i])
     x = x >> 1
     var threshold = UInt64(ratio * 9223372036854775808.0)
-    return x < threshold
+    return Sampler.RECORD_AND_SAMPLE if x < threshold else Sampler.DROP
 
 
 # ---- limits --------------------------------------------------------------
@@ -269,6 +331,8 @@ struct _Shared[E: SpanExporter](Movable):
     var dropped_attributes: Int
     var dropped_events: Int
     var dropped_links: Int
+    var record_only: Int
+    var ctx_stack: List[SpanContext]  # implicit current-span context
 
     def __init__(
         out self,
@@ -287,6 +351,8 @@ struct _Shared[E: SpanExporter](Movable):
         self.dropped_attributes = 0
         self.dropped_events = 0
         self.dropped_links = 0
+        self.record_only = 0
+        self.ctx_stack = List[SpanContext]()
 
 
 # ---- spans ---------------------------------------------------------------
@@ -296,15 +362,23 @@ struct _SpanState(Movable):
     var span: Span
     var ctx: SpanContext
     var recording: Bool
+    var sampled: Bool  # exported on end (False for RECORD_ONLY)
     var ended: Bool
     var dropped_attributes: Int
     var dropped_events: Int
     var dropped_links: Int
 
-    def __init__(out self, var span: Span, var ctx: SpanContext, recording: Bool):
+    def __init__(
+        out self,
+        var span: Span,
+        var ctx: SpanContext,
+        recording: Bool,
+        sampled: Bool = True,
+    ):
         self.span = span^
         self.ctx = ctx^
         self.recording = recording
+        self.sampled = sampled
         self.ended = False
         self.dropped_attributes = 0
         self.dropped_events = 0
@@ -446,7 +520,7 @@ struct ActiveSpan[E: SpanExporter](Copyable, Movable):
         self.state[].span.dropped_attributes_count = self.state[].dropped_attributes
         self.state[].span.dropped_events_count = self.state[].dropped_events
         self.state[].span.dropped_links_count = self.state[].dropped_links
-        if self.shared[].is_shutdown:
+        if self.shared[].is_shutdown or not self.state[].sampled:
             return
         self.shared[].processor.on_end(self.state[].span.copy())
 
@@ -477,23 +551,64 @@ struct Tracer[E: SpanExporter](Copyable, Movable):
         self.version = version
         self.shared = shared^
 
+    def current(self) -> SpanContext:
+        """Innermost active span context (see `in_span` / `use_span`), or an
+        invalid context when none is active."""
+        var n = len(self.shared[].ctx_stack)
+        if n == 0:
+            return SpanContext()
+        return self.shared[].ctx_stack[n - 1].copy()
+
     def start_span(
         self,
         name: String,
         kind: Int = SpanKind.INTERNAL,
         parent: SpanContext = SpanContext(),
+        attributes: List[KeyValue] = List[KeyValue](),
+        links: List[SpanContext] = List[SpanContext](),
     ) -> ActiveSpan[Self.E]:
-        """Start a span. A valid `parent` supplies the trace id, trace state and
-        parent span id; otherwise a new trace starts. The sampler decides
-        whether it is recording; an unsampled span still has a valid context
-        (flags 0) so children and propagation stay consistent."""
+        """Start a span. The parent is `parent` when valid, else the current
+        context (`current()`), else a new trace starts (`start_root_span`
+        forces that). The sampler sees name, kind, `attributes` (set on the
+        span) and `links` and decides DROP (non-recording), RECORD_ONLY
+        (recording, flags 0, never exported) or RECORD_AND_SAMPLE. A dropped
+        span still has a valid context so children and propagation stay
+        consistent."""
+        if parent.is_valid():
+            return self._start(name, kind, parent, attributes, links)
+        return self._start(name, kind, self.current(), attributes, links)
+
+    def start_root_span(
+        self,
+        name: String,
+        kind: Int = SpanKind.INTERNAL,
+        attributes: List[KeyValue] = List[KeyValue](),
+        links: List[SpanContext] = List[SpanContext](),
+    ) -> ActiveSpan[Self.E]:
+        """Start a span in a new trace, ignoring the current context."""
+        return self._start(name, kind, SpanContext(), attributes, links)
+
+    def _start(
+        self,
+        name: String,
+        kind: Int,
+        parent: SpanContext,
+        attributes: List[KeyValue],
+        links: List[SpanContext],
+    ) -> ActiveSpan[Self.E]:
         var has_parent = parent.is_valid()
         var tid = parent.trace_id.copy() if has_parent else self.shared[].ids.trace_id()
         var sid = self.shared[].ids.span_id()
-        var sampled = self.shared[].sampler.should_sample(parent, tid)
+        var decision = self.shared[].sampler.decide(
+            parent, tid, name, kind, attributes, links
+        )
+        var sampled = decision == Sampler.RECORD_AND_SAMPLE
+        var recording = decision != Sampler.DROP
         self.shared[].started += 1
-        if not sampled:
+        if decision == Sampler.DROP:
             self.shared[].sampled_out += 1
+        elif decision == Sampler.RECORD_ONLY_DECISION:
+            self.shared[].record_only += 1
         var flags = 1 if sampled else 0
         var ts = parent.trace_state if has_parent else String("")
         var ctx = SpanContext(tid.copy(), sid.copy(), flags, ts, False)
@@ -503,11 +618,86 @@ struct Tracer[E: SpanExporter](Copyable, Movable):
         sp.has_scope = True
         if has_parent:
             sp.parent_span_id = parent.span_id.copy()
-        if sampled:
+        if recording:
             sp.start_time_unix_nano = now_unix_nano()
-        return ActiveSpan[Self.E](
-            ArcPointer(_SpanState(sp^, ctx^, sampled)), self.shared.copy()
+        var active = ActiveSpan[Self.E](
+            ArcPointer(_SpanState(sp^, ctx^, recording, sampled)),
+            self.shared.copy(),
         )
+        if recording:
+            for i in range(len(attributes)):
+                active.set_attribute(attributes[i].key, attributes[i].value.copy())
+            for i in range(len(links)):
+                active.add_link(links[i])
+        return active^
+
+    def use_span(self, ctx: SpanContext) -> ContextScope[Self.E]:
+        """`with tracer.use_span(span.context()):` makes `ctx` the current
+        context for the block (spans started inside become its children)."""
+        return ContextScope[Self.E](ctx.copy(), self.shared.copy())
+
+    def in_span(
+        self,
+        name: String,
+        kind: Int = SpanKind.INTERNAL,
+        attributes: List[KeyValue] = List[KeyValue](),
+    ) -> SpanScope[Self.E]:
+        """`with tracer.in_span("work") as span:` starts a span as a child of
+        the current context, makes it current inside the block, records a
+        raised error and ends it on exit."""
+        var span = self.start_span(name, kind, SpanContext(), attributes)
+        return SpanScope[Self.E](span^, self.shared.copy())
+
+
+struct ContextScope[E: SpanExporter](Movable):
+    """Pushes a context on enter, pops it on exit (`Tracer.use_span`)."""
+
+    var ctx: SpanContext
+    var shared: ArcPointer[_Shared[Self.E]]
+
+    def __init__(out self, var ctx: SpanContext, var shared: ArcPointer[_Shared[Self.E]]):
+        self.ctx = ctx^
+        self.shared = shared^
+
+    def __enter__(mut self):
+        self.shared[].ctx_stack.append(self.ctx.copy())
+
+    def __exit__(self):
+        if len(self.shared[].ctx_stack) > 0:
+            _ = self.shared[].ctx_stack.pop()
+
+    def __exit__(self, err: Error) -> Bool:
+        self.__exit__()
+        return False
+
+
+struct SpanScope[E: SpanExporter](Movable):
+    """A started span that is current inside a `with` block (`Tracer.in_span`)."""
+
+    var span: ActiveSpan[Self.E]
+    var shared: ArcPointer[_Shared[Self.E]]
+
+    def __init__(
+        out self, var span: ActiveSpan[Self.E], var shared: ArcPointer[_Shared[Self.E]]
+    ):
+        self.span = span^
+        self.shared = shared^
+
+    def __enter__(mut self) -> ActiveSpan[Self.E]:
+        self.shared[].ctx_stack.append(self.span.context())
+        return self.span.copy()
+
+    def __exit__(self) raises:
+        if len(self.shared[].ctx_stack) > 0:
+            _ = self.shared[].ctx_stack.pop()
+        self.span.end()
+
+    def __exit__(self, err: Error) raises -> Bool:
+        if len(self.shared[].ctx_stack) > 0:
+            _ = self.shared[].ctx_stack.pop()
+        self.span.record_error(err)
+        self.span.end()
+        return False
 
 
 struct TracerProvider[E: SpanExporter](Movable):
@@ -565,6 +755,10 @@ struct TracerProvider[E: SpanExporter](Movable):
 
     def sampled_out(self) -> Int:
         return self.shared[].sampled_out
+
+    def record_only_count(self) -> Int:
+        """Spans sampled RECORD_ONLY (recorded, never exported)."""
+        return self.shared[].record_only
 
     def dropped_attributes(self) -> Int:
         return self.shared[].dropped_attributes
