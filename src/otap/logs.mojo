@@ -27,6 +27,7 @@ comptime T_STR = 1
 comptime T_INT = 2
 comptime T_DOUBLE = 3
 comptime T_BOOL = 4
+comptime T_BYTES = 7
 
 
 def attrs_schema() -> Schema:
@@ -39,6 +40,7 @@ def attrs_schema() -> Schema:
     s.add_field(int_field("int", 64, True))
     s.add_field(float64_field("double"))
     s.add_field(bool_field("bool"))
+    s.add_field(binary_field("bytes"))
     return s^
 
 
@@ -73,6 +75,7 @@ struct _Row(Copyable, Movable):
     var s: String
     var i: Int
     var d: Float64
+    var b: List[UInt8]
 
     def __init__(out self, parent: Int, kv: KeyValue):
         self.parent = parent
@@ -80,6 +83,7 @@ struct _Row(Copyable, Movable):
         self.s = ""
         self.i = 0
         self.d = 0.0
+        self.b = List[UInt8]()
         var k = kv.value.kind
         if k == AnyValue.STR:
             self.kind = T_STR
@@ -90,6 +94,9 @@ struct _Row(Copyable, Movable):
         elif k == AnyValue.DOUBLE:
             self.kind = T_DOUBLE
             self.d = kv.value.d
+        elif k == AnyValue.BYTES:
+            self.kind = T_BYTES
+            self.b = kv.value.b.copy()
         else:
             self.kind = T_BOOL
             self.i = kv.value.i
@@ -103,7 +110,19 @@ def _same_value(a: _Row, b: _Row) -> Bool:
         return a.s == b.s
     if a.kind == T_DOUBLE:
         return a.d == b.d
+    if a.kind == T_BYTES:
+        return _bytes_cmp(a.b, b.b) == 0
     return a.i == b.i
+
+
+def _bytes_cmp(a: List[UInt8], b: List[UInt8]) -> Int:
+    var n = len(a) if len(a) < len(b) else len(b)
+    for i in range(n):
+        if a[i] != b[i]:
+            return -1 if a[i] < b[i] else 1
+    if len(a) == len(b):
+        return 0
+    return -1 if len(a) < len(b) else 1
 
 
 def _less(a: _Row, b: _Row) -> Bool:
@@ -118,6 +137,10 @@ def _less(a: _Row, b: _Row) -> Bool:
     elif a.kind == T_DOUBLE:
         if a.d != b.d:
             return a.d < b.d
+    elif a.kind == T_BYTES:
+        var c = _bytes_cmp(a.b, b.b)
+        if c != 0:
+            return c < 0
     elif a.i != b.i:
         return a.i < b.i
     return a.parent < b.parent
@@ -164,6 +187,7 @@ struct _AttrRows(Movable):
         var vi = ArrayBuilder.fixed(8)
         var vd = ArrayBuilder.fixed(8)
         var vb = ArrayBuilder.boolean()
+        var vy = ArrayBuilder.varlen()
         for r in range(len(self.rows)):
             ref row = self.rows[r]
             if r > 0 and _same_value(row, self.rows[r - 1]):
@@ -188,6 +212,10 @@ struct _AttrRows(Movable):
                 vb.append_bool(row.i != 0)
             else:
                 vb.append_null()
+            if row.kind == T_BYTES:
+                vy.append_bytes(row.b)
+            else:
+                vy.append_null()
         var rb = RecordBatchBuilder()
         rb.add_column(parent.finish())
         rb.add_column(key.finish())
@@ -196,6 +224,7 @@ struct _AttrRows(Movable):
         rb.add_column(vi.finish())
         rb.add_column(vd.finish())
         rb.add_column(vb.finish())
+        rb.add_column(vy.finish())
         return rb^
 
 

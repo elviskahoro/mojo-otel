@@ -35,8 +35,8 @@ assert logs.column("severity_text").to_pylist() == ["INFO"] * 6
 assert logs.column("trace_id").null_count == 6
 
 la = read(31)
-assert la.num_rows == 24, la.num_rows
-KIND = {1: "str", 2: "int", 3: "double", 4: "bool"}
+assert la.num_rows == 30, la.num_rows
+KIND = {1: "str", 2: "int", 3: "double", 4: "bool", 7: "bytes"}
 
 def decode_batch(rb):
     """Undo quasi-delta (spec 6.4.3): delta while type, key, value match."""
@@ -51,7 +51,7 @@ def decode_batch(rb):
 
 for rb in la.to_batches():
     got = decode_batch(rb)
-    assert got == {i: {"n": i, "ok": True, "f": 1.5, "s": "v"} for i in range(3)}, got
+    assert got == {i: {"n": i, "ok": True, "f": 1.5, "s": "v", "y": b"\x01\xff"} for i in range(3)}, got
 
 ra = read(1)
 assert ra.num_rows == 2

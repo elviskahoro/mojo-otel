@@ -17,5 +17,6 @@ for i, r in enumerate(recs):
     assert int(r["timeUnixNano"]) == 1_700_000_000_000_000_000 + i
     attrs = {a["key"]: a["value"] for a in r["attributes"]}
     assert attrs == {"n": {"intValue": str(i)}, "ok": {"boolValue": True},
-                     "f": {"doubleValue": 0.5 * i}, "s": {"stringValue": f"v{i % 3}"}}, attrs
+                     "f": {"doubleValue": 0.5 * i}, "s": {"stringValue": f"v{i % 3}"},
+                     "y": {"bytesValue": "Af8="}}, attrs
 print("check_collector_out ok", n)

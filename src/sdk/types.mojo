@@ -8,34 +8,47 @@ struct AnyValue(Copyable, Movable):
     comptime BOOL = 1
     comptime INT = 2
     comptime DOUBLE = 3
+    comptime BYTES = 4
     var kind: Int
     var s: String
     var i: Int
     var d: Float64
+    var b: List[UInt8]
 
     def __init__(out self, s: String):
         self.kind = Self.STR
         self.s = s
         self.i = 0
         self.d = 0.0
+        self.b = List[UInt8]()
 
     def __init__(out self, b: Bool):
         self.kind = Self.BOOL
         self.s = ""
         self.i = 1 if b else 0
         self.d = 0.0
+        self.b = List[UInt8]()
 
     def __init__(out self, i: Int):
         self.kind = Self.INT
         self.s = ""
         self.i = i
         self.d = 0.0
+        self.b = List[UInt8]()
 
     def __init__(out self, d: Float64):
         self.kind = Self.DOUBLE
         self.s = ""
         self.i = 0
         self.d = d
+        self.b = List[UInt8]()
+
+    def __init__(out self, var b: List[UInt8]):
+        self.kind = Self.BYTES
+        self.s = ""
+        self.i = 0
+        self.d = 0.0
+        self.b = b^
 
 
 struct KeyValue(Copyable, Movable):

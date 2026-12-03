@@ -29,6 +29,10 @@ def main() raises:
         r.attributes.append(KeyValue("ok", AnyValue(True)))
         r.attributes.append(KeyValue("f", AnyValue(0.5 * Float64(i))))
         r.attributes.append(KeyValue("s", AnyValue("v" + String(i % 3))))
+        var raw = List[UInt8]()
+        raw.append(1)
+        raw.append(255)
+        r.attributes.append(KeyValue("y", AnyValue(raw^)))
         ex.emit(r^)
     ex.shutdown()
     var good = ex.exported == 10 and ex.dropped == 0 and ex.reconnects == 0

@@ -21,6 +21,10 @@ def main() raises:
             r.attributes.append(KeyValue("ok", AnyValue(True)))
             r.attributes.append(KeyValue("f", AnyValue(1.5)))
             r.attributes.append(KeyValue("s", AnyValue("v")))
+            var raw = List[UInt8]()
+            raw.append(1)
+            raw.append(255)
+            r.attributes.append(KeyValue("y", AnyValue(raw^)))
             recs.append(r^)
         var bar = enc.encode(res, Scope(), recs)
         var path = "/tmp/otap_logs_bar" + String(batch) + ".pb"

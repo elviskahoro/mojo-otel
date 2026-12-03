@@ -15,6 +15,23 @@ def _hex(b: List[UInt8]) -> String:
     return out^
 
 
+def _b64(data: List[UInt8]) -> String:
+    var t = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/".as_bytes()
+    var out = List[UInt8]()
+    var i = 0
+    var n = len(data)
+    while i < n:
+        var b0 = Int(data[i])
+        var b1 = Int(data[i + 1]) if i + 1 < n else 0
+        var b2 = Int(data[i + 2]) if i + 2 < n else 0
+        out.append(t[b0 >> 2])
+        out.append(t[((b0 & 3) << 4) | (b1 >> 4)])
+        out.append(t[((b1 & 15) << 2) | (b2 >> 6)] if i + 1 < n else 61)
+        out.append(t[b2 & 63] if i + 2 < n else 61)
+        i += 3
+    return String(from_utf8_lossy=Span(out))
+
+
 def json_string(s: String) -> String:
     var digits = "0123456789abcdef"
     var out = List[UInt8]()
@@ -50,6 +67,8 @@ def _any_value(v: AnyValue) -> String:
         return '{"boolValue":' + ("true" if v.i != 0 else "false") + "}"
     if v.kind == AnyValue.INT:
         return '{"intValue":"' + String(v.i) + '"}'
+    if v.kind == AnyValue.BYTES:
+        return '{"bytesValue":"' + _b64(v.b) + '"}'
     return '{"doubleValue":' + String(v.d) + "}"
 
 
