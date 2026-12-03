@@ -1,0 +1,51 @@
+"""usage: check_otap_logs.py BAR0 BAR1. Decodes both BatchArrowRecords, joins
+each payload type's records into one IPC stream and validates with pyarrow."""
+import sys, os
+sys.path.insert(0, os.path.dirname(__file__))
+import pyarrow as pa
+from arrow_pb import BatchArrowRecords
+
+bars = []
+for p in sys.argv[1:3]:
+    m = BatchArrowRecords(); m.ParseFromString(open(p, "rb").read()); bars.append(m)
+assert [b.batch_id for b in bars] == [0, 1]
+
+streams = {}
+for b in bars:
+    for pl in b.arrow_payloads:
+        streams.setdefault(pl.type, []).append(pl)
+assert set(streams) == {30, 31, 1}, set(streams)  # LOGS, LOG_ATTRS, RESOURCE_ATTRS
+
+def read(t):
+    pls = streams[t]
+    assert len(pls) == 2
+    # Second payload must not repeat the schema message: stream continues.
+    data = b"".join(p.record for p in pls) + b"\xff\xff\xff\xff\x00\x00\x00\x00"
+    return pa.ipc.open_stream(data).read_all()
+
+logs = read(30)
+assert logs.num_rows == 6
+assert logs.schema.names == ["id", "resource", "scope", "time_unix_nano", "observed_time_unix_nano",
+    "trace_id", "span_id", "severity_number", "severity_text", "body"], logs.schema.names
+assert str(logs.schema.field("time_unix_nano").type) == "timestamp[ns, tz=UTC]"
+assert logs.schema.field("id").metadata[b"encoding"] == b"plain"
+assert logs.column("id").to_pylist() == [0, 1, 2, 0, 1, 2]
+assert logs.column("body").to_pylist()[4] == {"type": 1, "str": "line 4"}
+assert logs.column("scope").to_pylist()[0] == {"id": 0, "name": "mojo-otel", "version": "0.1.0"}
+assert logs.column("severity_text").to_pylist() == ["INFO"] * 6
+assert logs.column("trace_id").null_count == 6
+
+la = read(31)
+assert la.num_rows == 24, la.num_rows
+rows = la.to_pylist()
+first = rows[:4]
+assert [r["key"] for r in first] == ["n", "ok", "f", "s"]
+assert [r["type"] for r in first] == [2, 4, 3, 1]
+assert first[0]["int"] == 0 and first[1]["bool"] is True and first[2]["double"] == 1.5 and first[3]["str"] == "v"
+assert all(r["parent_id"] in (0, 1, 2) for r in rows)
+assert la.schema.field("parent_id").metadata[b"encoding"] == b"plain"
+
+ra = read(1)
+assert ra.num_rows == 2
+assert ra.to_pylist()[0]["key"] == "service.name" and ra.to_pylist()[0]["str"] == "demo"
+print("check_otap_logs ok")
