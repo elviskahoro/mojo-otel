@@ -1,0 +1,49 @@
+# Daily: move pixi.lock to the newest Mojo nightly and open a PR. The PR is
+# checked by the RWX CI (sharded suite); merge it when green.
+name: bump-mojo
+on:
+  schedule:
+    - cron: '41 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  bump:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: prefix-dev/setup-pixi@v0.8.1
+        with:
+          locked: true
+          cache: false
+      - name: Update Mojo
+        run: |
+          before=$(pixi run mojo --version)
+          pixi update mojo
+          after=$(pixi run mojo --version)
+          echo "before=$before" >> "$GITHUB_ENV"
+          echo "after=$after" >> "$GITHUB_ENV"
+      - name: Open PR if the lock changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet pixi.lock; then echo "already newest"; exit 0; fi
+          branch="bump-mojo-$(date -u +%Y%m%d)"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add pixi.lock
+          git commit -m "Bump Mojo to the newest nightly"
+          git push -u origin "$branch"
+          gh pr create --base main --head "$branch" \
+            --title "Move to the newest Mojo nightly to keep tracking the latest toolchain" \
+            --body "## Why
+
+The project always targets the newest Mojo. \`pixi update mojo\` moved \`pixi.lock\` from \`$before\` to \`$after\`.
+
+## Checks
+
+The RWX CI runs the sharded suite on this PR. Merge when it is green; if it is red, the nightly broke something and the failure shows what."
