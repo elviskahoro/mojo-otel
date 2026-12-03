@@ -60,9 +60,9 @@ def _is_ip_literal(host: String) -> Bool:
     return parts == 3 and digits > 0
 
 
-def _resolve_ipv4(host: String, port: Int) raises -> InlineArray[UInt8, 16]:
+def _resolve_ipv4(host: String, port: Int) raises -> List[UInt8]:
     """Resolve `host` to a sockaddr_in via getaddrinfo (IPv4 only for now)."""
-    var sa = InlineArray[UInt8, 16](fill=0)
+    var sa = List[UInt8](length=16, fill=0)
     # hints: ai_family = AF_INET, ai_socktype = SOCK_STREAM
     var hints = alloc[UInt8](48)
     for i in range(48):
@@ -96,11 +96,11 @@ def _resolve_ipv4(host: String, port: Int) raises -> InlineArray[UInt8, 16]:
     _ = external_call["freeaddrinfo", Int32](ai)
     hints.free()
     res.free()
-    return sa
+    return sa^
 
 
-def _parse_ipv4(host: String, port: Int) raises -> InlineArray[UInt8, 16]:
-    var sa = InlineArray[UInt8, 16](fill=0)
+def _parse_ipv4(host: String, port: Int) raises -> List[UInt8]:
+    var sa = List[UInt8](length=16, fill=0)
     sa[0] = 2  # sin_family (Linux: u16 little endian, macOS: len, family)
     comptime if CompilationTarget.is_macos():
         sa[0] = 16
@@ -117,7 +117,7 @@ def _parse_ipv4(host: String, port: Int) raises -> InlineArray[UInt8, 16]:
         else:
             cur = cur * 10 + Int(b - UInt8(ord("0")))
     sa[4 + idx] = UInt8(cur)
-    return sa
+    return sa^
 
 
 struct Conn(Movable):
@@ -274,7 +274,7 @@ struct Conn(Movable):
                 raise Error("send failed")
             off += w
 
-    def recv_some(mut self, buf: UnsafePointer[UInt8, MutAnyOrigin], cap: Int) raises -> Int:
+    def recv_some[o: MutOrigin](mut self, buf: UnsafePointer[UInt8, o], cap: Int) raises -> Int:
         """Read up to `cap` bytes. Returns 0 at end of stream."""
         if self.tls:
             var r = Int(
