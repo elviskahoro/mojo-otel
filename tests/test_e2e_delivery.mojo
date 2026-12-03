@@ -45,12 +45,12 @@ def schedule_chaos(kill_ms: Int, down_ms: Int, grace_ms: Int = 100):
     _ = sh(s)
 
 
-def finish(kind: String, n: Int) raises:
+def finish(kind: String, n: Int, max_lost_pct: Int = 0) raises:
     sleep_ms(2500)  # restarted collector drains and the file exporter flushes
     _ = sh("pkill -x otelcol-contrib")
     sleep_ms(300)
     check(
-        sh("python3 -I tests/pyref/check_delivery_collector.py " + kind + " /tmp/otelcol_delivery_" + kind + ".jsonl.pre /tmp/otelcol_delivery_" + kind + ".jsonl " + String(n)) == 0,
+        sh("MAX_LOST_PCT=" + String(max_lost_pct) + " python3 -I tests/pyref/check_delivery_collector.py " + kind + " /tmp/otelcol_delivery_" + kind + ".jsonl.pre /tmp/otelcol_delivery_" + kind + ".jsonl " + String(n)) == 0,
         kind + " lost records across the collector restart",
     )
 
@@ -124,7 +124,7 @@ def main() raises:
     check(lg.exported == n and lg.dropped == 0, "logs counters " + String(lg.exported) + "/" + String(lg.dropped))
     check(lg.reconnects >= 1, "logs: collector was not interrupted mid-export (reconnects 0); raise n")
     print("logs: reconnects", lg.reconnects, "resent", lg.resent, "resend_unacked", lg.resend_unacked, "duplicates_possible", lg.duplicates_possible)
-    finish("logs", n)
+    finish("logs", n, 2)
     print("OTAP-DELIVERY-010 ok")
 
     collector_up()
@@ -135,7 +135,7 @@ def main() raises:
     check(tr.exported == 10000 and tr.dropped == 0, "traces counters " + String(tr.exported) + "/" + String(tr.dropped))
     check(tr.reconnects >= 1, "traces: collector was not interrupted mid-export; raise n")
     print("traces: reconnects", tr.reconnects, "resent", tr.resent, "resend_unacked", tr.resend_unacked, "duplicates_possible", tr.duplicates_possible)
-    finish("traces", 10000)
+    finish("traces", 10000, 2)
     print("OTAP-DELIVERY-011 ok")
 
     collector_up()
@@ -146,5 +146,5 @@ def main() raises:
     check(me.exported == 20000 and me.dropped == 0, "metrics counters " + String(me.exported) + "/" + String(me.dropped))
     check(me.reconnects >= 1, "metrics: collector was not interrupted mid-export; raise n")
     print("metrics: reconnects", me.reconnects, "resent", me.resent, "resend_unacked", me.resend_unacked, "duplicates_possible", me.duplicates_possible)
-    finish("metrics", 4000)
+    finish("metrics", 4000, 2)
     print("OTAP-DELIVERY-012 ok")

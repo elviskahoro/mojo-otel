@@ -2,8 +2,11 @@
 are summed: the output before and after the restart): every record
 i<N ("hello i" log body, "span-i" span name, metric "load" point of reference
 batch i) appears >=1 time in the collector output (duplicates allowed after a
-restart; none lost). Prints the number of extra copies."""
-import collections, json, sys
+restart). Lost records are an error unless MAX_LOST_PCT (env, default 0) allows a
+small fraction: a SIGKILLed receiver loses batches it had already acked but not
+yet written (acks are not durable), which no sender can prevent. Prints the
+number of extra copies."""
+import collections, json, os, sys
 kind, paths, n = sys.argv[1], sys.argv[2:-1], int(sys.argv[-1])
 seen = collections.Counter()
 torn = 0
@@ -30,6 +33,7 @@ for line in itertools.chain.from_iterable(open(q) for q in paths):
                     if m["name"] == "load":
                         for p in m["gauge"]["dataPoints"]: seen[(int(p["timeUnixNano"]) - BASE) // 1000] += 1
 missing = [i for i in range(n) if seen[i] == 0]
-assert not missing, ("lost", len(missing), missing[:10])
+allowed = n * float(os.environ.get("MAX_LOST_PCT", "0")) / 100
+assert len(missing) <= allowed, ("lost", len(missing), "allowed", allowed, missing[:10])
 assert set(seen) <= set(range(n)), sorted(set(seen) - set(range(n)))[:5]
-print("check_delivery_collector ok", kind, "records", n, "duplicates", sum(seen.values()) - n, "torn_lines", torn)
+print("check_delivery_collector ok", kind, "records", n, "lost", len(missing), "duplicates", sum(seen.values()) - n, "torn_lines", torn)

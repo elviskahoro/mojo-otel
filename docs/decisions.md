@@ -250,3 +250,12 @@ Limitations: duplicates are counted per batch (an upper bound), not per
 record; the e2e relies on timing (kill at 40 ms; it asserts reconnects >= 1)
 and on the file exporter's output being truncated at restart (the test copies
 the first run's file to `.jsonl.pre`); the e2e takes ~100 s.
+
+### Delivery e2e allows 2% loss after SIGKILL
+
+`tests/test_e2e_delivery.mojo` kills the Collector with SIGKILL mid-export.
+The receiver acks a batch before its file exporter has written it, so a few
+acked batches can vanish with the process; a CI run lost 1 of 4000 metric
+points. The sender cannot prevent that, so the kill scenarios allow
+`MAX_LOST_PCT=2` while the graceful SIGTERM scenario stays strict (0 lost).
+Unacked batches are resent, so a larger loss still fails the test.
