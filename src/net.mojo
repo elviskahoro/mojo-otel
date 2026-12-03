@@ -9,9 +9,10 @@ checks are on by default and SNI is sent for names but not IP literals.
 """
 
 from std.ffi import external_call, OwnedDLHandle
-from std.memory import UnsafePointer, alloc
 from std.os import getenv
 from std.sys import CompilationTarget
+
+from mojo_otel.mem import Buf, cstr, byte_at, peek_int
 
 
 comptime AF_INET = Int32(2)
@@ -43,7 +44,7 @@ struct NetError(Writable):
 
 def _is_ip_literal(host: String) -> Bool:
     """True for dotted-quad IPv4 or anything containing ':' (IPv6)."""
-    if host.find(":") >= 0:
+    if Bool(host.find(":")):
         return True
     var parts = 0
     var digits = 0
@@ -63,39 +64,27 @@ def _is_ip_literal(host: String) -> Bool:
 def _resolve_ipv4(host: String, port: Int) raises -> List[UInt8]:
     """Resolve `host` to a sockaddr_in via getaddrinfo (IPv4 only for now)."""
     var sa = List[UInt8](length=16, fill=0)
-    # hints: ai_family = AF_INET, ai_socktype = SOCK_STREAM
-    var hints = alloc[UInt8](48)
-    for i in range(48):
-        hints[i] = 0
-    hints.bitcast[Int32]()[1] = AF_INET
-    hints.bitcast[Int32]()[2] = SOCK_STREAM
-    var res = alloc[Int](1)
-    res[0] = 0
+    # hints: ai_family = AF_INET (offset 4), ai_socktype = SOCK_STREAM (offset 8)
+    var hints = Buf(48)
+    hints.set_i32(4, Int(AF_INET))
+    hints.set_i32(8, Int(SOCK_STREAM))
+    var res = Buf(8)
     var h = host
     var rc = external_call["getaddrinfo", Int32](
-        h.as_c_string_slice().unsafe_ptr(),
-        Int(0),
-        hints,
-        res,
+        cstr(h), Int(0), hints.addr(), res.addr()
     )
-    if rc != 0 or res[0] == 0:
-        hints.free()
-        res.free()
+    var ai = res.get_int(0)
+    if rc != 0 or ai == 0:
         raise Error("dns: cannot resolve " + host)
-    var ai = UnsafePointer[UInt8, MutAnyOrigin](unsafe_from_address=res[0])
     # struct addrinfo: addr pointer is at offset 24 on Linux x86_64/aarch64,
     # offset 32 on macOS (canonname and addr are swapped).
     comptime addr_off = 32 if CompilationTarget.is_macos() else 24
-    var addr = UnsafePointer[UInt8, MutAnyOrigin](
-        unsafe_from_address=ai.bitcast[Int]()[addr_off // 8]
-    )
+    var addr = peek_int(ai + addr_off)
     for i in range(16):
-        sa[i] = addr[i]
+        sa[i] = byte_at(addr, i)
     sa[2] = UInt8((port >> 8) & 0xFF)
     sa[3] = UInt8(port & 0xFF)
     _ = external_call["freeaddrinfo", Int32](ai)
-    hints.free()
-    res.free()
     return sa^
 
 
@@ -160,17 +149,15 @@ struct Conn(Movable):
         if self.fd < 0:
             raise Error("socket() failed")
         # Timeouts (struct timeval: tv_sec, tv_usec as two 64-bit ints).
-        var tv = alloc[Int](2)
-        tv[0] = timeout_secs
-        tv[1] = 0
+        var tv = Buf(16)
+        tv.set_int(0, timeout_secs)
         comptime sol = SOL_SOCKET_MAC if CompilationTarget.is_macos() else SOL_SOCKET_LINUX
         comptime rcv = SO_RCVTIMEO_MAC if CompilationTarget.is_macos() else SO_RCVTIMEO_LINUX
         comptime snd = SO_SNDTIMEO_MAC if CompilationTarget.is_macos() else SO_SNDTIMEO_LINUX
-        _ = external_call["setsockopt", Int32](self.fd, sol, rcv, tv, Int32(16))
-        _ = external_call["setsockopt", Int32](self.fd, sol, snd, tv, Int32(16))
-        tv.free()
+        _ = external_call["setsockopt", Int32](self.fd, sol, rcv, tv.addr(), Int32(16))
+        _ = external_call["setsockopt", Int32](self.fd, sol, snd, tv.addr(), Int32(16))
         var rc = external_call["connect", Int32](
-            self.fd, sa.unsafe_ptr(), Int32(16)
+            self.fd, Int(sa.unsafe_ptr()), Int32(16)
         )
         if rc != 0:
             _ = external_call["close", Int32](self.fd)
@@ -199,7 +186,7 @@ struct Conn(Movable):
                 var f = ca_file
                 loaded = (
                     self.lib.call["SSL_CTX_load_verify_locations", Int32](
-                        self.ctx, f.as_c_string_slice().unsafe_ptr(), Int(0)
+                        self.ctx, cstr(f), Int(0)
                     )
                     == 1
                 )
@@ -218,7 +205,7 @@ struct Conn(Movable):
                     var cc = c
                     if (
                         self.lib.call["SSL_CTX_load_verify_locations", Int32](
-                            self.ctx, cc.as_c_string_slice().unsafe_ptr(), Int(0)
+                            self.ctx, cstr(cc), Int(0)
                         )
                         == 1
                     ):
@@ -238,7 +225,7 @@ struct Conn(Movable):
             for b in alpn.as_bytes():
                 proto.append(b)
             var arc = self.lib.call["SSL_CTX_set_alpn_protos", Int32](
-                self.ctx, proto.unsafe_ptr(), Int32(len(proto))
+                self.ctx, Int(proto.unsafe_ptr()), Int32(len(proto))
             )
             if arc != 0:
                 raise Error("tls: SSL_CTX_set_alpn_protos failed")
@@ -252,17 +239,17 @@ struct Conn(Movable):
                 self.ssl,
                 SSL_CTRL_SET_TLSEXT_HOSTNAME,
                 TLSEXT_NAMETYPE_host_name,
-                h.as_c_string_slice().unsafe_ptr(),
+                cstr(h),
             )
         if verify:
             if _is_ip_literal(host):
                 _ = self.lib.call["X509_VERIFY_PARAM_set1_ip_asc", Int32](
                     self.lib.call["SSL_get0_param", Int](self.ssl),
-                    h.as_c_string_slice().unsafe_ptr(),
+                    cstr(h),
                 )
             else:
                 _ = self.lib.call["SSL_set1_host", Int32](
-                    self.ssl, h.as_c_string_slice().unsafe_ptr()
+                    self.ssl, cstr(h)
                 )
         var rc = self.lib.call["SSL_connect", Int32](self.ssl)
         if rc != 1:
@@ -272,20 +259,17 @@ struct Conn(Movable):
                 + String(verr) + ")"
             )
         if alpn.byte_length() > 0:
-            var sel = alloc[Int](2)  # [0] = pointer, [1] = length
-            sel[0] = 0
-            sel[1] = 0
+            var sel = Buf(16)  # [0..8) = pointer, [8..16) = length
             self.lib.call["SSL_get0_alpn_selected", NoneType](
-                self.ssl, sel, sel + 1
+                self.ssl, sel.addr(), sel.addr() + 8
             )
-            var ok = sel[0] != 0 and sel[1] == alpn.byte_length()
+            var sp = sel.get_int(0)
+            var ok = sp != 0 and sel.get_int(8) == alpn.byte_length()
             if ok:
-                var p = UnsafePointer[UInt8, MutAnyOrigin](unsafe_from_address=sel[0])
                 var ab = alpn.as_bytes()
                 for i in range(len(ab)):
-                    if p[i] != ab[i]:
+                    if byte_at(sp, i) != ab[i]:
                         ok = False
-            sel.free()
             if not ok:
                 raise Error("tls: peer did not negotiate ALPN " + alpn)
 
@@ -297,18 +281,18 @@ struct Conn(Movable):
             if self.tls:
                 w = Int(
                     self.lib.call["SSL_write", Int32](
-                        self.ssl, data.unsafe_ptr() + off, Int32(n - off)
+                        self.ssl, Int(data.unsafe_ptr()) + off, Int32(n - off)
                     )
                 )
             else:
                 w = external_call["send", Int](
-                    self.fd, data.unsafe_ptr() + off, n - off, Int32(0)
+                    self.fd, Int(data.unsafe_ptr()) + off, n - off, Int32(0)
                 )
             if w <= 0:
                 raise Error("send failed")
             off += w
 
-    def recv_some[o: MutOrigin](mut self, buf: UnsafePointer[UInt8, o], cap: Int) raises -> Int:
+    def recv_some(mut self, buf: Int, cap: Int) raises -> Int:
         """Read up to `cap` bytes. Returns 0 at end of stream."""
         if self.tls:
             var r = Int(

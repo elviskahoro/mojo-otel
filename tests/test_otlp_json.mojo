@@ -3,6 +3,7 @@ validated by a Python JSON parse of what the server received;
 OTLP-EXP-001: batching flushes at batch_size; OTLP-EXP-002: permanent 4xx drops.
 """
 
+from mojo_otel.mem import cstr
 from std.ffi import external_call
 from mojo_otel.otlp.http_exporter import HttpLogExporter
 from mojo_otel.otlp.json import json_string
@@ -11,7 +12,7 @@ from mojo_otel.sdk.types import AnyValue, KeyValue, LogRecord, Resource
 
 def sh(cmd: String) raises:
     var c = cmd
-    if external_call["system", Int32](c.as_c_string_slice().unsafe_ptr()) != 0:
+    if external_call["system", Int32](cstr(c)) != 0:
         raise Error("command failed: " + cmd)
 
 

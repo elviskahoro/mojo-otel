@@ -4,7 +4,7 @@ Only what a telemetry sender needs: POST with a body, Content-Length and
 chunked responses, keep-alive off (one connection per request for now).
 """
 
-from std.memory import alloc
+from mojo_otel.mem import Buf
 from mojo_otel.net import Conn
 
 
@@ -45,12 +45,12 @@ struct Url(Movable):
         else:
             raise Error("url: unsupported scheme in " + url)
         var slash = rest.find("/")
-        var authority = rest if slash < 0 else String(rest[byte=:slash])
-        self.path = "/" if slash < 0 else String(rest[byte=slash:])
+        var authority = rest if not slash else String(rest[byte=:slash.value()])
+        self.path = "/" if not slash else String(rest[byte=slash.value():])
         var colon = authority.rfind(":")
-        if colon >= 0:
-            self.host = String(authority[byte=:colon])
-            self.port = Int(String(authority[byte=colon + 1 :]))
+        if colon:
+            self.host = String(authority[byte=:colon.value()])
+            self.port = Int(String(authority[byte=colon.value() + 1 :]))
         else:
             self.host = authority
 
@@ -97,17 +97,16 @@ def post(
     conn.send_all(body)
 
     var buf = List[UInt8]()
-    var chunk = alloc[UInt8](16384)
+    var chunk = Buf(16384)
     var header_end = -1
     while header_end < 0:
-        var n = conn.recv_some(chunk, 16384)
+        var n = conn.recv_some(chunk.addr(), 16384)
         if n == 0:
             break
         for i in range(n):
-            buf.append(chunk[i])
+            buf.append(chunk.get(i))
         header_end = _find_header_end(buf)
     if header_end < 0:
-        chunk.free()
         conn.close()
         raise Error("http: connection closed before response headers")
 
@@ -117,15 +116,14 @@ def post(
     var status_line = lines[0]
     var sp = status_line.split(" ")
     if len(sp) < 2:
-        chunk.free()
         conn.close()
         raise Error("http: bad status line: " + status_line)
     resp.status = Int(sp[1])
     for i in range(1, len(lines)):
         var l = lines[i]
         var c = l.find(":")
-        if c > 0:
-            resp.headers.append(String(l[byte=:c]).lower() + ":" + String(l[byte=c + 1 :]))
+        if c and c.value() > 0:
+            resp.headers.append(String(l[byte=:c.value()]).lower() + ":" + String(l[byte=c.value() + 1 :]))
 
     var raw = List[UInt8]()
     for i in range(header_end + 4, len(buf)):
@@ -140,12 +138,11 @@ def post(
             break
         if chunked and _chunked_complete(raw):
             break
-        var n = conn.recv_some(chunk, 16384)
+        var n = conn.recv_some(chunk.addr(), 16384)
         if n == 0:
             break
         for i in range(n):
-            raw.append(chunk[i])
-    chunk.free()
+            raw.append(chunk.get(i))
     conn.close()
     if chunked:
         resp.body = _dechunk(raw)

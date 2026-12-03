@@ -1,11 +1,12 @@
 """Test helpers: spawn/stop the Python reference servers, read their output."""
 
+from mojo_otel.mem import cstr
 from std.ffi import external_call
 
 
 def sh(cmd: String) -> Int:
     var c = cmd
-    return Int(external_call["system", Int32](c.as_c_string_slice().unsafe_ptr()))
+    return Int(external_call["system", Int32](cstr(c)))
 
 
 def sleep_ms(ms: Int):

@@ -1,18 +1,15 @@
 """Logger facade over any log exporter (SDK-LOG-*)."""
 
 from std.ffi import external_call
-from std.memory import alloc
+from mojo_otel.mem import Buf
 from mojo_otel.sdk.types import AnyValue, KeyValue, LogRecord, Severity
 
 
 def now_unix_nano() -> UInt64:
     """Wall-clock nanoseconds since the Unix epoch (CLOCK_REALTIME)."""
-    var ts = alloc[Int](2)
-    ts[0] = 0
-    ts[1] = 0
-    _ = external_call["clock_gettime", Int32](Int32(0), ts)
-    var ns = UInt64(ts[0]) * 1_000_000_000 + UInt64(ts[1])
-    ts.free()
+    var ts = Buf(16)
+    _ = external_call["clock_gettime", Int32](Int32(0), ts.addr())
+    var ns = UInt64(ts.get_int(0)) * 1_000_000_000 + UInt64(ts.get_int(8))
     return ns
 
 

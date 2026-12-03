@@ -3,6 +3,7 @@ HTTP-002: POST over TLS verifies against a private CA (NET-TLS-001).
 HTTP-003: TLS verification fails against an untrusted CA (NET-TLS-002).
 """
 
+from mojo_otel.mem import cstr
 from std.ffi import external_call
 from std.os import getenv
 from mojo_otel.http.client import post
@@ -10,7 +11,7 @@ from mojo_otel.http.client import post
 
 def sh(cmd: String) raises:
     var c = cmd
-    var rc = external_call["system", Int32](c.as_c_string_slice().unsafe_ptr())
+    var rc = external_call["system", Int32](cstr(c))
     if rc != 0:
         raise Error("command failed: " + cmd)
 

@@ -210,7 +210,7 @@ struct H2Client(Movable):
         comptime sol = Int32(0xFFFF) if CompilationTarget.is_macos() else Int32(1)
         comptime rcv = Int32(0x1006) if CompilationTarget.is_macos() else Int32(20)
         _ = external_call["setsockopt", Int32](
-            self.conn.fd, sol, rcv, tv.unsafe_ptr(), Int32(16)
+            self.conn.fd, sol, rcv, Int(tv.unsafe_ptr()), Int32(16)
         )
 
     def _check_deadline(self) raises:
@@ -226,7 +226,7 @@ struct H2Client(Movable):
             self._set_recv_timeout_ms(rem + 1)
         var n: Int
         try:
-            n = self.conn.recv_some(self.tmp.unsafe_ptr(), len(self.tmp))
+            n = self.conn.recv_some(Int(self.tmp.unsafe_ptr()), len(self.tmp))
         except e:
             if self.deadline_ns > 0 and Int(monotonic()) >= self.deadline_ns:
                 raise Error(DEADLINE_PREFIX)
