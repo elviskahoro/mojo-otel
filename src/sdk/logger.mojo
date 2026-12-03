@@ -6,11 +6,14 @@ from mojo_otel.sdk.types import AnyValue, KeyValue, LogRecord, Severity
 
 
 def now_unix_nano() -> UInt64:
-    """Wall-clock nanoseconds since the Unix epoch (CLOCK_REALTIME)."""
-    var ts = Buf(16)
-    _ = external_call["clock_gettime", Int32](Int32(0), ts.addr())
-    var ns = UInt64(ts.get_int(0)) * 1_000_000_000 + UInt64(ts.get_int(8))
-    return ns
+    """Wall-clock ns since the epoch via gettimeofday (microsecond resolution).
+
+    Not `clock_gettime`: that external_call clashes with the stdlib's
+    declaration once `std.time` is linked (grpc/client.mojo imports
+    `monotonic`), which breaks programs that also use the OTAP exporters."""
+    var tv = Buf(16)
+    _ = external_call["gettimeofday", Int32](tv.addr(), 0)
+    return UInt64(tv.get_int(0)) * 1_000_000_000 + UInt64(tv.get_int(8)) * 1000
 
 
 trait LogExporter(Movable, Deinitable):

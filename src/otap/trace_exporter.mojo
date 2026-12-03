@@ -12,6 +12,7 @@ from mojo_otel.otap.stream import OtapSource, OtapStream, _retryable
 from mojo_otel.otap.traces import OtapTracesEncoder
 from mojo_otel.proto.arrow import BatchArrowRecords
 from mojo_otel.sdk.trace import Span as TraceSpan, SpanGroup
+from mojo_otel.sdk.tracer import SpanExporter
 from mojo_otel.sdk.types import Resource, Scope
 
 comptime TRACES_PATH = "/opentelemetry.proto.experimental.arrow.v1.ArrowTracesService/ArrowTraces"
@@ -32,7 +33,7 @@ struct _TraceSource(Movable, OtapSource):
         return self.encoder.encode(self.batches[idx])
 
 
-struct OtapTraceExporter(Movable):
+struct OtapTraceExporter(Movable, SpanExporter):
     var host: String
     var port: Int
     var use_tls: Bool

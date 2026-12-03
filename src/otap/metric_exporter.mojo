@@ -7,6 +7,7 @@ options as `OtapLogExporter`.
 from mojo_otel.otap.metrics import OtapMetricsEncoder
 from mojo_otel.otap.stream import OtapSource, OtapStream, _retryable
 from mojo_otel.proto.arrow import BatchArrowRecords
+from mojo_otel.sdk.meter import MetricExporter
 from mojo_otel.sdk.metrics import Metric
 from mojo_otel.sdk.types import Resource, Scope
 
@@ -32,7 +33,7 @@ struct _MetricSource(Movable, OtapSource):
         return self.encoder.encode(self.resource, self.scope, self.batches[idx])
 
 
-struct OtapMetricExporter(Movable):
+struct OtapMetricExporter(Movable, MetricExporter):
     var host: String
     var port: Int
     var use_tls: Bool
