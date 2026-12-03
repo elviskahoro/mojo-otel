@@ -1,0 +1,38 @@
+# Daily canary: update Mojo to the newest nightly (ignoring the lock) and run
+# the full suite. A red run means the newest nightly broke us; bump pixi.lock
+# (`pixi update mojo`) once it is green. Manual: rwx run .rwx/nightly-canary.yml --wait
+on:
+  cron:
+    - key: nightly-mojo-canary
+      schedule: '17 6 * * *' # daily 06:17 UTC
+      init:
+        commit-sha: ${{ event.git.sha }}
+  cli:
+    init:
+      commit-sha: ${{ event.git.sha }}
+
+base:
+  image: ubuntu:26.04
+  config: rwx/base 1.2.2
+
+tasks:
+  - key: code
+    call: git/clone 2.4.1
+    with:
+      repository: https://github.com/elviskahoro/mojo-otel.git
+      ref: ${{ init.commit-sha }}
+  - key: pixi
+    run: |
+      curl -fsSL --retry 3 https://pixi.sh/install.sh -o /tmp/pixi-install.sh
+      PIXI_VERSION=v0.84.2 PIXI_NO_PATH_UPDATE=1 DO_NOT_TRACK=1 bash /tmp/pixi-install.sh
+      echo "$HOME/.pixi/bin" >> "$RWX_ENV/PATH"
+  - key: build-tools
+    run: |
+      sudo apt-get update -qq
+      sudo apt-get install -y -qq build-essential git
+  - key: test-newest-nightly
+    use: [code, pixi, build-tools]
+    run: |
+      pixi update mojo
+      pixi run mojo --version
+      pixi run test
