@@ -47,6 +47,41 @@ Use `Telemetry(..., use_tls=True, ca_file="ca.pem")` for TLS. Lower-level pieces
 (samplers, W3C propagation), `MeterProvider` (counters, histograms, gauges,
 observables, delta/cumulative), and `HttpLogExporter` for OTLP/JSON.
 
+## Collector: `mojo-otelcol`
+
+A collector written in Mojo, driven by a YAML config like the real one. See
+[docs/collector.md](docs/collector.md) for the design, config reference and OTTL
+grammar.
+
+```yaml
+receivers:
+  otlp:
+    protocols: {grpc: {endpoint: 0.0.0.0:4317}, http: {endpoint: 0.0.0.0:4318}}
+  otelarrow:
+    protocols: {grpc: {endpoint: 0.0.0.0:4319}}
+processors:
+  memory_limiter: {limit_mib: 512}
+  batch: {}
+exporters:
+  clickhouse: {endpoint: http://localhost:8123, database: default, create_schema: true}
+service:
+  pipelines:
+    logs: {receivers: [otlp, otelarrow], processors: [memory_limiter, batch], exporters: [clickhouse]}
+```
+
+```bash
+rwx sandbox exec -- pixi run mojo build -I build -I . cmd/mojo-otelcol/main.mojo -o build/mojo-otelcol
+build/mojo-otelcol validate --config config.yaml
+build/mojo-otelcol --config config.yaml
+```
+
+Receivers: `otlp` (gRPC and HTTP, protobuf and JSON, gzip, TLS), `otelarrow`.
+Processors: `batch`, `memory_limiter`, `resource`, `attributes`, `filter`,
+`transform` (OTTL subset). Exporters: `clickhouse` (ClickStack schema),
+`otlphttp`, `otelarrow`, `file`, `debug`. Extension: `health_check`. Checked in
+both directions against the real OpenTelemetry Collector and against a real
+ClickHouse.
+
 ## Develop
 
 Targets the newest Mojo, the **1.3 nightly line** (stable 1.2.0 is no longer
