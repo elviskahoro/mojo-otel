@@ -69,3 +69,13 @@ def peek_int(addr: Int) -> Int:
     for k in range(8):
         v |= Int(byte_at(addr, k)) << (8 * k)
     return v
+
+
+def poke_byte(addr: Int, i: Int, v: UInt8):
+    Pointer[UInt8, MutAnyOrigin](unsafe_from_address=addr).unsafe_store(i, v)
+
+
+def poke_int(addr: Int, v: Int):
+    """Native-endian 64-bit store to an arbitrary address."""
+    for k in range(8):
+        poke_byte(addr, k, UInt8((v >> (8 * k)) & 0xFF))

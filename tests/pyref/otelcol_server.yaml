@@ -1,0 +1,26 @@
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 127.0.0.1:14479
+exporters:
+  otlphttp:
+    endpoint: http://127.0.0.1:14477
+    compression: gzip
+    retry_on_failure:
+      enabled: false
+  otlp:
+    endpoint: 127.0.0.1:14478
+    compression: gzip
+    tls:
+      insecure: true
+    retry_on_failure:
+      enabled: false
+service:
+  telemetry:
+    metrics:
+      level: none
+  pipelines:
+    logs:
+      receivers: [otlp]
+      exporters: [otlphttp, otlp]
