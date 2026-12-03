@@ -44,12 +44,13 @@ OTLP/JSON.
 
 ## Develop
 
-Mojo latest stable, pinned by `pixi.lock`.
+Targets the newest Mojo, the **1.3 nightly line** (stable 1.2.0 is no longer
+supported: 1.3 redesigned pointers and allocation). The exact build is pinned by
+`pixi.lock`; bump it with `pixi update mojo`.
 
 ```bash
 pixi install --locked
 pixi run test                       # whole suite
-pixi run -e nightly test            # newest nightly Mojo (canary; rwx run .rwx/nightly.yml)
 rwx sandbox exec -- pixi run test   # same, in the RWX sandbox (Linux, like CI)
 pixi run mojo run -I build -I . tests/test_otap_logs.mojo   # one file
 ```

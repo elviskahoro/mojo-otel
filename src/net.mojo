@@ -73,6 +73,8 @@ def _resolve_ipv4(host: String, port: Int) raises -> List[UInt8]:
     var rc = external_call["getaddrinfo", Int32](
         cstr(h), Int(0), hints.addr(), res.addr()
     )
+    _ = hints.get(0)  # keepalive: C reads hints during the call
+    _ = h.byte_length()  # keepalive: C reads the host string
     var ai = res.get_int(0)
     if rc != 0 or ai == 0:
         raise Error("dns: cannot resolve " + host)
@@ -156,9 +158,11 @@ struct Conn(Movable):
         comptime snd = SO_SNDTIMEO_MAC if CompilationTarget.is_macos() else SO_SNDTIMEO_LINUX
         _ = external_call["setsockopt", Int32](self.fd, sol, rcv, tv.addr(), Int32(16))
         _ = external_call["setsockopt", Int32](self.fd, sol, snd, tv.addr(), Int32(16))
+        _ = tv.get(0)  # keepalive
         var rc = external_call["connect", Int32](
             self.fd, Int(sa.unsafe_ptr()), Int32(16)
         )
+        _ = sa[0]  # keepalive: C reads the sockaddr during the call
         if rc != 0:
             _ = external_call["close", Int32](self.fd)
             raise Error("connect to " + host + ":" + String(port) + " failed")
@@ -190,6 +194,7 @@ struct Conn(Movable):
                     )
                     == 1
                 )
+                _ = f.byte_length()  # keepalive
                 if not loaded:
                     raise Error("tls: cannot load CA file " + ca_file)
             else:
@@ -203,12 +208,14 @@ struct Conn(Movable):
                 candidates.append("/etc/ssl/cert.pem")
                 for c in candidates:
                     var cc = c
-                    if (
+                    var okc = (
                         self.lib.call["SSL_CTX_load_verify_locations", Int32](
                             self.ctx, cstr(cc), Int(0)
                         )
                         == 1
-                    ):
+                    )
+                    _ = cc.byte_length()  # keepalive
+                    if okc:
                         loaded = True
                         break
                 if not loaded:
@@ -227,6 +234,7 @@ struct Conn(Movable):
             var arc = self.lib.call["SSL_CTX_set_alpn_protos", Int32](
                 self.ctx, Int(proto.unsafe_ptr()), Int32(len(proto))
             )
+            _ = proto[0]  # keepalive
             if arc != 0:
                 raise Error("tls: SSL_CTX_set_alpn_protos failed")
         self.ssl = self.lib.call["SSL_new", Int](self.ctx)
@@ -251,6 +259,7 @@ struct Conn(Movable):
                 _ = self.lib.call["SSL_set1_host", Int32](
                     self.ssl, cstr(h)
                 )
+        _ = h.byte_length()  # keepalive: C copies the host during the calls above
         var rc = self.lib.call["SSL_connect", Int32](self.ssl)
         if rc != 1:
             var verr = self.lib.call["SSL_get_verify_result", Int](self.ssl)

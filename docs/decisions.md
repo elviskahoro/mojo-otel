@@ -14,8 +14,19 @@ Bytes=7. AnyValue is not an Arrow union: it is separate `str`/`int`/`double`/
 
 ## Toolchain
 
-Latest stable Mojo (currently 1.2.0), pinned by `pixi.lock`. `mojo = ">=1.2.0"`.
-Nightly is a non-blocking canary.
+Newest Mojo, nightly 1.3 line (`mojo = "*"` on the max-nightly channel), pinned by
+`pixi.lock`. Stable 1.2.0 is unsupported: 1.3 replaced `UnsafePointer`/`alloc`
+(see `src/mem.mojo`).
+
+### Mojo 1.3 notes
+
+- `alloc` returns an owning `Allocation` (a linear type): hold it as
+  `ManagedAllocation` (`Buf` in `src/mem.mojo`). Pass addresses to C as `Int`.
+- `String.as_c_string_span()` mutates (adds the NUL); use `mem.cstr(mut s)`.
+- A value is destroyed after its last use, i.e. before a C call that only
+  received its address: keep it alive with a later use (`_ = x.byte_length()`).
+  This broke `connect()` until fixed.
+- `String.find` returns `Optional[Int]`.
 
 ## Transport layers
 

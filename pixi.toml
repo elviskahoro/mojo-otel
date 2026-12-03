@@ -2,11 +2,12 @@
 name = "mojo-otel"
 version = "0.1.0"
 description = "OpenTelemetry sender (SDK + OTAP/OTLP exporters) in Mojo"
-channels = ["https://conda.modular.com/max", "conda-forge"]
+# Mojo nightly (1.3 line): the project always targets the newest Mojo.
+channels = ["https://conda.modular.com/max-nightly", "https://conda.modular.com/max", "conda-forge"]
 platforms = ["linux-64", "osx-arm64", "linux-aarch64"]
 
 [dependencies]
-mojo = ">=1.2.0"
+mojo = "*"
 openssl = ">=3"
 python = ">=3.12"
 # Test-only: fake receivers and Arrow/protobuf cross-checks.
@@ -18,13 +19,3 @@ cryptography = "*"
 [tasks]
 test = "bash scripts/test.sh"
 format = "find src tests -name '*.mojo' -print0 | xargs -0 mojo format -l 88"
-
-# Canary: newest nightly Mojo. `pixi run -e nightly test`
-[feature.nightly]
-channels = ["https://conda.modular.com/max-nightly", "https://conda.modular.com/max", "conda-forge"]
-
-[feature.nightly.dependencies]
-mojo = "*"
-
-[environments]
-nightly = ["nightly"]
