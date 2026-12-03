@@ -3,7 +3,7 @@
 Saves each stream's payload bytes to /tmp/mojo_otel_N_out/<stream>/<type>.bin
 (batches concatenated, schema only in the first) and acks every batch OK,
 except the first K batches (global count) which get UNAVAILABLE."""
-import argparse, os, sys, threading
+import argparse, os, sys, threading, time
 from concurrent import futures
 import grpc
 sys.path.insert(0, os.path.dirname(__file__))
@@ -11,11 +11,14 @@ from arrow_pb import BatchArrowRecords, BatchStatus
 from grpc_server import make_certs
 
 lock = threading.Lock()
-state = {"batches": 0, "streams": 0}
+state = {"batches": 0, "streams": 0, "nacked": False, "dropped": False}
 ap = argparse.ArgumentParser()
 ap.add_argument("--name", required=True)
 ap.add_argument("--tls", action="store_true")
 ap.add_argument("--fail-first", type=int, default=0)
+ap.add_argument("--ack-delay-ms", type=int, default=0)  # delay before every ack
+ap.add_argument("--nack-id", type=int, default=-1)  # nack (UNAVAILABLE) this batch_id once
+ap.add_argument("--drop-after", type=int, default=0)  # abort the stream once, on receiving the K-th batch (unprocessed)
 ap.add_argument("--max-secs", type=int, default=120)
 a = ap.parse_args()
 prefix = "/tmp/mojo_otel_" + a.name
@@ -30,8 +33,17 @@ def arrow_logs(req_iter, ctx):
         b = BatchArrowRecords(); b.ParseFromString(m)
         with lock:
             n = state["batches"]; state["batches"] += 1
+        if a.drop_after and n + 1 == a.drop_after:
+            with lock:
+                first = not state["dropped"]; state["dropped"] = True
+            if first:
+                ctx.abort(grpc.StatusCode.UNAVAILABLE, "drop (test)")
+        if a.ack_delay_ms: time.sleep(a.ack_delay_ms / 1000)
         st = BatchStatus(); st.batch_id = b.batch_id
-        if n < a.fail_first:
+        with lock:
+            nack_now = b.batch_id == a.nack_id and not state["nacked"]
+            if nack_now: state["nacked"] = True
+        if n < a.fail_first or nack_now:
             st.status_code = 14; st.status_message = "unavailable (test)"
         else:
             st.status_code = 0; st.status_message = ""

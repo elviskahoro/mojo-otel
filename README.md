@@ -8,7 +8,7 @@ writer are all in this repo.
 
 **Status: early.** Logs, traces and metrics work end to end over OTAP, and are
 checked against the real OpenTelemetry Collector's `otelarrow` receiver. Not
-implemented: summary and exponential-histogram metrics, exemplars, CBOR
+implemented: CBOR
 (map/array) attribute values, dictionary-encoded columns, pipelined batches.
 
 | Piece | Where | Verified against |
@@ -19,7 +19,7 @@ implemented: summary and exponential-histogram metrics, exemplars, CBOR
 | Arrow IPC stream writer | `src/arrow/` | `pyarrow.ipc.open_stream` |
 | protobuf (Arrow service messages) | `src/proto/` | Python `protobuf`, byte for byte |
 | HPACK, HTTP/2, gRPC streaming client | `src/h2/`, `src/grpc/` | `grpcio` server, plain + TLS |
-| OTAP logs, traces, metrics (gauge, sum, histogram) + gRPC exporters | `src/otap/` | pyarrow, and the **real OpenTelemetry Collector** (`otelarrow` receiver) |
+| OTAP logs, traces, metrics (gauge, sum, histogram, exponential histogram, summary, exemplars, flags) + gRPC exporters | `src/otap/` | pyarrow, and the **real OpenTelemetry Collector** (`otelarrow` receiver) |
 | `Logger` facade over any log exporter | `src/sdk/logger.mojo` | OTLP/HTTP server |
 
 ## Use

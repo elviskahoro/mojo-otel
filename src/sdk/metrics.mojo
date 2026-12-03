@@ -1,6 +1,7 @@
 """OpenTelemetry metric data model for the SDK (SDK-METRICS-*).
 
-Gauge, Sum and Histogram (explicit buckets). Resource, Scope and attributes
+Gauge, Sum, Histogram (explicit buckets), ExponentialHistogram and Summary,
+with exemplars on number/histogram/exponential-histogram points. Resource, Scope and attributes
 reuse `mojo_otel.sdk.types`.
 """
 
@@ -17,6 +18,74 @@ struct MetricKind:
     comptime GAUGE = 1
     comptime SUM = 2
     comptime HISTOGRAM = 3
+    comptime EXP_HISTOGRAM = 4
+    comptime SUMMARY = 5
+
+
+struct Exemplar(Copyable, Movable):
+    """Sample measurement attached to a data point. `trace_id` (16 bytes) and
+    `span_id` (8 bytes) are absent when empty. `has_value` False means the
+    OTLP value oneof is unset."""
+
+    var time_unix_nano: UInt64
+    var has_value: Bool
+    var is_int: Bool
+    var int_value: Int
+    var double_value: Float64
+    var trace_id: List[UInt8]
+    var span_id: List[UInt8]
+    var filtered_attributes: List[KeyValue]
+
+    def __init__(out self, value: Int, time_unix_nano: UInt64 = 0):
+        self.time_unix_nano = time_unix_nano
+        self.has_value = True
+        self.is_int = True
+        self.int_value = value
+        self.double_value = 0.0
+        self.trace_id = List[UInt8]()
+        self.span_id = List[UInt8]()
+        self.filtered_attributes = List[KeyValue]()
+
+    def __init__(out self, value: Float64, time_unix_nano: UInt64 = 0):
+        self.time_unix_nano = time_unix_nano
+        self.has_value = True
+        self.is_int = False
+        self.int_value = 0
+        self.double_value = value
+        self.trace_id = List[UInt8]()
+        self.span_id = List[UInt8]()
+        self.filtered_attributes = List[KeyValue]()
+
+    def __init__(out self, *, time_unix_nano: UInt64):
+        self.time_unix_nano = time_unix_nano
+        self.has_value = False
+        self.is_int = False
+        self.int_value = 0
+        self.double_value = 0.0
+        self.trace_id = List[UInt8]()
+        self.span_id = List[UInt8]()
+        self.filtered_attributes = List[KeyValue]()
+
+
+struct ValueAtQuantile(Copyable, Movable):
+    var quantile: Float64
+    var value: Float64
+
+    def __init__(out self, quantile: Float64, value: Float64):
+        self.quantile = quantile
+        self.value = value
+
+
+struct ExpHistogramBuckets(Copyable, Movable):
+    """Positive or negative side of an exponential histogram: bucket i covers
+    index `offset + i`. Empty `bucket_counts` means no buckets."""
+
+    var offset: Int
+    var bucket_counts: List[UInt64]
+
+    def __init__(out self):
+        self.offset = 0
+        self.bucket_counts = List[UInt64]()
 
 
 struct NumberDataPoint(Copyable, Movable):
@@ -28,6 +97,8 @@ struct NumberDataPoint(Copyable, Movable):
     var int_value: Int
     var double_value: Float64
     var attributes: List[KeyValue]
+    var flags: UInt32
+    var exemplars: List[Exemplar]
 
     def __init__(out self, value: Int, time_unix_nano: UInt64 = 0):
         self.start_time_unix_nano = 0
@@ -36,6 +107,8 @@ struct NumberDataPoint(Copyable, Movable):
         self.int_value = value
         self.double_value = 0.0
         self.attributes = List[KeyValue]()
+        self.flags = 0
+        self.exemplars = List[Exemplar]()
 
     def __init__(out self, value: Float64, time_unix_nano: UInt64 = 0):
         self.start_time_unix_nano = 0
@@ -44,6 +117,8 @@ struct NumberDataPoint(Copyable, Movable):
         self.int_value = 0
         self.double_value = value
         self.attributes = List[KeyValue]()
+        self.flags = 0
+        self.exemplars = List[Exemplar]()
 
 
 struct HistogramDataPoint(Copyable, Movable):
@@ -61,6 +136,8 @@ struct HistogramDataPoint(Copyable, Movable):
     var has_max: Bool
     var max: Float64
     var attributes: List[KeyValue]
+    var flags: UInt32
+    var exemplars: List[Exemplar]
 
     def __init__(out self, time_unix_nano: UInt64 = 0):
         self.start_time_unix_nano = 0
@@ -74,6 +151,67 @@ struct HistogramDataPoint(Copyable, Movable):
         self.has_max = False
         self.max = 0.0
         self.attributes = List[KeyValue]()
+        self.flags = 0
+        self.exemplars = List[Exemplar]()
+
+
+struct ExpHistogramDataPoint(Copyable, Movable):
+    """Exponential histogram data point (scale, zero bucket, positive and
+    negative buckets)."""
+
+    var start_time_unix_nano: UInt64
+    var time_unix_nano: UInt64
+    var count: UInt64
+    var sum: Float64
+    var scale: Int
+    var zero_count: UInt64
+    var zero_threshold: Float64
+    var positive: ExpHistogramBuckets
+    var negative: ExpHistogramBuckets
+    var has_min: Bool
+    var min: Float64
+    var has_max: Bool
+    var max: Float64
+    var attributes: List[KeyValue]
+    var flags: UInt32
+    var exemplars: List[Exemplar]
+
+    def __init__(out self, time_unix_nano: UInt64 = 0):
+        self.start_time_unix_nano = 0
+        self.time_unix_nano = time_unix_nano
+        self.count = 0
+        self.sum = 0.0
+        self.scale = 0
+        self.zero_count = 0
+        self.zero_threshold = 0.0
+        self.positive = ExpHistogramBuckets()
+        self.negative = ExpHistogramBuckets()
+        self.has_min = False
+        self.min = 0.0
+        self.has_max = False
+        self.max = 0.0
+        self.attributes = List[KeyValue]()
+        self.flags = 0
+        self.exemplars = List[Exemplar]()
+
+
+struct SummaryDataPoint(Copyable, Movable):
+    var start_time_unix_nano: UInt64
+    var time_unix_nano: UInt64
+    var count: UInt64
+    var sum: Float64
+    var quantiles: List[ValueAtQuantile]
+    var attributes: List[KeyValue]
+    var flags: UInt32
+
+    def __init__(out self, time_unix_nano: UInt64 = 0):
+        self.start_time_unix_nano = 0
+        self.time_unix_nano = time_unix_nano
+        self.count = 0
+        self.sum = 0.0
+        self.quantiles = List[ValueAtQuantile]()
+        self.attributes = List[KeyValue]()
+        self.flags = 0
 
 
 struct Metric(Copyable, Movable):
@@ -88,6 +226,11 @@ struct Metric(Copyable, Movable):
     var is_monotonic: Bool
     var number_points: List[NumberDataPoint]
     var histogram_points: List[HistogramDataPoint]
+    var exp_histogram_points: List[ExpHistogramDataPoint]
+    var summary_points: List[SummaryDataPoint]
+    # Metric-level attributes (OTLP `metadata`); encoded as METRIC_ATTRS only
+    # when OtapMetricsEncoder.emit_metric_attrs is set.
+    var metadata: List[KeyValue]
 
     def __init__(
         out self,
@@ -104,6 +247,9 @@ struct Metric(Copyable, Movable):
         self.is_monotonic = is_monotonic
         self.number_points = List[NumberDataPoint]()
         self.histogram_points = List[HistogramDataPoint]()
+        self.exp_histogram_points = List[ExpHistogramDataPoint]()
+        self.summary_points = List[SummaryDataPoint]()
+        self.metadata = List[KeyValue]()
 
     @staticmethod
     def gauge(name: String) -> Metric:
@@ -123,7 +269,21 @@ struct Metric(Copyable, Movable):
     ) -> Metric:
         return Metric(name, MetricKind.HISTOGRAM, temporality)
 
+    @staticmethod
+    def exp_histogram(
+        name: String, temporality: Int = Temporality.CUMULATIVE
+    ) -> Metric:
+        return Metric(name, MetricKind.EXP_HISTOGRAM, temporality)
+
+    @staticmethod
+    def summary(name: String) -> Metric:
+        return Metric(name, MetricKind.SUMMARY)
+
     def point_count(self) -> Int:
         if self.kind == MetricKind.HISTOGRAM:
             return len(self.histogram_points)
+        if self.kind == MetricKind.EXP_HISTOGRAM:
+            return len(self.exp_histogram_points)
+        if self.kind == MetricKind.SUMMARY:
+            return len(self.summary_points)
         return len(self.number_points)

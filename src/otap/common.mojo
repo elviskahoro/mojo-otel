@@ -7,12 +7,15 @@ AnyValue type codes follow docs/decisions.md.
 
 from mojo_otel.arrow import *
 from mojo_otel.sdk.types import AnyValue, KeyValue
+from mojo_otel.otap.cbor import encode_cbor
 
 comptime T_EMPTY = 0
 comptime T_STR = 1
 comptime T_INT = 2
 comptime T_DOUBLE = 3
 comptime T_BOOL = 4
+comptime T_MAP = 5
+comptime T_SLICE = 6
 comptime T_BYTES = 7
 
 
@@ -27,6 +30,7 @@ def attrs_schema(parent_bits: Int) -> Schema:
     s.add_field(float64_field("double"))
     s.add_field(bool_field("bool"))
     s.add_field(binary_field("bytes"))
+    s.add_field(binary_field("ser"))  # CBOR for Map (5) / Slice (6)
     return s^
 
 
@@ -59,6 +63,9 @@ struct Row(Copyable, Movable):
         elif k == AnyValue.BYTES:
             self.kind = T_BYTES
             self.b = kv.value.b.copy()
+        elif k == AnyValue.MAP or k == AnyValue.ARRAY:
+            self.kind = T_MAP if k == AnyValue.MAP else T_SLICE
+            self.b = encode_cbor(kv.value)  # CBOR in the `ser` column
         else:
             self.kind = T_BOOL
             self.i = kv.value.i
@@ -68,6 +75,8 @@ def same_value(a: Row, b: Row) -> Bool:
     """type, key and active value equal (the quasi-delta equality columns)."""
     if a.kind != b.kind or a.key != b.key:
         return False
+    if a.kind == T_MAP or a.kind == T_SLICE:
+        return False  # map/slice rows are never delta encoded (spec 6.4.3)
     if a.kind == T_STR:
         return a.s == b.s
     if a.kind == T_DOUBLE:
@@ -99,7 +108,7 @@ def less(a: Row, b: Row) -> Bool:
     elif a.kind == T_DOUBLE:
         if a.d != b.d:
             return a.d < b.d
-    elif a.kind == T_BYTES:
+    elif a.kind == T_BYTES or a.kind == T_MAP or a.kind == T_SLICE:
         var c = bytes_cmp(a.b, b.b)
         if c != 0:
             return c < 0
@@ -152,6 +161,7 @@ struct AttrRows(Movable):
         var vd = ArrayBuilder.fixed(8)
         var vb = ArrayBuilder.boolean()
         var vy = ArrayBuilder.varlen()
+        var vser = ArrayBuilder.varlen()
         for r in range(len(self.rows)):
             ref row = self.rows[r]
             if r > 0 and same_value(row, self.rows[r - 1]):
@@ -180,6 +190,10 @@ struct AttrRows(Movable):
                 vy.append_bytes(row.b)
             else:
                 vy.append_null()
+            if row.kind == T_MAP or row.kind == T_SLICE:
+                vser.append_bytes(row.b)
+            else:
+                vser.append_null()
         var rb = RecordBatchBuilder()
         rb.add_column(parent.finish())
         rb.add_column(key.finish())
@@ -189,6 +203,7 @@ struct AttrRows(Movable):
         rb.add_column(vd.finish())
         rb.add_column(vb.finish())
         rb.add_column(vy.finish())
+        rb.add_column(vser.finish())
         return rb^
 
 

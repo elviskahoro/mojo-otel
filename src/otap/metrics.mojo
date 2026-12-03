@@ -8,8 +8,17 @@ data point `parent_id` delta (rows are ordered by parent), attribute
 No `encoding` metadata. Each payload type has its own schema_id and its own
 persistent IPC stream (schema sent once).
 
-Gauge and Sum share NUMBER_DATA_POINTS. Not implemented: Summary,
-ExponentialHistogram, exemplars, METRIC_ATTRS, flags.
+Also SUMMARY_DATA_POINTS (+_DP_ATTRS), EXP_HISTOGRAM_DATA_POINTS (+_DP_ATTRS),
+the three *_DP_EXEMPLARS tables with their *_EXEMPLAR_ATTRS, the `flags`
+column on every data point table, and (opt-in) METRIC_ATTRS.
+
+Gauge and Sum share NUMBER_DATA_POINTS. Exemplar `parent_id` is quasi-delta
+encoded exactly as the receivers decode it (equality on int_value /
+double_value, spec 6.4.3). Rows are kept in data point order, so exemplars of
+one data point keep their input order (the spec's value sort is an
+optimisation only). METRIC_ATTRS is off by default
+(`emit_metric_attrs`) because the Go otelarrow receiver rejects that payload
+type.
 """
 
 from mojo_otel.arrow import *
@@ -22,6 +31,17 @@ from mojo_otel.proto.arrow import (
     PAYLOAD_NUMBER_DP_ATTRS,
     PAYLOAD_HISTOGRAM_DP_ATTRS,
     PAYLOAD_RESOURCE_ATTRS,
+    PAYLOAD_SUMMARY_DATA_POINTS,
+    PAYLOAD_EXP_HISTOGRAM_DATA_POINTS,
+    PAYLOAD_SUMMARY_DP_ATTRS,
+    PAYLOAD_EXP_HISTOGRAM_DP_ATTRS,
+    PAYLOAD_NUMBER_DP_EXEMPLARS,
+    PAYLOAD_HISTOGRAM_DP_EXEMPLARS,
+    PAYLOAD_EXP_HISTOGRAM_DP_EXEMPLARS,
+    PAYLOAD_NUMBER_DP_EXEMPLAR_ATTRS,
+    PAYLOAD_HISTOGRAM_DP_EXEMPLAR_ATTRS,
+    PAYLOAD_EXP_HISTOGRAM_DP_EXEMPLAR_ATTRS,
+    PAYLOAD_METRIC_ATTRS,
 )
 from mojo_otel.otap.common import (
     attrs_schema,
@@ -34,7 +54,7 @@ from mojo_otel.otap.common import (
     T_BOOL,
     T_BYTES,
 )
-from mojo_otel.sdk.metrics import Metric, MetricKind
+from mojo_otel.sdk.metrics import Exemplar, Metric, MetricKind
 from mojo_otel.sdk.types import AnyValue, KeyValue, Resource, Scope
 
 
@@ -42,6 +62,8 @@ from mojo_otel.sdk.types import AnyValue, KeyValue, Resource, Scope
 comptime MT_GAUGE = 1
 comptime MT_SUM = 2
 comptime MT_HISTOGRAM = 3
+comptime MT_EXP_HISTOGRAM = 4
+comptime MT_SUMMARY = 5
 
 
 def metrics_schema() -> Schema:
@@ -72,6 +94,7 @@ def number_dp_schema() -> Schema:
     s.add_field(timestamp_field("time_unix_nano", nullable=False))
     s.add_field(int_field("int_value", 64, True))
     s.add_field(float64_field("double_value"))
+    s.add_field(int_field("flags", 32, False))
     return s^
 
 
@@ -85,28 +108,289 @@ def histogram_dp_schema() -> Schema:
     s.add_field(float64_field("sum"))
     s.add_field(list_field("bucket_counts", int_field("item", 64, False)))
     s.add_field(list_field("explicit_bounds", float64_field("item")))
+    s.add_field(int_field("flags", 32, False))
     s.add_field(float64_field("min"))
     s.add_field(float64_field("max"))
     return s^
+
+
+def _dp_head(mut s: Schema):
+    s.add_field(int_field("id", 32, False))
+    s.add_field(int_field("parent_id", 16, False, nullable=False))
+    s.add_field(timestamp_field("start_time_unix_nano"))
+    s.add_field(timestamp_field("time_unix_nano", nullable=False))
+
+
+def summary_dp_schema() -> Schema:
+    var s = Schema()
+    _dp_head(s)
+    s.add_field(int_field("count", 64, False))
+    s.add_field(float64_field("sum"))
+    var q = List[Field]()
+    q.append(float64_field("quantile"))
+    q.append(float64_field("value"))
+    s.add_field(list_field("quantile", struct_field("item", q^)))
+    s.add_field(int_field("flags", 32, False))
+    return s^
+
+
+def _buckets_field(name: String) -> Field:
+    var c = List[Field]()
+    c.append(int_field("offset", 32, True))
+    c.append(list_field("bucket_counts", int_field("item", 64, False)))
+    return struct_field(name, c^)
+
+
+def exp_histogram_dp_schema() -> Schema:
+    var s = Schema()
+    _dp_head(s)
+    s.add_field(int_field("count", 64, False))
+    s.add_field(float64_field("sum"))
+    s.add_field(int_field("scale", 32, True))
+    s.add_field(int_field("zero_count", 64, False))
+    s.add_field(_buckets_field("positive"))
+    s.add_field(_buckets_field("negative"))
+    s.add_field(int_field("flags", 32, False))
+    s.add_field(float64_field("min"))
+    s.add_field(float64_field("max"))
+    s.add_field(float64_field("zero_threshold"))
+    return s^
+
+
+def exemplar_schema() -> Schema:
+    var s = Schema()
+    s.add_field(int_field("id", 32, False))
+    s.add_field(int_field("parent_id", 32, False, nullable=False))
+    s.add_field(timestamp_field("time_unix_nano", nullable=False))
+    s.add_field(int_field("int_value", 64, True))
+    s.add_field(float64_field("double_value"))
+    s.add_field(fixed_binary_field("span_id", 8))
+    s.add_field(fixed_binary_field("trace_id", 16))
+    return s^
+
+
+struct ExemplarTable(Movable):
+    """Builds one *_DP_EXEMPLARS table plus its *_EXEMPLAR_ATTRS. `add` must be
+    called in non-decreasing data point id order."""
+
+    var id: ArrayBuilder
+    var par: ArrayBuilder
+    var time: ArrayBuilder
+    var ival: ArrayBuilder
+    var dval: ArrayBuilder
+    var span: ArrayBuilder
+    var trace: ArrayBuilder
+    var attrs: AttrRows
+    var n: Int
+    # mirror of the receiver's parent id decoder state
+    var prev_parent: Int
+    var prev_type: Int  # 0 none, 1 int, 2 double
+    var prev_i: Int
+    var prev_d: Float64
+
+    def __init__(out self):
+        self.id = ArrayBuilder.fixed(4)
+        self.par = ArrayBuilder.fixed(4)
+        self.time = ArrayBuilder.fixed(8)
+        self.ival = ArrayBuilder.fixed(8)
+        self.dval = ArrayBuilder.fixed(8)
+        self.span = ArrayBuilder.fixed(8)
+        self.trace = ArrayBuilder.fixed(16)
+        self.attrs = AttrRows(4)
+        self.n = 0
+        self.prev_parent = 0
+        self.prev_type = 0
+        self.prev_i = 0
+        self.prev_d = 0.0
+
+    def add(mut self, dp_id: Int, e: Exemplar) raises:
+        self.id.append_int(0 if self.n == 0 else 1)
+        var enc = dp_id
+        if e.has_value and e.is_int:
+            if self.prev_type == 1 and self.prev_i == e.int_value:
+                enc = dp_id - self.prev_parent
+            self.prev_type = 1
+            self.prev_i = e.int_value
+            self.prev_parent = dp_id
+            self.ival.append_int(e.int_value)
+            self.dval.append_null()
+        elif e.has_value:
+            if self.prev_type == 2 and self.prev_d == e.double_value:
+                enc = dp_id - self.prev_parent
+            self.prev_type = 2
+            self.prev_d = e.double_value
+            self.prev_parent = dp_id
+            self.ival.append_null()
+            self.dval.append_f64(e.double_value)
+        else:
+            enc = dp_id - self.prev_parent
+            self.prev_parent = dp_id
+            self.ival.append_null()
+            self.dval.append_null()
+        self.par.append_int(enc)
+        self.time.append_int(Int(e.time_unix_nano))
+        if len(e.span_id) == 8:
+            self.span.append_fixed(e.span_id)
+        else:
+            self.span.append_null()
+        if len(e.trace_id) == 16:
+            self.trace.append_fixed(e.trace_id)
+        else:
+            self.trace.append_null()
+        for k in range(len(e.filtered_attributes)):
+            self.attrs.add(self.n, e.filtered_attributes[k])
+        self.n += 1
+
+    def batch(self) -> RecordBatchBuilder:
+        var b = RecordBatchBuilder()
+        b.add_column(self.id.finish())
+        b.add_column(self.par.finish())
+        b.add_column(self.time.finish())
+        b.add_column(self.ival.finish())
+        b.add_column(self.dval.finish())
+        b.add_column(self.span.finish())
+        b.add_column(self.trace.finish())
+        return b^
+
+
+struct DpTable(Movable):
+    """The columns every data point table shares (id, parent_id, times, flags)
+    plus its attributes and exemplars."""
+
+    var id: ArrayBuilder
+    var par: ArrayBuilder
+    var start: ArrayBuilder
+    var time: ArrayBuilder
+    var flags: ArrayBuilder
+    var attrs: AttrRows
+    var ex: ExemplarTable
+    var n: Int
+    var prev: Int
+
+    def __init__(out self):
+        self.id = ArrayBuilder.fixed(4)
+        self.par = ArrayBuilder.fixed(2)
+        self.start = ArrayBuilder.fixed(8)
+        self.time = ArrayBuilder.fixed(8)
+        self.flags = ArrayBuilder.fixed(4)
+        self.attrs = AttrRows(4)
+        self.ex = ExemplarTable()
+        self.n = 0
+        self.prev = 0
+
+    def add(
+        mut self,
+        metric_idx: Int,
+        start: UInt64,
+        time: UInt64,
+        flags: UInt32,
+        attrs: List[KeyValue],
+        exemplars: List[Exemplar],
+    ) raises:
+        self.id.append_int(0 if self.n == 0 else 1)
+        self.par.append_int(metric_idx - self.prev)  # delta; sorted by parent
+        self.prev = metric_idx
+        self.start.append_int(Int(start))
+        self.time.append_int(Int(time))
+        if flags == 0:
+            self.flags.append_null()
+        else:
+            self.flags.append_int(Int(flags))
+        for k in range(len(attrs)):
+            self.attrs.add(self.n, attrs[k])
+        for k in range(len(exemplars)):
+            self.ex.add(self.n, exemplars[k])
+        self.n += 1
+
+    def head(self, mut b: RecordBatchBuilder):
+        b.add_column(self.id.finish())
+        b.add_column(self.par.finish())
+        b.add_column(self.start.finish())
+        b.add_column(self.time.finish())
+
+
+def _side_tables(
+    mut bar: BatchArrowRecords,
+    mut dt: DpTable,
+    mut attrs_t: Table,
+    mut ex_t: Table,
+    mut exa_t: Table,
+    name: String,
+    attrs_type: Int,
+    ex_type: Int,
+    exa_type: Int,
+) raises:
+    """Append the data point attributes, exemplars and exemplar attributes
+    payloads for `dt` (each only when non-empty)."""
+    if dt.attrs.n > 0:
+        bar.arrow_payloads.append(
+            ArrowPayload(
+                name + "-dp-attrs-v1",
+                attrs_type,
+                attrs_t.encode(attrs_schema(32), dt.attrs.finish()),
+            )
+        )
+    if dt.ex.n > 0:
+        bar.arrow_payloads.append(
+            ArrowPayload(
+                name + "-dp-exemplars-v1",
+                ex_type,
+                ex_t.encode(exemplar_schema(), dt.ex.batch()),
+            )
+        )
+        if dt.ex.attrs.n > 0:
+            bar.arrow_payloads.append(
+                ArrowPayload(
+                    name + "-dp-exemplar-attrs-v1",
+                    exa_type,
+                    exa_t.encode(attrs_schema(32), dt.ex.attrs.finish()),
+                )
+            )
 
 
 struct OtapMetricsEncoder(Movable):
     var metrics: Table
     var number_dps: Table
     var hist_dps: Table
+    var exp_dps: Table
+    var summary_dps: Table
     var number_attrs: Table
     var hist_attrs: Table
+    var exp_attrs: Table
+    var summary_attrs: Table
+    var number_ex: Table
+    var hist_ex: Table
+    var exp_ex: Table
+    var number_ex_attrs: Table
+    var hist_ex_attrs: Table
+    var exp_ex_attrs: Table
+    var metric_attrs: Table
     var res_attrs: Table
     var next_batch_id: Int64
+    # Send Metric.metadata as METRIC_ATTRS (26). Off by default: the Go
+    # otelarrow receiver fails the whole batch on that payload type.
+    var emit_metric_attrs: Bool
 
     def __init__(out self):
         self.metrics = Table()
         self.number_dps = Table()
         self.hist_dps = Table()
+        self.exp_dps = Table()
+        self.summary_dps = Table()
         self.number_attrs = Table()
         self.hist_attrs = Table()
+        self.exp_attrs = Table()
+        self.summary_attrs = Table()
+        self.number_ex = Table()
+        self.hist_ex = Table()
+        self.exp_ex = Table()
+        self.number_ex_attrs = Table()
+        self.hist_ex_attrs = Table()
+        self.exp_ex_attrs = Table()
+        self.metric_attrs = Table()
         self.res_attrs = Table()
         self.next_batch_id = 0
+        self.emit_metric_attrs = False
 
     def encode(
         mut self,
@@ -134,21 +418,13 @@ struct OtapMetricsEncoder(Movable):
         var munit = ArrayBuilder.varlen()
         var mtemp = ArrayBuilder.fixed(4)
         var mmono = ArrayBuilder.boolean()
+        var ma = AttrRows(2)
 
-        var nid = ArrayBuilder.fixed(4)
-        var npar = ArrayBuilder.fixed(2)
-        var nstart = ArrayBuilder.fixed(8)
-        var ntime = ArrayBuilder.fixed(8)
+        var nd = DpTable()
         var nint = ArrayBuilder.fixed(8)
         var ndbl = ArrayBuilder.fixed(8)
-        var na = AttrRows(4)
-        var nn = 0
-        var nprev = 0
 
-        var hid = ArrayBuilder.fixed(4)
-        var hpar = ArrayBuilder.fixed(2)
-        var hstart = ArrayBuilder.fixed(8)
-        var htime = ArrayBuilder.fixed(8)
+        var hd = DpTable()
         var hcount = ArrayBuilder.fixed(8)
         var hsum = ArrayBuilder.fixed(8)
         var bc_items = ArrayBuilder.fixed(8)
@@ -159,12 +435,34 @@ struct OtapMetricsEncoder(Movable):
         eb_offs.append(0)
         var hmin = ArrayBuilder.fixed(8)
         var hmax = ArrayBuilder.fixed(8)
-        var ha = AttrRows(4)
-        var hn = 0
-        var hprev = 0
+
+        var ed = DpTable()
+        var ecount = ArrayBuilder.fixed(8)
+        var esum = ArrayBuilder.fixed(8)
+        var escale = ArrayBuilder.fixed(4)
+        var ezero = ArrayBuilder.fixed(8)
+        var epoff = ArrayBuilder.fixed(4)
+        var epitems = ArrayBuilder.fixed(8)
+        var epoffs = List[Int]()
+        epoffs.append(0)
+        var enoff = ArrayBuilder.fixed(4)
+        var enitems = ArrayBuilder.fixed(8)
+        var enoffs = List[Int]()
+        enoffs.append(0)
+        var emin = ArrayBuilder.fixed(8)
+        var emax = ArrayBuilder.fixed(8)
+        var ezt = ArrayBuilder.fixed(8)
+
+        var sd = DpTable()
+        var scount = ArrayBuilder.fixed(8)
+        var ssum = ArrayBuilder.fixed(8)
+        var sq = ArrayBuilder.fixed(8)
+        var sv = ArrayBuilder.fixed(8)
+        var soffs = List[Int]()
+        soffs.append(0)
 
         for i in range(n):
-            var m = metrics[i].copy()
+            ref m = metrics[i]
             id.append_int(0 if i == 0 else 1)  # delta of ids 0..n-1
             res_id.append_int(0)
             sc_id.append_int(0)
@@ -179,6 +477,8 @@ struct OtapMetricsEncoder(Movable):
                 munit.append_str(m.unit)
             else:
                 munit.append_null()
+            for k in range(len(m.metadata)):
+                ma.add(i, m.metadata[k])
             if m.kind == MetricKind.GAUGE:
                 mtype.append_int(MT_GAUGE)
                 mtemp.append_null()
@@ -187,19 +487,30 @@ struct OtapMetricsEncoder(Movable):
                 mtype.append_int(MT_SUM)
                 mtemp.append_int(m.temporality)
                 mmono.append_bool(m.is_monotonic)
-            else:
+            elif m.kind == MetricKind.HISTOGRAM:
                 mtype.append_int(MT_HISTOGRAM)
                 mtemp.append_int(m.temporality)
+                mmono.append_null()
+            elif m.kind == MetricKind.EXP_HISTOGRAM:
+                mtype.append_int(MT_EXP_HISTOGRAM)
+                mtemp.append_int(m.temporality)
+                mmono.append_null()
+            else:
+                mtype.append_int(MT_SUMMARY)
+                mtemp.append_null()
                 mmono.append_null()
 
             if m.kind == MetricKind.HISTOGRAM:
                 for j in range(len(m.histogram_points)):
-                    var p = m.histogram_points[j].copy()
-                    hid.append_int(0 if hn == 0 else 1)
-                    hpar.append_int(i - hprev)  # delta; rows sorted by parent
-                    hprev = i
-                    hstart.append_int(Int(p.start_time_unix_nano))
-                    htime.append_int(Int(p.time_unix_nano))
+                    ref p = m.histogram_points[j]
+                    hd.add(
+                        i,
+                        p.start_time_unix_nano,
+                        p.time_unix_nano,
+                        p.flags,
+                        p.attributes,
+                        p.exemplars,
+                    )
                     hcount.append_int(Int(p.count))
                     hsum.append_f64(p.sum)
                     for k in range(len(p.bucket_counts)):
@@ -216,26 +527,72 @@ struct OtapMetricsEncoder(Movable):
                         hmax.append_f64(p.max)
                     else:
                         hmax.append_null()
-                    for k in range(len(p.attributes)):
-                        ha.add(hn, p.attributes[k])
-                    hn += 1
+            elif m.kind == MetricKind.EXP_HISTOGRAM:
+                for j in range(len(m.exp_histogram_points)):
+                    ref p = m.exp_histogram_points[j]
+                    ed.add(
+                        i,
+                        p.start_time_unix_nano,
+                        p.time_unix_nano,
+                        p.flags,
+                        p.attributes,
+                        p.exemplars,
+                    )
+                    ecount.append_int(Int(p.count))
+                    esum.append_f64(p.sum)
+                    escale.append_int(p.scale)
+                    ezero.append_int(Int(p.zero_count))
+                    epoff.append_int(p.positive.offset)
+                    for k in range(len(p.positive.bucket_counts)):
+                        epitems.append_int(Int(p.positive.bucket_counts[k]))
+                    epoffs.append(epitems.__len__())
+                    enoff.append_int(p.negative.offset)
+                    for k in range(len(p.negative.bucket_counts)):
+                        enitems.append_int(Int(p.negative.bucket_counts[k]))
+                    enoffs.append(enitems.__len__())
+                    if p.has_min:
+                        emin.append_f64(p.min)
+                    else:
+                        emin.append_null()
+                    if p.has_max:
+                        emax.append_f64(p.max)
+                    else:
+                        emax.append_null()
+                    ezt.append_f64(p.zero_threshold)
+            elif m.kind == MetricKind.SUMMARY:
+                for j in range(len(m.summary_points)):
+                    ref p = m.summary_points[j]
+                    sd.add(
+                        i,
+                        p.start_time_unix_nano,
+                        p.time_unix_nano,
+                        p.flags,
+                        p.attributes,
+                        List[Exemplar](),
+                    )
+                    scount.append_int(Int(p.count))
+                    ssum.append_f64(p.sum)
+                    for k in range(len(p.quantiles)):
+                        sq.append_f64(p.quantiles[k].quantile)
+                        sv.append_f64(p.quantiles[k].value)
+                    soffs.append(sq.__len__())
             else:
                 for j in range(len(m.number_points)):
-                    var p = m.number_points[j].copy()
-                    nid.append_int(0 if nn == 0 else 1)
-                    npar.append_int(i - nprev)
-                    nprev = i
-                    nstart.append_int(Int(p.start_time_unix_nano))
-                    ntime.append_int(Int(p.time_unix_nano))
+                    ref p = m.number_points[j]
+                    nd.add(
+                        i,
+                        p.start_time_unix_nano,
+                        p.time_unix_nano,
+                        p.flags,
+                        p.attributes,
+                        p.exemplars,
+                    )
                     if p.is_int:
                         nint.append_int(p.int_value)
                         ndbl.append_null()
                     else:
                         nint.append_null()
                         ndbl.append_f64(p.double_value)
-                    for k in range(len(p.attributes)):
-                        na.add(nn, p.attributes[k])
-                    nn += 1
 
         var rb = RecordBatchBuilder()
         rb.add_column(id.finish())
@@ -260,57 +617,132 @@ struct OtapMetricsEncoder(Movable):
                 self.metrics.encode(metrics_schema(), rb),
             )
         )
+        if self.emit_metric_attrs and ma.n > 0:
+            bar.arrow_payloads.append(
+                ArrowPayload(
+                    "metric-attrs-v1",
+                    PAYLOAD_METRIC_ATTRS,
+                    self.metric_attrs.encode(attrs_schema(16), ma.finish()),
+                )
+            )
 
-        if nn > 0:
-            var nb = RecordBatchBuilder()
-            nb.add_column(nid.finish())
-            nb.add_column(npar.finish())
-            nb.add_column(nstart.finish())
-            nb.add_column(ntime.finish())
-            nb.add_column(nint.finish())
-            nb.add_column(ndbl.finish())
+        if nd.n > 0:
+            var b = RecordBatchBuilder()
+            nd.head(b)
+            b.add_column(nint.finish())
+            b.add_column(ndbl.finish())
+            b.add_column(nd.flags.finish())
             bar.arrow_payloads.append(
                 ArrowPayload(
                     "number-dps-v1",
                     PAYLOAD_NUMBER_DATA_POINTS,
-                    self.number_dps.encode(number_dp_schema(), nb),
+                    self.number_dps.encode(number_dp_schema(), b),
                 )
             )
-        if na.n > 0:
-            bar.arrow_payloads.append(
-                ArrowPayload(
-                    "number-dp-attrs-v1",
-                    PAYLOAD_NUMBER_DP_ATTRS,
-                    self.number_attrs.encode(attrs_schema(32), na.finish()),
-                )
+        if nd.n > 0:
+            _side_tables(
+                bar,
+                nd,
+                self.number_attrs,
+                self.number_ex,
+                self.number_ex_attrs,
+                "number",
+                PAYLOAD_NUMBER_DP_ATTRS,
+                PAYLOAD_NUMBER_DP_EXEMPLARS,
+                PAYLOAD_NUMBER_DP_EXEMPLAR_ATTRS,
             )
-        if hn > 0:
-            var hb = RecordBatchBuilder()
-            hb.add_column(hid.finish())
-            hb.add_column(hpar.finish())
-            hb.add_column(hstart.finish())
-            hb.add_column(htime.finish())
-            hb.add_column(hcount.finish())
-            hb.add_column(hsum.finish())
-            hb.add_column(list_column(bc_offs, bc_items.finish()))
-            hb.add_column(list_column(eb_offs, eb_items.finish()))
-            hb.add_column(hmin.finish())
-            hb.add_column(hmax.finish())
+        if hd.n > 0:
+            var b = RecordBatchBuilder()
+            hd.head(b)
+            b.add_column(hcount.finish())
+            b.add_column(hsum.finish())
+            b.add_column(list_column(bc_offs, bc_items.finish()))
+            b.add_column(list_column(eb_offs, eb_items.finish()))
+            b.add_column(hd.flags.finish())
+            b.add_column(hmin.finish())
+            b.add_column(hmax.finish())
             bar.arrow_payloads.append(
                 ArrowPayload(
                     "histogram-dps-v1",
                     PAYLOAD_HISTOGRAM_DATA_POINTS,
-                    self.hist_dps.encode(histogram_dp_schema(), hb),
+                    self.hist_dps.encode(histogram_dp_schema(), b),
                 )
             )
-        if ha.n > 0:
+            _side_tables(
+                bar,
+                hd,
+                self.hist_attrs,
+                self.hist_ex,
+                self.hist_ex_attrs,
+                "histogram",
+                PAYLOAD_HISTOGRAM_DP_ATTRS,
+                PAYLOAD_HISTOGRAM_DP_EXEMPLARS,
+                PAYLOAD_HISTOGRAM_DP_EXEMPLAR_ATTRS,
+            )
+        if ed.n > 0:
+            var b = RecordBatchBuilder()
+            ed.head(b)
+            b.add_column(ecount.finish())
+            b.add_column(esum.finish())
+            b.add_column(escale.finish())
+            b.add_column(ezero.finish())
+            var pc = List[Column]()
+            pc.append(epoff.finish())
+            pc.append(list_column(epoffs, epitems.finish()))
+            b.add_column(struct_column(ed.n, pc^))
+            var nc = List[Column]()
+            nc.append(enoff.finish())
+            nc.append(list_column(enoffs, enitems.finish()))
+            b.add_column(struct_column(ed.n, nc^))
+            b.add_column(ed.flags.finish())
+            b.add_column(emin.finish())
+            b.add_column(emax.finish())
+            b.add_column(ezt.finish())
             bar.arrow_payloads.append(
                 ArrowPayload(
-                    "histogram-dp-attrs-v1",
-                    PAYLOAD_HISTOGRAM_DP_ATTRS,
-                    self.hist_attrs.encode(attrs_schema(32), ha.finish()),
+                    "exp-histogram-dps-v1",
+                    PAYLOAD_EXP_HISTOGRAM_DATA_POINTS,
+                    self.exp_dps.encode(exp_histogram_dp_schema(), b),
                 )
             )
+            _side_tables(
+                bar,
+                ed,
+                self.exp_attrs,
+                self.exp_ex,
+                self.exp_ex_attrs,
+                "exp-histogram",
+                PAYLOAD_EXP_HISTOGRAM_DP_ATTRS,
+                PAYLOAD_EXP_HISTOGRAM_DP_EXEMPLARS,
+                PAYLOAD_EXP_HISTOGRAM_DP_EXEMPLAR_ATTRS,
+            )
+        if sd.n > 0:
+            var b = RecordBatchBuilder()
+            sd.head(b)
+            b.add_column(scount.finish())
+            b.add_column(ssum.finish())
+            var qc = List[Column]()
+            qc.append(sq.finish())
+            qc.append(sv.finish())
+            b.add_column(list_column(soffs, struct_column(sq.__len__(), qc^)))
+            b.add_column(sd.flags.finish())
+            bar.arrow_payloads.append(
+                ArrowPayload(
+                    "summary-dps-v1",
+                    PAYLOAD_SUMMARY_DATA_POINTS,
+                    self.summary_dps.encode(summary_dp_schema(), b),
+                )
+            )
+            if sd.attrs.n > 0:
+                bar.arrow_payloads.append(
+                    ArrowPayload(
+                        "summary-dp-attrs-v1",
+                        PAYLOAD_SUMMARY_DP_ATTRS,
+                        self.summary_attrs.encode(
+                            attrs_schema(32), sd.attrs.finish()
+                        ),
+                    )
+                )
         var ra = AttrRows(2)
         for j in range(len(resource.attributes)):
             ra.add(0, resource.attributes[j])

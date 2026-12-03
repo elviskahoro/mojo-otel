@@ -24,3 +24,16 @@ Nightly is a non-blocking canary.
 - `h2/`, `grpc/`, `proto/`: gRPC over HTTP/2 for OTAP.
 - `arrow/`: Arrow IPC stream writer.
 - `otap/`: maps SDK data to OTAP tables.
+
+## Metrics: exemplars and METRIC_ATTRS
+
+- Exemplar `parent_id` is quasi-delta encoded exactly as the Go receiver's
+  `ExemplarParentIdDecoder` decodes it (equality on `int_value` /
+  `double_value`; an exemplar with no value always deltas). Rows stay in data
+  point order instead of being sorted by value, so exemplars of one data point
+  keep their input order.
+- `METRIC_ATTRS` (26) is implemented (`OtapMetricsEncoder.emit_metric_attrs`,
+  from `Metric.metadata`) but off by default: the Go otelarrow receiver
+  (`RelatedDataFrom`) fails the whole batch with an unknown payload type.
+- Metric type codes follow pmetric (Gauge 1, Sum 2, Histogram 3,
+  ExponentialHistogram 4, Summary 5). `flags` is null when 0.

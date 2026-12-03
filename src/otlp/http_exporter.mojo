@@ -1,5 +1,7 @@
 """OTLP/HTTP (JSON) log exporter with a batching buffer (OTLP-EXP-*)."""
 
+from std.ffi import external_call
+
 from mojo_otel.http.client import post
 from mojo_otel.otlp.json import encode_logs
 from mojo_otel.sdk.logger import LogExporter
@@ -17,6 +19,10 @@ struct HttpLogExporter(LogExporter):
     var buffer: List[LogRecord]
     var exported: Int
     var dropped: Int
+    var backoff_base_us: Int
+    var backoff_max_us: Int
+    var retry_after_cap_us: Int
+    var rng: UInt64
 
     def __init__(
         out self,
@@ -26,6 +32,9 @@ struct HttpLogExporter(LogExporter):
         max_retries: Int = 3,
         ca_file: String = "",
         verify: Bool = True,
+        backoff_base_us: Int = 1000,
+        backoff_max_us: Int = 50000,
+        retry_after_cap_us: Int = 5000000,
     ):
         self.endpoint = endpoint
         self.resource = resource.copy()
@@ -37,6 +46,31 @@ struct HttpLogExporter(LogExporter):
         self.buffer = List[LogRecord]()
         self.exported = 0
         self.dropped = 0
+        self.backoff_base_us = backoff_base_us
+        self.backoff_max_us = backoff_max_us
+        self.retry_after_cap_us = retry_after_cap_us
+        self.rng = UInt64(0x9E3779B97F4A7C15)
+
+    def _sleep_before_retry(mut self, attempt: Int, retry_after_s: Int):
+        """Honour Retry-After (seconds, capped) if given, else exponential
+        backoff base*2^(attempt-1) capped, with jitter in [d/2, d]."""
+        var d = 0
+        if retry_after_s >= 0:
+            d = retry_after_s * 1000000
+            if d > self.retry_after_cap_us:
+                d = self.retry_after_cap_us
+        elif self.backoff_base_us > 0:
+            d = self.backoff_base_us
+            for _ in range(attempt - 1):
+                d *= 2
+                if d >= self.backoff_max_us:
+                    break
+            if d > self.backoff_max_us:
+                d = self.backoff_max_us
+            self.rng = self.rng * 6364136223846793005 + 1442695040888963407
+            d -= Int((self.rng >> 33) % UInt64(d // 2 + 1))
+        if d > 0:
+            _ = external_call["usleep", Int32](UInt32(d))
 
     def emit(mut self, var record: LogRecord) raises:
         self.buffer.append(record^)
@@ -52,6 +86,7 @@ struct HttpLogExporter(LogExporter):
         while True:
             var ok = False
             var retryable = True
+            var retry_after = -1
             try:
                 var r = post(
                     self.endpoint + "/v1/logs",
@@ -64,6 +99,13 @@ struct HttpLogExporter(LogExporter):
                     ok = True
                 elif r.status == 429 or r.status == 502 or r.status == 503 or r.status == 504:
                     retryable = True
+                    if r.status == 429 or r.status == 503:
+                        var ra = r.header("retry-after")
+                        if ra.byte_length() > 0:
+                            try:
+                                retry_after = Int(atol(ra))
+                            except:
+                                pass  # HTTP-date form: fall back to backoff
                 else:
                     retryable = False  # 4xx other: permanent per OTLP spec
             except:
@@ -75,4 +117,5 @@ struct HttpLogExporter(LogExporter):
             if not retryable or attempt > self.max_retries:
                 self.dropped += n
                 break
+            self._sleep_before_retry(attempt, retry_after)
         self.buffer.clear()

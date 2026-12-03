@@ -29,7 +29,10 @@ from mojo_otel.otap.common import (
     T_DOUBLE,
     T_BOOL,
     T_BYTES,
+    T_MAP,
+    T_SLICE,
 )
+from mojo_otel.otap.cbor import encode_cbor
 from mojo_otel.sdk.types import AnyValue, KeyValue, LogRecord, Resource, Scope
 
 
@@ -53,6 +56,11 @@ def logs_schema() -> Schema:
     var body = List[Field]()
     body.append(int_field("type", 8, False, nullable=False))
     body.append(utf8_field("str"))
+    body.append(int_field("int", 64, True))
+    body.append(float64_field("double"))
+    body.append(bool_field("bool"))
+    body.append(binary_field("bytes"))
+    body.append(binary_field("ser"))  # CBOR for map (5) / slice (6) bodies
     s.add_field(struct_field("body", body^))
     return s^
 
@@ -96,6 +104,11 @@ struct OtapLogsEncoder(Movable):
         var sevt = ArrayBuilder.varlen()
         var btype = ArrayBuilder.fixed(1)
         var bstr = ArrayBuilder.varlen()
+        var bint = ArrayBuilder.fixed(8)
+        var bdbl = ArrayBuilder.fixed(8)
+        var bbool = ArrayBuilder.boolean()
+        var bbytes = ArrayBuilder.varlen()
+        var bser = ArrayBuilder.varlen()
         var la = AttrRows(2)
         for i in range(n):
             var r = records[i].copy()
@@ -119,8 +132,45 @@ struct OtapLogsEncoder(Movable):
                 sevt.append_str(r.severity_text)
             else:
                 sevt.append_null()
-            btype.append_int(T_STR)
-            bstr.append_str(r.body)
+            var bk = AnyValue.STR if not r.has_body_value else r.body_value.kind
+            var bt = T_STR
+            if bk == AnyValue.INT:
+                bt = T_INT
+            elif bk == AnyValue.DOUBLE:
+                bt = T_DOUBLE
+            elif bk == AnyValue.BOOL:
+                bt = T_BOOL
+            elif bk == AnyValue.BYTES:
+                bt = T_BYTES
+            elif bk == AnyValue.MAP:
+                bt = T_MAP
+            elif bk == AnyValue.ARRAY:
+                bt = T_SLICE
+            btype.append_int(bt)
+            if bt == T_STR:
+                bstr.append_str(r.body_value.s if r.has_body_value else r.body)
+            else:
+                bstr.append_null()
+            if bt == T_INT:
+                bint.append_int(r.body_value.i)
+            else:
+                bint.append_null()
+            if bt == T_DOUBLE:
+                bdbl.append_f64(r.body_value.d)
+            else:
+                bdbl.append_null()
+            if bt == T_BOOL:
+                bbool.append_bool(r.body_value.i != 0)
+            else:
+                bbool.append_null()
+            if bt == T_BYTES:
+                bbytes.append_bytes(r.body_value.b)
+            else:
+                bbytes.append_null()
+            if bt == T_MAP or bt == T_SLICE:
+                bser.append_bytes(encode_cbor(r.body_value))
+            else:
+                bser.append_null()
             for j in range(len(r.attributes)):
                 la.add(i, r.attributes[j])
 
@@ -143,6 +193,11 @@ struct OtapLogsEncoder(Movable):
         var bc = List[Column]()
         bc.append(btype.finish())
         bc.append(bstr.finish())
+        bc.append(bint.finish())
+        bc.append(bdbl.finish())
+        bc.append(bbool.finish())
+        bc.append(bbytes.finish())
+        bc.append(bser.finish())
         rb.add_column(struct_column(n, bc^))
         bar.arrow_payloads.append(
             ArrowPayload("logs-v1", PAYLOAD_LOGS, self.logs.encode(logs_schema(), rb))
