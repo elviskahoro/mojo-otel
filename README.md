@@ -25,22 +25,27 @@ implemented: CBOR
 ## Use
 
 ```mojo
-from mojo_otel.otap.exporter import OtapLogExporter
-from mojo_otel.sdk.types import AnyValue, KeyValue, LogRecord, Resource
+from mojo_otel.telemetry import Telemetry
+from mojo_otel.sdk.types import KeyValue
 
 def main() raises:
-    var res = Resource()
-    res.attributes.append(KeyValue("service.name", AnyValue("demo")))
-    var ex = OtapLogExporter("127.0.0.1", 4317, res, batch_size=512)
-    var r = LogRecord("hello")
-    r.attributes.append(KeyValue("n", AnyValue(1)))
-    ex.emit(r^)
-    ex.shutdown()
+    var t = Telemetry("localhost", 4317, "my-service")   # OTAP/gRPC endpoint
+    t.logger.info("started")
+
+    var span = t.tracer("app").start_span("work")
+    span.set_attribute("user", "ada")
+    span.end()
+
+    var requests = t.meter("app").counter(t.meters, "requests", "1", "requests", True)
+    requests.add(t.meters, 1, List[KeyValue]())
+
+    t.shutdown()   # flushes logs, spans and metrics
 ```
 
-Use `OtapLogExporter(..., use_tls=True, ca_file="ca.pem")` for TLS. For
-collectors without OTAP, `HttpLogExporter("http://host:4318", res)` sends
-OTLP/JSON.
+Use `Telemetry(..., use_tls=True, ca_file="ca.pem")` for TLS. Lower-level pieces:
+`OtapLogExporter` / `OtapTraceExporter` / `OtapMetricExporter`, `TracerProvider`
+(samplers, W3C propagation), `MeterProvider` (counters, histograms, gauges,
+observables, delta/cumulative), and `HttpLogExporter` for OTLP/JSON.
 
 ## Develop
 
