@@ -13,6 +13,9 @@ on:
       test_only:
         description: 'only run test files whose path contains this (empty: all)'
         default: ''
+      shards:
+        description: 'number of shards per OS'
+        default: '1'
 
 jobs:
   test:
@@ -20,6 +23,7 @@ jobs:
       fail-fast: false
       matrix:
         os: ${{ fromJSON(inputs.os || '["macos-latest","ubuntu-24.04-arm"]') }}
+        shard: ${{ fromJSON(inputs.shards == '4' && '[0,1,2,3]' || inputs.shards == '2' && '[0,1]' || '[0]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
     steps:
@@ -33,4 +37,6 @@ jobs:
       - name: Test suite
         env:
           TEST_ONLY: ${{ inputs.test_only }}
+          RWX_PARALLEL_INDEX: ${{ matrix.shard }}
+          RWX_PARALLEL_TOTAL: ${{ inputs.shards || '1' }}
         run: pixi run test

@@ -73,7 +73,7 @@ sweep() {
         done
     else
         # macOS: `ps -E` appends each process's environment to its command.
-        ps -axww -E -o pid=,command= 2>/dev/null | grep -F "MOJO_OTEL_TEST_RUN=$marker" | while read -r pid rest; do
+        ps -axww -E -o pid=,command= 2>/dev/null | grep -F "MOJO_OTEL_TEST_RUN=$marker" | grep -v -e ' ps -axww' -e ' grep -F' | while read -r pid rest; do
             [ "$pid" = "$$" ] && continue
             echo "sweep: killing leftover pid $pid ($(echo "$rest" | cut -c1-100))"
             kill -KILL "$pid" 2>/dev/null
@@ -112,7 +112,7 @@ for f in "${mine[@]}"; do
     if ! wait "$gpid"; then
         echo "FAILED: $f"; fail=1
     fi
-    kill "$wd" 2>/dev/null
+    { kill "$wd" && wait "$wd"; } 2>/dev/null
     kill -TERM -- "-$gpid" 2>/dev/null
     sleep 0.2
     kill -KILL -- "-$gpid" 2>/dev/null
