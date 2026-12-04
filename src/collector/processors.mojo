@@ -26,6 +26,7 @@ from mojo_otel.collector.ottl import (
     run_block,
 )
 from mojo_otel.collector.regex import Regex
+from mojo_otel.collector.resdetect import ResourceDetectionProcessor
 from mojo_otel.collector.sha256 import sha256_hex
 from mojo_otel.collector.util import find_at, lower, sub
 from mojo_otel.collector.yaml import Node, parse_float, scalar_int
@@ -1145,7 +1146,8 @@ struct FilterProcessor(Processor):
 
 
 comptime ProcessorVariant = Variant[
-    BatchProcessor, MemoryLimiter, ResourceProcessor, AttributesProcessor, FilterProcessor, TransformProcessor
+    BatchProcessor, MemoryLimiter, ResourceProcessor, AttributesProcessor, FilterProcessor, TransformProcessor,
+    ResourceDetectionProcessor,
 ]
 
 
@@ -1164,6 +1166,8 @@ def build_processor(d: ComponentDef) raises -> ProcessorVariant:
             return ProcessorVariant(FilterProcessor.from_config(d.settings))
         if d.type_name == "transform":
             return ProcessorVariant(TransformProcessor.from_config(d.settings))
+        if d.type_name == "resourcedetection":
+            return ProcessorVariant(ResourceDetectionProcessor.from_config(d.settings))
     except e:
         raise Error("processor '" + d.id + "': " + String(e))
     raise Error("processor '" + d.id + "': unknown type '" + d.type_name + "'")
@@ -1180,6 +1184,8 @@ def proc_process(mut v: ProcessorVariant, var batch: Batch, now_ms: Int, mut out
         v[AttributesProcessor].process(batch^, now_ms, out)
     elif v.isa[FilterProcessor]():
         v[FilterProcessor].process(batch^, now_ms, out)
+    elif v.isa[ResourceDetectionProcessor]():
+        v[ResourceDetectionProcessor].process(batch^, now_ms, out)
     else:
         v[TransformProcessor].process(batch^, now_ms, out)
 

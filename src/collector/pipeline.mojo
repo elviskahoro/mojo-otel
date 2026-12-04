@@ -14,7 +14,7 @@ from std.ffi import external_call
 from mojo_otel.collector.batch import Batch
 from mojo_otel.collector.config import CollectorConfig, Kind
 from mojo_otel.collector.engine import Engine, ExporterSlot, Pipeline
-from mojo_otel.collector.exporters import build_exporter
+from mojo_otel.collector.exporters import OtapExporter, _b64enc, build_exporter
 from mojo_otel.collector.extensions import ExtensionVariant, HealthCheck, build_extension
 from mojo_otel.collector.processors import build_processor
 from mojo_otel.collector.receiver_registry import (
@@ -35,6 +35,46 @@ from mojo_otel.collector.receivers import Inbound
 from mojo_otel.collector.util import mono_ms
 from mojo_otel.mem import Buf, peek_int
 from mojo_otel.server.sock import PollFd, poll_fds, ready_events
+
+
+def _attach_basic_auth(cfg: CollectorConfig, mut slot: ExporterSlot, id: String) raises:
+    """auth.authenticator: basicauth/<id> with client_auth {username, password}."""
+    var i = cfg.find(Kind.EXTENSION, id)
+    if i < 0 or cfg.extensions[i].type_name != "basicauth":
+        raise Error("auth.authenticator '" + id + "' is not a basicauth extension")
+    var ca = cfg.extensions[i].settings.get("client_auth")
+    var user = ca.str_("username")
+    if user == "":
+        raise Error("basicauth: client_auth.username is required")
+    slot.exp[OtapExporter].add_header("authorization", "Basic " + _b64enc(user + ":" + ca.str_("password")))
+
+
+def _attach_storage(cfg: CollectorConfig, mut slot: ExporterSlot, worker_id: Int, workers: Int) raises:
+    """Resolve `sending_queue.storage: file_storage/<id>` and open the queue."""
+    var i = cfg.find(Kind.EXTENSION, slot.storage_id)
+    if i < 0 or cfg.extensions[i].type_name != "file_storage":
+        raise Error("sending_queue.storage '" + slot.storage_id + "' is not a file_storage extension")
+    var listed = False
+    for k in range(len(cfg.service_extensions)):
+        if cfg.service_extensions[k] == slot.storage_id:
+            listed = True
+    if not listed:
+        raise Error("storage extension '" + slot.storage_id + "' is not listed in service.extensions")
+    var n = cfg.extensions[i].settings.copy()
+    var dir = n.str_("directory")
+    if dir == "":
+        raise Error("file_storage: 'directory' is required")
+    if not n.bool_("create_directory", False):
+        var z = List[UInt8](dir.as_bytes())
+        z.append(0)
+        var ok = external_call["access", Int32](Int(z.unsafe_ptr()), Int32(0)) == 0
+        _ = z[0]
+        if not ok:
+            raise Error("file_storage: directory " + dir + " does not exist (set create_directory: true)")
+    _ = n.dur_ms("timeout", 1000)  # accepted (file lock timeout in the real extension)
+    if workers > 1:
+        dir += "/worker-" + String(worker_id)
+    slot.attach_storage(dir, n.bool_("fsync", False), n.int_("max_bytes", 0), mono_ms())
 
 
 struct Collector(Movable):
@@ -90,7 +130,14 @@ struct Collector(Movable):
                     var d = cfg.exporters[cfg.find(Kind.EXPORTER, pd.exporters[i])].copy()
                     var st = c.engine.metrics.register(Kind.EXPORTER, d.id)
                     try:
-                        c.engine.exporters.append(ExporterSlot(d.id, build_exporter(d), d.settings, st))
+                        var slot = ExporterSlot(d.id, build_exporter(d), d.settings, st)
+                        if d.type_name == "otelarrow":
+                            var an = d.settings.get("auth").str_("authenticator")
+                            if an != "":
+                                _attach_basic_auth(cfg, slot, an)
+                        if slot.storage_id != "":
+                            _attach_storage(cfg, slot, worker_id, workers)
+                        c.engine.exporters.append(slot^)
                     except e:
                         raise Error("exporter '" + d.id + "': " + String(e))
                     ex_index.append(d.id)
@@ -99,6 +146,8 @@ struct Collector(Movable):
             c.engine.pipelines.append(pl^)
         for i in range(len(cfg.service_extensions)):
             var d = cfg.extensions[cfg.find(Kind.EXTENSION, cfg.service_extensions[i])].copy()
+            if d.type_name == "file_storage" or d.type_name == "basicauth":
+                continue  # configuration only: used by sending_queue.storage
             if workers > 1 and d.type_name == "health_check":
                 continue
             c.extensions.append(build_extension(d))

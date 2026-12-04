@@ -66,6 +66,7 @@ def known_types(kind: Int) -> List[String]:
         t.append("attributes")
         t.append("filter")
         t.append("transform")
+        t.append("resourcedetection")
     elif kind == Kind.EXPORTER:
         t.append("debug")
         t.append("file")
@@ -75,6 +76,8 @@ def known_types(kind: Int) -> List[String]:
         t.append("nop")
     else:
         t.append("health_check")
+        t.append("file_storage")
+        t.append("basicauth")
     return t^
 
 

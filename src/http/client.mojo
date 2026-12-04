@@ -398,8 +398,9 @@ struct HttpClient(Movable):
         content_type: String,
         extra_headers: List[String] = List[String](),
         compression: String = "",
+        method: String = "POST",
     ) raises -> Response:
-        """POST `body`. `compression="gzip"` gzips it (Content-Encoding)."""
+        """POST `body` (`method="PUT"` for e.g. the EC2 IMDSv2 token). `compression="gzip"` gzips it (Content-Encoding)."""
         if compression != "" and compression != "gzip":
             raise Error("http: unsupported compression " + compression)
         var u = Url(url)
@@ -426,7 +427,7 @@ struct HttpClient(Movable):
         if plain_proxy:
             target = "http://" + authority + u.path
         var head = String()
-        head += "POST " + target + " HTTP/1.1\r\n"
+        head += method + " " + target + " HTTP/1.1\r\n"
         head += "Host: " + authority + "\r\n"
         head += "User-Agent: mojo-otel/0.1\r\n"
         head += "Content-Type: " + content_type + "\r\n"

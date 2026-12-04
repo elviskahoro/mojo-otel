@@ -1,0 +1,16 @@
+receivers:
+  otelarrow:
+    protocols:
+      grpc:
+        endpoint: 127.0.0.1:14950
+exporters:
+  file:
+    path: /tmp/col9_real.jsonl
+service:
+  telemetry:
+    metrics:
+      level: none
+  pipelines:
+    logs: {receivers: [otelarrow], exporters: [file]}
+    traces: {receivers: [otelarrow], exporters: [file]}
+    metrics: {receivers: [otelarrow], exporters: [file]}

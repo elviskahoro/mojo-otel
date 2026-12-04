@@ -23,6 +23,7 @@ from mojo_otel.collector.processors import (
     proc_process,
     proc_tick,
 )
+from mojo_otel.collector.pqueue import PersistentQueue
 from mojo_otel.collector.stats import SelfMetrics
 from mojo_otel.collector.util import mono_ms
 from mojo_otel.collector.yaml import Node
@@ -34,8 +35,10 @@ struct QueueItem(Copyable, Movable):
     var attempts: Int
     var next_at: Int
     var first_at: Int
+    var seq: Int  # persistent-queue record (-1: memory only)
 
-    def __init__(out self, var batch: Batch, items: Int, now: Int):
+    def __init__(out self, var batch: Batch, items: Int, now: Int, seq: Int = -1):
+        self.seq = seq
         self.batch = batch^
         self.items = items
         self.attempts = 0
@@ -56,6 +59,11 @@ struct ExporterSlot(Movable):
     var max_elapsed_ms: Int
     var queue: List[QueueItem]
     var stat: Int
+    var multiplier: Float64
+    var randomization: Float64
+    var rng: UInt64
+    var pq: List[PersistentQueue]  # 0 or 1 element: sending_queue.storage
+    var storage_id: String
 
     def __init__(out self, id: String, var exp: ExporterVariant, settings: Node, stat: Int) raises:
         self.id = id
@@ -69,17 +77,49 @@ struct ExporterSlot(Movable):
         self.initial_ms = rt.dur_ms("initial_interval", 5000)
         self.max_interval_ms = rt.dur_ms("max_interval", 30000)
         self.max_elapsed_ms = rt.dur_ms("max_elapsed_time", 300000)
+        self.multiplier = rt.float_("multiplier", 1.5)
+        self.randomization = rt.float_("randomization_factor", 0.5)
+        if self.multiplier < 1.0 or self.randomization < 0.0 or self.randomization > 1.0:
+            raise Error("exporter '" + id + "': retry_on_failure multiplier must be >= 1 and randomization_factor in [0,1]")
+        self.rng = 88172645463325252
+        self.pq = List[PersistentQueue]()
+        self.storage_id = sq.str_("storage")
         if self.queue_size <= 0:
             raise Error("exporter '" + id + "': sending_queue.queue_size must be > 0")
         self.queue = List[QueueItem]()
 
-    def _backoff(self, attempts: Int) -> Int:
-        var d = self.initial_ms
+    def _backoff(mut self, attempts: Int) -> Int:
+        """initial * multiplier^(n-1), capped at max_interval, with +-randomization."""
+        var d = Float64(self.initial_ms)
         for _ in range(attempts - 1):
-            d *= 2
-            if d >= self.max_interval_ms:
+            d *= self.multiplier
+            if d >= Float64(self.max_interval_ms):
                 break
-        return d if d < self.max_interval_ms else self.max_interval_ms
+        if d > Float64(self.max_interval_ms):
+            d = Float64(self.max_interval_ms)
+        if self.randomization > 0.0:
+            self.rng ^= self.rng << 13
+            self.rng ^= self.rng >> 7
+            self.rng ^= self.rng << 17
+            var u = Float64(self.rng % 1000003) / 1000003.0
+            d = d * (1.0 - self.randomization + 2.0 * self.randomization * u)
+        var r = Int(d)
+        return r if r > 0 else 1
+
+    def attach_storage(mut self, dir: String, fsync: Bool, max_bytes: Int, now: Int) raises:
+        """Open the persistent queue and replay unacked batches (in order)."""
+        var q = PersistentQueue(dir, self.id, fsync, max_bytes)
+        var rec = q.recover()
+        for i in range(len(rec)):
+            var items = rec[i].batch.item_count()
+            var b = Batch()
+            swap(b, rec[i].batch)
+            self.queue.append(QueueItem(b^, items, now, rec[i].seq))
+        self.pq.append(q^)
+
+    def _ack(mut self, seq: Int):
+        if seq >= 0 and len(self.pq) > 0:
+            self.pq[0].ack(seq)
 
     def offer(mut self, var batch: Batch, now: Int, mut metrics: SelfMetrics) -> Bool:
         """Hand a batch to the exporter (it takes ownership). False = refused
@@ -89,7 +129,13 @@ struct ExporterSlot(Movable):
             if len(self.queue) >= self.queue_size:
                 metrics.stats[self.stat].refused += items
                 return False
-            self.queue.append(QueueItem(batch^, items, now))
+            var seq = -1
+            if len(self.pq) > 0:
+                seq = self.pq[0].append(batch)
+                if seq < 0:  # disk limit or write error
+                    metrics.stats[self.stat].refused += items
+                    return False
+            self.queue.append(QueueItem(batch^, items, now, seq))
             metrics.stats[self.stat].accepted += items
             self.drain_queue(now, metrics, False)
             return True
@@ -123,13 +169,17 @@ struct ExporterSlot(Movable):
             var items = self.queue[0].items
             if ok:
                 metrics.stats[self.stat].sent += items
+                self._ack(self.queue[0].seq)
                 _ = self.queue.pop(0)
                 continue
+            if force and len(self.pq) > 0:
+                break  # shutdown: the batch stays on disk for the next start
             self.queue[0].attempts += 1
             var wait = self._backoff(self.queue[0].attempts)
             var elapsed = now - self.queue[0].first_at
             if force or not self.retry_enabled or elapsed + wait > self.max_elapsed_ms:
                 metrics.stats[self.stat].failed += items
+                self._ack(self.queue[0].seq)
                 _ = self.queue.pop(0)
                 continue
             self.queue[0].next_at = now + wait
@@ -316,6 +366,8 @@ struct Engine(Movable):
                         pass
         for i in range(len(self.exporters)):
             self.exporters[i].drain_queue(now, self.metrics, True)
+            if len(self.exporters[i].pq) > 0:
+                self.exporters[i].pq[0].close()
             try:
                 exp_shutdown(self.exporters[i].exp)
             except:

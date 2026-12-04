@@ -1,6 +1,7 @@
 # ClickStack-like pipeline: the `transform` and `transform/session_id` processors
 # are copied verbatim from docker/otel-collector/config.yaml of
-# elviskahoro/ClickStack (resourcedetection is out of scope). Env: CH_ENDPOINT.
+# elviskahoro/ClickStack (resourcedetection is declared as there, but the real config
+# does not list it in any pipeline). Env: CH_ENDPOINT.
 receivers:
   otlp:
     protocols:
@@ -9,6 +10,13 @@ receivers:
       grpc:
         endpoint: 127.0.0.1:14551
 processors:
+  resourcedetection:
+    detectors:
+      - env
+      - system
+      - docker
+    timeout: 5s
+    override: false
   transform:
     log_statements:
       - context: log

@@ -19,6 +19,8 @@ from mojo_otel.collector.batch import Batch, resource_same
 from mojo_otel.collector.config import ComponentDef
 from mojo_otel.collector.yaml import Node
 from mojo_otel.clickhouse.exporter import ClickHouseExporter
+from mojo_otel.grpc.client import GrpcChannel
+from mojo_otel.h2.hpack import Header
 from mojo_otel.otap.exporter import OtapLogExporter
 from mojo_otel.otap.metric_exporter import OtapMetricExporter
 from mojo_otel.otap.trace_exporter import OtapTraceExporter
@@ -294,20 +296,123 @@ def _split_host_port(ep: String) raises -> Tuple[String, Int]:
     return (sub(e, 0, c), Int(atol(sub(e, c + 1, e.byte_length()))))
 
 
+def _b64enc(s: String) -> String:
+    var t = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/".as_bytes()
+    var d = s.as_bytes()
+    var o = List[UInt8]()
+    var i = 0
+    while i < len(d):
+        var n = (Int(d[i]) << 16) | ((Int(d[i + 1]) << 8) if i + 1 < len(d) else 0) | (Int(d[i + 2]) if i + 2 < len(d) else 0)
+        o.append(t[(n >> 18) & 63])
+        o.append(t[(n >> 12) & 63])
+        o.append(t[(n >> 6) & 63] if i + 1 < len(d) else 61)
+        o.append(t[n & 63] if i + 2 < len(d) else 61)
+        i += 3
+    return String(unsafe_from_utf8=o)
+
+
+comptime LOGS_UNARY = "/opentelemetry.proto.collector.logs.v1.LogsService/Export"
+comptime TRACES_UNARY = "/opentelemetry.proto.collector.trace.v1.TraceService/Export"
+comptime METRICS_UNARY = "/opentelemetry.proto.collector.metrics.v1.MetricsService/Export"
+
+
 struct OtapExporter(Exporter):
-    """`otelarrow`: OTAP over gRPC via src/otap/*exporter.mojo. Settings:
-    endpoint (host:port), tls.insecure, tls.ca_file, compression."""
+    """`otelarrow`: OTAP over gRPC via src/otap/*exporter.mojo.
 
-    var logs: OtapLogExporter
-    var traces: OtapTraceExporter
-    var metrics: OtapMetricExporter
+    Settings: endpoint (host:port), tls.{insecure,ca_file,insecure_skip_verify},
+    compression (none|gzip|zstd|zstdarrow1..10), headers (map, sent as gRPC
+    metadata), timeout (socket/request timeout), keepalive (accepted, unused),
+    auth.authenticator (a `basicauth` extension with client_auth, sent as an
+    Authorization header), arrow.{num_streams, disable_downgrade,
+    max_stream_lifetime (default 30s), prioritizer (fifo|leastloaded[N]),
+    wait_for_reconnect, zstd (accepted)}; sending_queue and retry_on_failure
+    are handled by the engine slot.
 
-    def __init__(out self, host: String, port: Int, use_tls: Bool, ca_file: String, compression: String):
+    `num_streams` streams are opened per signal. Sends are synchronous, so
+    `fifo` always uses the first stream and `leastloaded` rotates round-robin;
+    extra streams add reconnect isolation, not parallelism. A stream older
+    than max_stream_lifetime is closed gracefully before the next send. When
+    the server answers UNIMPLEMENTED for the Arrow service the exporter
+    downgrades to unary OTLP gRPC (unless disable_downgrade) and stays
+    downgraded. wait_for_reconnect makes a failing stream retry 10x longer
+    before the batch is failed back to the engine's retry/queue."""
+
+    var logs: List[OtapLogExporter]
+    var traces: List[OtapTraceExporter]
+    var metrics: List[OtapMetricExporter]
+    var host: String
+    var port: Int
+    var use_tls: Bool
+    var ca_file: String
+    var verify: Bool
+    var compression: String
+    var headers: List[Header]
+    var timeout_secs: Int
+    var disable_downgrade: Bool
+    var downgraded: Bool
+    var leastloaded: Bool
+    var rr: Int
+    var unary_sent: Int
+
+    def __init__(
+        out self,
+        host: String,
+        port: Int,
+        use_tls: Bool,
+        ca_file: String,
+        compression: String,
+        verify: Bool = True,
+        num_streams: Int = 1,
+        max_lifetime_ms: Int = 30000,
+        timeout_secs: Int = 30,
+        disable_downgrade: Bool = False,
+        leastloaded: Bool = False,
+        wait_for_reconnect: Bool = False,
+        var headers: List[Header] = List[Header](),
+    ):
+        self.logs = List[OtapLogExporter]()
+        self.traces = List[OtapTraceExporter]()
+        self.metrics = List[OtapMetricExporter]()
+        self.host = host
+        self.port = port
+        self.use_tls = use_tls
+        self.ca_file = ca_file
+        self.verify = verify
+        self.compression = compression
+        self.timeout_secs = timeout_secs
+        self.disable_downgrade = disable_downgrade
+        self.downgraded = False
+        self.leastloaded = leastloaded
+        self.rr = 0
+        self.unary_sent = 0
         var res = Resource()
         var big = 1 << 30
-        self.logs = OtapLogExporter(host, port, res, use_tls, ca_file, True, big, 1, compression=compression)
-        self.traces = OtapTraceExporter(host, port, res, use_tls, ca_file, True, big, 1, compression=compression)
-        self.metrics = OtapMetricExporter(host, port, res, use_tls, ca_file, True, big, 1, compression=compression)
+        var retries = 30 if wait_for_reconnect else 3
+        for _ in range(num_streams):
+            var l = OtapLogExporter(host, port, res, use_tls, ca_file, verify, big, retries, 1, compression=compression)
+            var t = OtapTraceExporter(host, port, res, use_tls, ca_file, verify, big, retries, 1, compression=compression)
+            var m = OtapMetricExporter(host, port, res, use_tls, ca_file, verify, big, retries, 1, compression=compression)
+            l.stream.max_lifetime_ms = max_lifetime_ms
+            t.stream.max_lifetime_ms = max_lifetime_ms
+            m.stream.max_lifetime_ms = max_lifetime_ms
+            l.stream.timeout_secs = timeout_secs
+            t.stream.timeout_secs = timeout_secs
+            m.stream.timeout_secs = timeout_secs
+            for k in range(len(headers)):
+                l.stream.metadata.append(headers[k].copy())
+                t.stream.metadata.append(headers[k].copy())
+                m.stream.metadata.append(headers[k].copy())
+            self.logs.append(l^)
+            self.traces.append(t^)
+            self.metrics.append(m^)
+        self.headers = headers^
+
+    def add_header(mut self, name: String, value: String):
+        self.headers.append(Header(name, value))
+        for i in range(len(self.logs)):
+            self.logs[i].stream.metadata.append(Header(name, value))
+            self.traces[i].stream.metadata.append(Header(name, value))
+            self.metrics[i].stream.metadata.append(Header(name, value))
 
     @staticmethod
     def from_config(n: Node) raises -> OtapExporter:
@@ -320,70 +425,146 @@ struct OtapExporter(Exporter):
         var comp = n.str_("compression", "")
         if comp == "none":
             comp = ""
-        return OtapExporter(hp[0], hp[1], tls_on, tls.str_("ca_file"), comp)
+        elif comp != "" and comp != "gzip" and comp != "zstd" and not starts_with(comp, "zstdarrow"):
+            raise Error("otelarrow: compression must be none, gzip or zstd, got '" + comp + "'")
+        var ar = n.get("arrow")
+        var ns = ar.int_("num_streams", 1)
+        if ns < 1:
+            raise Error("otelarrow: arrow.num_streams must be >= 1")
+        var pr = ar.str_("prioritizer", "fifo")
+        if pr != "fifo" and not starts_with(pr, "leastloaded"):
+            raise Error("otelarrow: arrow.prioritizer must be fifo or leastloaded, got '" + pr + "'")
+        var life = ar.dur_ms("max_stream_lifetime", 30000)
+        var hd = List[Header]()
+        var h = n.get("headers")
+        if not h.is_null():
+            if not h.is_map():
+                raise Error("otelarrow: 'headers' must be a map")
+            for i in range(len(h.keys)):
+                hd.append(Header(h.keys[i].lower(), h.at(i).text))
+        var to = n.dur_ms("timeout", 30000) // 1000
+        return OtapExporter(
+            hp[0], hp[1], tls_on, tls.str_("ca_file"), comp, not tls.bool_("insecure_skip_verify", False),
+            ns, life, to if to > 0 else 30, ar.bool_("disable_downgrade", False),
+            starts_with(pr, "leastloaded"), ar.bool_("wait_for_reconnect", False), hd^,
+        )
+
+    def _pick(mut self) -> Int:
+        var n = len(self.logs)
+        if not self.leastloaded or n == 1:
+            return 0
+        self.rr = (self.rr + 1) % n
+        return self.rr
+
+    def _unary(mut self, path: String, body: List[UInt8]) raises:
+        var ch = GrpcChannel(
+            self.host, self.port, self.use_tls, self.verify, self.ca_file,
+            timeout_secs=self.timeout_secs, compression=self.compression,
+        )
+        ch.start_call(path, self.timeout_secs * 1000, self.headers)
+        ch.send_message(Span(body), True)
+        var resp = List[UInt8]()
+        _ = ch.recv_message(resp)
+        ch.wait_status()
+        var code = ch.status_code
+        var msg = ch.status_message
+        ch.close()
+        if code != 0:
+            raise Error("otelarrow: unary OTLP gRPC status " + String(code) + ": " + msg)
+        self.unary_sent += 1
+
+    def _arrow_failed(mut self, unimpl: Bool, what: String) raises -> Bool:
+        """True: downgrade and resend as unary; raises when not allowed."""
+        if unimpl:
+            if self.disable_downgrade:
+                raise Error("otelarrow: server has no Arrow service (UNIMPLEMENTED) and disable_downgrade is set")
+            self.downgraded = True
+            return True
+        raise Error("otelarrow: " + what + " dropped by the OTAP stream")
 
     def consume(mut self, batch: Batch) raises:
+        var k = self._pick()
         if batch.log_count() > 0:
-            for g in range(len(batch.logs)):
-                if len(batch.logs[g].records) == 0:
-                    continue
-                var gi = -1
-                for k in range(len(self.logs.groups)):
-                    if resource_same(self.logs.groups[k].resource, batch.logs[g].resource) and self.logs.groups[k].scope.same_as(batch.logs[g].scope):
-                        gi = k
-                        break
-                if gi < 0:
-                    gi = self.logs.add_group(batch.logs[g].resource, batch.logs[g].scope)
-                for r in range(len(batch.logs[g].records)):
-                    self.logs.emit_to(gi, batch.logs[g].records[r].copy())
-            var d0 = self.logs.dropped
-            self.logs.flush()
-            if self.logs.dropped > d0:
-                raise Error("otelarrow: logs dropped by the OTAP stream")
+            var sent = False
+            if not self.downgraded:
+                for g in range(len(batch.logs)):
+                    if len(batch.logs[g].records) == 0:
+                        continue
+                    var gi = -1
+                    for q in range(len(self.logs[k].groups)):
+                        if resource_same(self.logs[k].groups[q].resource, batch.logs[g].resource) and self.logs[k].groups[q].scope.same_as(batch.logs[g].scope):
+                            gi = q
+                            break
+                    if gi < 0:
+                        gi = self.logs[k].add_group(batch.logs[g].resource, batch.logs[g].scope)
+                    for r in range(len(batch.logs[g].records)):
+                        self.logs[k].emit_to(gi, batch.logs[g].records[r].copy())
+                var d0 = self.logs[k].dropped
+                self.logs[k].flush()
+                if self.logs[k].dropped > d0 or self.logs[k].stream.unimplemented:
+                    _ = self._arrow_failed(self.logs[k].stream.unimplemented, "logs")
+                else:
+                    sent = True
+            if not sent:
+                self._unary(LOGS_UNARY, encode_logs_request(batch.logs))
         if batch.span_count() > 0:
-            for g in range(len(batch.spans)):
-                if len(batch.spans[g].spans) == 0:
-                    continue
-                var gi = -1
-                for k in range(len(self.traces.groups)):
-                    if resource_same(self.traces.groups[k].resource, batch.spans[g].resource) and self.traces.groups[k].scope.same_as(batch.spans[g].scope):
-                        gi = k
-                        break
-                if gi < 0:
-                    gi = self.traces.add_group(batch.spans[g].resource, batch.spans[g].scope)
-                for r in range(len(batch.spans[g].spans)):
-                    self.traces.emit_to(gi, batch.spans[g].spans[r].copy())
-            var d0 = self.traces.dropped
-            self.traces.flush()
-            if self.traces.dropped > d0:
-                raise Error("otelarrow: spans dropped by the OTAP stream")
+            var sent = False
+            if not self.downgraded:
+                for g in range(len(batch.spans)):
+                    if len(batch.spans[g].spans) == 0:
+                        continue
+                    var gi = -1
+                    for q in range(len(self.traces[k].groups)):
+                        if resource_same(self.traces[k].groups[q].resource, batch.spans[g].resource) and self.traces[k].groups[q].scope.same_as(batch.spans[g].scope):
+                            gi = q
+                            break
+                    if gi < 0:
+                        gi = self.traces[k].add_group(batch.spans[g].resource, batch.spans[g].scope)
+                    for r in range(len(batch.spans[g].spans)):
+                        self.traces[k].emit_to(gi, batch.spans[g].spans[r].copy())
+                var d0 = self.traces[k].dropped
+                self.traces[k].flush()
+                if self.traces[k].dropped > d0 or self.traces[k].stream.unimplemented:
+                    _ = self._arrow_failed(self.traces[k].stream.unimplemented, "spans")
+                else:
+                    sent = True
+            if not sent:
+                self._unary(TRACES_UNARY, encode_traces_request(batch.spans))
         if batch.point_count() > 0:
-            for g in range(len(batch.metrics)):
-                if len(batch.metrics[g].metrics) == 0:
-                    continue
-                var gi = -1
-                for k in range(len(self.metrics.groups)):
-                    if resource_same(self.metrics.groups[k].resource, batch.metrics[g].resource) and self.metrics.groups[k].scope.same_as(batch.metrics[g].scope):
-                        gi = k
-                        break
-                if gi < 0:
-                    gi = self.metrics.add_group(batch.metrics[g].resource, batch.metrics[g].scope)
-                for r in range(len(batch.metrics[g].metrics)):
-                    self.metrics.emit_to(gi, batch.metrics[g].metrics[r].copy())
-            var d0 = self.metrics.dropped
-            self.metrics.flush()
-            if self.metrics.dropped > d0:
-                raise Error("otelarrow: metrics dropped by the OTAP stream")
+            var sent = False
+            if not self.downgraded:
+                for g in range(len(batch.metrics)):
+                    if len(batch.metrics[g].metrics) == 0:
+                        continue
+                    var gi = -1
+                    for q in range(len(self.metrics[k].groups)):
+                        if resource_same(self.metrics[k].groups[q].resource, batch.metrics[g].resource) and self.metrics[k].groups[q].scope.same_as(batch.metrics[g].scope):
+                            gi = q
+                            break
+                    if gi < 0:
+                        gi = self.metrics[k].add_group(batch.metrics[g].resource, batch.metrics[g].scope)
+                    for r in range(len(batch.metrics[g].metrics)):
+                        self.metrics[k].emit_to(gi, batch.metrics[g].metrics[r].copy())
+                var d0 = self.metrics[k].dropped
+                self.metrics[k].flush()
+                if self.metrics[k].dropped > d0 or self.metrics[k].stream.unimplemented:
+                    _ = self._arrow_failed(self.metrics[k].stream.unimplemented, "metrics")
+                else:
+                    sent = True
+            if not sent:
+                self._unary(METRICS_UNARY, encode_metrics_request(batch.metrics))
 
     def flush(mut self) raises:
-        self.logs.flush()
-        self.traces.flush()
-        self.metrics.flush()
+        for i in range(len(self.logs)):
+            self.logs[i].flush()
+            self.traces[i].flush()
+            self.metrics[i].flush()
 
     def shutdown(mut self) raises:
-        self.logs.shutdown()
-        self.traces.shutdown()
-        self.metrics.shutdown()
+        for i in range(len(self.logs)):
+            self.logs[i].shutdown()
+            self.traces[i].shutdown()
+            self.metrics[i].shutdown()
 
 
 struct ChExporter(Exporter):

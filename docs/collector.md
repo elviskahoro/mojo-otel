@@ -225,3 +225,43 @@ checked against a real ClickHouse server binary.
 ## Out of scope for now
 
 OpAMP, full OTTL (a small subset only), tail sampling, persistent queues.
+
+## Persistent sending queue and resource detection
+
+`sending_queue.storage: file_storage/<id>` persists undelivered batches (OTLP
+protobuf records with CRC, append-only `<exporter>.queue` plus `<exporter>.ack`,
+see `src/collector/pqueue.mojo`). Extension `file_storage`: `directory`,
+`create_directory`, `fsync` (default false), `timeout` (accepted), and
+`max_bytes` (extension: bound on the queue file; appends beyond it are refused).
+With `workers > 1` each worker uses `<directory>/worker-<i>/`. The extension
+must be listed in `service.extensions`. Unacked batches are replayed in order on
+start (at-least-once); torn tails are truncated, CRC-bad records skipped; on
+SIGTERM undelivered batches stay on disk. `retry_on_failure` now honours
+`multiplier` (default 1.5) and `randomization_factor` (default 0.5).
+`num_consumers` is ignored (single loop). Tests: `tests/test_collector_pqueue.mojo` (COL-700..708).
+
+`resourcedetection` processor: detectors `env`, `system`, `docker`, `ec2`,
+`gcp`, `azure`; `override`, `timeout`, `attributes`, `fail_on_missing_metadata`,
+`system.hostname_sources`, `<detector>.resource_attributes`. Cloud detectors
+accept an `endpoint` override (extension, for fake metadata servers). `env` and
+`system` output was diffed against otelcol-contrib 0.166 (`tests/pyref/rd_diff.sh`);
+OTEL_SERVICE_NAME is ignored as in the real detector. The cloud and docker
+detectors are implemented but not exercised against real or fake servers yet.
+
+`otelarrow` exporter options: `arrow.{num_streams, disable_downgrade,
+max_stream_lifetime (default 30s), prioritizer (fifo|leastloaded[N]),
+wait_for_reconnect, zstd}`, `compression` (none|gzip|zstd), `headers`,
+`timeout`, `keepalive` (accepted, unused), `tls`, `auth.authenticator:
+basicauth/<id>` (extension `basicauth` with `client_auth.{username,password}`
+sent as `Authorization: Basic`), plus the engine's `sending_queue` /
+`retry_on_failure` / `storage`. One Arrow stream set per signal, `num_streams`
+streams each; sends are synchronous, so `fifo` always picks stream 0 and
+`leastloaded` rotates (no parallel speed-up). A stream older than
+`max_stream_lifetime` is half-closed and its status awaited before reopening.
+UNIMPLEMENTED from the server downgrades to unary OTLP gRPC unless
+`disable_downgrade`. `wait_for_reconnect` retries 10x longer before failing a
+batch back to the engine. Tests: `tests/test_collector_otelarrow_exp.mojo`
+(COL-900..904, vs the real otelarrow receiver and a plain OTLP gRPC server);
+resource detection: `tests/test_collector_resdetect.mojo` (COL-810..818, fake
+ec2/gcp/azure servers and a fake docker unix socket in `tests/pyref/meta_server.py`);
+COL-709 in `tests/test_collector_pqueue.mojo` replays through gzip and zstd.

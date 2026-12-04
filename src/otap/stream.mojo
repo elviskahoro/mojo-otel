@@ -23,6 +23,8 @@ and `headers` carries HPACK request metadata, not an idempotency key.
 from std.ffi import external_call
 
 from mojo_otel.grpc.client import GrpcChannel
+from mojo_otel.h2.hpack import Header
+from mojo_otel.collector.util import mono_ms
 from mojo_otel.proto.arrow import (
     BatchArrowRecords,
     BatchStatus,
@@ -74,6 +76,12 @@ struct OtapStream(Movable):
     var compression: String  # "" or "gzip"
     var rng: UInt64
     var at_most_once: Bool
+    var metadata: List[Header]  # request headers (headers:, basic auth)
+    var timeout_secs: Int
+    var max_lifetime_ms: Int  # 0: streams live until broken
+    var started_ms: Int
+    var unimplemented: Bool  # the server has no Arrow service (UNIMPLEMENTED)
+    var rotations: Int
     var resent: Int  # batches sent again after an earlier send (any cause)
     var resend_unacked: Int  # batches whose ack was missing when a stream broke
     var duplicates_possible: Int  # of those, resent (server may hold a copy)
@@ -94,6 +102,12 @@ struct OtapStream(Movable):
         at_most_once: Bool = False,
     ):
         self.at_most_once = at_most_once
+        self.metadata = List[Header]()
+        self.timeout_secs = 30
+        self.max_lifetime_ms = 0
+        self.started_ms = 0
+        self.unimplemented = False
+        self.rotations = 0
         self.resent = 0
         self.resend_unacked = 0
         self.duplicates_possible = 0
@@ -129,6 +143,19 @@ struct OtapStream(Movable):
         var j = Int((self.rng >> 33) % UInt64(d // 2 + 1))
         _ = external_call["usleep", Int32](UInt32(d - j))
 
+    def rotate_if_old(mut self):
+        """max_stream_lifetime: close the stream gracefully (half-close, wait
+        for the server's status) so the server sees a clean end; the next send
+        opens a fresh stream."""
+        if self.max_lifetime_ms > 0 and self.channel and mono_ms() - self.started_ms >= self.max_lifetime_ms:
+            try:
+                self.channel.value().close_send()
+                self.channel.value().wait_status()
+            except:
+                pass
+            self._drop_stream()
+            self.rotations += 1
+
     def _drop_stream(mut self):
         if self.channel:
             self.channel.value().close()
@@ -139,15 +166,17 @@ struct OtapStream(Movable):
             return
         var ch = GrpcChannel(
             self.host, self.port, self.use_tls, self.verify, self.ca_file,
-            compression=self.compression,
+            timeout_secs=self.timeout_secs, compression=self.compression,
         )
-        ch.start_call(self.path)
+        ch.start_call(self.path, 0, self.metadata)
+        self.started_ms = mono_ms()
         self.channel = Optional(ch^)
         src.reset()
 
     def send_all[S: OtapSource](mut self, mut src: S, sizes: List[Int]) raises:
         """Deliver batches 0..len(sizes)-1; sizes[i] is batch i's record count
         for the exported/dropped counters."""
+        self.rotate_if_old()
         var n = len(sizes)
         var done = List[Bool]()
         for _ in range(n):
@@ -223,6 +252,11 @@ struct OtapStream(Movable):
             except:
                 failed = True
             if not failed:
+                break
+            if self.channel and self.channel.value().status_code == 12:
+                # UNIMPLEMENTED: no Arrow endpoint; the caller may downgrade
+                self.unimplemented = True
+                self._drop_stream()
                 break
             self._drop_stream()
             # Batches still in flight have no ack: the server may or may not
