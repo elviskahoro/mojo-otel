@@ -1,0 +1,14 @@
+# filelog throughput (COL-452): env FL_DIR; records are counted from the --stats dump.
+receivers:
+  filelog:
+    include: ["${env:FL_DIR}/*.log"]
+    start_at: beginning
+    poll_interval: 100ms
+    offset_file: ${env:FL_OFFSETS}
+exporters:
+  nop:
+service:
+  pipelines:
+    logs:
+      receivers: [filelog]
+      exporters: [nop]

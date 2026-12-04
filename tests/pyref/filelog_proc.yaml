@@ -1,0 +1,15 @@
+# filelog process tests (COL-451/452): env FL_DIR, FL_OUT, FL_OFFSETS, FL_EXPORTER.
+receivers:
+  filelog:
+    include: ["${env:FL_DIR}/*.log"]
+    start_at: beginning
+    poll_interval: 100ms
+    offset_file: ${env:FL_OFFSETS}
+exporters:
+  file:
+    path: ${env:FL_OUT}
+service:
+  pipelines:
+    logs:
+      receivers: [filelog]
+      exporters: [file]
