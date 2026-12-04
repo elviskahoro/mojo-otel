@@ -23,6 +23,7 @@ runtime state, so the Mojo runtime threads cannot be a problem), then:
 Workers die with the supervisor (PR_SET_PDEATHSIG)."""
 
 from std.ffi import external_call
+from std.sys import CompilationTarget
 
 from mojo_otel.collector.config import CollectorConfig, Kind, parse_config
 from mojo_otel.collector.extensions import HealthCheck
@@ -54,9 +55,18 @@ def cpu_count() -> Int:
 
 def self_exe() raises -> String:
     var b = Buf(4096)
-    var n = Int(external_call["readlink", Int](Int("/proc/self/exe".as_c_string_span().ptr()), b.addr(), 4095))
+    var n = 0
+    comptime if CompilationTarget.is_macos():
+        var sz = Buf(4)
+        sz.set_i32(0, 4095)
+        if external_call["_NSGetExecutablePath", Int32](b.addr(), sz.addr()) == 0:
+            while n < 4095 and b.get(n) != 0:
+                n += 1
+        _ = sz.get(0)
+    else:
+        n = Int(external_call["readlink", Int](Int("/proc/self/exe".as_c_string_span().ptr()), b.addr(), 4095))
     if n <= 0:
-        raise Error("--workers > 1 needs Linux (/proc/self/exe)")
+        raise Error("--workers > 1 cannot find the executable path")
     var bytes = List[UInt8]()
     for i in range(n):
         bytes.append(b.get(i))

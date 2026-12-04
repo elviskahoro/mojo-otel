@@ -1,18 +1,27 @@
 # Runs the suite on macOS (arm64) and Linux arm64, which RWX CI does not cover.
+# Dispatch inputs let one OS (own run, so its logs are available early) and one
+# test file be exercised: gh workflow run platforms.yml -f os='["macos-latest"]' -f test_only=test_http1
 name: platforms
 on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      os:
+        description: 'JSON list of runners'
+        default: '["macos-latest","ubuntu-24.04-arm"]'
+      test_only:
+        description: 'only run test files whose path contains this (empty: all)'
+        default: ''
 
 jobs:
   test:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, ubuntu-24.04-arm]
+        os: ${{ fromJSON(inputs.os || '["macos-latest","ubuntu-24.04-arm"]') }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - uses: prefix-dev/setup-pixi@v0.8.1
@@ -22,4 +31,6 @@ jobs:
       - name: Mojo version
         run: pixi run mojo --version
       - name: Test suite
+        env:
+          TEST_ONLY: ${{ inputs.test_only }}
         run: pixi run test

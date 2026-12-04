@@ -10,7 +10,7 @@ SIGHUP reloads the config file; the `opamp` extension reports to and takes remot
 Build: mojo build -I build -I . cmd/mojo-otelcol/main.mojo -o mojo-otelcol
 """
 
-from std.sys import argv
+from std.sys import CompilationTarget, argv
 
 from std.ffi import external_call
 
@@ -91,6 +91,12 @@ def main() raises:
         workers = cfg.workers
     if workers == 0:
         workers = cpu_count()
+    comptime if CompilationTarget.is_macos():
+        # SO_REUSEPORT does not load-balance on macOS (the kernel hands every
+        # connection to one socket) and workers lean on Linux PR_SET_PDEATHSIG.
+        if workers > 1 and worker_id < 0:
+            print("warning: --workers > 1 is Linux-only; running a single process on macOS")
+            workers = 1
     if validate:
         _ = Collector.build(cfg)
         print("configuration is valid")
@@ -107,7 +113,8 @@ def main() raises:
         setenv("MOJO_OTELCOL_REUSEPORT", "1")
         setenv("MOJO_OTELCOL_WORKER_ID", String(worker_id))
         setenv("MOJO_OTELCOL_WORKERS", String(workers))
-        _ = external_call["prctl", Int32](Int32(1), Int(15))  # PR_SET_PDEATHSIG, SIGTERM
+        comptime if not CompilationTarget.is_macos():
+            _ = external_call["prctl", Int32](Int32(1), Int(15))  # PR_SET_PDEATHSIG, SIGTERM
     if worker_id < 0:
         # single process: managed loop (SIGHUP reload, opamp extension)
         var sfd = open_stop_signalfd()
