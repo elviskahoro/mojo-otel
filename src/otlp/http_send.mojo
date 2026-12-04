@@ -156,6 +156,7 @@ struct HttpSender(Movable):
             var ok = False
             var retryable = True
             var retry_after = -1
+            var why = String("")
             try:
                 var r = self.client.post(
                     url,
@@ -173,11 +174,15 @@ struct HttpSender(Movable):
                         )
                 else:
                     retryable = False
-            except:
+                if not ok:
+                    why = "HTTP status " + String(r.status)
+            except e:
                 retryable = True
+                why = String(e)
             if ok:
                 return True
             attempt += 1
             if not retryable or attempt > self.max_retries:
+                print("otlp http send to " + url + " gave up: " + why)
                 return False
             self._sleep_before_retry(attempt, retry_after)
