@@ -1,0 +1,18 @@
+# Differential corpus (COL-1390): log context, editors and converters.
+- id: set_attr
+  context: log
+  statements:
+    - set(log.attributes["new"], "v")
+- id: set_severity
+  statement: set(log.severity_number, SEVERITY_NUMBER_WARN)
+- id: set_severity_text_where
+  statement: set(log.severity_text, "x") where log.severity_number == SEVERITY_NUMBER_INFO
+- id: delete_key
+  statement: delete_key(log.attributes, "s")
+- id: upper
+  statement: set(log.attributes["u"], ToUpperCase(log.attributes["s"]))
+- id: split
+  statement: set(log.attributes["sp"], Split(log.attributes["csv"], ","))
+- id: bad_func
+  statement: set(log.attributes["x"], NoSuchFunction(1))
+  reject: true

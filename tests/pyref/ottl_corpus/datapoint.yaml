@@ -1,0 +1,183 @@
+# COL-1390: datapoint context.
+# Generated once from the OTTL function docs (v0.166.0 README examples) and unit-test cases;
+# edited by hand since. Entry format: see tests/pyref/ottl_diff.py.
+
+- id: datapoint_000
+  context: datapoint
+  statement: set(datapoint.attributes["a"], "b")
+- id: datapoint_001
+  context: datapoint
+  statement: delete_key(datapoint.attributes, "s")
+- id: datapoint_002
+  context: datapoint
+  statement: set(datapoint.value_double, 9.5)
+- id: datapoint_003
+  context: datapoint
+  statement: set(datapoint.value_int, 3)
+- id: datapoint_004
+  context: datapoint
+  statement: set(datapoint.value_double, datapoint.value_double * 2)
+- id: datapoint_005
+  context: datapoint
+  statement: set(datapoint.time_unix_nano, 5)
+- id: datapoint_006
+  context: datapoint
+  statement: set(datapoint.start_time_unix_nano, 7)
+- id: datapoint_007
+  context: datapoint
+  statement: set(datapoint.flags, 1)
+- id: datapoint_008
+  context: datapoint
+  statement: set(datapoint.cache["a"], 1)
+- id: datapoint_009
+  context: datapoint
+  statements:
+    - set(datapoint.cache["a"], 1)
+    - set(datapoint.attributes["c"], datapoint.cache["a"])
+- id: datapoint_010
+  context: datapoint
+  statement: set(datapoint.attributes["x"], "y") where datapoint.value_double > 2.0
+- id: datapoint_011
+  context: datapoint
+  statement: set(datapoint.attributes["x"], "y") where datapoint.attributes["s"] == "other"
+- id: datapoint_012
+  context: datapoint
+  statement: set(datapoint.attributes["x"], "y") where metric.name == "m.case"
+- id: datapoint_013
+  context: datapoint
+  statement: set(datapoint.attributes["x"], metric.name)
+- id: datapoint_014
+  context: datapoint
+  statement: set(datapoint.attributes["x"], metric.unit)
+- id: datapoint_015
+  context: datapoint
+  statement: set(datapoint.attributes["x"], resource.attributes["service.name"])
+- id: datapoint_016
+  context: datapoint
+  statement: keep_keys(datapoint.attributes, ["s"])
+- id: datapoint_017
+  context: datapoint
+  statement: truncate_all(datapoint.attributes, 2)
+- id: datapoint_018
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.value_double)
+- id: datapoint_019
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.value_int)
+- id: datapoint_020
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.time_unix_nano)
+- id: datapoint_021
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.start_time_unix_nano)
+- id: datapoint_022
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.flags)
+- id: datapoint_023
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.time)
+  xfail: time values are plain ints here; the real collector cannot store them in attributes
+- id: datapoint_024
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.start_time)
+  xfail: time values are plain ints here; the real collector cannot store them in attributes
+- id: datapoint_025
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.count)
+  metric_type: histogram
+- id: datapoint_026
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.sum)
+  metric_type: histogram
+- id: datapoint_027
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.bucket_counts)
+  metric_type: histogram
+- id: datapoint_028
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.explicit_bounds)
+  metric_type: histogram
+  xfail: histogram bucket paths are accepted but read as nil (not modelled)
+- id: datapoint_029
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.count)
+  metric_type: summary
+- id: datapoint_030
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.sum)
+  metric_type: summary
+- id: datapoint_031
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.quantile_values)
+  metric_type: summary
+- id: datapoint_032
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.scale)
+  metric_type: exphist
+  xfail: histogram bucket paths are accepted but read as nil (not modelled)
+- id: datapoint_033
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.zero_count)
+  metric_type: exphist
+  xfail: histogram bucket paths are accepted but read as nil (not modelled)
+- id: datapoint_034
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.positive.offset)
+  metric_type: exphist
+  xfail: histogram bucket paths are accepted but read as nil (not modelled)
+- id: datapoint_035
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.positive.bucket_counts)
+  metric_type: exphist
+- id: datapoint_036
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.exemplars)
+- id: datapoint_037
+  context: datapoint
+  statement: set(datapoint.attributes["r"], metric.type)
+- id: datapoint_038
+  context: datapoint
+  statement: set(datapoint.attributes["r"], metric.name)
+- id: datapoint_039
+  context: datapoint
+  statement: set(datapoint.count, 9)
+  metric_type: histogram
+- id: datapoint_040
+  context: datapoint
+  statement: set(datapoint.sum, 9.5)
+  metric_type: histogram
+- id: datapoint_041
+  context: datapoint
+  statement: set(datapoint.sum, 9.5)
+  metric_type: summary
+- id: datapoint_042
+  context: datapoint
+  statement: set(datapoint.attributes["x"], "y")
+  metric_type: histogram
+- id: datapoint_043
+  context: datapoint
+  statement: set(datapoint.attributes["x"], "y")
+  metric_type: summary
+- id: datapoint_044
+  context: datapoint
+  statement: set(datapoint.attributes["x"], "y")
+  metric_type: exphist
+- id: datapoint_045
+  context: datapoint
+  statement: set(datapoint.attributes["x"], "y")
+  metric_type: sum
+- id: datapoint_046
+  context: datapoint
+  statement: set(datapoint.nonexistent, 1)
+- id: datapoint_047
+  context: datapoint
+  statement: set(datapoint.value_double, "x")
+- id: datapoint_048
+  context: datapoint
+  statement: set(datapoint.value_double, nil)
+- id: datapoint_049
+  context: datapoint
+  statement: set(metric.name, "x")
+- id: datapoint_050
+  context: datapoint
+  statement: set(metric.description, "x")

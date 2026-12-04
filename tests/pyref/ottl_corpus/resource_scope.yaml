@@ -1,0 +1,123 @@
+# COL-1390: resource and scope contexts.
+# Generated once from the OTTL function docs (v0.166.0 README examples) and unit-test cases;
+# edited by hand since. Entry format: see tests/pyref/ottl_diff.py.
+
+- id: resource_scope_000
+  context: resource
+  statement: set(resource.attributes["a"], "b")
+- id: resource_scope_001
+  context: resource
+  statement: delete_key(resource.attributes, "service.name")
+- id: resource_scope_002
+  context: resource
+  statement: set(resource.attributes["service.name"], "other")
+- id: resource_scope_003
+  context: resource
+  statement: set(resource.attributes["x"], "y") where resource.attributes["service.name"] == "svc"
+- id: resource_scope_004
+  context: resource
+  statement: set(resource.attributes["x"], "y") where resource.attributes["service.name"] == "nope"
+- id: resource_scope_005
+  context: resource
+  statement: set(resource.cache["a"], 1)
+- id: resource_scope_006
+  context: resource
+  statements:
+    - set(resource.cache["a"], 1)
+    - set(resource.attributes["c"], resource.cache["a"])
+- id: resource_scope_007
+  context: resource
+  statement: set(resource.dropped_attributes_count, 2)
+- id: resource_scope_008
+  context: resource
+  statement: keep_keys(resource.attributes, ["service.name"])
+- id: resource_scope_009
+  context: resource
+  statement: limit(resource.attributes, 1, ["service.name"])
+- id: resource_scope_010
+  context: resource
+  statement: set(resource.attributes["r"], resource.dropped_attributes_count)
+- id: resource_scope_011
+  context: resource
+  statement: set(resource.attributes["r"], resource.attributes)
+  xfail: real copies the map after creating the target key (self reference); we copy before
+- id: resource_scope_012
+  context: resource
+  statement: set(resource.attributes["r"], instrumentation_scope.name)
+- id: resource_scope_013
+  context: resource
+  statement: set(resource.attributes["r"], log.body)
+- id: resource_scope_014
+  context: resource
+  statement: set(resource.attributes["r"], scope.name)
+- id: resource_scope_015
+  context: resource
+  statement: set(scope.name, "x")
+- id: resource_scope_016
+  context: resource
+  statement: set(resource.nonexistent, 1)
+- id: resource_scope_017
+  context: resource
+  statement: set(resource.schema_url, "x")
+- id: resource_scope_018
+  context: resource
+  statement: merge_maps(resource.attributes, {"k": "v"}, "upsert")
+- id: resource_scope_019
+  context: resource
+  statement: replace_all_patterns(resource.attributes, "key", "^service", "svc")
+- id: resource_scope_020
+  context: resource
+  statement: set(attributes["x"], "y")
+- id: resource_scope_021
+  context: scope
+  statement: set(scope.name, "renamed")
+- id: resource_scope_022
+  context: scope
+  statement: set(scope.version, "2.0")
+- id: resource_scope_023
+  context: scope
+  statement: set(scope.attributes["a"], "b")
+- id: resource_scope_024
+  context: scope
+  statement: delete_key(scope.attributes, "sk")
+- id: resource_scope_025
+  context: scope
+  statement: set(scope.attributes["x"], "y") where scope.name == "scp"
+- id: resource_scope_026
+  context: scope
+  statement: set(scope.attributes["x"], "y") where scope.name == "other"
+- id: resource_scope_027
+  context: scope
+  statement: set(scope.dropped_attributes_count, 2)
+- id: resource_scope_028
+  context: scope
+  statement: set(scope.cache["a"], 1)
+- id: resource_scope_029
+  context: scope
+  statements:
+    - set(scope.cache["a"], 1)
+    - set(scope.attributes["c"], scope.cache["a"])
+- id: resource_scope_030
+  context: scope
+  statement: set(scope.attributes["r"], resource.attributes["service.name"])
+- id: resource_scope_031
+  context: scope
+  statement: set(resource.attributes["x"], scope.name)
+- id: resource_scope_032
+  context: scope
+  statement: set(scope.attributes["r"], scope.version)
+- id: resource_scope_033
+  context: scope
+  statement: set(instrumentation_scope.name, "x")
+- id: resource_scope_034
+  context: scope
+  statement: set(scope.nonexistent, 1)
+- id: resource_scope_035
+  context: scope
+  statement: set(scope.schema_url, "x")
+- id: resource_scope_036
+  context: scope
+  statement: keep_keys(scope.attributes, [])
+- id: resource_scope_037
+  context: scope
+  statement: set(resource.attributes["r"], resource.dropped_attributes_count)

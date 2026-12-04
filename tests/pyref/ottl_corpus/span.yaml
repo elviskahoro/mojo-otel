@@ -1,0 +1,244 @@
+# COL-1390: span context.
+# Generated once from the OTTL function docs (v0.166.0 README examples) and unit-test cases;
+# edited by hand since. Entry format: see tests/pyref/ottl_diff.py.
+
+- id: span_000
+  context: span
+  statement: set(span.name, "renamed")
+- id: span_001
+  context: span
+  statement: set(span.name, Concat([span.name, "!"], ""))
+- id: span_002
+  context: span
+  statement: set(span.kind, SPAN_KIND_CLIENT)
+- id: span_003
+  context: span
+  statement: set(span.status.code, STATUS_CODE_ERROR)
+- id: span_004
+  context: span
+  statement: set(span.status.message, "boom") where span.status.code == STATUS_CODE_OK
+- id: span_005
+  context: span
+  statement: set(span.status.code, STATUS_CODE_OK)
+- id: span_006
+  context: span
+  statement: set(span.attributes["a"], "b")
+- id: span_007
+  context: span
+  statement: set(span.attributes["a"], span.name)
+- id: span_008
+  context: span
+  statement: delete_key(span.attributes, "s")
+- id: span_009
+  context: span
+  statement: set(span.trace_state, "k=v")
+- id: span_010
+  context: span
+  statement: set(span.trace_state["svc"], "example")
+  record: {"traceState": "a=1"}
+- id: span_011
+  context: span
+  statement: set(span.attributes["source"], span.trace_state["source"])
+  record: {"traceState": "source=x,b=2"}
+- id: span_012
+  context: span
+  statement: set(span.start_time_unix_nano, 1000)
+- id: span_013
+  context: span
+  statement: set(span.end_time_unix_nano, span.start_time_unix_nano + 5)
+- id: span_014
+  context: span
+  statement: set(span.flags, 1)
+- id: span_015
+  context: span
+  statement: set(span.dropped_attributes_count, 2)
+- id: span_016
+  context: span
+  statement: set(span.span_id.string, "x")
+- id: span_017
+  context: span
+  statement: set(span.trace_id, TraceID(0x0102030405060708090a0b0c0d0e0f11))
+- id: span_018
+  context: span
+  statement: set(span.span_id, SpanID(0x0102030405060709))
+- id: span_019
+  context: span
+  statement: set(span.parent_span_id, SpanID(0x0000000000000000))
+- id: span_020
+  context: span
+  statement: set(span.attributes["root"], "true") where IsRootSpan()
+- id: span_021
+  context: span
+  statement: set(span.attributes["root"], "true") where IsRootSpan()
+  record: {"parentSpanId": ""}
+- id: span_022
+  context: span
+  statement: set(span.attributes["x"], "y") where span.kind == SPAN_KIND_SERVER
+- id: span_023
+  context: span
+  statement: set(span.attributes["x"], "y") where span.kind == SPAN_KIND_CLIENT
+- id: span_024
+  context: span
+  statement: set(span.attributes["x"], "y") where span.status.code == STATUS_CODE_OK
+- id: span_025
+  context: span
+  statement: set(span.attributes["x"], "y") where span.kind == 2
+- id: span_026
+  context: span
+  statement: set(span.attributes["x"], SEVERITY_NUMBER_INFO)
+- id: span_027
+  context: span
+  statement: set(span.cache["a"], 1)
+- id: span_028
+  context: span
+  statements:
+    - set(span.cache["a"], 1)
+    - set(span.attributes["c"], span.cache["a"])
+- id: span_029
+  context: span
+  statement: set(span.attributes["r"], span.name)
+- id: span_030
+  context: span
+  statement: set(span.attributes["r"], span.kind)
+- id: span_031
+  context: span
+  statement: set(span.attributes["r"], span.status.code)
+- id: span_032
+  context: span
+  statement: set(span.attributes["r"], span.status.message)
+- id: span_033
+  context: span
+  statement: set(span.attributes["r"], span.trace_id.string)
+- id: span_034
+  context: span
+  statement: set(span.attributes["r"], span.span_id.string)
+- id: span_035
+  context: span
+  statement: set(span.attributes["r"], span.parent_span_id.string)
+- id: span_036
+  context: span
+  statement: set(span.attributes["r"], span.trace_id)
+  xfail: ID values are bytes here; the real collector cannot store them in attributes
+- id: span_037
+  context: span
+  statement: set(span.attributes["r"], span.span_id)
+  xfail: ID values are bytes here; the real collector cannot store them in attributes
+- id: span_038
+  context: span
+  statement: set(span.attributes["r"], span.parent_span_id)
+  xfail: ID values are bytes here; the real collector cannot store them in attributes
+- id: span_039
+  context: span
+  statement: set(span.attributes["r"], span.trace_state)
+- id: span_040
+  context: span
+  statement: set(span.attributes["r"], span.start_time_unix_nano)
+- id: span_041
+  context: span
+  statement: set(span.attributes["r"], span.end_time_unix_nano)
+- id: span_042
+  context: span
+  statement: set(span.attributes["r"], span.flags)
+- id: span_043
+  context: span
+  statement: set(span.attributes["r"], span.dropped_attributes_count)
+- id: span_044
+  context: span
+  statement: set(span.attributes["r"], span.dropped_events_count)
+- id: span_045
+  context: span
+  statement: set(span.attributes["r"], span.dropped_links_count)
+- id: span_046
+  context: span
+  statement: set(span.attributes["r"], span.kind.string)
+- id: span_047
+  context: span
+  statement: set(span.attributes["r"], span.start_time)
+  xfail: time and duration values are plain ints here; the real collector cannot store them in attributes
+- id: span_048
+  context: span
+  statement: set(span.attributes["r"], span.end_time)
+  xfail: time and duration values are plain ints here; the real collector cannot store them in attributes
+- id: span_049
+  context: span
+  statement: set(span.attributes["r"], span.events)
+- id: span_050
+  context: span
+  statement: set(span.attributes["r"], span.links)
+- id: span_051
+  context: span
+  statement: set(span.attributes["r"], span.status)
+- id: span_052
+  context: span
+  statement: set(span.attributes["r"], UnixNano(span.start_time))
+- id: span_053
+  context: span
+  statement: set(span.attributes["r"], span.end_time_unix_nano - span.start_time_unix_nano)
+- id: span_054
+  context: span
+  statement: set(span.attributes["r"], Nanoseconds(Duration("1s")))
+- id: span_055
+  context: span
+  statement: set(span.attributes["r"], resource.attributes["service.name"])
+- id: span_056
+  context: span
+  statement: set(span.attributes["r"], instrumentation_scope.name)
+- id: span_057
+  context: span
+  statement: set(span.attributes["r"], instrumentation_scope.version)
+- id: span_058
+  context: span
+  statement: set(resource.attributes["a"], "b")
+- id: span_059
+  context: span
+  statement: set(instrumentation_scope.name, "n")
+- id: span_060
+  context: span
+  statement: set(span.attributes["session.id"], resource.attributes["rum.sessionId"]) where span.attributes["session.id"] == nil and IsString(resource.attributes["rum.sessionId"]) and Len(resource.attributes["rum.sessionId"]) > 0
+  resource_attrs: {"rum.sessionId": "sess-1"}
+- id: span_061
+  context: span
+  statement: set(span.attributes["session.id"], resource.attributes["rum.sessionId"]) where span.attributes["session.id"] == nil and IsString(resource.attributes["rum.sessionId"]) and Len(resource.attributes["rum.sessionId"]) > 0
+  attrs: {"session.id": "keep"}
+  resource_attrs: {"rum.sessionId": "sess-1"}
+- id: span_062
+  context: span
+  statement: replace_pattern(span.attributes["http.target"], "/user/\\d+", "/user/{id}")
+  attrs: {"http.target": "/user/123/list"}
+- id: span_063
+  context: span
+  statement: replace_match(span.attributes["http.target"], "/user/*/list/*", "/user/{userId}/list/{listId}")
+  attrs: {"http.target": "/user/1/list/2"}
+- id: span_064
+  context: span
+  statement: keep_keys(span.attributes, ["s"])
+- id: span_065
+  context: span
+  statement: truncate_all(span.attributes, 2)
+- id: span_066
+  context: span
+  statement: limit(span.attributes, 2, [])
+- id: span_067
+  context: span
+  statement: flatten(span.attributes)
+- id: span_068
+  context: span
+  statement: set(log.attributes["x"], 1)
+- id: span_069
+  context: span
+  statement: set(span.attributes["x"], 1) where metric.name == "a"
+- id: span_070
+  context: span
+  statement: set(spanevent.name, "x")
+- id: span_071
+  context: span
+  statement: set(span.nonexistent, 1)
+- id: span_072
+  context: span
+  statement: set(span.events, [])
+- id: span_073
+  context: span
+  statement: set(span.name, nil)
+- id: span_074
+  context: span
+  statement: set(span.kind, "x")

@@ -1,0 +1,198 @@
+# COL-1390: filter processor, OTTL conditions (drop when true).
+# Generated once from the OTTL function docs (v0.166.0 README examples) and unit-test cases;
+# edited by hand since. Entry format: see tests/pyref/ottl_diff.py.
+
+- id: filter_000
+  context: log
+  statement: log.severity_number == SEVERITY_NUMBER_INFO
+  processor: filter
+- id: filter_001
+  context: log
+  statement: log.severity_number == SEVERITY_NUMBER_ERROR
+  processor: filter
+- id: filter_002
+  context: log
+  statement: log.attributes["s"] == "Hello"
+  processor: filter
+- id: filter_003
+  context: log
+  statement: IsMatch(log.body, "^hello")
+  processor: filter
+- id: filter_004
+  context: log
+  statement: IsMatch(log.body, "^nope")
+  processor: filter
+- id: filter_005
+  context: log
+  statement: log.body == "hello world" and log.attributes["n"] == 42
+  processor: filter
+- id: filter_006
+  context: log
+  statement: log.attributes["missing"] == nil
+  processor: filter
+- id: filter_007
+  context: log
+  statement: log.attributes["s"] > 1
+  processor: filter
+- id: filter_008
+  context: log
+  statement: true
+  processor: filter
+- id: filter_009
+  context: log
+  statement: false
+  processor: filter
+- id: filter_010
+  context: log
+  statement: resource.attributes["service.name"] == "svc"
+  processor: filter
+- id: filter_011
+  context: log
+  statement: instrumentation_scope.name == "scp"
+  processor: filter
+- id: filter_012
+  context: log
+  statement: log.attributes["n"] > 40 or log.attributes["n"] < 0
+  processor: filter
+- id: filter_013
+  context: log
+  statement: not IsString(log.body)
+  processor: filter
+- id: filter_014
+  context: log
+  statement: Len(log.body.string) > 3
+  processor: filter
+- id: filter_015
+  context: log
+  statement: log.severity_text == "INFO"
+  processor: filter
+- id: filter_016
+  context: log
+  statement: log.nonexistent == 1
+  processor: filter
+- id: filter_017
+  context: log
+  statement: log.attributes["s"]
+  processor: filter
+- id: filter_018
+  context: log
+  statement: span.name == "x"
+  processor: filter
+- id: filter_019
+  context: log
+  statement: IsMatch(log.attributes["s"], "(")
+  processor: filter
+- id: filter_020
+  context: span
+  statement: span.kind == SPAN_KIND_SERVER
+  processor: filter
+- id: filter_021
+  context: span
+  statement: span.kind == SPAN_KIND_CLIENT
+  processor: filter
+- id: filter_022
+  context: span
+  statement: span.name == "GET /x"
+  processor: filter
+- id: filter_023
+  context: span
+  statement: IsMatch(span.name, "^GET")
+  processor: filter
+- id: filter_024
+  context: span
+  statement: span.status.code == STATUS_CODE_ERROR
+  processor: filter
+- id: filter_025
+  context: span
+  statement: span.attributes["s"] == "Hello"
+  processor: filter
+- id: filter_026
+  context: span
+  statement: IsRootSpan()
+  processor: filter
+- id: filter_027
+  context: span
+  statement: span.end_time_unix_nano - span.start_time_unix_nano > 1000
+  processor: filter
+- id: filter_028
+  context: span
+  statement: resource.attributes["service.name"] == "svc"
+  processor: filter
+- id: filter_029
+  context: spanevent
+  statement: spanevent.name == "ev"
+  processor: filter
+- id: filter_030
+  context: spanevent
+  statement: spanevent.name == "nope"
+  processor: filter
+- id: filter_031
+  context: spanevent
+  statement: spanevent.attributes["s"] == "Hello"
+  processor: filter
+- id: filter_032
+  context: spanevent
+  statement: span.name == "GET /x"
+  processor: filter
+- id: filter_033
+  context: spanevent
+  statement: true
+  processor: filter
+- id: filter_034
+  context: metric
+  statement: metric.name == "m.case"
+  processor: filter
+- id: filter_035
+  context: metric
+  statement: metric.name == "nope"
+  processor: filter
+- id: filter_036
+  context: metric
+  statement: metric.unit == "ms"
+  processor: filter
+- id: filter_037
+  context: metric
+  statement: metric.type == METRIC_DATA_TYPE_GAUGE
+  processor: filter
+- id: filter_038
+  context: metric
+  statement: metric.type == METRIC_DATA_TYPE_SUM
+  metric_type: sum
+  processor: filter
+- id: filter_039
+  context: metric
+  statement: IsMatch(metric.name, "^m\\.")
+  processor: filter
+- id: filter_040
+  context: metric
+  statement: resource.attributes["service.name"] == "svc"
+  processor: filter
+- id: filter_041
+  context: datapoint
+  statement: datapoint.value_double > 2.0
+  processor: filter
+- id: filter_042
+  context: datapoint
+  statement: datapoint.attributes["s"] == "other"
+  processor: filter
+- id: filter_043
+  context: datapoint
+  statement: datapoint.attributes["s"] == "Hello"
+  processor: filter
+- id: filter_044
+  context: datapoint
+  statement: metric.name == "m.case"
+  processor: filter
+- id: filter_045
+  context: datapoint
+  statement: true
+  processor: filter
+- id: filter_046
+  context: datapoint
+  statement: datapoint.count > 1
+  metric_type: histogram
+  processor: filter
+- id: filter_047
+  context: datapoint
+  statement: datapoint.value_double > 100.0
+  processor: filter

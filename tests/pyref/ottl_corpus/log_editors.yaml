@@ -1,0 +1,553 @@
+# COL-1390: log context, editors, paths, conditions and error modes.
+# Generated once from the OTTL function docs (v0.166.0 README examples) and unit-test cases;
+# edited by hand since. Entry format: see tests/pyref/ottl_diff.py.
+
+- id: log_editors_000
+  context: log
+  statement: set(log.attributes["new"], "v")
+- id: log_editors_001
+  context: log
+  statement: set(log.attributes["new"], log.attributes["n"])
+- id: log_editors_002
+  context: log
+  statement: set(log.attributes["new"], log.attributes["missing"])
+- id: log_editors_003
+  context: log
+  statement: set(log.attributes["nested"]["a"], 1)
+- id: log_editors_004
+  context: log
+  statement: set(log.attributes["m"]["x"], "changed")
+- id: log_editors_005
+  context: log
+  statement: set(log.attributes["l"][0], "first")
+- id: log_editors_006
+  context: log
+  statement: set(log.attributes["new"], nil)
+- id: log_editors_007
+  context: log
+  statement: set(log.severity_number, SEVERITY_NUMBER_WARN)
+- id: log_editors_008
+  context: log
+  statement: set(log.severity_text, "x") where log.severity_number == SEVERITY_NUMBER_INFO
+- id: log_editors_009
+  context: log
+  statement: set(log.severity_text, "x") where log.severity_number != SEVERITY_NUMBER_INFO
+- id: log_editors_010
+  context: log
+  statement: set(log.severity_text, "x") where log.severity_number >= SEVERITY_NUMBER_INFO and log.severity_number < SEVERITY_NUMBER_ERROR
+- id: log_editors_011
+  context: log
+  statement: set(log.severity_text, "x") where not (log.severity_number > 5)
+- id: log_editors_012
+  context: log
+  statement: set(log.severity_text, "x") where log.severity_number > 5 or false
+- id: log_editors_013
+  context: log
+  statement: set(log.severity_number, 100)
+- id: log_editors_014
+  context: log
+  statement: set(log.severity_number, "bad")
+- id: log_editors_015
+  context: log
+  statement: set(log.severity_text, nil)
+- id: log_editors_016
+  context: log
+  statement: set(log.body, "newbody")
+- id: log_editors_017
+  context: log
+  statement: set(log.body, 42)
+- id: log_editors_018
+  context: log
+  statement: set(log.body, {"a": 1, "b": [1, 2]})
+- id: log_editors_019
+  context: log
+  statement: set(log.body["k"], 1)
+  body: {"a": "b"}
+- id: log_editors_020
+  context: log
+  statement: set(log.body["a"]["c"], "deep")
+  body: {"a": {"b": 1}}
+- id: log_editors_021
+  context: log
+  statement: set(log.body.string, "bs")
+- id: log_editors_022
+  context: log
+  statement: set(log.body, log.attributes["m"])
+- id: log_editors_023
+  context: log
+  statement: set(log.flags, 1)
+- id: log_editors_024
+  context: log
+  statement: set(log.dropped_attributes_count, 3)
+- id: log_editors_025
+  context: log
+  statement: set(log.event_name, "my.event")
+- id: log_editors_026
+  context: log
+  statement: set(log.time_unix_nano, 5)
+- id: log_editors_027
+  context: log
+  statement: set(log.observed_time_unix_nano, 7)
+- id: log_editors_028
+  context: log
+  statement: set(log.trace_id.string, "x")
+- id: log_editors_029
+  context: log
+  statement: set(log.attributes, {"only": "this"})
+- id: log_editors_030
+  context: log
+  statement: set(log.attributes, log.cache)
+- id: log_editors_031
+  context: log
+  statement: set(log.cache["a"], 1)
+- id: log_editors_032
+  context: log
+  statements:
+    - set(log.cache["a"], 1)
+    - set(log.attributes["fromcache"], log.cache["a"])
+- id: log_editors_033
+  context: log
+  statement: set(log.attributes["r"], log.attributes["l"][1])
+- id: log_editors_034
+  context: log
+  statement: set(log.attributes["r"], log.attributes["l"][9])
+- id: log_editors_035
+  context: log
+  statement: set(log.attributes["r"], log.attributes["m"]["x"])
+- id: log_editors_036
+  context: log
+  statement: set(log.attributes["r"], log.attributes["m"]["nokey"])
+- id: log_editors_037
+  context: log
+  statement: set(log.attributes["r"], log.attributes["s"]["x"])
+- id: log_editors_038
+  context: log
+  statement: delete_key(log.attributes, "s")
+- id: log_editors_039
+  context: log
+  statement: delete_key(log.attributes, "missing")
+- id: log_editors_040
+  context: log
+  statement: delete_key(log.attributes["m"], "x")
+- id: log_editors_041
+  context: log
+  statement: delete_key(log.body, "a")
+  body: {"a": 1, "b": 2}
+- id: log_editors_042
+  context: log
+  statement: delete_matching_keys(log.attributes, "^(s|n)$")
+- id: log_editors_043
+  context: log
+  statement: delete_matching_keys(log.attributes, "(?i).*PAD.*")
+- id: log_editors_044
+  context: log
+  statement: delete_matching_keys(log.attributes, "[")
+- id: log_editors_045
+  context: log
+  statement: keep_matching_keys(log.attributes, "^(s|n)$")
+- id: log_editors_046
+  context: log
+  statement: keep_matching_keys(log.attributes, "(?i).*version.*")
+  attrs: {"service.version": "1", "other": "x"}
+- id: log_editors_047
+  context: log
+  statement: keep_keys(log.attributes, ["s", "n"])
+- id: log_editors_048
+  context: log
+  statement: keep_keys(log.attributes, ["s", "nothere"])
+- id: log_editors_049
+  context: log
+  statement: keep_keys(log.attributes, Split(log.attributes["csv"], ","))
+- id: log_editors_050
+  context: log
+  statement: keep_keys(log.attributes, [])
+- id: log_editors_051
+  context: log
+  statement: limit(log.attributes, 3, [])
+- id: log_editors_052
+  context: log
+  statement: limit(log.attributes, 3, ["json", "pad"])
+- id: log_editors_053
+  context: log
+  statement: limit(log.attributes, 0, [])
+- id: log_editors_054
+  context: log
+  statement: limit(log.attributes, -1, [])
+- id: log_editors_055
+  context: log
+  statement: truncate_all(log.attributes, 3)
+- id: log_editors_056
+  context: log
+  statement: truncate_all(log.attributes, 0)
+- id: log_editors_057
+  context: log
+  statement: truncate_all(log.attributes, -1)
+- id: log_editors_058
+  context: log
+  statement: merge_maps(log.attributes, {"s": "new", "z": 1}, "insert")
+- id: log_editors_059
+  context: log
+  statement: merge_maps(log.attributes, {"s": "new", "z": 1}, "update")
+- id: log_editors_060
+  context: log
+  statement: merge_maps(log.attributes, {"s": "new", "z": 1}, "upsert")
+- id: log_editors_061
+  context: log
+  statement: merge_maps(log.attributes, {"s": "new"}, "bogus")
+- id: log_editors_062
+  context: log
+  statement: merge_maps(log.attributes, ParseJSON(log.attributes["json"]), "upsert")
+- id: log_editors_063
+  context: log
+  statement: merge_maps(log.attributes, log.body, "upsert")
+  body: {"k": "v"}
+- id: log_editors_064
+  context: log
+  statement: merge_maps(log.attributes, log.body, "upsert")
+- id: log_editors_065
+  context: log
+  statement: flatten(log.attributes)
+- id: log_editors_066
+  context: log
+  statement: flatten(log.attributes, "p")
+- id: log_editors_067
+  context: log
+  statement: flatten(log.attributes, "p", 1)
+- id: log_editors_068
+  context: log
+  statement: flatten(log.attributes, depth=1)
+- id: log_editors_069
+  context: log
+  statement: flatten(log.attributes, "p", 0)
+- id: log_editors_070
+  context: log
+  statement: flatten(log.body, depth=2)
+  body: {"a": {"b": {"c": {"d": 1}}}, "x": [1, {"y": 2}]}
+- id: log_editors_071
+  context: log
+  statements:
+    - set(log.cache, {"a": {"b": 1}, "c": [1,2]})
+    - flatten(log.cache, "k8s", 4)
+    - set(log.attributes["f"], log.cache)
+- id: log_editors_072
+  context: log
+  statement: replace_pattern(log.attributes["s"], "l+", "<$0>")
+- id: log_editors_073
+  context: log
+  statement: replace_pattern(log.attributes["s"], "(?P<a>l)(l)", "[$${a}-$2]")
+- id: log_editors_074
+  context: log
+  statement: replace_pattern(log.attributes["s"], "l", "$$1")
+- id: log_editors_075
+  context: log
+  statement: replace_pattern(log.attributes["s"], "H", "")
+- id: log_editors_076
+  context: log
+  statement: replace_pattern(log.attributes["n"], "4", "x")
+- id: log_editors_077
+  context: log
+  statement: replace_pattern(log.attributes["missing"], "4", "x")
+- id: log_editors_078
+  context: log
+  statement: replace_pattern(log.attributes["pad"], "\\s+", "_")
+- id: log_editors_079
+  context: log
+  statement: replace_pattern(log.attributes["s"], "(", "x")
+- id: log_editors_080
+  context: log
+  statement: replace_all_patterns(log.attributes, "value", "[a-z]", "#")
+- id: log_editors_081
+  context: log
+  statement: replace_all_patterns(log.attributes, "key", "^(s|n)$", "k_$1")
+- id: log_editors_082
+  context: log
+  statement: replace_all_patterns(log.attributes, "bogus", "x", "y")
+- id: log_editors_083
+  context: log
+  statement: replace_all_patterns(log.attributes, "value", "\\d{2}", "NN")
+- id: log_editors_084
+  context: log
+  statement: replace_match(log.attributes["s"], "H*", "GLOB")
+- id: log_editors_085
+  context: log
+  statement: replace_match(log.attributes["s"], "h*", "GLOB")
+- id: log_editors_086
+  context: log
+  statement: replace_match(log.attributes["s"], "H?llo", "GLOB")
+- id: log_editors_087
+  context: log
+  statement: replace_match(log.attributes["csv"], "/user/*/list/*", "x")
+- id: log_editors_088
+  context: log
+  statement: replace_all_matches(log.attributes, "H*", "G")
+- id: log_editors_089
+  context: log
+  statement: replace_all_matches(log.attributes, "?? *", "G")
+- id: log_editors_090
+  context: log
+  statement: replace_all_matches(log.attributes, "*", "G")
+- id: log_editors_091
+  context: log
+  statement: append(log.attributes["tags"], "prod")
+  attrs: {"tags": ["a", "b"]}
+- id: log_editors_092
+  context: log
+  statement: append(log.attributes["tags"], "prod")
+- id: log_editors_093
+  context: log
+  statement: append(log.attributes["tags"], values = ["staging", "staging:east"])
+  attrs: {"tags": ["a"]}
+- id: log_editors_094
+  context: log
+  statement: append(log.attributes["tags_copy"], log.attributes["tags"])
+  attrs: {"tags": ["a"], "tags_copy": ["z"]}
+- id: log_editors_095
+  context: log
+  statement: append(log.attributes["s"], "more")
+- id: log_editors_096
+  context: log
+  statement: append(log.attributes["tags"], 1)
+  attrs: {"tags": "single"}
+- id: log_editors_097
+  context: log
+  statement: append(log.attributes["tags"])
+  attrs: {"tags": ["a"]}
+- id: log_editors_098
+  context: log
+  statement: clear(log.attributes["m"])
+- id: log_editors_099
+  context: log
+  statement: clear(log.attributes)
+- id: log_editors_100
+  context: log
+  statement: clear(log.cache)
+- id: log_editors_101
+  context: log
+  statement: clear(log.attributes["s"])
+- id: log_editors_102
+  context: log
+  statement: delete_index(log.attributes["l"], 0)
+- id: log_editors_103
+  context: log
+  statement: delete_index(log.attributes["l"], Len(log.attributes["l"]) - 1)
+- id: log_editors_104
+  context: log
+  statement: delete_index(log.attributes["l"], 0, 2)
+- id: log_editors_105
+  context: log
+  statement: delete_index(log.attributes["l"], Index(log.attributes["l"], "two"))
+- id: log_editors_106
+  context: log
+  statement: delete_index(log.attributes["l"], 7)
+- id: log_editors_107
+  context: log
+  statement: delete_index(log.attributes["s"], 0)
+- id: log_editors_108
+  context: log
+  statement: stringify_all(log.attributes)
+- id: log_editors_109
+  context: log
+  statement: set(log.attributes["x"], "a") where false
+- id: log_editors_110
+  context: log
+  statement: set(log.attributes["x"], "a") where true
+- id: log_editors_111
+  context: log
+  statement: set(log.attributes["x"], "a") where log.attributes["s"] == "Hello"
+- id: log_editors_112
+  context: log
+  statement: set(log.attributes["x"], "a") where log.attributes["n"] == 42
+- id: log_editors_113
+  context: log
+  statement: set(log.attributes["x"], "a") where log.attributes["n"] == 42.0
+- id: log_editors_114
+  context: log
+  statement: set(log.attributes["x"], "a") where log.attributes["f"] > 2
+- id: log_editors_115
+  context: log
+  statement: set(log.attributes["x"], "a") where log.attributes["s"] < "World"
+- id: log_editors_116
+  context: log
+  statement: set(log.attributes["x"], "a") where log.attributes["missing"] == nil
+- id: log_editors_117
+  context: log
+  statement: set(log.attributes["x"], "a") where log.attributes["missing"] != nil
+- id: log_editors_118
+  context: log
+  statement: set(log.attributes["x"], "a") where log.attributes["b"]
+- id: log_editors_119
+  context: log
+  statement: set(log.attributes["x"], "a") where log.attributes["s"]
+- id: log_editors_120
+  context: log
+  statement: set(log.attributes["x"], "a") where log.attributes["s"] > 1
+- id: log_editors_121
+  context: log
+  statement: set(log.attributes["x"], "a") where log.attributes["n"] > log.attributes["f"]
+- id: log_editors_122
+  context: log
+  statement: set(log.attributes["x"], "a") where IsMatch(log.attributes["s"], "^H")
+- id: log_editors_123
+  context: log
+  statement: set(log.attributes["x"], "a") where (log.attributes["n"] == 1 or log.attributes["n"] == 42) and not false
+- id: log_editors_124
+  context: log
+  statement: set(log.attributes["x"], "a") where log.attributes["m"] == log.attributes["m"]
+- id: log_editors_125
+  context: log
+  statement: set(log.attributes["x"], "a") where log.attributes["l"] == [1, "two", 3.5]
+- id: log_editors_126
+  context: log
+  statement: set(log.attributes["x"], "a") where log.body == "hello world"
+- id: log_editors_127
+  context: log
+  statement: set(log.attributes["x"], "a") where log.body.string == "hello world"
+- id: log_editors_128
+  context: log
+  statement: set(log.attributes["x"], "a")
+  conditions:
+    - log.severity_number == SEVERITY_NUMBER_INFO
+- id: log_editors_129
+  context: log
+  statement: set(log.attributes["x"], "a")
+  conditions:
+    - log.severity_number == SEVERITY_NUMBER_ERROR
+- id: log_editors_130
+  context: log
+  statement: set(log.attributes["x"], "a")
+  conditions:
+    - log.severity_number == SEVERITY_NUMBER_ERROR
+    - log.attributes["s"] == "Hello"
+- id: log_editors_131
+  context: log
+  statement: set(log.attributes["x"], "a")
+  conditions:
+    - log.attributes["s"] > 1
+- id: log_editors_132
+  context: log
+  statement: set(log.attributes["x"], "a")
+  conditions:
+    - log.attributes["s"] > 1
+  error_mode: propagate
+- id: log_editors_133
+  context: log
+  statements:
+    - set(log.attributes["a"], ParseJSON("{bad"))
+    - set(log.attributes["b"], "after")
+  error_mode: ignore
+- id: log_editors_134
+  context: log
+  statements:
+    - set(log.attributes["a"], ParseJSON("{bad"))
+    - set(log.attributes["b"], "after")
+  error_mode: silent
+- id: log_editors_135
+  context: log
+  statements:
+    - set(log.attributes["a"], ParseJSON("{bad"))
+    - set(log.attributes["b"], "after")
+  error_mode: propagate
+- id: log_editors_136
+  context: log
+  statements:
+    - set(log.attributes["a"], "before")
+    - set(log.attributes["b"], ParseJSON("{bad"))
+    - set(log.attributes["c"], "after")
+  error_mode: propagate
+- id: log_editors_137
+  context: log
+  statement: set(log.attributes["x"], "a")
+  error_mode: bogus
+- id: log_editors_138
+  context: log
+  statement: set(attributes["unprefixed"], "x")
+- id: log_editors_139
+  context: log
+  statement: set(body, "unprefixed")
+- id: log_editors_140
+  context: log
+  statement: set(severity_text, "unprefixed")
+- id: log_editors_141
+  context: log
+  statement: set(instrumentation_scope.name, "newname")
+- id: log_editors_142
+  context: log
+  statement: set(instrumentation_scope.version, "9")
+- id: log_editors_143
+  context: log
+  statement: set(instrumentation_scope.attributes["a"], "b")
+- id: log_editors_144
+  context: log
+  statement: set(scope.name, "newname")
+- id: log_editors_145
+  context: log
+  statement: set(resource.attributes["a"], "b")
+- id: log_editors_146
+  context: log
+  statement: set(resource.attributes["a"], log.attributes["s"])
+- id: log_editors_147
+  context: log
+  statement: delete_key(resource.attributes, "service.name")
+- id: log_editors_148
+  context: log
+  statement: set(resource.dropped_attributes_count, 4)
+- id: log_editors_149
+  context: log
+  statement: set(span.name, "x")
+- id: log_editors_150
+  context: log
+  statement: set(metric.name, "x")
+- id: log_editors_151
+  context: log
+  statement: set(datapoint.value_int, 1)
+- id: log_editors_152
+  context: log
+  statement: set(log.attributes["x"], SPAN_KIND_SERVER)
+- id: log_editors_153
+  context: log
+  statement: set(log.attributes["x"], SEVERITY_NUMBER_BOGUS)
+- id: log_editors_154
+  context: log
+  statement: set(log.attributes["x"] "y")
+- id: log_editors_155
+  context: log
+  statement: set(log.attributes["x"]
+- id: log_editors_156
+  context: log
+  statement: set(log.attributes["x"], "unterminated)
+- id: log_editors_157
+  context: log
+  statement: set("literal", 1)
+- id: log_editors_158
+  context: log
+  statement: set(log.nonexistent, 1)
+- id: log_editors_159
+  context: log
+  statement: noeditor(log.attributes, 1)
+- id: log_editors_160
+  context: log
+  statement: set(log.attributes["x"], 1) where
+- id: log_editors_161
+  context: log
+  statement: set(log.attributes["x"], 1) where log.attributes["n"] ===
+- id: log_editors_162
+  context: log
+  statement: set()
+- id: log_editors_163
+  context: log
+  statement: set(log.attributes["x"])
+- id: log_editors_164
+  context: log
+  statement: set(log.attributes["x"], 1, 2)
+- id: log_editors_165
+  context: log
+  statement: delete_key(log.attributes)
+- id: log_editors_166
+  context: log
+  statement: Len(log.body)
+- id: log_editors_167
+  context: log
+  statement: set(log.attributes["x"], 0x0102)
+- id: log_editors_168
+  context: log
+  statement: set(log.attributes["x"], 1) where IsMatch(log.attributes["s"], "(")

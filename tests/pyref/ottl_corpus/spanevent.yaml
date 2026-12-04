@@ -1,0 +1,102 @@
+# COL-1390: spanevent context.
+# Generated once from the OTTL function docs (v0.166.0 README examples) and unit-test cases;
+# edited by hand since. Entry format: see tests/pyref/ottl_diff.py.
+
+- id: spanevent_000
+  context: spanevent
+  statement: set(spanevent.name, "renamed")
+- id: spanevent_001
+  context: spanevent
+  statement: set(spanevent.attributes["a"], "b")
+- id: spanevent_002
+  context: spanevent
+  statement: delete_key(spanevent.attributes, "s")
+- id: spanevent_003
+  context: spanevent
+  statement: set(spanevent.name, "x") where spanevent.name == "ev"
+- id: spanevent_004
+  context: spanevent
+  statement: set(spanevent.name, "x") where spanevent.name == "other"
+- id: spanevent_005
+  context: spanevent
+  statement: set(spanevent.time_unix_nano, 5)
+- id: spanevent_006
+  context: spanevent
+  statement: set(spanevent.dropped_attributes_count, 2)
+- id: spanevent_007
+  context: spanevent
+  statement: set(spanevent.cache["a"], 1)
+- id: spanevent_008
+  context: spanevent
+  statements:
+    - set(spanevent.cache["a"], 1)
+    - set(spanevent.attributes["c"], spanevent.cache["a"])
+- id: spanevent_009
+  context: spanevent
+  statement: set(spanevent.attributes["span"], span.name)
+- id: spanevent_010
+  context: spanevent
+  statement: set(span.attributes["fromevent"], spanevent.name)
+- id: spanevent_011
+  context: spanevent
+  statement: set(span.name, "x")
+- id: spanevent_012
+  context: spanevent
+  statement: set(spanevent.attributes["r"], spanevent.name)
+- id: spanevent_013
+  context: spanevent
+  statement: set(spanevent.attributes["r"], spanevent.time_unix_nano)
+- id: spanevent_014
+  context: spanevent
+  statement: set(spanevent.attributes["r"], spanevent.time)
+  xfail: time values are plain ints here; the real collector cannot store them in attributes
+- id: spanevent_015
+  context: spanevent
+  statement: set(spanevent.attributes["r"], spanevent.dropped_attributes_count)
+- id: spanevent_016
+  context: spanevent
+  statement: set(spanevent.attributes["r"], spanevent.event_index)
+  xfail: real fails to read spanevent.event_index here; we return the index
+- id: spanevent_017
+  context: spanevent
+  statement: set(spanevent.attributes["r"], span.kind)
+- id: spanevent_018
+  context: spanevent
+  statement: set(spanevent.attributes["r"], span.trace_id.string)
+- id: spanevent_019
+  context: spanevent
+  statement: set(spanevent.attributes["r"], span.attributes["s"])
+- id: spanevent_020
+  context: spanevent
+  statement: set(spanevent.attributes["r"], resource.attributes["service.name"])
+- id: spanevent_021
+  context: spanevent
+  statement: set(spanevent.attributes["r"], instrumentation_scope.name)
+- id: spanevent_022
+  context: spanevent
+  statement: set(spanevent.attributes["r"], log.body)
+- id: spanevent_023
+  context: spanevent
+  statement: set(spanevent.nonexistent, 1)
+- id: spanevent_024
+  context: spanevent
+  statement: set(spanevent.attributes["x"], SPAN_KIND_SERVER)
+- id: spanevent_025
+  context: spanevent
+  statement: set(spanevent.attributes["x"], STATUS_CODE_OK)
+- id: spanevent_026
+  context: spanevent
+  statement: keep_keys(spanevent.attributes, ["s"])
+- id: spanevent_027
+  context: spanevent
+  statement: set(spanevent.attributes["multi"], "x")
+  record: {"events": [{"timeUnixNano": "1700000000123456789", "name": "e1"}, {"timeUnixNano": "1700000000123456790", "name": "e2", "attributes": [{"key": "k", "value": {"stringValue": "v"}}]}]}
+- id: spanevent_028
+  context: spanevent
+  statement: set(spanevent.attributes["multi"], "x") where spanevent.name == "e2"
+  record: {"events": [{"timeUnixNano": "1700000000123456789", "name": "e1"}, {"timeUnixNano": "1700000000123456790", "name": "e2"}]}
+- id: spanevent_029
+  context: spanevent
+  statement: set(spanevent.attributes["idx"], spanevent.event_index)
+  record: {"events": [{"name": "e1"}, {"name": "e2"}, {"name": "e3"}]}
+  xfail: real fails to read spanevent.event_index here; we return the index

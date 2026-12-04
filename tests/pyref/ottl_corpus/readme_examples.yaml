@@ -1,0 +1,79 @@
+# COL-1390: configurations taken from the OTTL function README and the transform processor README.
+# Generated once from the OTTL function docs (v0.166.0 README examples) and unit-test cases;
+# edited by hand since. Entry format: see tests/pyref/ottl_diff.py.
+
+- id: readme_examples_000
+  context: log
+  statement: merge_maps(log.attributes, ParseJSON(log.body), "upsert")
+  body: "{\"a\":1,\"s\":\"new\"}"
+- id: readme_examples_001
+  context: log
+  statement: set(log.attributes["root"], ParseJSON(log.body)["a"]["b"])
+  body: "{\"a\":{\"b\":7}}"
+- id: readme_examples_002
+  context: log
+  statement: set(log.attributes["r"], Concat([log.attributes["s"], ": ", log.attributes["csv"]], ""))
+- id: readme_examples_003
+  context: log
+  statement: replace_all_matches(log.attributes, "/user/*/list/*", "/user/{userId}/list/{listId}")
+  attrs: {"p": "/user/1/list/2", "q": "/other"}
+- id: readme_examples_004
+  context: log
+  statement: replace_all_patterns(log.attributes, "value", "/account/\\d{4}", "/account/{accountId}")
+  attrs: {"p": "/account/1234/x", "q": "/account/12"}
+- id: readme_examples_005
+  context: log
+  statement: replace_all_patterns(log.attributes, "key", "^kube_([0-9A-Za-z]+_)", "k8s.$$1.")
+  attrs: {"kube_pod_name": "a", "kube_x_y": "b"}
+- id: readme_examples_006
+  context: log
+  statement: replace_pattern(log.attributes["cmd"], "password\\=[^\\s]*(\\s?)", "password=***")
+  attrs: {"cmd": "run password=secret --flag"}
+- id: readme_examples_007
+  context: log
+  statement: delete_matching_keys(log.attributes, "(?i).*password.*")
+  attrs: {"Password": "x", "user": "u", "my_PASSWORD_hash": "h"}
+- id: readme_examples_008
+  context: log
+  statement: keep_keys(log.attributes, ["http.method", "http.route"])
+  attrs: {"http.method": "GET", "http.route": "/", "http.url": "u"}
+- id: readme_examples_009
+  context: log
+  statement: limit(log.attributes, 2, ["http.host", "http.method"])
+  attrs: {"http.method": "GET", "http.host": "h", "z": 1, "a": 2}
+- id: readme_examples_010
+  context: log
+  statement: truncate_all(log.attributes, 4)
+  attrs: {"long": "abcdefgh", "short": "ab", "n": 12345}
+- id: readme_examples_011
+  context: log
+  statement: flatten(log.attributes, "k8s", 2)
+  attrs: {"a": {"b": {"c": {"d": 1}}}, "e": [1, {"f": 2}]}
+- id: readme_examples_012
+  context: log
+  statement: set(log.attributes["x"], "a") where IsMatch(log.attributes["s"], "^H") and not IsMatch(log.attributes["s"], "z")
+- id: readme_examples_013
+  context: log
+  statement: set(log.severity_number, SEVERITY_NUMBER_ERROR) where IsMatch(log.body, "(?i)error")
+  body: "an ERROR here"
+- id: readme_examples_014
+  context: log
+  statements:
+    - set(log.attributes["parts"], Split(log.body, " "))
+    - set(log.attributes["first"], log.attributes["parts"][0])
+  body: "one two three"
+- id: readme_examples_015
+  context: log
+  statement: set(log.attributes["lower"], ToLowerCase(log.body))
+  body: "MiXeD"
+- id: readme_examples_016
+  context: log
+  statement: set(log.attributes["n2"], Int(log.attributes["numstr"]) + 1)
+  attrs: {"numstr": "41"}
+- id: readme_examples_017
+  context: log
+  statement: set(log.attributes["ok"], true) where IsMap(log.body) and log.body["k"] == "v"
+  body: {"k": "v"}
+- id: readme_examples_018
+  context: log
+  statement: set(log.attributes["url"], Concat(["http://", resource.attributes["service.name"], "/x"], ""))

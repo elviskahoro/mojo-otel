@@ -286,6 +286,24 @@ the `String` converter), `merge_maps` strategy is validated at config time.
 Our `otlphttp` exporter defaults to protobuf like the real one (it used to
 send JSON); `encoding: json` keeps the old behaviour.
 
+### OTTL parity (COL-13xx, COL-14xx, issue #37)
+
+Parity is measured by a generic differential runner (`tests/pyref/ottl_diff.py`, corpus in
+`tests/pyref/ottl_corpus/*.yaml`, COL-1390) that batches every entry of a corpus file into one
+config per collector (entry i is its own resource group, guarded by `resource.attributes["__case"]`,
+so statements cannot interact), sends one OTLP/HTTP request to the real contrib binary and to
+mojo-otelcol, and compares the `file` exporter JSON (attribute and kvlist order normalised) plus the
+startup accept/reject decision. Known differences carry an `xfail` reason; the pass rate in
+`docs/ottl-coverage.md` counts them as failures. Findings that changed the implementation:
+conditions of a block are OR-ed (so the harness guards each one); ordering comparisons of unlike
+types are false, not errors; `ExtractPatterns` without a match is nil; a bare path is not a
+valid `where` condition; `limit`/`truncate_all`/`flatten`/`replace_all_patterns`/`append` literals are
+checked when the processor is built; `copy_metric`/`extract_*` append to the group and are visited
+again by later statements; `clear` of a nested value sets the empty value; `append` rejects list
+values; Go RE2 semantics for `\w \d \s \b` (ASCII) and `$` (end of text only), so the regex
+oracle test runs Python `re` in ASCII mode with `$` mapped to `\Z`. Times and durations are ints:
+storing a real `time.Time` in an attribute is an error in the real processor, which we do not reproduce.
+
 ## Benchmarks, fuzzing and soak (BENCH-nnn, FUZZ-nnn, SOAK-nnn)
 
 `bench/` measures `mojo-otelcol` against the real contrib Collector on the same

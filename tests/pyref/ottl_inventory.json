@@ -1,0 +1,2481 @@
+{
+ "functions": [
+  {
+   "file": "func_append.go",
+   "kind": "editor",
+   "name": "append",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.GetSetter[K]"
+    },
+    {
+     "name": "Value",
+     "optional": true,
+     "type": "ottl.Optional[ottl.Getter[K]]"
+    },
+    {
+     "name": "Values",
+     "optional": true,
+     "type": "ottl.Optional[[]ottl.Getter[K]]"
+    }
+   ]
+  },
+  {
+   "file": "func_base64encode.go",
+   "kind": "converter",
+   "name": "Base64Encode",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.StringGetter[K]"
+    },
+    {
+     "name": "Variant",
+     "optional": true,
+     "type": "ottl.Optional[ottl.StringGetter[K]]"
+    }
+   ]
+  },
+  {
+   "file": "func_bool.go",
+   "kind": "converter",
+   "name": "Bool",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.BoolLikeGetter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_clear.go",
+   "kind": "editor",
+   "name": "clear",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.GetSetter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_coalesce.go",
+   "kind": "converter",
+   "name": "Coalesce",
+   "params": [
+    {
+     "name": "Values",
+     "optional": false,
+     "type": "[]ottl.Getter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_community_id.go",
+   "kind": "converter",
+   "name": "CommunityID",
+   "params": [
+    {
+     "name": "SourceIP",
+     "optional": false,
+     "type": "ottl.StringGetter[K]"
+    },
+    {
+     "name": "SourcePort",
+     "optional": false,
+     "type": "ottl.IntGetter[K]"
+    },
+    {
+     "name": "DestinationIP",
+     "optional": false,
+     "type": "ottl.StringGetter[K]"
+    },
+    {
+     "name": "DestinationPort",
+     "optional": false,
+     "type": "ottl.IntGetter[K]"
+    },
+    {
+     "name": "Protocol",
+     "optional": true,
+     "type": "ottl.Optional[ottl.StringGetter[K]]"
+    },
+    {
+     "name": "Seed",
+     "optional": true,
+     "type": "ottl.Optional[ottl.IntGetter[K]]"
+    }
+   ]
+  },
+  {
+   "file": "func_concat.go",
+   "kind": "converter",
+   "name": "Concat",
+   "params": [
+    {
+     "name": "Vals",
+     "optional": false,
+     "type": "slicegetter.SliceGetter[K, ottl.StringLikeGetter[K]]"
+    },
+    {
+     "name": "Delimiter",
+     "optional": false,
+     "type": "ottl.StringGetter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_contains_value.go",
+   "kind": "converter",
+   "name": "ContainsValue",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.PSliceGetter[K]"
+    },
+    {
+     "name": "Item",
+     "optional": false,
+     "type": "ottl.Getter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_convert_attributes_to_elements_xml.go",
+   "kind": "converter",
+   "name": "ConvertAttributesToElementsXML",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.StringGetter[K]"
+    },
+    {
+     "name": "XPath",
+     "optional": true,
+     "type": "ottl.Optional[string]"
+    }
+   ]
+  },
+  {
+   "file": "func_convert_case.go",
+   "kind": "converter",
+   "name": "ConvertCase",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.StringGetter[K]"
+    },
+    {
+     "name": "ToCase",
+     "optional": false,
+     "type": "string"
+    }
+   ]
+  },
+  {
+   "file": "func_convert_text_to_elements_xml.go",
+   "kind": "converter",
+   "name": "ConvertTextToElementsXML",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.StringGetter[K]"
+    },
+    {
+     "name": "XPath",
+     "optional": true,
+     "type": "ottl.Optional[string]"
+    },
+    {
+     "name": "ElementName",
+     "optional": true,
+     "type": "ottl.Optional[string]"
+    }
+   ]
+  },
+  {
+   "file": "func_day.go",
+   "kind": "converter",
+   "name": "Day",
+   "params": [
+    {
+     "name": "Time",
+     "optional": false,
+     "type": "ottl.TimeGetter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_decode.go",
+   "kind": "converter",
+   "name": "Decode",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.Getter[K]"
+    },
+    {
+     "name": "Encoding",
+     "optional": false,
+     "type": "ottl.StringGetter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_delete_index.go",
+   "kind": "editor",
+   "name": "delete_index",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.PSliceGetSetter[K]"
+    },
+    {
+     "name": "StartIndex",
+     "optional": false,
+     "type": "ottl.IntGetter[K]"
+    },
+    {
+     "name": "EndIndex",
+     "optional": true,
+     "type": "ottl.Optional[ottl.IntGetter[K]]"
+    }
+   ]
+  },
+  {
+   "file": "func_delete_key.go",
+   "kind": "editor",
+   "name": "delete_key",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.PMapGetSetter[K]"
+    },
+    {
+     "name": "Key",
+     "optional": false,
+     "type": "ottl.StringGetter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_delete_matching_keys.go",
+   "kind": "editor",
+   "name": "delete_matching_keys",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.PMapGetSetter[K]"
+    },
+    {
+     "name": "Pattern",
+     "optional": false,
+     "type": "ottl.StringGetter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_double.go",
+   "kind": "converter",
+   "name": "Double",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.FloatLikeGetter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_duration.go",
+   "kind": "converter",
+   "name": "Duration",
+   "params": [
+    {
+     "name": "Duration",
+     "optional": false,
+     "type": "ottl.StringGetter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_extract_grok_patterns.go",
+   "kind": "converter",
+   "name": "ExtractGrokPatterns",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.StringGetter[K]"
+    },
+    {
+     "name": "Pattern",
+     "optional": false,
+     "type": "ottl.StringGetter[K]"
+    },
+    {
+     "name": "NamedCapturesOnly",
+     "optional": true,
+     "type": "ottl.Optional[bool]"
+    },
+    {
+     "name": "PatternDefinitions",
+     "optional": true,
+     "type": "ottl.Optional[[]string]"
+    }
+   ]
+  },
+  {
+   "file": "func_extract_patterns.go",
+   "kind": "converter",
+   "name": "ExtractPatterns",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.StringGetter[K]"
+    },
+    {
+     "name": "Pattern",
+     "optional": false,
+     "type": "ottl.StringGetter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_flatten.go",
+   "kind": "editor",
+   "name": "flatten",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.PMapGetSetter[K]"
+    },
+    {
+     "name": "Prefix",
+     "optional": true,
+     "type": "ottl.Optional[string]"
+    },
+    {
+     "name": "Depth",
+     "optional": true,
+     "type": "ottl.Optional[int64]"
+    },
+    {
+     "name": "ResolveConflicts",
+     "optional": true,
+     "type": "ottl.Optional[bool]"
+    }
+   ]
+  },
+  {
+   "file": "func_fnv.go",
+   "kind": "converter",
+   "name": "FNV",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.StringGetter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_format.go",
+   "kind": "converter",
+   "name": "Format",
+   "params": [
+    {
+     "name": "Format",
+     "optional": false,
+     "type": "string"
+    },
+    {
+     "name": "Vals",
+     "optional": false,
+     "type": "[]ottl.Getter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_formattime.go",
+   "kind": "converter",
+   "name": "FormatTime",
+   "params": [
+    {
+     "name": "Time",
+     "optional": false,
+     "type": "ottl.TimeGetter[K]"
+    },
+    {
+     "name": "Format",
+     "optional": false,
+     "type": "string"
+    }
+   ]
+  },
+  {
+   "file": "func_get_xml.go",
+   "kind": "converter",
+   "name": "GetXML",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.StringGetter[K]"
+    },
+    {
+     "name": "XPath",
+     "optional": false,
+     "type": "string"
+    }
+   ]
+  },
+  {
+   "file": "func_has_prefix.go",
+   "kind": "converter",
+   "name": "HasPrefix",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.StringGetter[K]"
+    },
+    {
+     "name": "Prefix",
+     "optional": false,
+     "type": "ottl.StringGetter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_has_suffix.go",
+   "kind": "converter",
+   "name": "HasSuffix",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.StringGetter[K]"
+    },
+    {
+     "name": "Suffix",
+     "optional": false,
+     "type": "ottl.StringGetter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_hex.go",
+   "kind": "converter",
+   "name": "Hex",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.ByteSliceLikeGetter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_hour.go",
+   "kind": "converter",
+   "name": "Hour",
+   "params": [
+    {
+     "name": "Time",
+     "optional": false,
+     "type": "ottl.TimeGetter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_hours.go",
+   "kind": "converter",
+   "name": "Hours",
+   "params": [
+    {
+     "name": "Duration",
+     "optional": false,
+     "type": "ottl.DurationGetter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_index.go",
+   "kind": "converter",
+   "name": "Index",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.Getter[K]"
+    },
+    {
+     "name": "Value",
+     "optional": false,
+     "type": "ottl.Getter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_insert_xml.go",
+   "kind": "converter",
+   "name": "InsertXML",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.StringGetter[K]"
+    },
+    {
+     "name": "XPath",
+     "optional": false,
+     "type": "string"
+    },
+    {
+     "name": "SubDocument",
+     "optional": false,
+     "type": "ottl.StringGetter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_int.go",
+   "kind": "converter",
+   "name": "Int",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.IntLikeGetter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_is_bool.go",
+   "kind": "converter",
+   "name": "IsBool",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.BoolGetter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_is_double.go",
+   "kind": "converter",
+   "name": "IsDouble",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.FloatGetter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_is_empty.go",
+   "kind": "converter",
+   "name": "IsEmpty",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.Getter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_is_in_cidr.go",
+   "kind": "converter",
+   "name": "IsInCIDR",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.StringGetter[K]"
+    },
+    {
+     "name": "Networks",
+     "optional": false,
+     "type": "[]ottl.StringGetter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_is_int.go",
+   "kind": "converter",
+   "name": "IsInt",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.IntGetter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_is_list.go",
+   "kind": "converter",
+   "name": "IsList",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.Getter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_is_map.go",
+   "kind": "converter",
+   "name": "IsMap",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.PMapGetter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_is_match.go",
+   "kind": "converter",
+   "name": "IsMatch",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.StringLikeGetter[K]"
+    },
+    {
+     "name": "Pattern",
+     "optional": false,
+     "type": "ottl.StringGetter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_is_root_span.go",
+   "kind": "converter",
+   "name": "IsRootSpan",
+   "params": []
+  },
+  {
+   "file": "func_is_string.go",
+   "kind": "converter",
+   "name": "IsString",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.StringGetter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_is_valid_luhn.go",
+   "kind": "converter",
+   "name": "IsValidLuhn",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.StringLikeGetter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_keep_keys.go",
+   "kind": "editor",
+   "name": "keep_keys",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.PMapGetSetter[K]"
+    },
+    {
+     "name": "Keys",
+     "optional": false,
+     "type": "slicegetter.SliceGetter[K, ottl.StringGetter[K]]"
+    }
+   ]
+  },
+  {
+   "file": "func_keep_matching_keys.go",
+   "kind": "editor",
+   "name": "keep_matching_keys",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.PMapGetSetter[K]"
+    },
+    {
+     "name": "Pattern",
+     "optional": false,
+     "type": "ottl.StringGetter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_keys.go",
+   "kind": "converter",
+   "name": "Keys",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.PMapGetter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_len.go",
+   "kind": "converter",
+   "name": "Len",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.Getter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_limit.go",
+   "kind": "editor",
+   "name": "limit",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.PMapGetSetter[K]"
+    },
+    {
+     "name": "Limit",
+     "optional": false,
+     "type": "int64"
+    },
+    {
+     "name": "PriorityKeys",
+     "optional": false,
+     "type": "[]string"
+    }
+   ]
+  },
+  {
+   "file": "func_log.go",
+   "kind": "converter",
+   "name": "Log",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.FloatLikeGetter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_md5.go",
+   "kind": "converter",
+   "name": "MD5",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.StringGetter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_merge_maps.go",
+   "kind": "editor",
+   "name": "merge_maps",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.PMapGetSetter[K]"
+    },
+    {
+     "name": "Source",
+     "optional": false,
+     "type": "ottl.PMapGetter[K]"
+    },
+    {
+     "name": "Strategy",
+     "optional": false,
+     "type": "string"
+    }
+   ]
+  },
+  {
+   "file": "func_microseconds.go",
+   "kind": "converter",
+   "name": "Microseconds",
+   "params": [
+    {
+     "name": "Duration",
+     "optional": false,
+     "type": "ottl.DurationGetter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_milliseconds.go",
+   "kind": "converter",
+   "name": "Milliseconds",
+   "params": [
+    {
+     "name": "Duration",
+     "optional": false,
+     "type": "ottl.DurationGetter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_minute.go",
+   "kind": "converter",
+   "name": "Minute",
+   "params": [
+    {
+     "name": "Time",
+     "optional": false,
+     "type": "ottl.TimeGetter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_minutes.go",
+   "kind": "converter",
+   "name": "Minutes",
+   "params": [
+    {
+     "name": "Duration",
+     "optional": false,
+     "type": "ottl.DurationGetter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_month.go",
+   "kind": "converter",
+   "name": "Month",
+   "params": [
+    {
+     "name": "Time",
+     "optional": false,
+     "type": "ottl.TimeGetter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_murmur3_hash.go",
+   "kind": "converter",
+   "name": "Murmur3Hash",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.StringGetter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_murmur3_hash128.go",
+   "kind": "converter",
+   "name": "Murmur3Hash128",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.StringGetter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_nanosecond.go",
+   "kind": "converter",
+   "name": "Nanosecond",
+   "params": [
+    {
+     "name": "Time",
+     "optional": false,
+     "type": "ottl.TimeGetter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_nanoseconds.go",
+   "kind": "converter",
+   "name": "Nanoseconds",
+   "params": [
+    {
+     "name": "Duration",
+     "optional": false,
+     "type": "ottl.DurationGetter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_now.go",
+   "kind": "converter",
+   "name": "Now",
+   "params": []
+  },
+  {
+   "file": "func_parse_csv.go",
+   "kind": "converter",
+   "name": "ParseCSV",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.StringGetter[K]"
+    },
+    {
+     "name": "Header",
+     "optional": false,
+     "type": "ottl.StringGetter[K]"
+    },
+    {
+     "name": "Delimiter",
+     "optional": true,
+     "type": "ottl.Optional[string]"
+    },
+    {
+     "name": "HeaderDelimiter",
+     "optional": true,
+     "type": "ottl.Optional[string]"
+    },
+    {
+     "name": "Mode",
+     "optional": true,
+     "type": "ottl.Optional[string]"
+    }
+   ]
+  },
+  {
+   "file": "func_parse_int.go",
+   "kind": "converter",
+   "name": "ParseInt",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.StringGetter[K]"
+    },
+    {
+     "name": "Base",
+     "optional": false,
+     "type": "ottl.IntGetter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_parse_json.go",
+   "kind": "converter",
+   "name": "ParseJSON",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.StringGetter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_parse_key_value.go",
+   "kind": "converter",
+   "name": "ParseKeyValue",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.StringGetter[K]"
+    },
+    {
+     "name": "Delimiter",
+     "optional": true,
+     "type": "ottl.Optional[string]"
+    },
+    {
+     "name": "PairDelimiter",
+     "optional": true,
+     "type": "ottl.Optional[string]"
+    }
+   ]
+  },
+  {
+   "file": "func_parse_severity.go",
+   "kind": "converter",
+   "name": "ParseSeverity",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.Getter[K]"
+    },
+    {
+     "name": "Mapping",
+     "optional": false,
+     "type": "ottl.PMapGetter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_parse_simplified_xml.go",
+   "kind": "converter",
+   "name": "ParseSimplifiedXML",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.StringGetter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_parse_xml.go",
+   "kind": "converter",
+   "name": "ParseXML",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.StringGetter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_remove_xml.go",
+   "kind": "converter",
+   "name": "RemoveXML",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.StringGetter[K]"
+    },
+    {
+     "name": "XPath",
+     "optional": false,
+     "type": "string"
+    }
+   ]
+  },
+  {
+   "file": "func_replace_all_matches.go",
+   "kind": "editor",
+   "name": "replace_all_matches",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.PMapGetSetter[K]"
+    },
+    {
+     "name": "Pattern",
+     "optional": false,
+     "type": "ottl.StringGetter[K]"
+    },
+    {
+     "name": "Replacement",
+     "optional": false,
+     "type": "ottl.StringGetter[K]"
+    },
+    {
+     "name": "Function",
+     "optional": true,
+     "type": "ottl.Optional[ottl.FunctionGetter[K]]"
+    },
+    {
+     "name": "ReplacementFormat",
+     "optional": true,
+     "type": "ottl.Optional[ottl.StringGetter[K]]"
+    }
+   ]
+  },
+  {
+   "file": "func_replace_all_patterns.go",
+   "kind": "editor",
+   "name": "replace_all_patterns",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.PMapGetSetter[K]"
+    },
+    {
+     "name": "Mode",
+     "optional": false,
+     "type": "string"
+    },
+    {
+     "name": "RegexPattern",
+     "optional": false,
+     "type": "ottl.StringGetter[K]"
+    },
+    {
+     "name": "Replacement",
+     "optional": false,
+     "type": "ottl.StringGetter[K]"
+    },
+    {
+     "name": "Function",
+     "optional": true,
+     "type": "ottl.Optional[ottl.FunctionGetter[K]]"
+    },
+    {
+     "name": "ReplacementFormat",
+     "optional": true,
+     "type": "ottl.Optional[ottl.StringGetter[K]]"
+    }
+   ]
+  },
+  {
+   "file": "func_replace_match.go",
+   "kind": "editor",
+   "name": "replace_match",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.GetSetter[K]"
+    },
+    {
+     "name": "Pattern",
+     "optional": false,
+     "type": "ottl.StringGetter[K]"
+    },
+    {
+     "name": "Replacement",
+     "optional": false,
+     "type": "ottl.StringGetter[K]"
+    },
+    {
+     "name": "Function",
+     "optional": true,
+     "type": "ottl.Optional[ottl.FunctionGetter[K]]"
+    },
+    {
+     "name": "ReplacementFormat",
+     "optional": true,
+     "type": "ottl.Optional[ottl.StringGetter[K]]"
+    }
+   ]
+  },
+  {
+   "file": "func_replace_pattern.go",
+   "kind": "editor",
+   "name": "replace_pattern",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.GetSetter[K]"
+    },
+    {
+     "name": "RegexPattern",
+     "optional": false,
+     "type": "ottl.StringGetter[K]"
+    },
+    {
+     "name": "Replacement",
+     "optional": false,
+     "type": "ottl.StringGetter[K]"
+    },
+    {
+     "name": "Function",
+     "optional": true,
+     "type": "ottl.Optional[ottl.FunctionGetter[K]]"
+    },
+    {
+     "name": "ReplacementFormat",
+     "optional": true,
+     "type": "ottl.Optional[ottl.StringGetter[K]]"
+    }
+   ]
+  },
+  {
+   "file": "func_second.go",
+   "kind": "converter",
+   "name": "Second",
+   "params": [
+    {
+     "name": "Time",
+     "optional": false,
+     "type": "ottl.TimeGetter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_seconds.go",
+   "kind": "converter",
+   "name": "Seconds",
+   "params": [
+    {
+     "name": "Duration",
+     "optional": false,
+     "type": "ottl.DurationGetter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_set.go",
+   "kind": "editor",
+   "name": "set",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.Setter[K]"
+    },
+    {
+     "name": "Value",
+     "optional": false,
+     "type": "ottl.Getter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_sha1.go",
+   "kind": "converter",
+   "name": "SHA1",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.StringGetter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_sha256.go",
+   "kind": "converter",
+   "name": "SHA256",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.StringGetter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_sha512.go",
+   "kind": "converter",
+   "name": "SHA512",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.StringGetter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_slice_to_map.go",
+   "kind": "converter",
+   "name": "SliceToMap",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.PSliceGetter[K]"
+    },
+    {
+     "name": "KeyPath",
+     "optional": true,
+     "type": "ottl.Optional[[]string]"
+    },
+    {
+     "name": "ValuePath",
+     "optional": true,
+     "type": "ottl.Optional[[]string]"
+    }
+   ]
+  },
+  {
+   "file": "func_sort.go",
+   "kind": "converter",
+   "name": "Sort",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.Getter[K]"
+    },
+    {
+     "name": "Order",
+     "optional": true,
+     "type": "ottl.Optional[string]"
+    }
+   ]
+  },
+  {
+   "file": "func_span_id.go",
+   "kind": "converter",
+   "name": "SpanID",
+   "params": []
+  },
+  {
+   "file": "func_split.go",
+   "kind": "converter",
+   "name": "Split",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.StringGetter[K]"
+    },
+    {
+     "name": "Delimiter",
+     "optional": false,
+     "type": "ottl.StringGetter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_string.go",
+   "kind": "converter",
+   "name": "String",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.StringLikeGetter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_stringify_all.go",
+   "kind": "editor",
+   "name": "stringify_all",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.PMapGetSetter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_substring.go",
+   "kind": "converter",
+   "name": "Substring",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.StringGetter[K]"
+    },
+    {
+     "name": "Start",
+     "optional": false,
+     "type": "ottl.IntGetter[K]"
+    },
+    {
+     "name": "Length",
+     "optional": false,
+     "type": "ottl.IntGetter[K]"
+    },
+    {
+     "name": "Utf8Safe",
+     "optional": true,
+     "type": "ottl.Optional[bool]"
+    }
+   ]
+  },
+  {
+   "file": "func_time.go",
+   "kind": "converter",
+   "name": "Time",
+   "params": [
+    {
+     "name": "Time",
+     "optional": false,
+     "type": "ottl.StringGetter[K]"
+    },
+    {
+     "name": "Format",
+     "optional": false,
+     "type": "string"
+    },
+    {
+     "name": "Location",
+     "optional": true,
+     "type": "ottl.Optional[string]"
+    },
+    {
+     "name": "Locale",
+     "optional": true,
+     "type": "ottl.Optional[string]"
+    }
+   ]
+  },
+  {
+   "file": "func_to_camel_case.go",
+   "kind": "converter",
+   "name": "ToCamelCase",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.StringGetter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_to_key_value_string.go",
+   "kind": "converter",
+   "name": "ToKeyValueString",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.PMapGetter[K]"
+    },
+    {
+     "name": "Delimiter",
+     "optional": true,
+     "type": "ottl.Optional[string]"
+    },
+    {
+     "name": "PairDelimiter",
+     "optional": true,
+     "type": "ottl.Optional[string]"
+    },
+    {
+     "name": "SortOutput",
+     "optional": true,
+     "type": "ottl.Optional[bool]"
+    }
+   ]
+  },
+  {
+   "file": "func_to_lower_case.go",
+   "kind": "converter",
+   "name": "ToLowerCase",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.StringGetter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_to_snake_case.go",
+   "kind": "converter",
+   "name": "ToSnakeCase",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.StringGetter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_to_upper_case.go",
+   "kind": "converter",
+   "name": "ToUpperCase",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.StringGetter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_trace_id.go",
+   "kind": "converter",
+   "name": "TraceID",
+   "params": []
+  },
+  {
+   "file": "func_trim.go",
+   "kind": "converter",
+   "name": "Trim",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.StringGetter[K]"
+    },
+    {
+     "name": "Replacement",
+     "optional": true,
+     "type": "ottl.Optional[string]"
+    }
+   ]
+  },
+  {
+   "file": "func_trim_prefix.go",
+   "kind": "converter",
+   "name": "TrimPrefix",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.StringGetter[K]"
+    },
+    {
+     "name": "Prefix",
+     "optional": false,
+     "type": "ottl.StringGetter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_trim_suffix.go",
+   "kind": "converter",
+   "name": "TrimSuffix",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.StringGetter[K]"
+    },
+    {
+     "name": "Suffix",
+     "optional": false,
+     "type": "ottl.StringGetter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_truncate_all.go",
+   "kind": "editor",
+   "name": "truncate_all",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.PMapGetSetter[K]"
+    },
+    {
+     "name": "Limit",
+     "optional": false,
+     "type": "int64"
+    },
+    {
+     "name": "Utf8Safe",
+     "optional": true,
+     "type": "ottl.Optional[bool]"
+    },
+    {
+     "name": "TruncationMarker",
+     "optional": true,
+     "type": "ottl.Optional[string]"
+    }
+   ]
+  },
+  {
+   "file": "func_truncate_time.go",
+   "kind": "converter",
+   "name": "TruncateTime",
+   "params": [
+    {
+     "name": "Time",
+     "optional": false,
+     "type": "ottl.TimeGetter[K]"
+    },
+    {
+     "name": "Duration",
+     "optional": false,
+     "type": "ottl.DurationGetter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_unix.go",
+   "kind": "converter",
+   "name": "Unix",
+   "params": [
+    {
+     "name": "Seconds",
+     "optional": false,
+     "type": "ottl.IntGetter[K]"
+    },
+    {
+     "name": "Nanoseconds",
+     "optional": true,
+     "type": "ottl.Optional[ottl.IntGetter[K]]"
+    }
+   ]
+  },
+  {
+   "file": "func_unix_micro.go",
+   "kind": "converter",
+   "name": "UnixMicro",
+   "params": [
+    {
+     "name": "Time",
+     "optional": false,
+     "type": "ottl.TimeGetter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_unix_milli.go",
+   "kind": "converter",
+   "name": "UnixMilli",
+   "params": [
+    {
+     "name": "Time",
+     "optional": false,
+     "type": "ottl.TimeGetter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_unix_nano.go",
+   "kind": "converter",
+   "name": "UnixNano",
+   "params": [
+    {
+     "name": "Time",
+     "optional": false,
+     "type": "ottl.TimeGetter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_unix_seconds.go",
+   "kind": "converter",
+   "name": "UnixSeconds",
+   "params": [
+    {
+     "name": "Time",
+     "optional": false,
+     "type": "ottl.TimeGetter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_url.go",
+   "kind": "converter",
+   "name": "URL",
+   "params": [
+    {
+     "name": "URI",
+     "optional": false,
+     "type": "ottl.StringGetter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_useragent.go",
+   "kind": "converter",
+   "name": "UserAgent",
+   "params": [
+    {
+     "name": "UserAgent",
+     "optional": false,
+     "type": "ottl.StringGetter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_uuid.go",
+   "kind": "converter",
+   "name": "UUID",
+   "params": []
+  },
+  {
+   "file": "func_uuidv7.go",
+   "kind": "converter",
+   "name": "UUIDv7",
+   "params": []
+  },
+  {
+   "file": "func_values.go",
+   "kind": "converter",
+   "name": "Values",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.PMapGetter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_weekday.go",
+   "kind": "converter",
+   "name": "Weekday",
+   "params": [
+    {
+     "name": "Time",
+     "optional": false,
+     "type": "ottl.TimeGetter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_xxh128.go",
+   "kind": "converter",
+   "name": "XXH128",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.StringGetter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_xxh3.go",
+   "kind": "converter",
+   "name": "XXH3",
+   "params": [
+    {
+     "name": "Target",
+     "optional": false,
+     "type": "ottl.StringGetter[K]"
+    }
+   ]
+  },
+  {
+   "file": "func_year.go",
+   "kind": "converter",
+   "name": "Year",
+   "params": [
+    {
+     "name": "Time",
+     "optional": false,
+     "type": "ottl.TimeGetter[K]"
+    }
+   ]
+  }
+ ],
+ "metric_functions": [
+  "convert_sum_to_gauge",
+  "convert_gauge_to_sum",
+  "extract_avg_metric",
+  "extract_count_metric",
+  "extract_percentile_metric",
+  "extract_sum_metric",
+  "convert_summary_count_val_to_sum",
+  "convert_summary_quantile_val_to_gauge",
+  "convert_summary_sum_val_to_sum",
+  "copy_metric",
+  "convert_exponential_histogram_to_histogram",
+  "scale_metric",
+  "aggregate_on_attributes",
+  "aggregate_on_attribute_value",
+  "merge_histogram_buckets",
+  "ParseCEF",
+  "ParseCLF",
+  "ParseELF",
+  "ParseLEEF",
+  "set_semconv_span_name"
+ ],
+ "paths": {
+  "datapoint": [
+   {
+    "path": "datapoint.cache",
+    "type": "pcommon.Map"
+   },
+   {
+    "path": "datapoint.cache[\"\"]",
+    "type": "string, bool, int64, float64, pcommon.Map, pcommon.Slice, []byte or nil"
+   },
+   {
+    "path": "resource",
+    "type": "pcommon.Resource"
+   },
+   {
+    "path": "resource.attributes",
+    "type": "pcommon.Map"
+   },
+   {
+    "path": "resource.attributes[\"\"]",
+    "type": "string, bool, int64, float64, pcommon.Map, pcommon.Slice, []byte or nil"
+   },
+   {
+    "path": "resource.dropped_attributes_count",
+    "type": "int64"
+   },
+   {
+    "path": "instrumentation_scope",
+    "type": "pcommon.InstrumentationScope"
+   },
+   {
+    "path": "instrumentation_scope.name",
+    "type": "string"
+   },
+   {
+    "path": "instrumentation_scope.version",
+    "type": "string"
+   },
+   {
+    "path": "instrumentation_scope.dropped_attributes_count",
+    "type": "int64"
+   },
+   {
+    "path": "instrumentation_scope.attributes",
+    "type": "pcommon.Map"
+   },
+   {
+    "path": "instrumentation_scope.attributes[\"\"]",
+    "type": "string, bool, int64, float64, pcommon.Map, pcommon.Slice, []byte or nil"
+   },
+   {
+    "path": "datapoint.attributes",
+    "type": "pcommon.Map"
+   },
+   {
+    "path": "datapoint.attributes[\"\"]",
+    "type": "string, bool, int64, float64, pcommon.Map, pcommon.Slice, []byte or nil"
+   },
+   {
+    "path": "metric",
+    "type": "pmetric.Metric"
+   },
+   {
+    "path": "metric.*",
+    "type": "varies"
+   },
+   {
+    "path": "datapoint.positive",
+    "type": "pmetric.ExponentialHistogramDataPoint"
+   },
+   {
+    "path": "datapoint.positive.offset",
+    "type": "int64"
+   },
+   {
+    "path": "datapoint.positive.bucket_counts",
+    "type": "uint64"
+   },
+   {
+    "path": "datapoint.negative",
+    "type": "pmetric.ExponentialHistogramDataPoint"
+   },
+   {
+    "path": "datapoint.negative.offset",
+    "type": "int64"
+   },
+   {
+    "path": "datapoint.negative.bucket_counts",
+    "type": "uint64"
+   },
+   {
+    "path": "datapoint.start_time_unix_nano",
+    "type": "int64"
+   },
+   {
+    "path": "datapoint.time",
+    "type": "`time.Time`"
+   },
+   {
+    "path": "datapoint.start_time",
+    "type": "`time.Time`"
+   },
+   {
+    "path": "datapoint.time_unix_nano",
+    "type": "int64"
+   },
+   {
+    "path": "datapoint.value_double",
+    "type": "float64"
+   },
+   {
+    "path": "datapoint.value_int",
+    "type": "int64"
+   },
+   {
+    "path": "datapoint.exemplars",
+    "type": "pmetric.ExemplarSlice"
+   },
+   {
+    "path": "datapoint.flags",
+    "type": "int64"
+   },
+   {
+    "path": "datapoint.count",
+    "type": "int64"
+   },
+   {
+    "path": "datapoint.sum",
+    "type": "float64"
+   },
+   {
+    "path": "datapoint.bucket_counts",
+    "type": "[]uint64"
+   },
+   {
+    "path": "datapoint.explicit_bounds",
+    "type": "[]float64"
+   },
+   {
+    "path": "datapoint.scale",
+    "type": "int64"
+   },
+   {
+    "path": "datapoint.zero_count",
+    "type": "int64"
+   },
+   {
+    "path": "datapoint.quantile_values",
+    "type": "pmetric.SummaryDataPointValueAtQuantileSlice"
+   },
+   {
+    "path": "otelcol.*",
+    "type": "varies"
+   }
+  ],
+  "log": [
+   {
+    "path": "log.cache",
+    "type": "pcommon.Map"
+   },
+   {
+    "path": "log.cache[\"\"]",
+    "type": "string, bool, int64, float64, pcommon.Map, pcommon.Slice, []byte or nil"
+   },
+   {
+    "path": "resource",
+    "type": "pcommon.Resource"
+   },
+   {
+    "path": "resource.attributes",
+    "type": "pcommon.Map"
+   },
+   {
+    "path": "resource.attributes[\"\"]",
+    "type": "string, bool, int64, float64, pcommon.Map, pcommon.Slice, []byte or nil"
+   },
+   {
+    "path": "resource.dropped_attributes_count",
+    "type": "int64"
+   },
+   {
+    "path": "instrumentation_scope",
+    "type": "pcommon.InstrumentationScope"
+   },
+   {
+    "path": "instrumentation_scope.name",
+    "type": "string"
+   },
+   {
+    "path": "instrumentation_scope.version",
+    "type": "string"
+   },
+   {
+    "path": "instrumentation_scope.dropped_attributes_count",
+    "type": "int64"
+   },
+   {
+    "path": "instrumentation_scope.attributes",
+    "type": "pcommon.Map"
+   },
+   {
+    "path": "instrumentation_scope.attributes[\"\"]",
+    "type": "string, bool, int64, float64, pcommon.Map, pcommon.Slice, []byte or nil"
+   },
+   {
+    "path": "log.attributes",
+    "type": "pcommon.Map"
+   },
+   {
+    "path": "log.attributes[\"\"]",
+    "type": "string, bool, int64, float64, pcommon.Map, pcommon.Slice, []byte or nil"
+   },
+   {
+    "path": "log.event_name",
+    "type": "string"
+   },
+   {
+    "path": "log.trace_id",
+    "type": "pcommon.TraceID"
+   },
+   {
+    "path": "log.trace_id.string",
+    "type": "string"
+   },
+   {
+    "path": "log.span_id",
+    "type": "pcommon.SpanID"
+   },
+   {
+    "path": "log.span_id.string",
+    "type": "string"
+   },
+   {
+    "path": "log.time_unix_nano",
+    "type": "int64"
+   },
+   {
+    "path": "log.observed_time_unix_nano",
+    "type": "int64"
+   },
+   {
+    "path": "log.time",
+    "type": "`time.Time`"
+   },
+   {
+    "path": "log.observed_time",
+    "type": "`time.Time`"
+   },
+   {
+    "path": "log.severity_number",
+    "type": "int64"
+   },
+   {
+    "path": "log.severity_text",
+    "type": "string"
+   },
+   {
+    "path": "log.body",
+    "type": "any"
+   },
+   {
+    "path": "log.body[\"\"]",
+    "type": "string, bool, int64, float64, pcommon.Map, pcommon.Slice, []byte or nil"
+   },
+   {
+    "path": "log.body[]",
+    "type": "string, bool, int64, float64, pcommon.Map, pcommon.Slice, []byte or nil"
+   },
+   {
+    "path": "log.body.string",
+    "type": "string"
+   },
+   {
+    "path": "log.dropped_attributes_count",
+    "type": "int64"
+   },
+   {
+    "path": "log.flags",
+    "type": "int64"
+   },
+   {
+    "path": "otelcol.*",
+    "type": "varies"
+   }
+  ],
+  "metric": [
+   {
+    "path": "metric.cache",
+    "type": "pcommon.Map"
+   },
+   {
+    "path": "metric.cache[\"\"]",
+    "type": "string, bool, int64, float64, pcommon.Map, pcommon.Slice, []byte or nil"
+   },
+   {
+    "path": "resource",
+    "type": "pcommon.Resource"
+   },
+   {
+    "path": "resource.attributes",
+    "type": "pcommon.Map"
+   },
+   {
+    "path": "resource.attributes[\"\"]",
+    "type": "string, bool, int64, float64, pcommon.Map, pcommon.Slice, []byte or nil"
+   },
+   {
+    "path": "instrumentation_scope",
+    "type": "pcommon.InstrumentationScope"
+   },
+   {
+    "path": "instrumentation_scope.name",
+    "type": "string"
+   },
+   {
+    "path": "instrumentation_scope.version",
+    "type": "string"
+   },
+   {
+    "path": "instrumentation_scope.attributes",
+    "type": "pcommon.Map"
+   },
+   {
+    "path": "instrumentation_scope.attributes[\"\"]",
+    "type": "string, bool, int64, float64, pcommon.Map, pcommon.Slice, []byte or nil"
+   },
+   {
+    "path": "metric.name",
+    "type": "string"
+   },
+   {
+    "path": "metric.description",
+    "type": "string"
+   },
+   {
+    "path": "metric.unit",
+    "type": "string"
+   },
+   {
+    "path": "metric.type",
+    "type": "int64"
+   },
+   {
+    "path": "metric.metadata",
+    "type": "pcommon.Map"
+   },
+   {
+    "path": "metric.aggregation_temporality",
+    "type": "int64"
+   },
+   {
+    "path": "metric.is_monotonic",
+    "type": "bool"
+   },
+   {
+    "path": "metric.data_points",
+    "type": "pmetric.NumberDataPointSlice, pmetric.HistogramDataPointSlice, pmetric.ExponentialHistogramDataPointSlice, or pmetric.SummaryDataPointSlice"
+   },
+   {
+    "path": "otelcol.*",
+    "type": "varies"
+   }
+  ],
+  "resource": [
+   {
+    "path": "resource.cache",
+    "type": "pcommon.Map"
+   },
+   {
+    "path": "resource.cache[\"\"]",
+    "type": "string, bool, int64, float64, pcommon.Map, pcommon.Slice, []byte or nil"
+   },
+   {
+    "path": "resource.attributes",
+    "type": "pcommon.Map"
+   },
+   {
+    "path": "resource.attributes[\"\"]",
+    "type": "string, bool, int64, float64, pcommon.Map, pcommon.Slice, []byte or nil"
+   },
+   {
+    "path": "resource.dropped_attributes_count",
+    "type": "int64"
+   },
+   {
+    "path": "otelcol.*",
+    "type": "varies"
+   }
+  ],
+  "scope": [
+   {
+    "path": "scope.cache",
+    "type": "pcommon.Map"
+   },
+   {
+    "path": "scope.cache[\"\"]",
+    "type": "string, bool, int64, float64, pcommon.Map, pcommon.Slice, []byte or nil"
+   },
+   {
+    "path": "resource",
+    "type": "pcommon.Resource"
+   },
+   {
+    "path": "resource.attributes",
+    "type": "pcommon.Map"
+   },
+   {
+    "path": "resource.attributes[\"\"]",
+    "type": "string, bool, int64, float64, pcommon.Map, pcommon.Slice, []byte or nil"
+   },
+   {
+    "path": "resource.dropped_attributes_count",
+    "type": "int64"
+   },
+   {
+    "path": "scope.name",
+    "type": "string"
+   },
+   {
+    "path": "scope.version",
+    "type": "string"
+   },
+   {
+    "path": "scope.dropped_attributes_count",
+    "type": "int64"
+   },
+   {
+    "path": "scope.attributes",
+    "type": "pcommon.Map"
+   },
+   {
+    "path": "scope.attributes[\"\"]",
+    "type": "string, bool, int64, float64, pcommon.Map, pcommon.Slice, []byte or nil"
+   },
+   {
+    "path": "otelcol.*",
+    "type": "varies"
+   }
+  ],
+  "span": [
+   {
+    "path": "span.cache",
+    "type": "pcommon.Map"
+   },
+   {
+    "path": "span.cache[\"\"]",
+    "type": "string, bool, int64, float64, pcommon.Map, pcommon.Slice, []byte or nil"
+   },
+   {
+    "path": "resource",
+    "type": "pcommon.Resource"
+   },
+   {
+    "path": "resource.attributes",
+    "type": "pcommon.Map"
+   },
+   {
+    "path": "resource.attributes[\"\"]",
+    "type": "string, bool, int64, float64, pcommon.Map, pcommon.Slice, []byte or nil"
+   },
+   {
+    "path": "resource.dropped_attributes_count",
+    "type": "int64"
+   },
+   {
+    "path": "instrumentation_scope",
+    "type": "pcommon.InstrumentationScope"
+   },
+   {
+    "path": "instrumentation_scope.name",
+    "type": "string"
+   },
+   {
+    "path": "instrumentation_scope.version",
+    "type": "string"
+   },
+   {
+    "path": "instrumentation_scope.dropped_attributes_count",
+    "type": "int64"
+   },
+   {
+    "path": "instrumentation_scope.attributes",
+    "type": "pcommon.Map"
+   },
+   {
+    "path": "instrumentation_scope.attributes[\"\"]",
+    "type": "string, bool, int64, float64, pcommon.Map, pcommon.Slice, []byte or nil"
+   },
+   {
+    "path": "span.attributes",
+    "type": "pcommon.Map"
+   },
+   {
+    "path": "span.attributes[\"\"]",
+    "type": "string, bool, int64, float64, pcommon.Map, pcommon.Slice, []byte or nil"
+   },
+   {
+    "path": "span.trace_id",
+    "type": "pcommon.TraceID"
+   },
+   {
+    "path": "span.trace_id.string",
+    "type": "string"
+   },
+   {
+    "path": "span.span_id",
+    "type": "pcommon.SpanID"
+   },
+   {
+    "path": "span.span_id.string",
+    "type": "string"
+   },
+   {
+    "path": "span.parent_span_id",
+    "type": "pcommon.SpanID"
+   },
+   {
+    "path": "span.parent_span_id.string",
+    "type": "string"
+   },
+   {
+    "path": "span.trace_state",
+    "type": "string"
+   },
+   {
+    "path": "span.trace_state[\"\"]",
+    "type": "string"
+   },
+   {
+    "path": "span.status",
+    "type": "ptrace.Status"
+   },
+   {
+    "path": "span.status.code",
+    "type": "int64"
+   },
+   {
+    "path": "span.status.message",
+    "type": "string"
+   },
+   {
+    "path": "span.name",
+    "type": "string"
+   },
+   {
+    "path": "span.kind",
+    "type": "int64"
+   },
+   {
+    "path": "span.kind.string",
+    "type": "string"
+   },
+   {
+    "path": "span.kind.deprecated_string",
+    "type": "string"
+   },
+   {
+    "path": "span.start_time_unix_nano",
+    "type": "int64"
+   },
+   {
+    "path": "span.end_time_unix_nano",
+    "type": "int64"
+   },
+   {
+    "path": "span.start_time",
+    "type": "`time.Time`"
+   },
+   {
+    "path": "span.end_time",
+    "type": "`time.Time`"
+   },
+   {
+    "path": "span.dropped_attributes_count",
+    "type": "int64"
+   },
+   {
+    "path": "span.events",
+    "type": "ptrace.SpanEventSlice"
+   },
+   {
+    "path": "span.dropped_events_count",
+    "type": "int64"
+   },
+   {
+    "path": "span.links",
+    "type": "ptrace.SpanLinkSlice"
+   },
+   {
+    "path": "span.dropped_links_count",
+    "type": "int64"
+   },
+   {
+    "path": "span.flags",
+    "type": "int64"
+   },
+   {
+    "path": "otelcol.*",
+    "type": "varies"
+   }
+  ],
+  "spanevent": [
+   {
+    "path": "spanevent.cache",
+    "type": "pcommon.Map"
+   },
+   {
+    "path": "spanevent.cache[\"\"]",
+    "type": "string, bool, int64, float64, pcommon.Map, pcommon.Slice, []byte or nil"
+   },
+   {
+    "path": "resource",
+    "type": "pcommon.Resource"
+   },
+   {
+    "path": "resource.attributes",
+    "type": "pcommon.Map"
+   },
+   {
+    "path": "resource.attributes[\"\"]",
+    "type": "string, bool, int64, float64, pcommon.Map, pcommon.Slice, []byte or nil"
+   },
+   {
+    "path": "instrumentation_scope",
+    "type": "pcommon.InstrumentationScope"
+   },
+   {
+    "path": "instrumentation_scope.name",
+    "type": "string"
+   },
+   {
+    "path": "instrumentation_scope.version",
+    "type": "string"
+   },
+   {
+    "path": "instrumentation_scope.attributes",
+    "type": "pcommon.Map"
+   },
+   {
+    "path": "instrumentation_scope.attributes[\"\"]",
+    "type": "string, bool, int64, float64, pcommon.Map, pcommon.Slice, []byte or nil"
+   },
+   {
+    "path": "span",
+    "type": "ptrace.Span"
+   },
+   {
+    "path": "span.*",
+    "type": "varies"
+   },
+   {
+    "path": "spanevent.attributes",
+    "type": "pcommon.Map"
+   },
+   {
+    "path": "spanevent.attributes[\"\"]",
+    "type": "string, bool, int64, float64, pcommon.Map, pcommon.Slice, []byte or nil"
+   },
+   {
+    "path": "spanevent.time_unix_nano",
+    "type": "int64"
+   },
+   {
+    "path": "spanevent.time",
+    "type": "`time.Time`"
+   },
+   {
+    "path": "spanevent.name",
+    "type": "string"
+   },
+   {
+    "path": "spanevent.dropped_attributes_count",
+    "type": "int64"
+   },
+   {
+    "path": "spanevent.event_index",
+    "type": "int64"
+   },
+   {
+    "path": "otelcol.*",
+    "type": "varies"
+   }
+  ]
+ },
+ "version": "v0.166.0"
+}

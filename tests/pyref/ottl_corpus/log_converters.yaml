@@ -1,0 +1,1017 @@
+# COL-1390: converters, math, literals and paths, from the function docs and unit tests.
+# Generated once from the OTTL function docs (v0.166.0 README examples) and unit-test cases;
+# edited by hand since. Entry format: see tests/pyref/ottl_diff.py.
+
+- id: log_converters_000
+  context: log
+  statement: set(log.attributes["r"], ToLowerCase(log.attributes["s"]))
+- id: log_converters_001
+  context: log
+  statement: set(log.attributes["r"], ToUpperCase(log.attributes["s"]))
+- id: log_converters_002
+  context: log
+  statement: set(log.attributes["r"], ToLowerCase(log.attributes["n"]))
+- id: log_converters_003
+  context: log
+  statement: set(log.attributes["r"], ToSnakeCase("myMetricName"))
+- id: log_converters_004
+  context: log
+  statement: set(log.attributes["r"], ToSnakeCase("my-metric.name"))
+- id: log_converters_005
+  context: log
+  statement: set(log.attributes["r"], ToSnakeCase("HTTPServerError"))
+- id: log_converters_006
+  context: log
+  statement: set(log.attributes["r"], ToCamelCase("my_metric"))
+- id: log_converters_007
+  context: log
+  statement: set(log.attributes["r"], ToCamelCase("myMetric"))
+- id: log_converters_008
+  context: log
+  statement: set(log.attributes["r"], ToCamelCase("my metric-name"))
+- id: log_converters_009
+  context: log
+  statement: set(log.attributes["r"], ConvertCase(log.attributes["s"], "snake"))
+- id: log_converters_010
+  context: log
+  statement: set(log.attributes["r"], ConvertCase("my_metric", "camel"))
+- id: log_converters_011
+  context: log
+  statement: set(log.attributes["r"], ConvertCase(log.attributes["s"], "lower"))
+- id: log_converters_012
+  context: log
+  statement: set(log.attributes["r"], ConvertCase(log.attributes["s"], "upper"))
+- id: log_converters_013
+  context: log
+  statement: set(log.attributes["r"], ConvertCase(log.attributes["s"], "bogus"))
+  xfail: real checks literal argument values/types when the statement is parsed; we check at run time
+- id: log_converters_014
+  context: log
+  statement: set(log.attributes["r"], ConvertCase(log.attributes["n"], "lower"))
+- id: log_converters_015
+  context: log
+  statement: set(log.attributes["r"], Split(log.attributes["csv"], ","))
+- id: log_converters_016
+  context: log
+  statement: set(log.attributes["r"], Split(log.attributes["csv"], ""))
+- id: log_converters_017
+  context: log
+  statement: set(log.attributes["r"], Split("a,b,,c", ","))
+- id: log_converters_018
+  context: log
+  statement: set(log.attributes["r"], Split(log.attributes["s"], "xyz"))
+- id: log_converters_019
+  context: log
+  statement: set(log.attributes["r"], Split("a--b--c", "--"))
+- id: log_converters_020
+  context: log
+  statement: set(log.attributes["r"], Concat([log.attributes["s"], "-", log.attributes["n"], 1.5, true], "|"))
+- id: log_converters_021
+  context: log
+  statement: set(log.attributes["r"], Concat(["a", "b"], ""))
+- id: log_converters_022
+  context: log
+  statement: set(log.attributes["r"], Concat([], ","))
+- id: log_converters_023
+  context: log
+  statement: set(log.attributes["r"], Concat(log.attributes["l"], ","))
+- id: log_converters_024
+  context: log
+  statement: set(log.attributes["r"], Concat(Split("a-b-c", "-"), ""))
+- id: log_converters_025
+  context: log
+  statement: set(log.attributes["r"], Concat([log.attributes["missing"], "x"], ","))
+- id: log_converters_026
+  context: log
+  statement: set(log.attributes["r"], Trim(log.attributes["pad"]))
+- id: log_converters_027
+  context: log
+  statement: set(log.attributes["r"], Trim(log.attributes["pad"], "x "))
+- id: log_converters_028
+  context: log
+  statement: set(log.attributes["r"], Trim(" this is a test ", " "))
+- id: log_converters_029
+  context: log
+  statement: set(log.attributes["r"], Trim("!!this is a test!!", "!!"))
+- id: log_converters_030
+  context: log
+  statement: set(log.attributes["r"], TrimPrefix("ingest_service", "ingest_"))
+- id: log_converters_031
+  context: log
+  statement: set(log.attributes["r"], TrimPrefix("ingest_service", "nope"))
+- id: log_converters_032
+  context: log
+  statement: set(log.attributes["r"], TrimSuffix("ingest_service", "_service"))
+- id: log_converters_033
+  context: log
+  statement: set(log.attributes["r"], TrimSuffix("ingest_service", "_nope"))
+- id: log_converters_034
+  context: log
+  statement: set(log.attributes["r"], HasPrefix("ingest_service", "ingest_"))
+- id: log_converters_035
+  context: log
+  statement: set(log.attributes["r"], HasPrefix(log.attributes["s"], "x"))
+- id: log_converters_036
+  context: log
+  statement: set(log.attributes["r"], HasSuffix("ingest_service", "_service"))
+- id: log_converters_037
+  context: log
+  statement: set(log.attributes["r"], HasSuffix(log.attributes["s"], "lo"))
+- id: log_converters_038
+  context: log
+  statement: set(log.attributes["r"], Substring("123456789", 0, 3))
+- id: log_converters_039
+  context: log
+  statement: set(log.attributes["r"], Substring("123456789", 3, 3))
+- id: log_converters_040
+  context: log
+  statement: set(log.attributes["r"], Substring("123456789", 7, 5))
+- id: log_converters_041
+  context: log
+  statement: set(log.attributes["r"], Substring("héllo", 1, 3))
+- id: log_converters_042
+  context: log
+  statement: set(log.attributes["r"], Substring("123456789", 4))
+- id: log_converters_043
+  context: log
+  statement: set(log.attributes["r"], Substring("一二三", 0, 4))
+- id: log_converters_044
+  context: log
+  statement: set(log.attributes["r"], Substring("一二三", 0, 4, true))
+  xfail: not implemented (see docs/ottl-coverage.md)
+- id: log_converters_045
+  context: log
+  statement: set(log.attributes["r"], Substring(log.attributes["n"], 0, 1))
+- id: log_converters_046
+  context: log
+  statement: set(log.attributes["r"], Len(log.attributes["s"]))
+- id: log_converters_047
+  context: log
+  statement: set(log.attributes["r"], Len(log.attributes["l"]))
+- id: log_converters_048
+  context: log
+  statement: set(log.attributes["r"], Len(log.attributes["m"]))
+- id: log_converters_049
+  context: log
+  statement: set(log.attributes["r"], Len(log.body))
+- id: log_converters_050
+  context: log
+  statement: set(log.attributes["r"], Len(log.attributes["n"]))
+- id: log_converters_051
+  context: log
+  statement: set(log.attributes["r"], Len("héllo"))
+- id: log_converters_052
+  context: log
+  statement: set(log.attributes["r"], Index("hello world", "world"))
+- id: log_converters_053
+  context: log
+  statement: set(log.attributes["r"], Index("hello world", "zzz"))
+- id: log_converters_054
+  context: log
+  statement: set(log.attributes["r"], Index(log.attributes["l"], "two"))
+- id: log_converters_055
+  context: log
+  statement: set(log.attributes["r"], Index(log.attributes["l"], 3.5))
+- id: log_converters_056
+  context: log
+  statement: set(log.attributes["r"], Index(log.attributes["l"], 95))
+- id: log_converters_057
+  context: log
+  statement: set(log.attributes["r"], Index(log.attributes["s"], 1))
+- id: log_converters_058
+  context: log
+  statement: set(log.attributes["r"], Keys(log.attributes["m"]))
+- id: log_converters_059
+  context: log
+  statement: set(log.attributes["r"], Keys({"k1":"v1", "k2": "v2"}))
+- id: log_converters_060
+  context: log
+  statement: set(log.attributes["r"], Values({"key1": "value1", "key2": 5, "key3": [1,2], "key4": {"b1": "c"}}))
+- id: log_converters_061
+  context: log
+  statement: set(log.attributes["r"], Values(log.attributes["m"]))
+- id: log_converters_062
+  context: log
+  statement: set(log.attributes["r"], Keys(log.attributes["s"]))
+- id: log_converters_063
+  context: log
+  statement: set(log.attributes["r"], Sort(["b", "c", "a"]))
+- id: log_converters_064
+  context: log
+  statement: set(log.attributes["r"], Sort(["b", "c", "a"], "desc"))
+- id: log_converters_065
+  context: log
+  statement: set(log.attributes["r"], Sort([3, 1, 2]))
+- id: log_converters_066
+  context: log
+  statement: set(log.attributes["r"], Sort([3.5, 1.5, 2.5], "desc"))
+- id: log_converters_067
+  context: log
+  statement: set(log.attributes["r"], Sort(log.attributes["l"]))
+- id: log_converters_068
+  context: log
+  statement: set(log.attributes["r"], Sort(["a"], "bogus"))
+  xfail: real checks literal argument values/types when the statement is parsed; we check at run time
+- id: log_converters_069
+  context: log
+  statement: set(log.attributes["r"], ContainsValue([1, 2, 3, 4, 5], 3))
+- id: log_converters_070
+  context: log
+  statement: set(log.attributes["r"], ContainsValue([1.1, 2.2, 3.3, 4.4], 4.4))
+- id: log_converters_071
+  context: log
+  statement: set(log.attributes["r"], ContainsValue(["GET", "PUT", "POST"], "GET"))
+- id: log_converters_072
+  context: log
+  statement: set(log.attributes["r"], ContainsValue(["GET"], "POST"))
+- id: log_converters_073
+  context: log
+  statement: set(log.attributes["r"], ContainsValue(log.attributes["l"], "two"))
+- id: log_converters_074
+  context: log
+  statement: set(log.attributes["r"], Coalesce([log.attributes["missing"], log.attributes["s"], "unknown"]))
+- id: log_converters_075
+  context: log
+  statement: set(log.attributes["r"], Coalesce([log.attributes["missing"], "unknown"]))
+- id: log_converters_076
+  context: log
+  statement: set(log.attributes["r"], Coalesce(log.attributes["missing"], log.attributes["s"], "unknown"))
+- id: log_converters_077
+  context: log
+  statement: set(log.attributes["r"], IsEmpty(""))
+- id: log_converters_078
+  context: log
+  statement: set(log.attributes["r"], IsEmpty(log.attributes["missing"]))
+- id: log_converters_079
+  context: log
+  statement: set(log.attributes["r"], IsEmpty(log.attributes["s"]))
+- id: log_converters_080
+  context: log
+  statement: set(log.attributes["r"], IsEmpty([]))
+- id: log_converters_081
+  context: log
+  statement: set(log.attributes["r"], IsEmpty({}))
+- id: log_converters_082
+  context: log
+  statement: set(log.attributes["r"], IsEmpty(0))
+- id: log_converters_083
+  context: log
+  statement: set(log.attributes["r"], IsString(log.attributes["s"]))
+- id: log_converters_084
+  context: log
+  statement: set(log.attributes["r"], IsString(log.attributes["n"]))
+- id: log_converters_085
+  context: log
+  statement: set(log.attributes["r"], IsInt(log.attributes["n"]))
+- id: log_converters_086
+  context: log
+  statement: set(log.attributes["r"], IsInt(log.attributes["f"]))
+- id: log_converters_087
+  context: log
+  statement: set(log.attributes["r"], IsDouble(log.attributes["f"]))
+- id: log_converters_088
+  context: log
+  statement: set(log.attributes["r"], IsDouble(log.attributes["n"]))
+- id: log_converters_089
+  context: log
+  statement: set(log.attributes["r"], IsBool(log.attributes["b"]))
+- id: log_converters_090
+  context: log
+  statement: set(log.attributes["r"], IsBool(42))
+  xfail: real checks literal argument values/types when the statement is parsed; we check at run time
+- id: log_converters_091
+  context: log
+  statement: set(log.attributes["r"], IsMap(log.attributes["m"]))
+- id: log_converters_092
+  context: log
+  statement: set(log.attributes["r"], IsMap(log.attributes["l"]))
+- id: log_converters_093
+  context: log
+  statement: set(log.attributes["r"], IsList(log.attributes["l"]))
+- id: log_converters_094
+  context: log
+  statement: set(log.attributes["r"], IsList(log.attributes["m"]))
+- id: log_converters_095
+  context: log
+  statement: set(log.attributes["r"], IsMatch(log.attributes["s"], "^H"))
+- id: log_converters_096
+  context: log
+  statement: set(log.attributes["r"], IsMatch("string", ".*ring"))
+- id: log_converters_097
+  context: log
+  statement: set(log.attributes["r"], IsMatch(log.attributes["n"], "^4"))
+- id: log_converters_098
+  context: log
+  statement: set(log.attributes["r"], IsMatch(log.attributes["m"], "x"))
+- id: log_converters_099
+  context: log
+  statement: set(log.attributes["r"], IsMatch(log.attributes["missing"], "x"))
+- id: log_converters_100
+  context: log
+  statement: set(log.attributes["r"], IsMatch(log.attributes["b"], "true"))
+- id: log_converters_101
+  context: log
+  statement: set(log.attributes["r"], Int("2.0"))
+  xfail: real checks literal argument values/types when the statement is parsed; we check at run time
+- id: log_converters_102
+  context: log
+  statement: set(log.attributes["r"], Int("17"))
+- id: log_converters_103
+  context: log
+  statement: set(log.attributes["r"], Int(log.attributes["f"]))
+- id: log_converters_104
+  context: log
+  statement: set(log.attributes["r"], Int(true))
+- id: log_converters_105
+  context: log
+  statement: set(log.attributes["r"], Int(log.attributes["s"]))
+- id: log_converters_106
+  context: log
+  statement: set(log.attributes["r"], Int(-2.7))
+- id: log_converters_107
+  context: log
+  statement: set(log.attributes["r"], Int("-9223372036854775808"))
+  xfail: int64 minimum is not parsed by our Int()
+- id: log_converters_108
+  context: log
+  statement: set(log.attributes["r"], Int(log.attributes["m"]))
+- id: log_converters_109
+  context: log
+  statement: set(log.attributes["r"], Double("2.0"))
+- id: log_converters_110
+  context: log
+  statement: set(log.attributes["r"], Double(log.attributes["n"]))
+- id: log_converters_111
+  context: log
+  statement: set(log.attributes["r"], Double("1e3"))
+- id: log_converters_112
+  context: log
+  statement: set(log.attributes["r"], Double(true))
+- id: log_converters_113
+  context: log
+  statement: set(log.attributes["r"], Double("x"))
+  xfail: real checks literal argument values/types when the statement is parsed; we check at run time
+- id: log_converters_114
+  context: log
+  statement: set(log.attributes["r"], Double(log.attributes["s"]))
+- id: log_converters_115
+  context: log
+  statement: set(log.attributes["r"], Bool("true"))
+- id: log_converters_116
+  context: log
+  statement: set(log.attributes["r"], Bool("0"))
+- id: log_converters_117
+  context: log
+  statement: set(log.attributes["r"], Bool(1))
+- id: log_converters_118
+  context: log
+  statement: set(log.attributes["r"], Bool(0.0))
+- id: log_converters_119
+  context: log
+  statement: set(log.attributes["r"], Bool(log.attributes["b"]))
+- id: log_converters_120
+  context: log
+  statement: set(log.attributes["r"], Bool("yes"))
+  xfail: real checks literal argument values/types when the statement is parsed; we check at run time
+- id: log_converters_121
+  context: log
+  statement: set(log.attributes["r"], Bool(log.attributes["missing"]))
+  xfail: real stores nil for Bool(nil); we raise
+- id: log_converters_122
+  context: log
+  statement: set(log.attributes["r"], String("test"))
+- id: log_converters_123
+  context: log
+  statement: set(log.attributes["r"], String(log.attributes["n"]))
+- id: log_converters_124
+  context: log
+  statement: set(log.attributes["r"], String(log.attributes["f"]))
+- id: log_converters_125
+  context: log
+  statement: set(log.attributes["r"], String(false))
+- id: log_converters_126
+  context: log
+  statement: set(log.attributes["r"], String([1,2,3]))
+- id: log_converters_127
+  context: log
+  statement: set(log.attributes["r"], String(log.attributes["m"]))
+- id: log_converters_128
+  context: log
+  statement: set(log.attributes["r"], String(log.attributes["l"]))
+- id: log_converters_129
+  context: log
+  statement: set(log.attributes["r"], String(log.attributes["missing"]))
+- id: log_converters_130
+  context: log
+  statement: set(log.attributes["r"], String(log.span_id))
+- id: log_converters_131
+  context: log
+  statement: set(log.attributes["r"], String(1.0))
+- id: log_converters_132
+  context: log
+  statement: set(log.attributes["r"], String({"a": "<&>"}))
+- id: log_converters_133
+  context: log
+  statement: set(log.attributes["r"], ParseInt("12345", 10))
+- id: log_converters_134
+  context: log
+  statement: set(log.attributes["r"], ParseInt("0xAA", 0))
+- id: log_converters_135
+  context: log
+  statement: set(log.attributes["r"], ParseInt("AA", 16))
+- id: log_converters_136
+  context: log
+  statement: set(log.attributes["r"], ParseInt("-20", 8))
+- id: log_converters_137
+  context: log
+  statement: set(log.attributes["r"], ParseInt("0b10110", 0))
+- id: log_converters_138
+  context: log
+  statement: set(log.attributes["r"], ParseInt("-0xFF", 0))
+- id: log_converters_139
+  context: log
+  statement: set(log.attributes["r"], ParseInt("-0o123", 0))
+- id: log_converters_140
+  context: log
+  statement: set(log.attributes["r"], ParseInt("0b1111_0000", 0))
+- id: log_converters_141
+  context: log
+  statement: set(log.attributes["r"], ParseInt("zz", 10))
+- id: log_converters_142
+  context: log
+  statement: set(log.attributes["r"], ParseInt("12", 1))
+- id: log_converters_143
+  context: log
+  statement: set(log.attributes["r"], Duration("3s"))
+  xfail: known difference (see docs/ottl-coverage.md)
+- id: log_converters_144
+  context: log
+  statement: set(log.attributes["r"], Duration("333ms"))
+  xfail: known difference (see docs/ottl-coverage.md)
+- id: log_converters_145
+  context: log
+  statement: set(log.attributes["r"], Duration("1h30m"))
+  xfail: known difference (see docs/ottl-coverage.md)
+- id: log_converters_146
+  context: log
+  statement: set(log.attributes["r"], Duration("-1.5h"))
+  xfail: known difference (see docs/ottl-coverage.md)
+- id: log_converters_147
+  context: log
+  statement: set(log.attributes["r"], Duration("1000000h"))
+  xfail: known difference (see docs/ottl-coverage.md)
+- id: log_converters_148
+  context: log
+  statement: set(log.attributes["r"], Duration("bogus"))
+- id: log_converters_149
+  context: log
+  statement: set(log.attributes["r"], Duration("5"))
+- id: log_converters_150
+  context: log
+  statement: set(log.attributes["r"], Hours(Duration("1h")))
+- id: log_converters_151
+  context: log
+  statement: set(log.attributes["r"], Minutes(Duration("1h")))
+- id: log_converters_152
+  context: log
+  statement: set(log.attributes["r"], Seconds(Duration("90s")))
+- id: log_converters_153
+  context: log
+  statement: set(log.attributes["r"], Milliseconds(Duration("1h")))
+- id: log_converters_154
+  context: log
+  statement: set(log.attributes["r"], Microseconds(Duration("1h")))
+- id: log_converters_155
+  context: log
+  statement: set(log.attributes["r"], Nanoseconds(Duration("1h")))
+- id: log_converters_156
+  context: log
+  statement: set(log.attributes["r"], Hours(Duration("90m")))
+- id: log_converters_157
+  context: log
+  statement: set(log.attributes["r"], Unix(1672527600))
+  xfail: known difference (see docs/ottl-coverage.md)
+- id: log_converters_158
+  context: log
+  statement: set(log.attributes["r"], UnixNano(log.time))
+- id: log_converters_159
+  context: log
+  statement: set(log.attributes["r"], Year(log.time))
+- id: log_converters_160
+  context: log
+  statement: set(log.attributes["r"], Month(log.time))
+- id: log_converters_161
+  context: log
+  statement: set(log.attributes["r"], Day(log.time))
+- id: log_converters_162
+  context: log
+  statement: set(log.attributes["r"], Hour(log.time))
+- id: log_converters_163
+  context: log
+  statement: set(log.attributes["r"], Minute(log.time))
+- id: log_converters_164
+  context: log
+  statement: set(log.attributes["r"], Second(log.time))
+- id: log_converters_165
+  context: log
+  statement: set(log.attributes["r"], Nanosecond(log.time))
+- id: log_converters_166
+  context: log
+  statement: set(log.attributes["r"], Weekday(log.time))
+- id: log_converters_167
+  context: log
+  statement: set(log.attributes["r"], UnixSeconds(log.time))
+- id: log_converters_168
+  context: log
+  statement: set(log.attributes["r"], UnixMilli(log.time))
+- id: log_converters_169
+  context: log
+  statement: set(log.attributes["r"], UnixMicro(log.time))
+- id: log_converters_170
+  context: log
+  statement: set(log.attributes["r"], Format("%02d", [log.attributes["n"]]))
+- id: log_converters_171
+  context: log
+  statement: set(log.attributes["r"], Format("%s-%s", [log.attributes["s"], "x"]))
+- id: log_converters_172
+  context: log
+  statement: set(log.attributes["r"], Format("%.2f", [log.attributes["f"]]))
+- id: log_converters_173
+  context: log
+  statement: set(log.attributes["r"], Format("%v", [log.attributes["f"]]))
+- id: log_converters_174
+  context: log
+  statement: set(log.attributes["r"], Format("%d%%", [5]))
+- id: log_converters_175
+  context: log
+  statement: set(log.attributes["r"], Format("%s", []))
+- id: log_converters_176
+  context: log
+  statement: set(log.attributes["r"], Format("%d", ["x"]))
+- id: log_converters_177
+  context: log
+  statement: set(log.attributes["r"], Format("%04d-%02d", [7, 3]))
+- id: log_converters_178
+  context: log
+  statement: set(log.attributes["r"], Format("%x", [255]))
+- id: log_converters_179
+  context: log
+  statement: set(log.attributes["r"], Format("%t", [true]))
+- id: log_converters_180
+  context: log
+  statement: set(log.attributes["r"], Format("%5s|%-5s|", ["a", "b"]))
+- id: log_converters_181
+  context: log
+  statement: set(log.attributes["r"], Base64Encode("test string"))
+- id: log_converters_182
+  context: log
+  statement: set(log.attributes["r"], Base64Encode(log.attributes["s"]))
+- id: log_converters_183
+  context: log
+  statement: set(log.attributes["r"], Base64Encode("hi?>", "base64-url"))
+- id: log_converters_184
+  context: log
+  statement: set(log.attributes["r"], Base64Encode("a", "base64-raw"))
+- id: log_converters_185
+  context: log
+  statement: set(log.attributes["r"], Base64Encode("a", "base64-raw-url"))
+- id: log_converters_186
+  context: log
+  statement: set(log.attributes["r"], Base64Encode("a", "bogus"))
+- id: log_converters_187
+  context: log
+  statement: set(log.attributes["r"], Decode("aGVsbG8gd29ybGQ=", "base64"))
+- id: log_converters_188
+  context: log
+  statement: set(log.attributes["r"], Decode("aGVsbG8", "base64-raw"))
+- id: log_converters_189
+  context: log
+  statement: set(log.attributes["r"], Decode("aGVsbG8", "base64"))
+- id: log_converters_190
+  context: log
+  statement: set(log.attributes["r"], Decode("aGk_Pg==", "base64-url"))
+- id: log_converters_191
+  context: log
+  statement: set(log.attributes["r"], Decode("xx", "bogus"))
+  xfail: real checks literal argument values/types when the statement is parsed; we check at run time
+- id: log_converters_192
+  context: log
+  statement: set(log.attributes["r"], SHA1("name"))
+- id: log_converters_193
+  context: log
+  statement: set(log.attributes["r"], SHA1(log.attributes["s"]))
+- id: log_converters_194
+  context: log
+  statement: set(log.attributes["r"], SHA256("name"))
+- id: log_converters_195
+  context: log
+  statement: set(log.attributes["r"], SHA256(""))
+- id: log_converters_196
+  context: log
+  statement: set(log.attributes["r"], MD5("name"))
+- id: log_converters_197
+  context: log
+  statement: set(log.attributes["r"], MD5(""))
+- id: log_converters_198
+  context: log
+  statement: set(log.attributes["r"], MD5("The quick brown fox jumps over the lazy dog"))
+- id: log_converters_199
+  context: log
+  statement: set(log.attributes["r"], FNV("name"))
+- id: log_converters_200
+  context: log
+  statement: set(log.attributes["r"], FNV(""))
+- id: log_converters_201
+  context: log
+  statement: set(log.attributes["r"], SHA512("name"))
+  xfail: not implemented (see docs/ottl-coverage.md)
+- id: log_converters_202
+  context: log
+  statement: set(log.attributes["r"], Hex(255))
+  xfail: not implemented (see docs/ottl-coverage.md)
+- id: log_converters_203
+  context: log
+  statement: set(log.attributes["r"], Hex("abc"))
+  xfail: not implemented (see docs/ottl-coverage.md)
+- id: log_converters_204
+  context: log
+  statement: set(log.attributes["r"], Log(100))
+- id: log_converters_205
+  context: log
+  statement: set(log.attributes["r"], Int(Log(100)))
+- id: log_converters_206
+  context: log
+  statement: set(log.attributes["r"], Log(log.attributes["f"]))
+- id: log_converters_207
+  context: log
+  statement: set(log.attributes["r"], Log("x"))
+  xfail: real checks literal argument values/types when the statement is parsed; we check at run time
+- id: log_converters_208
+  context: log
+  statement: set(log.attributes["r"], ParseJSON("{\"attr\":true}"))
+- id: log_converters_209
+  context: log
+  statement: set(log.attributes["r"], ParseJSON("[\"attr1\",\"attr2\"]"))
+- id: log_converters_210
+  context: log
+  statement: set(log.attributes["r"], ParseJSON(log.attributes["json"]))
+- id: log_converters_211
+  context: log
+  statement: set(log.attributes["r"], ParseJSON("{bad"))
+- id: log_converters_212
+  context: log
+  statement: set(log.attributes["r"], ParseJSON("3"))
+- id: log_converters_213
+  context: log
+  statement: set(log.attributes["r"], ParseJSON("{\"a\":{\"b\":null,\"c\":1.5e2}}"))
+- id: log_converters_214
+  context: log
+  statement: set(log.attributes["r"], ParseJSON(log.attributes["n"]))
+- id: log_converters_215
+  context: log
+  statement: set(log.attributes["r"], ParseKeyValue("k1=v1 k2=v2 k3=v3"))
+- id: log_converters_216
+  context: log
+  statement: set(log.attributes["r"], ParseKeyValue("k1!v1_k2!v2_k3!v3", "!", "_"))
+- id: log_converters_217
+  context: log
+  statement: set(log.attributes["r"], ParseKeyValue("k1=v1 k2=\"two words\" k3=v3"))
+- id: log_converters_218
+  context: log
+  statement: set(log.attributes["r"], ParseKeyValue("novalue other=1"))
+- id: log_converters_219
+  context: log
+  statement: set(log.attributes["r"], ParseKeyValue(""))
+- id: log_converters_220
+  context: log
+  statement: set(log.attributes["r"], ParseKeyValue("a:b c:d", ":"))
+- id: log_converters_221
+  context: log
+  statement: set(log.attributes["r"], ToKeyValueString({"b": "2", "a": "1"}, "=", " ", true))
+- id: log_converters_222
+  context: log
+  statement: set(log.attributes["r"], ToKeyValueString({"a": "x y"}, "=", " ", true))
+- id: log_converters_223
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("GIT_SHA=abc123 other", "GIT_SHA=(?P<git.sha>\\w+)"))
+  xfail: real checks literal argument values/types when the statement is parsed; we check at run time
+- id: log_converters_224
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("abc", "(?P<x>z)"))
+- id: log_converters_225
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("abc", "(b)"))
+- id: log_converters_226
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("aXb", "(?P<first>\\w)(?P<second>X)?"))
+- id: log_converters_227
+  context: log
+  statement: set(log.attributes["r"], SliceToMap([{"name": "foo", "value": 1}, {"name": "bar", "value": 2}], ["name"]))
+- id: log_converters_228
+  context: log
+  statement: set(log.attributes["r"], SliceToMap([{"name": "foo", "value": 1}], ["name"], ["value"]))
+- id: log_converters_229
+  context: log
+  statement: set(log.attributes["r"], IsValidLuhn("17893729974"))
+  xfail: not implemented (see docs/ottl-coverage.md)
+- id: log_converters_230
+  context: log
+  statement: set(log.attributes["r"], IsValidLuhn("1234"))
+  xfail: not implemented (see docs/ottl-coverage.md)
+- id: log_converters_231
+  context: log
+  statement: set(log.attributes["r"], IsInCIDR("192.168.1.5", ["192.168.0.0/16"]))
+  xfail: not implemented (see docs/ottl-coverage.md)
+- id: log_converters_232
+  context: log
+  statement: set(log.attributes["r"], IsInCIDR("10.1.1.1", ["192.168.0.0/16", "10.0.0.0/8"]))
+  xfail: not implemented (see docs/ottl-coverage.md)
+- id: log_converters_233
+  context: log
+  statement: set(log.attributes["r"], URL("http://www.example.com"))
+  xfail: not implemented: URL()
+- id: log_converters_234
+  context: log
+  statement: set(log.attributes["r"], URL("http://myusername:mypassword@www.example.com:80/foo.gif?key1=val1&key2=val2#fragment"))
+  xfail: not implemented: URL()
+- id: log_converters_235
+  context: log
+  statement: set(log.attributes["r"], UserAgent("curl/7.81.0"))
+  xfail: not implemented (see docs/ottl-coverage.md)
+- id: log_converters_236
+  context: log
+  statement: set(log.attributes["r"], Murmur3Hash("name"))
+  xfail: not implemented (see docs/ottl-coverage.md)
+- id: log_converters_237
+  context: log
+  statement: set(log.attributes["r"], XXH3("name"))
+  xfail: not implemented (see docs/ottl-coverage.md)
+- id: log_converters_238
+  context: log
+  statement: set(log.attributes["r"], CommunityID("192.168.1.1", 54321, "10.0.0.1", 90, "UDP", 2))
+  xfail: not implemented (see docs/ottl-coverage.md)
+- id: log_converters_239
+  context: log
+  statement: set(log.attributes["r"], ParseCSV("999-999-9999,Joe Smith,joe.smith@example.com", "phone,name,email"))
+  xfail: not implemented (see docs/ottl-coverage.md)
+- id: log_converters_240
+  context: log
+  statement: set(log.attributes["r"], ParseXML("<a b=\"c\">text</a>"))
+  xfail: not implemented (see docs/ottl-coverage.md)
+- id: log_converters_241
+  context: log
+  statement: set(log.attributes["r"], ParseSimplifiedXML("<a><b>1</b></a>"))
+  xfail: not implemented (see docs/ottl-coverage.md)
+- id: log_converters_242
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><b>1</b></a>", "/a/b"))
+  xfail: not implemented (see docs/ottl-coverage.md)
+- id: log_converters_243
+  context: log
+  statement: set(log.attributes["r"], Time("02/04/2023", "%m/%d/%Y"))
+  xfail: not implemented (see docs/ottl-coverage.md)
+- id: log_converters_244
+  context: log
+  statement: set(log.attributes["r"], UnixNano(Time("02/04/2023", "%m/%d/%Y")))
+  xfail: not implemented (see docs/ottl-coverage.md)
+- id: log_converters_245
+  context: log
+  statement: set(log.attributes["r"], FormatTime(Time("02/04/2023", "%m/%d/%Y"), "%Y-%m-%d"))
+  xfail: not implemented (see docs/ottl-coverage.md)
+- id: log_converters_246
+  context: log
+  statement: set(log.attributes["r"], TruncateTime(log.time, Duration("1h")))
+  xfail: not implemented (see docs/ottl-coverage.md)
+- id: log_converters_247
+  context: log
+  statement: set(log.attributes["r"], UnixNano(TruncateTime(log.time, Duration("1h"))))
+  xfail: not implemented (see docs/ottl-coverage.md)
+- id: log_converters_248
+  context: log
+  statement: set(log.attributes["r"], TraceID("a389023abaa839283293ed323892389d"))
+  xfail: ID values are bytes here; the real collector cannot store them in attributes
+- id: log_converters_249
+  context: log
+  statement: set(log.attributes["r"], SpanID("0102030405060708"))
+  xfail: ID values are bytes here; the real collector cannot store them in attributes
+- id: log_converters_250
+  context: log
+  statement: set(log.attributes["r"], ParseSeverity("inf", {"info": [{"equals": ["inf"]}]}))
+  xfail: not implemented (see docs/ottl-coverage.md)
+- id: log_converters_251
+  context: log
+  statement: set(log.attributes["r"], Murmur3Hash128("name"))
+  xfail: not implemented (see docs/ottl-coverage.md)
+- id: log_converters_252
+  context: log
+  statement: set(log.attributes["r"], XXH128("name"))
+  xfail: not implemented (see docs/ottl-coverage.md)
+- id: log_converters_253
+  context: log
+  statement: set(log.attributes["r"], UUID())
+  xfail: not implemented (see docs/ottl-coverage.md)
+- id: log_converters_254
+  context: log
+  statement: set(log.attributes["r"], 1 + 2)
+- id: log_converters_255
+  context: log
+  statement: set(log.attributes["r"], 7 - 2 * 3)
+- id: log_converters_256
+  context: log
+  statement: set(log.attributes["r"], 10 / 4)
+- id: log_converters_257
+  context: log
+  statement: set(log.attributes["r"], 10.0 / 4)
+- id: log_converters_258
+  context: log
+  statement: set(log.attributes["r"], 1.5 + 1)
+- id: log_converters_259
+  context: log
+  statement: set(log.attributes["r"], 1 / 0)
+- id: log_converters_260
+  context: log
+  statement: set(log.attributes["r"], 1.0 / 0.0)
+- id: log_converters_261
+  context: log
+  statement: set(log.attributes["r"], -(3))
+- id: log_converters_262
+  context: log
+  statement: set(log.attributes["r"], -log.attributes["n"])
+- id: log_converters_263
+  context: log
+  statement: set(log.attributes["r"], log.attributes["n"] * 2)
+- id: log_converters_264
+  context: log
+  statement: set(log.attributes["r"], log.attributes["f"] * 2)
+- id: log_converters_265
+  context: log
+  statement: set(log.attributes["r"], log.attributes["n"] + log.attributes["f"])
+- id: log_converters_266
+  context: log
+  statement: set(log.attributes["r"], log.attributes["s"] + "x")
+- id: log_converters_267
+  context: log
+  statement: set(log.attributes["r"], (1 + 2) * 3)
+- id: log_converters_268
+  context: log
+  statement: set(log.attributes["r"], 2 * (3 + 4) - 1)
+- id: log_converters_269
+  context: log
+  statement: set(log.attributes["r"], log.severity_number + 1)
+- id: log_converters_270
+  context: log
+  statement: set(log.attributes["r"], -7 / 2)
+- id: log_converters_271
+  context: log
+  statement: set(log.attributes["r"], 7 % 2)
+- id: log_converters_272
+  context: log
+  statement: set(log.attributes["r"], {"a": 1, "b": "x", "c": [1, 2], "d": {"e": true}})
+- id: log_converters_273
+  context: log
+  statement: set(log.attributes["r"], {})
+- id: log_converters_274
+  context: log
+  statement: set(log.attributes["r"], [])
+- id: log_converters_275
+  context: log
+  statement: set(log.attributes["r"], [1, "a", 2.5, true, nil])
+- id: log_converters_276
+  context: log
+  statement: set(log.attributes["r"], [[1], [2]])
+- id: log_converters_277
+  context: log
+  statement: set(log.attributes["r"], 0x0102ff)
+- id: log_converters_278
+  context: log
+  statement: set(log.attributes["r"], nil)
+- id: log_converters_279
+  context: log
+  statement: set(log.attributes["r"], true)
+- id: log_converters_280
+  context: log
+  statement: set(log.attributes["r"], "quoted \"inner\" \\ \n tab\t")
+- id: log_converters_281
+  context: log
+  statement: set(log.attributes["r"], 1.5e2)
+- id: log_converters_282
+  context: log
+  statement: set(log.attributes["r"], -5)
+- id: log_converters_283
+  context: log
+  statement: set(log.attributes["r"], - 5)
+- id: log_converters_284
+  context: log
+  statement: set(log.attributes["r"], log.body)
+- id: log_converters_285
+  context: log
+  statement: set(log.attributes["r"], log.body.string)
+- id: log_converters_286
+  context: log
+  statement: set(log.attributes["r"], log.severity_number)
+- id: log_converters_287
+  context: log
+  statement: set(log.attributes["r"], log.severity_text)
+- id: log_converters_288
+  context: log
+  statement: set(log.attributes["r"], log.time_unix_nano)
+- id: log_converters_289
+  context: log
+  statement: set(log.attributes["r"], log.time)
+  xfail: time and duration values are plain ints here; the real collector cannot store them in attributes
+- id: log_converters_290
+  context: log
+  statement: set(log.attributes["r"], log.observed_time_unix_nano)
+- id: log_converters_291
+  context: log
+  statement: set(log.attributes["r"], log.trace_id)
+  xfail: ID values are bytes here; the real collector cannot store them in attributes
+- id: log_converters_292
+  context: log
+  statement: set(log.attributes["r"], log.trace_id.string)
+- id: log_converters_293
+  context: log
+  statement: set(log.attributes["r"], log.span_id.string)
+- id: log_converters_294
+  context: log
+  statement: set(log.attributes["r"], log.flags)
+- id: log_converters_295
+  context: log
+  statement: set(log.attributes["r"], log.dropped_attributes_count)
+- id: log_converters_296
+  context: log
+  statement: set(log.attributes["r"], log.event_name)
+- id: log_converters_297
+  context: log
+  statement: set(log.attributes["r"], log.cache)
+- id: log_converters_298
+  context: log
+  statement: set(log.attributes["r"], log.attributes)
+  xfail: real copies the map after creating the target key (self reference); we copy before
+- id: log_converters_299
+  context: log
+  statement: set(log.attributes["r"], resource.attributes["service.name"])
+- id: log_converters_300
+  context: log
+  statement: set(log.attributes["r"], resource.attributes)
+- id: log_converters_301
+  context: log
+  statement: set(log.attributes["r"], resource.dropped_attributes_count)
+- id: log_converters_302
+  context: log
+  statement: set(log.attributes["r"], instrumentation_scope.name)
+- id: log_converters_303
+  context: log
+  statement: set(log.attributes["r"], instrumentation_scope.version)
+- id: log_converters_304
+  context: log
+  statement: set(log.attributes["r"], instrumentation_scope.attributes)
+- id: log_converters_305
+  context: log
+  statement: set(log.attributes["r"], instrumentation_scope.dropped_attributes_count)
+- id: log_converters_306
+  context: log
+  statement: set(log.attributes["r"], scope.name)
+- id: log_converters_307
+  context: log
+  statement: set(log.attributes["r"], log.body["a"])
+  body: {"a": "b"}
+- id: log_converters_308
+  context: log
+  statement: set(log.attributes["r"], log.body["a"]["b"])
+  body: {"a": {"b": 3}}
+- id: log_converters_309
+  context: log
+  statement: set(log.attributes["r"], log.body[0])
+  body: [10, 20]
+- id: log_converters_310
+  context: log
+  statement: set(log.attributes["r"], log.body["a"])
+- id: log_converters_311
+  context: log
+  statement: set(log.attributes["r"], log.body.string)
+  body: {"a": 1, "b": [1, 2]}
+- id: log_converters_312
+  context: log
+  statement: set(log.attributes["r"], log.body)
+  body: {"a": 1}
+- id: log_converters_313
+  context: log
+  statement: set(log.attributes["r"], log.body)
+  body: [1, 2]
+- id: log_converters_314
+  context: log
+  statement: set(log.attributes["r"], log.body)
+  body: 5
+- id: log_converters_315
+  context: log
+  statement: set(log.attributes["r"], log.body.string)
+  body: 5
+- id: log_converters_316
+  context: log
+  statement: set(log.attributes["r"], log.body)
+  body: true
+- id: log_converters_317
+  context: log
+  statement: set(log.attributes["r"], log.body.string)
+  body: 2.5

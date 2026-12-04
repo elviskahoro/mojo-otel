@@ -1,0 +1,407 @@
+# COL-1390 / COL-1380: regex dialect (Go RE2) through IsMatch, ExtractPatterns and replace_pattern.
+# Generated once from the OTTL function docs (v0.166.0 README examples) and unit-test cases;
+# edited by hand since. Entry format: see tests/pyref/ottl_diff.py.
+
+- id: regex_re2_000
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("foobar", "(?P<a>foo|foobar)"))
+- id: regex_re2_001
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("foobar", "(?P<a>foobar|foo)"))
+- id: regex_re2_002
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("aaa", "(?P<a>a+?)"))
+- id: regex_re2_003
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("aaa", "(?P<a>a*?)a"))
+- id: regex_re2_004
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("abcabc", "(?P<a>.+?)c"))
+- id: regex_re2_005
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("abcabc", "(?P<a>.+)c"))
+- id: regex_re2_006
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("aaaa", "(?P<a>a{2,3})"))
+- id: regex_re2_007
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("aaaa", "(?P<a>a{2,3}?)"))
+- id: regex_re2_008
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("aaaa", "(?P<a>a{2})"))
+- id: regex_re2_009
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("a", "(?P<a>a{2,})"))
+- id: regex_re2_010
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("xyz", "(?P<a>x?)(?P<b>y??)"))
+- id: regex_re2_011
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("ab", "(?P<a>(a|ab)(c|bcd)?)"))
+- id: regex_re2_012
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("ab12 cd", "(?P<d>\\d+)"))
+- id: regex_re2_013
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("ab12 cd", "(?P<w>\\w+)"))
+- id: regex_re2_014
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("ab12 cd", "(?P<s>\\s)"))
+- id: regex_re2_015
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("ab12 cd", "(?P<D>\\D+)"))
+- id: regex_re2_016
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("ab-12 cd", "(?P<W>\\W+)"))
+- id: regex_re2_017
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("ab 12", "(?P<S>\\S+)$"))
+- id: regex_re2_018
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("foo bar", "(?P<b>\\bbar)"))
+- id: regex_re2_019
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("foobar", "(?P<b>\\Bbar)"))
+- id: regex_re2_020
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("foo bar", "(?P<b>\\Bar)"))
+- id: regex_re2_021
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("a.b", "(?P<x>a\\.b)"))
+- id: regex_re2_022
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("a+b", "(?P<x>a\\+b)"))
+- id: regex_re2_023
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("tab\there", "(?P<x>\\t\\w+)"))
+- id: regex_re2_024
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("abc", "(?P<x>[a-b]+)"))
+- id: regex_re2_025
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("abc-", "(?P<x>[^a-b]+)"))
+- id: regex_re2_026
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("a]b", "(?P<x>[]a]+)"))
+- id: regex_re2_027
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("a-b", "(?P<x>[a\\-]+)"))
+- id: regex_re2_028
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("ab12", "(?P<x>[[:alpha:]]+)"))
+- id: regex_re2_029
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("ab12", "(?P<x>[[:digit:]]+)"))
+- id: regex_re2_030
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("ab12", "(?P<x>[\\d]+)"))
+- id: regex_re2_031
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("ab_12", "(?P<x>[\\w]+)"))
+- id: regex_re2_032
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("Hello", "(?P<x>[A-Z][a-z]+)"))
+- id: regex_re2_033
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("HELLO", "(?i)(?P<x>hello)"))
+- id: regex_re2_034
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("HELLO", "(?P<x>(?i:hel)LO)"))
+- id: regex_re2_035
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("a\nb", "(?P<x>a.b)"))
+- id: regex_re2_036
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("a\nb", "(?s)(?P<x>a.b)"))
+- id: regex_re2_037
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("a\nb", "(?m)^(?P<x>b)$"))
+- id: regex_re2_038
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("a\nb", "^(?P<x>b)$"))
+- id: regex_re2_039
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("a\nb", "(?m)(?P<x>a)$"))
+- id: regex_re2_040
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("ab", "(?i)(?P<x>A)(?-i)b"))
+- id: regex_re2_041
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("aB", "(?i)(?P<x>a)(?-i)b"))
+- id: regex_re2_042
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("line1\nline2", "(?s)(?P<x>.*)"))
+- id: regex_re2_043
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("line1\nline2", "(?P<x>.*)"))
+- id: regex_re2_044
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("2024-05-06", "(?P<y>\\d{4})-(?P<m>\\d{2})-(?P<d>\\d{2})"))
+- id: regex_re2_045
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("ab", "(?P<a>a)(?:b)"))
+- id: regex_re2_046
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("ab", "(?P<a>(?:a|x)b)"))
+- id: regex_re2_047
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("abab", "(?P<a>(?:ab)+)"))
+- id: regex_re2_048
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("ab", "(?P<a>a)|(?P<b>b)"))
+- id: regex_re2_049
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("b", "(?P<a>a)|(?P<b>b)"))
+- id: regex_re2_050
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("abc", "(?P<a>a)(?P<n>z)?(?P<c>c)?"))
+- id: regex_re2_051
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("a", "(?P<a>a)(b)"))
+- id: regex_re2_052
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("abc", "^(?P<x>a)"))
+- id: regex_re2_053
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("abc", "(?P<x>c)$"))
+- id: regex_re2_054
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("abc", "^(?P<x>b)"))
+- id: regex_re2_055
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("abc\n", "(?P<x>c)$"))
+- id: regex_re2_056
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("abc", "\\A(?P<x>a)"))
+- id: regex_re2_057
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("abc", "(?P<x>c)\\z"))
+- id: regex_re2_058
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("héllo wörld", "(?P<x>\\p{L}+)"))
+- id: regex_re2_059
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("héllo wörld", "(?P<x>\\w+)"))
+- id: regex_re2_060
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("日本語 text", "(?P<x>\\p{Han}+)"))
+- id: regex_re2_061
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("abc123", "(?P<x>\\p{N}+)"))
+- id: regex_re2_062
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("abc123", "(?P<x>\\pL+)"))
+- id: regex_re2_063
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("ÀB", "(?i)(?P<x>àb)"))
+- id: regex_re2_064
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("日本", "(?P<x>.)"))
+- id: regex_re2_065
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("日本", "(?P<x>..)"))
+- id: regex_re2_066
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("Ab", "(?P<x>\\p{Lu})"))
+- id: regex_re2_067
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("Ab", "(?P<x>\\p{Ll})"))
+- id: regex_re2_068
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("a b", "(?P<x>\\p{Zs})"))
+- id: regex_re2_069
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("a.b", "(?P<x>\\p{P})"))
+- id: regex_re2_070
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("", "(?P<x>a*)"))
+- id: regex_re2_071
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("b", "(?P<x>a*)"))
+- id: regex_re2_072
+  context: log
+  statement: set(log.attributes["r"], ExtractPatterns("abc", "(?P<x>)"))
+- id: regex_re2_073
+  context: log
+  statement: set(log.attributes["r"], IsMatch(log.attributes["t"], "(?=b)"))
+  attrs: {"t": "\"abc\""}
+- id: regex_re2_074
+  context: log
+  statement: set(log.attributes["r"], IsMatch(log.attributes["t"], "(?<=a)b"))
+  attrs: {"t": "\"abc\""}
+- id: regex_re2_075
+  context: log
+  statement: set(log.attributes["r"], IsMatch(log.attributes["t"], "(a)\\1"))
+  attrs: {"t": "\"aa\""}
+- id: regex_re2_076
+  context: log
+  statement: set(log.attributes["r"], IsMatch(log.attributes["t"], "a**"))
+  attrs: {"t": "\"abc\""}
+- id: regex_re2_077
+  context: log
+  statement: set(log.attributes["r"], IsMatch(log.attributes["t"], "(?P<n>a)(?P<n>b)"))
+  attrs: {"t": "\"abc\""}
+- id: regex_re2_078
+  context: log
+  statement: set(log.attributes["r"], IsMatch(log.attributes["t"], "[b-a]"))
+  attrs: {"t": "\"abc\""}
+- id: regex_re2_079
+  context: log
+  statement: set(log.attributes["r"], IsMatch(log.attributes["t"], "a{2,1}"))
+  attrs: {"t": "\"abc\""}
+- id: regex_re2_080
+  context: log
+  statement: set(log.attributes["r"], IsMatch(log.attributes["t"], "\\"))
+  attrs: {"t": "\"abc\""}
+- id: regex_re2_081
+  context: log
+  statement: set(log.attributes["r"], IsMatch(log.attributes["t"], "(?<name>a)"))
+  attrs: {"t": "\"abc\""}
+- id: regex_re2_082
+  context: log
+  statement: set(log.attributes["r"], IsMatch(log.attributes["t"], "a++"))
+  attrs: {"t": "\"abc\""}
+- id: regex_re2_083
+  context: log
+  statement: set(log.attributes["r"], IsMatch(log.attributes["t"], "(?>a)"))
+  attrs: {"t": "\"abc\""}
+- id: regex_re2_084
+  context: log
+  statement: set(log.attributes["r"], IsMatch(log.attributes["t"], "(?P<name>a)"))
+  attrs: {"t": "\"abc\""}
+- id: regex_re2_085
+  context: log
+  statement: set(log.attributes["r"], IsMatch(log.attributes["t"], "(?:a)"))
+  attrs: {"t": "\"abc\""}
+- id: regex_re2_086
+  context: log
+  statement: set(log.attributes["r"], IsMatch(log.attributes["t"], "a{1001}"))
+  attrs: {"t": "\"abc\""}
+- id: regex_re2_087
+  context: log
+  statement: set(log.attributes["r"], IsMatch(log.attributes["t"], "\\C"))
+  attrs: {"t": "\"abc\""}
+- id: regex_re2_088
+  context: log
+  statement: set(log.attributes["r"], IsMatch(log.attributes["t"], "[[:foo:]]"))
+  attrs: {"t": "\"abc\""}
+- id: regex_re2_089
+  context: log
+  statement: set(log.attributes["r"], IsMatch(log.attributes["t"], "\\pX"))
+  attrs: {"t": "\"abc\""}
+- id: regex_re2_090
+  context: log
+  statement: replace_pattern(log.attributes["t"], "(\\w+) (\\w+)", "$2 $1")
+  attrs: {"t": "\"hello world\""}
+- id: regex_re2_091
+  context: log
+  statement: replace_pattern(log.attributes["t"], "(?P<a>\\w+) (?P<b>\\w+)", "$${b}_$${a}")
+  attrs: {"t": "\"hello world\""}
+- id: regex_re2_092
+  context: log
+  statement: replace_pattern(log.attributes["t"], "l", "L")
+  attrs: {"t": "\"hello\""}
+- id: regex_re2_093
+  context: log
+  statement: replace_pattern(log.attributes["t"], "(l+)", "[$1]")
+  attrs: {"t": "\"hello\""}
+- id: regex_re2_094
+  context: log
+  statement: replace_pattern(log.attributes["t"], "(l+)", "$1x")
+  attrs: {"t": "\"hello\""}
+- id: regex_re2_095
+  context: log
+  statement: replace_pattern(log.attributes["t"], "(l+)", "$${1}x")
+  attrs: {"t": "\"hello\""}
+- id: regex_re2_096
+  context: log
+  statement: replace_pattern(log.attributes["t"], "l", "$$")
+  attrs: {"t": "\"hello\""}
+- id: regex_re2_097
+  context: log
+  statement: replace_pattern(log.attributes["t"], "l", "$")
+  attrs: {"t": "\"hello\""}
+- id: regex_re2_098
+  context: log
+  statement: replace_pattern(log.attributes["t"], "l", "$2")
+  attrs: {"t": "\"hello\""}
+- id: regex_re2_099
+  context: log
+  statement: replace_pattern(log.attributes["t"], "x*", "-")
+  attrs: {"t": "\"hello\""}
+- id: regex_re2_100
+  context: log
+  statement: replace_pattern(log.attributes["t"], ".", ".")
+  attrs: {"t": "\"h\u00e9llo\""}
+- id: regex_re2_101
+  context: log
+  statement: replace_pattern(log.attributes["t"], "(?i)L", "x")
+  attrs: {"t": "\"hello\""}
+- id: regex_re2_102
+  context: log
+  statement: replace_pattern(log.attributes["t"], "\\.", "/")
+  attrs: {"t": "\"a.b.c\""}
+- id: regex_re2_103
+  context: log
+  statement: replace_pattern(log.attributes["t"], "a*?", "x")
+  attrs: {"t": "\"aaa\""}
+- id: regex_re2_104
+  context: log
+  statement: replace_pattern(log.attributes["t"], "^", "X")
+  attrs: {"t": "\"abc\""}
+- id: regex_re2_105
+  context: log
+  statement: replace_pattern(log.attributes["t"], "$", "X")
+  attrs: {"t": "\"abc\""}
+- id: regex_re2_106
+  context: log
+  statement: replace_pattern(log.attributes["t"], "\\b", "|")
+  attrs: {"t": "\"abc\""}
+- id: regex_re2_107
+  context: log
+  statement: set(log.attributes["r"], IsMatch(log.attributes["t"], "ell"))
+  attrs: {"t": "\"hello\""}
+- id: regex_re2_108
+  context: log
+  statement: set(log.attributes["r"], IsMatch(log.attributes["t"], "^ell"))
+  attrs: {"t": "\"hello\""}
+- id: regex_re2_109
+  context: log
+  statement: set(log.attributes["r"], IsMatch(log.attributes["t"], "(?i)^hello$"))
+  attrs: {"t": "\"Hello\""}
+- id: regex_re2_110
+  context: log
+  statement: set(log.attributes["r"], IsMatch(log.attributes["t"], ""))
+  attrs: {"t": "\"x\""}
+- id: regex_re2_111
+  context: log
+  statement: set(log.attributes["r"], IsMatch(log.attributes["t"], "a$"))
+  attrs: {"t": "\"a\\nb\""}
+- id: regex_re2_112
+  context: log
+  statement: set(log.attributes["r"], IsMatch(log.attributes["t"], "(?m)a$"))
+  attrs: {"t": "\"a\\nb\""}
+- id: regex_re2_113
+  context: log
+  statement: set(log.attributes["r"], IsMatch(log.attributes["t"], "t.st"))
+  attrs: {"t": "\"t\u00e9st\""}
+- id: regex_re2_114
+  context: log
+  statement: set(log.attributes["r"], IsMatch(log.attributes["t"], "a|b|"))
+  attrs: {"t": "\"abc\""}
+- id: regex_re2_115
+  context: log
+  statement: set(log.attributes["r"], IsMatch(log.attributes["t"], "(a|b)+c"))
+  attrs: {"t": "\"abc\""}
+- id: regex_re2_116
+  context: log
+  statement: set(log.attributes["r"], IsMatch(log.attributes["t"], "(a*)*c"))
+  attrs: {"t": "\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab\""}
+- id: regex_re2_117
+  context: log
+  statement: set(log.attributes["r"], IsMatch(log.attributes["t"], "(a|aa)+$"))
+  attrs: {"t": "\"aaaaaaaaaaaaaaaaaaaaaaaaaaaa\""}
+- id: regex_re2_118
+  context: log
+  statement: set(log.attributes["r"], IsMatch(log.attributes["t"], "^(a+)+$"))
+  attrs: {"t": "\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab\""}

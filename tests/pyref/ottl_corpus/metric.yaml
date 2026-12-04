@@ -1,0 +1,178 @@
+# COL-1390: metric context, including the metric-only editors.
+# Generated once from the OTTL function docs (v0.166.0 README examples) and unit-test cases;
+# edited by hand since. Entry format: see tests/pyref/ottl_diff.py.
+
+- id: metric_000
+  context: metric
+  statement: set(metric.name, "renamed")
+- id: metric_001
+  context: metric
+  statement: set(metric.description, "d")
+- id: metric_002
+  context: metric
+  statement: set(metric.unit, "By")
+- id: metric_003
+  context: metric
+  statement: set(metric.name, Concat([metric.name, ".x"], ""))
+- id: metric_004
+  context: metric
+  statement: set(metric.name, "x") where metric.unit == "ms"
+- id: metric_005
+  context: metric
+  statement: set(metric.name, "x") where metric.unit == "s"
+- id: metric_006
+  context: metric
+  statement: set(metric.name, "x") where metric.type == METRIC_DATA_TYPE_GAUGE
+- id: metric_007
+  context: metric
+  statement: set(metric.name, "x") where metric.type == METRIC_DATA_TYPE_SUM
+  metric_type: sum
+- id: metric_008
+  context: metric
+  statement: set(metric.name, "x") where metric.type == METRIC_DATA_TYPE_HISTOGRAM
+  metric_type: histogram
+- id: metric_009
+  context: metric
+  statement: set(metric.name, "x") where metric.type == METRIC_DATA_TYPE_SUMMARY
+  metric_type: summary
+- id: metric_010
+  context: metric
+  statement: set(metric.name, "x") where metric.type == METRIC_DATA_TYPE_EXPONENTIAL_HISTOGRAM
+  metric_type: exphist
+- id: metric_011
+  context: metric
+  statement: set(metric.aggregation_temporality, AGGREGATION_TEMPORALITY_DELTA)
+  metric_type: sum
+- id: metric_012
+  context: metric
+  statement: set(metric.is_monotonic, false)
+  metric_type: sum
+- id: metric_013
+  context: metric
+  statement: set(metric.description, "mono") where metric.is_monotonic == true
+  metric_type: sum
+- id: metric_014
+  context: metric
+  statement: set(metric.description, "cum") where metric.aggregation_temporality == AGGREGATION_TEMPORALITY_CUMULATIVE
+  metric_type: sum
+- id: metric_015
+  context: metric
+  statement: set(metric.metadata["a"], "b")
+- id: metric_016
+  context: metric
+  statement: set(metric.cache["a"], 1)
+- id: metric_017
+  context: metric
+  statements:
+    - set(metric.cache["a"], 1)
+    - set(metric.description, String(metric.cache["a"]))
+- id: metric_018
+  context: metric
+  statement: set(metric.description, metric.name)
+- id: metric_019
+  context: metric
+  statement: set(metric.description, String(metric.type))
+- id: metric_020
+  context: metric
+  statement: set(metric.description, String(metric.aggregation_temporality))
+  metric_type: sum
+- id: metric_021
+  context: metric
+  statement: set(metric.description, String(metric.is_monotonic))
+  metric_type: sum
+- id: metric_022
+  context: metric
+  statement: set(metric.description, String(metric.metadata))
+- id: metric_023
+  context: metric
+  statement: set(metric.description, resource.attributes["service.name"])
+- id: metric_024
+  context: metric
+  statement: set(metric.description, instrumentation_scope.name)
+- id: metric_025
+  context: metric
+  statement: replace_pattern(metric.name, "^m\\.", "k8s.")
+- id: metric_026
+  context: metric
+  statement: replace_pattern(metric.name, "^m\\.(c)", "$${1}x")
+- id: metric_027
+  context: metric
+  statement: replace_all_patterns(metric.metadata, "key", "^a", "b")
+- id: metric_028
+  context: metric
+  statement: set(metric.nonexistent, 1)
+- id: metric_029
+  context: metric
+  statement: set(metric.type, 3)
+- id: metric_030
+  context: metric
+  statement: set(metric.name, nil)
+- id: metric_031
+  context: metric
+  statement: set(metric.name, 1)
+- id: metric_032
+  context: metric
+  statement: set(metric.data_points, [])
+- id: metric_033
+  context: metric
+  statement: convert_gauge_to_sum("cumulative", true)
+- id: metric_034
+  context: metric
+  statement: convert_gauge_to_sum("delta", false)
+- id: metric_035
+  context: metric
+  statement: convert_gauge_to_sum("bogus", false)
+- id: metric_036
+  context: metric
+  statement: convert_sum_to_gauge()
+  metric_type: sum
+- id: metric_037
+  context: metric
+  statement: convert_sum_to_gauge()
+- id: metric_038
+  context: metric
+  statement: convert_summary_count_val_to_sum("delta", true)
+  metric_type: summary
+- id: metric_039
+  context: metric
+  statement: convert_summary_sum_val_to_sum("cumulative", false)
+  metric_type: summary
+- id: metric_040
+  context: metric
+  statement: convert_summary_quantile_val_to_gauge("quantile", ".q")
+  metric_type: summary
+  xfail: not implemented (see docs/ottl-coverage.md)
+- id: metric_041
+  context: metric
+  statement: extract_sum_metric(true) where metric.name == "m.case"
+  metric_type: histogram
+- id: metric_042
+  context: metric
+  statement: extract_count_metric(true) where metric.name == "m.case"
+  metric_type: histogram
+- id: metric_043
+  context: metric
+  statement: copy_metric(name="copied") where metric.name == "m.case"
+- id: metric_044
+  context: metric
+  statement: copy_metric(name="copied", description="d2", unit="s") where metric.name == "m.case"
+- id: metric_045
+  context: metric
+  statement: scale_metric(10.0)
+- id: metric_046
+  context: metric
+  statement: scale_metric(2.0, "s")
+- id: metric_047
+  context: metric
+  statement: aggregate_on_attributes("sum", ["s"])
+  metric_type: sum
+  xfail: not implemented (see docs/ottl-coverage.md)
+- id: metric_048
+  context: metric
+  statement: aggregate_on_attributes("max")
+  metric_type: sum
+  xfail: not implemented (see docs/ottl-coverage.md)
+- id: metric_049
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("upper", 4)
+  metric_type: exphist

@@ -1,5 +1,7 @@
 """Generate regex cases for tests/test_collector_regex.mojo: python `re` is the
-oracle. Line: hex(pattern) hex(input) start end g1start g1end (-1 = none)."""
+oracle, configured to match Go RE2 where the dialects differ (re.ASCII for
+\\w \\d \\s \\b; RE2's `$` is Python's `\\Z`: end of text only).
+Line: hex(pattern) hex(input) start end g1start g1end (-1 = none)."""
 import random
 import re
 import signal
@@ -77,7 +79,7 @@ def main():
     n = 0
     for p in pats:
         try:
-            rx = re.compile(p)
+            rx = re.compile(p.replace("$", r"\Z"), re.ASCII)
         except re.error:
             continue
         inputs = ["", "abc", "ERROR: Fatal x {  \"a\": 1} done", "a foo b", "xabcabcd é"]

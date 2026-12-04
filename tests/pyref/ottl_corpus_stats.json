@@ -1,0 +1,62 @@
+{
+ "clickstack.yaml": {
+  "known_gaps": 0,
+  "passed": 26,
+  "total": 26
+ },
+ "datapoint.yaml": {
+  "known_gaps": 6,
+  "passed": 45,
+  "total": 51
+ },
+ "filter.yaml": {
+  "known_gaps": 0,
+  "passed": 48,
+  "total": 48
+ },
+ "log_basic.yaml": {
+  "known_gaps": 0,
+  "passed": 7,
+  "total": 7
+ },
+ "log_converters.yaml": {
+  "known_gaps": 49,
+  "passed": 269,
+  "total": 318
+ },
+ "log_editors.yaml": {
+  "known_gaps": 0,
+  "passed": 169,
+  "total": 169
+ },
+ "metric.yaml": {
+  "known_gaps": 3,
+  "passed": 47,
+  "total": 50
+ },
+ "readme_examples.yaml": {
+  "known_gaps": 0,
+  "passed": 19,
+  "total": 19
+ },
+ "regex_re2.yaml": {
+  "known_gaps": 0,
+  "passed": 119,
+  "total": 119
+ },
+ "resource_scope.yaml": {
+  "known_gaps": 1,
+  "passed": 37,
+  "total": 38
+ },
+ "span.yaml": {
+  "known_gaps": 5,
+  "passed": 70,
+  "total": 75
+ },
+ "spanevent.yaml": {
+  "known_gaps": 3,
+  "passed": 27,
+  "total": 30
+ }
+}

@@ -1,0 +1,277 @@
+# COL-1390: the ClickStack transform blocks (see tests/pyref/cs_diff.yaml), one statement set per input.
+# Generated once from the OTTL function docs (v0.166.0 README examples) and unit-test cases;
+# edited by hand since. Entry format: see tests/pyref/ottl_diff.py.
+
+- id: clickstack_000
+  context: log
+  statements:
+    - set(log.cache, ExtractPatterns(log.body, "(?P<0>(\\{\\s*\".*\\}))")) where IsString(log.body)
+    - merge_maps(log.attributes, ParseJSON(log.cache["0"]), "upsert") where IsMap(log.cache) and IsString(log.cache["0"])
+    - flatten(log.attributes) where IsMap(log.cache)
+    - merge_maps(log.attributes, log.body, "upsert") where IsMap(log.body)
+  body: "{\"level\":\"warn\",\"msg\":\"hi\",\"a\":{\"b\":1,\"c\":[1,2]},\"n\":1.5,\"t\":true,\"z\":null}"
+  attrs: {"s": null, "n": null, "f": null, "b": null, "csv": null, "pad": null, "json": null, "m": null, "l": null}
+  error_mode: silent
+- id: clickstack_001
+  context: log
+  statements:
+    - set(log.cache, ExtractPatterns(log.body, "(?P<0>(\\{\\s*\".*\\}))")) where IsString(log.body)
+    - merge_maps(log.attributes, ParseJSON(log.cache["0"]), "upsert") where IsMap(log.cache) and IsString(log.cache["0"])
+    - flatten(log.attributes) where IsMap(log.cache)
+    - merge_maps(log.attributes, log.body, "upsert") where IsMap(log.body)
+  body: "2024 INFO start {\"level\":\"error\",\"x\":1}"
+  attrs: {"s": null, "n": null, "f": null, "b": null, "csv": null, "pad": null, "json": null, "m": null, "l": null}
+  error_mode: silent
+- id: clickstack_002
+  context: log
+  statements:
+    - set(log.cache, ExtractPatterns(log.body, "(?P<0>(\\{\\s*\".*\\}))")) where IsString(log.body)
+    - merge_maps(log.attributes, ParseJSON(log.cache["0"]), "upsert") where IsMap(log.cache) and IsString(log.cache["0"])
+    - flatten(log.attributes) where IsMap(log.cache)
+    - merge_maps(log.attributes, log.body, "upsert") where IsMap(log.body)
+  body: "{not json}"
+  attrs: {"s": null, "n": null, "f": null, "b": null, "csv": null, "pad": null, "json": null, "m": null, "l": null}
+  error_mode: silent
+- id: clickstack_003
+  context: log
+  statements:
+    - set(log.cache, ExtractPatterns(log.body, "(?P<0>(\\{\\s*\".*\\}))")) where IsString(log.body)
+    - merge_maps(log.attributes, ParseJSON(log.cache["0"]), "upsert") where IsMap(log.cache) and IsString(log.cache["0"])
+    - flatten(log.attributes) where IsMap(log.cache)
+    - merge_maps(log.attributes, log.body, "upsert") where IsMap(log.body)
+  body: "plain text error occurred"
+  attrs: {"s": null, "n": null, "f": null, "b": null, "csv": null, "pad": null, "json": null, "m": null, "l": null}
+  error_mode: silent
+- id: clickstack_004
+  context: log
+  statements:
+    - set(log.cache, ExtractPatterns(log.body, "(?P<0>(\\{\\s*\".*\\}))")) where IsString(log.body)
+    - merge_maps(log.attributes, ParseJSON(log.cache["0"]), "upsert") where IsMap(log.cache) and IsString(log.cache["0"])
+    - flatten(log.attributes) where IsMap(log.cache)
+    - merge_maps(log.attributes, log.body, "upsert") where IsMap(log.body)
+  body: "hello"
+  attrs: {"s": null, "n": null, "f": null, "b": null, "csv": null, "pad": null, "json": null, "m": null, "l": null}
+  error_mode: silent
+- id: clickstack_005
+  context: log
+  statements:
+    - set(log.cache, ExtractPatterns(log.body, "(?P<0>(\\{\\s*\".*\\}))")) where IsString(log.body)
+    - merge_maps(log.attributes, ParseJSON(log.cache["0"]), "upsert") where IsMap(log.cache) and IsString(log.cache["0"])
+    - flatten(log.attributes) where IsMap(log.cache)
+    - merge_maps(log.attributes, log.body, "upsert") where IsMap(log.body)
+  body: "Terror in the interference"
+  attrs: {"s": null, "n": null, "f": null, "b": null, "csv": null, "pad": null, "json": null, "m": null, "l": null}
+  error_mode: silent
+- id: clickstack_006
+  context: log
+  statements:
+    - set(log.cache, ExtractPatterns(log.body, "(?P<0>(\\{\\s*\".*\\}))")) where IsString(log.body)
+    - merge_maps(log.attributes, ParseJSON(log.cache["0"]), "upsert") where IsMap(log.cache) and IsString(log.cache["0"])
+    - flatten(log.attributes) where IsMap(log.cache)
+    - merge_maps(log.attributes, log.body, "upsert") where IsMap(log.body)
+  body: "ALERT! disk"
+  attrs: {"s": null, "n": null, "f": null, "b": null, "csv": null, "pad": null, "json": null, "m": null, "l": null}
+  error_mode: silent
+- id: clickstack_007
+  context: log
+  statements:
+    - set(log.cache, ExtractPatterns(log.body, "(?P<0>(\\{\\s*\".*\\}))")) where IsString(log.body)
+    - merge_maps(log.attributes, ParseJSON(log.cache["0"]), "upsert") where IsMap(log.cache) and IsString(log.cache["0"])
+    - flatten(log.attributes) where IsMap(log.cache)
+    - merge_maps(log.attributes, log.body, "upsert") where IsMap(log.body)
+  body: "dbug: low"
+  attrs: {"s": null, "n": null, "f": null, "b": null, "csv": null, "pad": null, "json": null, "m": null, "l": null}
+  error_mode: silent
+- id: clickstack_008
+  context: log
+  statements:
+    - set(log.cache, ExtractPatterns(log.body, "(?P<0>(\\{\\s*\".*\\}))")) where IsString(log.body)
+    - merge_maps(log.attributes, ParseJSON(log.cache["0"]), "upsert") where IsMap(log.cache) and IsString(log.cache["0"])
+    - flatten(log.attributes) where IsMap(log.cache)
+    - merge_maps(log.attributes, log.body, "upsert") where IsMap(log.body)
+  body: "NOTICE me"
+  attrs: {"s": null, "n": null, "f": null, "b": null, "csv": null, "pad": null, "json": null, "m": null, "l": null}
+  error_mode: silent
+- id: clickstack_009
+  context: log
+  statements:
+    - set(log.cache, ExtractPatterns(log.body, "(?P<0>(\\{\\s*\".*\\}))")) where IsString(log.body)
+    - merge_maps(log.attributes, ParseJSON(log.cache["0"]), "upsert") where IsMap(log.cache) and IsString(log.cache["0"])
+    - flatten(log.attributes) where IsMap(log.cache)
+    - merge_maps(log.attributes, log.body, "upsert") where IsMap(log.body)
+  body: "{\"log.level\":\"trace\",\"k\":\"v\"}"
+  attrs: {"s": null, "n": null, "f": null, "b": null, "csv": null, "pad": null, "json": null, "m": null, "l": null}
+  error_mode: silent
+- id: clickstack_010
+  context: log
+  statements:
+    - set(log.cache, ExtractPatterns(log.body, "(?P<0>(\\{\\s*\".*\\}))")) where IsString(log.body)
+    - merge_maps(log.attributes, ParseJSON(log.cache["0"]), "upsert") where IsMap(log.cache) and IsString(log.cache["0"])
+    - flatten(log.attributes) where IsMap(log.cache)
+    - merge_maps(log.attributes, log.body, "upsert") where IsMap(log.body)
+  body: "{\"level\":30,\"severity\":\"crit\"}"
+  attrs: {"s": null, "n": null, "f": null, "b": null, "csv": null, "pad": null, "json": null, "m": null, "l": null}
+  error_mode: silent
+- id: clickstack_011
+  context: log
+  statements:
+    - set(log.cache, ExtractPatterns(log.body, "(?P<0>(\\{\\s*\".*\\}))")) where IsString(log.body)
+    - merge_maps(log.attributes, ParseJSON(log.cache["0"]), "upsert") where IsMap(log.cache) and IsString(log.cache["0"])
+    - flatten(log.attributes) where IsMap(log.cache)
+    - merge_maps(log.attributes, log.body, "upsert") where IsMap(log.body)
+  body: "{\"a\":{\"b\":{\"c\":{\"level\":\"debug\"}}}}"
+  attrs: {"s": null, "n": null, "f": null, "b": null, "csv": null, "pad": null, "json": null, "m": null, "l": null}
+  error_mode: silent
+- id: clickstack_012
+  context: log
+  statements:
+    - set(log.cache, ExtractPatterns(log.body, "(?P<0>(\\{\\s*\".*\\}))")) where IsString(log.body)
+    - merge_maps(log.attributes, ParseJSON(log.cache["0"]), "upsert") where IsMap(log.cache) and IsString(log.cache["0"])
+    - flatten(log.attributes) where IsMap(log.cache)
+    - merge_maps(log.attributes, log.body, "upsert") where IsMap(log.body)
+  body: ""
+  attrs: {"s": null, "n": null, "f": null, "b": null, "csv": null, "pad": null, "json": null, "m": null, "l": null}
+  error_mode: silent
+- id: clickstack_013
+  context: log
+  statements:
+    - set(log.cache, ExtractPatterns(log.body, "(?P<0>(\\{\\s*\".*\\}))")) where IsString(log.body)
+    - merge_maps(log.attributes, ParseJSON(log.cache["0"]), "upsert") where IsMap(log.cache) and IsString(log.cache["0"])
+    - flatten(log.attributes) where IsMap(log.cache)
+    - merge_maps(log.attributes, log.body, "upsert") where IsMap(log.body)
+  body: "  {\"level\": \"warn\"}  "
+  attrs: {"s": null, "n": null, "f": null, "b": null, "csv": null, "pad": null, "json": null, "m": null, "l": null}
+  error_mode: silent
+- id: clickstack_014
+  context: log
+  statements:
+    - set(log.severity_text, log.attributes["level"]) where log.severity_text == "" and IsString(log.attributes["level"]) and Len(log.attributes["level"]) > 0
+    - set(log.severity_number, SEVERITY_NUMBER_FATAL) where IsMatch(log.severity_text, "(?i)(alert|crit|emerg|fatal)")
+    - set(log.severity_number, SEVERITY_NUMBER_ERROR) where IsMatch(log.severity_text, "(?i)(error|err)")
+    - set(log.severity_number, SEVERITY_NUMBER_INFO) where log.severity_number == 0 and log.severity_text != ""
+    - set(log.severity_text, ConvertCase(log.severity_text, "lower"))
+  conditions:
+    - severity_number == 0 and severity_text == ""
+  attrs: {"level": "ERROR"}
+  record: {"severityNumber": 0, "severityText": ""}
+  body: "x"
+- id: clickstack_015
+  context: log
+  statements:
+    - set(log.severity_text, log.attributes["level"]) where log.severity_text == "" and IsString(log.attributes["level"]) and Len(log.attributes["level"]) > 0
+    - set(log.severity_number, SEVERITY_NUMBER_FATAL) where IsMatch(log.severity_text, "(?i)(alert|crit|emerg|fatal)")
+    - set(log.severity_number, SEVERITY_NUMBER_ERROR) where IsMatch(log.severity_text, "(?i)(error|err)")
+    - set(log.severity_number, SEVERITY_NUMBER_INFO) where log.severity_number == 0 and log.severity_text != ""
+    - set(log.severity_text, ConvertCase(log.severity_text, "lower"))
+  conditions:
+    - severity_number == 0 and severity_text == ""
+  attrs: {"level": "Warn"}
+  record: {"severityNumber": 0, "severityText": ""}
+  body: "x"
+- id: clickstack_016
+  context: log
+  statements:
+    - set(log.severity_text, log.attributes["level"]) where log.severity_text == "" and IsString(log.attributes["level"]) and Len(log.attributes["level"]) > 0
+    - set(log.severity_number, SEVERITY_NUMBER_FATAL) where IsMatch(log.severity_text, "(?i)(alert|crit|emerg|fatal)")
+    - set(log.severity_number, SEVERITY_NUMBER_ERROR) where IsMatch(log.severity_text, "(?i)(error|err)")
+    - set(log.severity_number, SEVERITY_NUMBER_INFO) where log.severity_number == 0 and log.severity_text != ""
+    - set(log.severity_text, ConvertCase(log.severity_text, "lower"))
+  conditions:
+    - severity_number == 0 and severity_text == ""
+  attrs: {"level": "fatal"}
+  record: {"severityNumber": 0, "severityText": ""}
+  body: "x"
+- id: clickstack_017
+  context: log
+  statements:
+    - set(log.severity_text, log.attributes["level"]) where log.severity_text == "" and IsString(log.attributes["level"]) and Len(log.attributes["level"]) > 0
+    - set(log.severity_number, SEVERITY_NUMBER_FATAL) where IsMatch(log.severity_text, "(?i)(alert|crit|emerg|fatal)")
+    - set(log.severity_number, SEVERITY_NUMBER_ERROR) where IsMatch(log.severity_text, "(?i)(error|err)")
+    - set(log.severity_number, SEVERITY_NUMBER_INFO) where log.severity_number == 0 and log.severity_text != ""
+    - set(log.severity_text, ConvertCase(log.severity_text, "lower"))
+  conditions:
+    - severity_number == 0 and severity_text == ""
+  attrs: {"level": "verbose"}
+  record: {"severityNumber": 0, "severityText": ""}
+  body: "x"
+- id: clickstack_018
+  context: log
+  statements:
+    - set(log.severity_text, log.attributes["level"]) where log.severity_text == "" and IsString(log.attributes["level"]) and Len(log.attributes["level"]) > 0
+    - set(log.severity_number, SEVERITY_NUMBER_FATAL) where IsMatch(log.severity_text, "(?i)(alert|crit|emerg|fatal)")
+    - set(log.severity_number, SEVERITY_NUMBER_ERROR) where IsMatch(log.severity_text, "(?i)(error|err)")
+    - set(log.severity_number, SEVERITY_NUMBER_INFO) where log.severity_number == 0 and log.severity_text != ""
+    - set(log.severity_text, ConvertCase(log.severity_text, "lower"))
+  conditions:
+    - severity_number == 0 and severity_text == ""
+  attrs: {"level": ""}
+  record: {"severityNumber": 0, "severityText": ""}
+  body: "x"
+- id: clickstack_019
+  context: log
+  statements:
+    - set(log.cache["substr"], log.body.string) where Len(log.body.string) < 256
+    - set(log.cache["substr"], Substring(log.body.string, 0, 256)) where Len(log.body.string) >= 256
+    - set(log.cache, ExtractPatterns(log.cache["substr"], "(?i)(?P<0>\\b(alert|crit|emerg|fatal|error|err|warn|notice|debug|dbug|trace))"))
+    - set(log.severity_number, SEVERITY_NUMBER_ERROR) where IsMatch(log.cache["0"], "(?i)(error|err)")
+    - set(log.severity_text, "error") where log.severity_number == SEVERITY_NUMBER_ERROR
+    - set(log.severity_text, "info") where log.severity_number == 0
+    - set(log.severity_number, SEVERITY_NUMBER_INFO) where log.severity_number == 0
+  conditions:
+    - severity_number == 0 and severity_text == ""
+  body: "plain text error occurred"
+  record: {"severityNumber": 0, "severityText": ""}
+- id: clickstack_020
+  context: log
+  statements:
+    - set(log.cache["substr"], log.body.string) where Len(log.body.string) < 256
+    - set(log.cache["substr"], Substring(log.body.string, 0, 256)) where Len(log.body.string) >= 256
+    - set(log.cache, ExtractPatterns(log.cache["substr"], "(?i)(?P<0>\\b(alert|crit|emerg|fatal|error|err|warn|notice|debug|dbug|trace))"))
+    - set(log.severity_number, SEVERITY_NUMBER_ERROR) where IsMatch(log.cache["0"], "(?i)(error|err)")
+    - set(log.severity_text, "error") where log.severity_number == SEVERITY_NUMBER_ERROR
+    - set(log.severity_text, "info") where log.severity_number == 0
+    - set(log.severity_number, SEVERITY_NUMBER_INFO) where log.severity_number == 0
+  conditions:
+    - severity_number == 0 and severity_text == ""
+  body: "hello"
+  record: {"severityNumber": 0, "severityText": ""}
+- id: clickstack_021
+  context: log
+  statements:
+    - set(log.cache["substr"], log.body.string) where Len(log.body.string) < 256
+    - set(log.cache["substr"], Substring(log.body.string, 0, 256)) where Len(log.body.string) >= 256
+    - set(log.cache, ExtractPatterns(log.cache["substr"], "(?i)(?P<0>\\b(alert|crit|emerg|fatal|error|err|warn|notice|debug|dbug|trace))"))
+    - set(log.severity_number, SEVERITY_NUMBER_ERROR) where IsMatch(log.cache["0"], "(?i)(error|err)")
+    - set(log.severity_text, "error") where log.severity_number == SEVERITY_NUMBER_ERROR
+    - set(log.severity_text, "info") where log.severity_number == 0
+    - set(log.severity_number, SEVERITY_NUMBER_INFO) where log.severity_number == 0
+  conditions:
+    - severity_number == 0 and severity_text == ""
+  body: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx error"
+  record: {"severityNumber": 0, "severityText": ""}
+- id: clickstack_022
+  context: log
+  statements:
+    - set(log.cache["substr"], log.body.string) where Len(log.body.string) < 256
+    - set(log.cache["substr"], Substring(log.body.string, 0, 256)) where Len(log.body.string) >= 256
+    - set(log.cache, ExtractPatterns(log.cache["substr"], "(?i)(?P<0>\\b(alert|crit|emerg|fatal|error|err|warn|notice|debug|dbug|trace))"))
+    - set(log.severity_number, SEVERITY_NUMBER_ERROR) where IsMatch(log.cache["0"], "(?i)(error|err)")
+    - set(log.severity_text, "error") where log.severity_number == SEVERITY_NUMBER_ERROR
+    - set(log.severity_text, "info") where log.severity_number == 0
+    - set(log.severity_number, SEVERITY_NUMBER_INFO) where log.severity_number == 0
+  conditions:
+    - severity_number == 0 and severity_text == ""
+  body: "WARN: disk"
+  record: {"severityNumber": 0, "severityText": ""}
+- id: clickstack_023
+  context: log
+  statement: set(log.attributes["session.id"], resource.attributes["rum.sessionId"]) where log.attributes["session.id"] == nil and IsString(resource.attributes["rum.sessionId"]) and Len(resource.attributes["rum.sessionId"]) > 0
+  resource_attrs: {"rum.sessionId": "sess-9"}
+- id: clickstack_024
+  context: log
+  statement: set(log.attributes["session.id"], resource.attributes["rum.sessionId"]) where log.attributes["session.id"] == nil and IsString(resource.attributes["rum.sessionId"]) and Len(resource.attributes["rum.sessionId"]) > 0
+  resource_attrs: {"rum.sessionId": ""}
+- id: clickstack_025
+  context: span
+  statement: set(span.attributes["session.id"], resource.attributes["rum.sessionId"]) where span.attributes["session.id"] == nil and IsString(resource.attributes["rum.sessionId"]) and Len(resource.attributes["rum.sessionId"]) > 0
+  resource_attrs: {"rum.sessionId": "sess-9"}

@@ -6,14 +6,18 @@ Supported syntax (a subset of Python `re` / Go RE2): literals, `.`, classes
 `\\d \\D \\w \\W \\s \\S \\b \\B \\A \\z \\Z \\n \\t \\r \\f \\v \\xHH` and escaped
 punctuation, groups `( )`, `(?: )`, `(?P<name> )`, `(?<name> )`, alternation
 `|`, quantifiers `* + ? {n} {n,} {n,m} {,m}` with lazy `?` forms, anchors `^ $`
-(`$` also matches before a final newline, as Python), and the global flags
-`(?i)`, `(?s)`, `(?m)` anywhere (they apply to the whole pattern).
-Unsupported (compile error): backreferences, lookaround, scoped flags,
-possessive quantifiers, POSIX classes.
+(`$` matches only at the very end of the text unless `(?m)`, as in Go RE2),
+POSIX classes `[[:alpha:]]`, `\\p{L}`-style Unicode classes (approximate range
+tables: L Lu Ll N Nd P Z Zs Han Latin Greek Cyrillic), and the flags `i s m`
+(`(?i)`, `(?i:...)`, `(?-i)`; flags apply from where they appear to the end of
+the enclosing group). `\\d \\w \\s \\b` are ASCII only, as in RE2.
+Unsupported (compile error): backreferences, lookaround, possessive
+quantifiers, `\\Z`, `\\C`.
 
 Matching is a leftmost-first (Perl/Python) backtracking VM over UTF-8 code
 points with failure memoisation on split points, so a search is
-O(program * input) and cannot loop forever on `(a*)*`. Case folding is ASCII.
+O(program * input) and cannot loop forever on `(a*)*`. Case folding covers
+ASCII, Latin-1, Latin Extended-A, Greek and Cyrillic.
 """
 
 from mojo_otel.collector.util import from_bytes, sub
@@ -66,13 +70,163 @@ def decode_cp(b: Span[UInt8, _], i: Int) -> Tuple[Int, Int]:
     return (c, 1)
 
 
+def _sort_ranges(mut lo: List[Int], mut hi: List[Int]):
+    for i in range(1, len(lo)):
+        var j = i
+        while j > 0 and lo[j] < lo[j - 1]:
+            var a = lo[j]
+            lo[j] = lo[j - 1]
+            lo[j - 1] = a
+            var b = hi[j]
+            hi[j] = hi[j - 1]
+            hi[j - 1] = b
+            j -= 1
+
+
+def _prop_ranges(name: String, mut lo: List[Int], mut hi: List[Int]) -> Bool:
+    """Approximate range tables for the common Unicode classes (not the full database)."""
+    var r = List[Int]()  # flat lo,hi pairs
+    if name == "L" or name == "Letter":
+        r = _R_L()
+    elif name == "Lu":
+        r = _R_LU()
+    elif name == "Ll":
+        r = _R_LL()
+    elif name == "N":
+        r = _R_ND()
+        r.append(0xB2)
+        r.append(0xB3)
+        r.append(0xB9)
+        r.append(0xB9)
+        r.append(0xBC)
+        r.append(0xBE)
+        r.append(0x2160)
+        r.append(0x2188)
+    elif name == "Nd":
+        r = _R_ND()
+    elif name == "P":
+        r = _R_P()
+    elif name == "Zs":
+        r = _R_ZS()
+    elif name == "Z":
+        r = _R_ZS()
+        r.append(0x2028)
+        r.append(0x2029)
+    elif name == "Han":
+        r = _R_HAN()
+    elif name == "Latin":
+        r = _R_LATIN()
+    elif name == "Greek":
+        r.append(0x370)
+        r.append(0x3FF)
+        r.append(0x1F00)
+        r.append(0x1FFF)
+    elif name == "Cyrillic":
+        r.append(0x400)
+        r.append(0x52F)
+    else:
+        return False
+    var i = 0
+    while i + 1 < len(r):
+        lo.append(r[i])
+        hi.append(r[i + 1])
+        i += 2
+    _sort_ranges(lo, hi)
+    return True
+
+
+def _pairs(spec: String) -> List[Int]:
+    """Comma separated hex numbers -> list (range tables are written as lo,hi pairs)."""
+    var out = List[Int]()
+    var cur = 0
+    var any_digit = False
+    for c in spec.as_bytes():
+        if c == 44:
+            out.append(cur)
+            cur = 0
+            any_digit = False
+        else:
+            var d = Int(c) - 48 if c <= 57 else (Int(c) - 55 if c <= 70 else Int(c) - 87)
+            cur = cur * 16 + d
+            any_digit = True
+    if any_digit:
+        out.append(cur)
+    return out^
+
+
+def _R_L() -> List[Int]:
+    return _pairs("41,5A,61,7A,AA,AA,B5,B5,BA,BA,C0,D6,D8,F6,F8,2C1,370,373,376,377,37B,37D,386,386,388,3FF,400,481,48A,52F,531,556,561,587,5D0,5EA,620,64A,904,939,E01,E30,1E00,1FFF,3041,3096,30A1,30FA,3400,4DBF,4E00,9FFF,AC00,D7A3")
+
+
+def _R_LU() -> List[Int]:
+    return _pairs("41,5A,C0,D6,D8,DE,391,3A9,400,42F")
+
+
+def _R_LL() -> List[Int]:
+    return _pairs("61,7A,B5,B5,DF,F6,F8,FF,3B1,3C9,430,45F")
+
+
+def _R_ND() -> List[Int]:
+    return _pairs("30,39,660,669,966,96F,FF10,FF19")
+
+
+def _R_P() -> List[Int]:
+    return _pairs("21,23,25,2A,2C,2F,3A,3B,3F,40,5B,5D,5F,5F,7B,7B,7D,7D,A1,A1,A7,A7,AB,AB,B6,B7,BB,BB,BF,BF,2010,2027,3001,3003")
+
+
+def _R_ZS() -> List[Int]:
+    return _pairs("20,20,A0,A0,1680,1680,2000,200A,202F,202F,205F,205F,3000,3000")
+
+
+def _R_HAN() -> List[Int]:
+    return _pairs("2E80,2FD5,3005,3005,3007,3007,3021,3029,3038,303B,3400,4DBF,4E00,9FFF,F900,FAFF,20000,2FA1F")
+
+
+def _R_LATIN() -> List[Int]:
+    return _pairs("41,5A,61,7A,AA,AA,BA,BA,C0,D6,D8,F6,F8,2B8,1E00,1EFF")
+
+
 def _is_word(cp: Int) -> Bool:
-    return (cp >= 48 and cp <= 57) or (cp >= 65 and cp <= 90) or (cp >= 97 and cp <= 122) or cp == 95 or cp >= 128
+    return (cp >= 48 and cp <= 57) or (cp >= 65 and cp <= 90) or (cp >= 97 and cp <= 122) or cp == 95
 
 
 def _fold(cp: Int) -> Int:
-    if cp >= 65 and cp <= 90:
+    """Simple lower-case folding (ASCII, Latin-1, Latin Extended-A, Greek, Cyrillic)."""
+    if cp < 128:
+        if cp >= 65 and cp <= 90:
+            return cp + 32
+        return cp
+    if (cp >= 0xC0 and cp <= 0xDE and cp != 0xD7):
         return cp + 32
+    if cp >= 0x100 and cp <= 0x17F and cp != 0x130 and cp != 0x131 and cp != 0x138 and cp != 0x149 and cp != 0x17F:
+        if (cp >= 0x139 and cp <= 0x148) or (cp >= 0x179 and cp <= 0x17E):
+            return cp + 1 if cp % 2 == 1 else cp
+        return cp + 1 if cp % 2 == 0 else cp
+    if cp >= 0x391 and cp <= 0x3A9 and cp != 0x3A2:
+        return cp + 32
+    if cp >= 0x410 and cp <= 0x42F:
+        return cp + 32
+    if cp >= 0x400 and cp <= 0x40F:
+        return cp + 80
+    return cp
+
+
+def _unfold(cp: Int) -> Int:
+    """Inverse of `_fold` for lower-case input (the upper-case form)."""
+    if cp >= 97 and cp <= 122:
+        return cp - 32
+    if cp >= 0xE0 and cp <= 0xFE and cp != 0xF7:
+        return cp - 32
+    if cp >= 0x3B1 and cp <= 0x3C9 and cp != 0x3C2:
+        return cp - 32
+    if cp >= 0x430 and cp <= 0x44F:
+        return cp - 32
+    if cp >= 0x450 and cp <= 0x45F:
+        return cp - 80
+    if cp >= 0x100 and cp <= 0x17F and _fold(cp) == cp:
+        if (cp >= 0x139 and cp <= 0x148) or (cp >= 0x179 and cp <= 0x17E):
+            return cp - 1 if cp % 2 == 0 else cp
+        return cp - 1 if cp % 2 == 1 else cp
     return cp
 
 
@@ -93,6 +247,7 @@ struct Regex(Movable):
     var cls_start: List[Int]
     var cls_end: List[Int]
     var cls_neg: List[Bool]
+    var cls_ic: List[Bool]
     # parser state
     var src: List[UInt8]
     var p: Int
@@ -122,6 +277,7 @@ struct Regex(Movable):
         self.cls_start = List[Int]()
         self.cls_end = List[Int]()
         self.cls_neg = List[Bool]()
+        self.cls_ic = List[Bool]()
         self.src = List[UInt8]()
         for c in pattern.as_bytes():
             self.src.append(c)
@@ -152,7 +308,14 @@ struct Regex(Movable):
         self.nb.append(b)
         self.nc.append(c)
         self.kids.append(List[Int]())
-        return len(self.nk) - 1
+        var id = len(self.nk) - 1
+        if kind == _N_CHAR:
+            self.nb[id] = 1 if self.icase else 0
+        elif kind == _N_ANY:
+            self.nb[id] = 1 if self.dotall else 0
+        elif kind == _N_ASSERT:
+            self.nb[id] = 1 if self.multiline else 0
+        return id
 
     def _err(self, msg: String) -> Error:
         return Error("regex '" + self.pattern + "': " + msg)
@@ -260,6 +423,7 @@ struct Regex(Movable):
         self.cls_start.append(len(self.cls_lo))
         self.cls_end.append(len(self.cls_lo))
         self.cls_neg.append(neg)
+        self.cls_ic.append(self.icase)
         return len(self.cls_start) - 1
 
     def _class_add(mut self, idx: Int, lo: Int, hi: Int):
@@ -285,14 +449,18 @@ struct Regex(Movable):
             hi.append(95)
             lo.append(97)
             hi.append(122)
-            lo.append(128)
-            hi.append(0x10FFFF)
-        else:  # s
+        else:  # s: [\t\n\f\r ]
             lo.append(9)
+            hi.append(10)
+            lo.append(12)
             hi.append(13)
             lo.append(32)
             hi.append(32)
-        if ch >= 65 and ch <= 90:  # complement
+        self._add_ranges(idx, lo, hi, ch >= 65 and ch <= 90)
+
+    def _add_ranges(mut self, idx: Int, lo: List[Int], hi: List[Int], complement: Bool):
+        """Add sorted, disjoint ranges to class idx (or their complement)."""
+        if complement:
             var prev = 0
             for i in range(len(lo)):
                 if lo[i] > prev:
@@ -303,6 +471,117 @@ struct Regex(Movable):
         else:
             for i in range(len(lo)):
                 self._class_add(idx, lo[i], hi[i])
+
+    def _parse_prop(mut self, idx: Int, neg: Bool) raises:
+        """After `\\p` / `\\P`: `L` or `{Name}` / `{^Name}`; adds the ranges to class idx."""
+        var name = String("")
+        var complement = neg
+        if self._peek() == 123:
+            self.p += 1
+            var st = self.p
+            while self.p < len(self.src) and self.src[self.p] != 125:
+                self.p += 1
+            if self.p >= len(self.src):
+                raise self._err("bad Unicode class")
+            name = from_bytes(List[UInt8](self.src[st:self.p]))
+            self.p += 1
+            if name.byte_length() > 0 and name.as_bytes()[0] == 94:
+                complement = not complement
+                name = sub(name, 1, name.byte_length())
+        else:
+            var c = self._peek()
+            if c < 0:
+                raise self._err("bad Unicode class")
+            name = String(chr(c))
+            self.p += 1
+        var lo = List[Int]()
+        var hi = List[Int]()
+        if not _prop_ranges(name, lo, hi):
+            raise self._err("unsupported Unicode class \\p{" + name + "}")
+        self._add_ranges(idx, lo, hi, complement)
+
+    def _parse_posix(mut self, idx: Int) raises:
+        """At `[:name:]` inside a class."""
+        self.p += 2
+        var neg = False
+        if self._peek() == 94:
+            neg = True
+            self.p += 1
+        var st = self.p
+        while self.p < len(self.src) and self.src[self.p] != 58:
+            self.p += 1
+        if self.p + 1 >= len(self.src) or self.src[self.p + 1] != 93:
+            raise self._err("bad POSIX class")
+        var name = from_bytes(List[UInt8](self.src[st:self.p]))
+        self.p += 2
+        var lo = List[Int]()
+        var hi = List[Int]()
+        if name == "alpha" or name == "alnum" or name == "upper" or name == "word":
+            if name != "alpha" and name != "alnum" and name != "word":
+                lo.append(65)
+                hi.append(90)
+            if name == "alnum" or name == "word":
+                lo.append(48)
+                hi.append(57)
+            if name != "upper":
+                lo.append(65)
+                hi.append(90)
+            if name == "word":
+                lo.append(95)
+                hi.append(95)
+            if name != "upper":
+                lo.append(97)
+                hi.append(122)
+            _sort_ranges(lo, hi)
+        elif name == "lower":
+            lo.append(97)
+            hi.append(122)
+        elif name == "digit":
+            lo.append(48)
+            hi.append(57)
+        elif name == "space":
+            lo.append(9)
+            hi.append(13)
+            lo.append(32)
+            hi.append(32)
+        elif name == "blank":
+            lo.append(9)
+            hi.append(9)
+            lo.append(32)
+            hi.append(32)
+        elif name == "punct":
+            lo.append(33)
+            hi.append(47)
+            lo.append(58)
+            hi.append(64)
+            lo.append(91)
+            hi.append(96)
+            lo.append(123)
+            hi.append(126)
+        elif name == "print":
+            lo.append(32)
+            hi.append(126)
+        elif name == "graph":
+            lo.append(33)
+            hi.append(126)
+        elif name == "cntrl":
+            lo.append(0)
+            hi.append(31)
+            lo.append(127)
+            hi.append(127)
+        elif name == "xdigit":
+            lo.append(48)
+            hi.append(57)
+            lo.append(65)
+            hi.append(70)
+            lo.append(97)
+            hi.append(102)
+        elif name == "ascii":
+            lo.append(0)
+            hi.append(127)
+        else:
+            raise self._err("unknown POSIX class [:" + name + ":]")
+        self._add_ranges(idx, lo, hi, neg)
 
     def _escape_char(mut self, c: Int) raises -> Int:
         """Code point for a simple escape char (after the backslash)."""
@@ -366,12 +645,16 @@ struct Regex(Movable):
                 if e == 100 or e == 68 or e == 119 or e == 87 or e == 115 or e == 83:
                     self._add_shorthand(idx, e, True)
                     continue
+                if e == 112 or e == 80:
+                    self._parse_prop(idx, e == 80)
+                    continue
                 if e == 98:
                     lo = 8
                 else:
                     lo = self._escape_char(e)
             elif c == 91 and self.p + 1 < len(self.src) and self.src[self.p + 1] == 58:
-                raise self._err("POSIX classes are not supported")
+                self._parse_posix(idx)
+                continue
             else:
                 var d = decode_cp(Span(self.src), self.p)
                 lo = d[0]
@@ -400,6 +683,9 @@ struct Regex(Movable):
         var c = self._peek()
         if c == 40:
             self.p += 1
+            var saved_ic = self.icase
+            var saved_da = self.dotall
+            var saved_ml = self.multiline
             var cap = -1
             var name = String("")
             if self._peek() == 63:
@@ -424,20 +710,41 @@ struct Regex(Movable):
                     cap = self.ngroups
                     self.names.append(name)
                 elif k == 105 or k == 115 or k == 109 or k == 45:
-                    # global flags: (?i) (?s) (?m) (?ims)
-                    while self._peek() == 105 or self._peek() == 115 or self._peek() == 109:
+                    # flags: (?i) (?s) (?m) (?-i) apply until the end of the enclosing group;
+                    # (?i:...) applies inside the group only
+                    var on = True
+                    var ic = self.icase
+                    var da = self.dotall
+                    var ml = self.multiline
+                    var seen_neg = False
+                    while True:
                         var f = self._peek()
-                        if f == 105:
-                            self.icase = True
+                        if f == 45:
+                            if seen_neg:
+                                raise self._err("bad flag syntax")
+                            seen_neg = True
+                            on = False
+                        elif f == 105:
+                            ic = on
                         elif f == 115:
-                            self.dotall = True
+                            da = on
+                        elif f == 109:
+                            ml = on
                         else:
-                            self.multiline = True
+                            break
                         self.p += 1
-                    if self._peek() != 41:
-                        raise self._err("scoped flags and flag removal are not supported")
+                    if self._peek() == 41:
+                        self.p += 1
+                        self.icase = ic
+                        self.dotall = da
+                        self.multiline = ml
+                        return -1
+                    if self._peek() != 58:
+                        raise self._err("bad flag syntax")
                     self.p += 1
-                    return -1
+                    self.icase = ic
+                    self.dotall = da
+                    self.multiline = ml
                 else:
                     raise self._err("unsupported group syntax (?" + String(chr(k)))
             else:
@@ -448,6 +755,9 @@ struct Regex(Movable):
             if self._peek() != 41:
                 raise self._err("missing )")
             self.p += 1
+            self.icase = saved_ic
+            self.dotall = saved_da
+            self.multiline = saved_ml
             var g = self._node(_N_GROUP, cap)
             self.kids[g].append(inner)
             return g
@@ -475,6 +785,10 @@ struct Regex(Movable):
                 var idx = self._class_new(False)
                 self._add_shorthand(idx, e, True)
                 return self._node(_N_CLASS, idx)
+            if e == 112 or e == 80:
+                var pidx = self._class_new(False)
+                self._parse_prop(pidx, e == 80)
+                return self._node(_N_CLASS, pidx)
             if e == 98:
                 return self._node(_N_ASSERT, _WB)
             if e == 66:
@@ -483,8 +797,6 @@ struct Regex(Movable):
                 return self._node(_N_ASSERT, _BOT)
             if e == 122:
                 return self._node(_N_ASSERT, _EOT)
-            if e == 90:
-                return self._node(_N_ASSERT, _EOTN)
             return self._node(_N_CHAR, self._escape_char(e))
         var d = decode_cp(Span(self.src), self.p)
         self.p += d[1]
@@ -510,14 +822,14 @@ struct Regex(Movable):
             return
         if k == _N_CHAR:
             var cp = self.na[node]
-            _ = self._emit(_CHAR, _fold(cp) if self.icase else cp, 0)
+            _ = self._emit(_CHAR, _fold(cp) if self.nb[node] == 1 else cp, self.nb[node])
         elif k == _N_ANY:
-            _ = self._emit(_ANY, 0, 0)
+            _ = self._emit(_ANY, self.nb[node], 0)
         elif k == _N_CLASS:
             _ = self._emit(_CLASS, self.na[node], 0)
         elif k == _N_ASSERT:
             var o = self.na[node]
-            if self.multiline and (o == _BOL or o == _EOL):
+            if self.nb[node] == 1 and (o == _BOL or o == _EOL):
                 _ = self._emit(o, 1, 0)
             else:
                 _ = self._emit(o, 0, 0)
@@ -592,16 +904,15 @@ struct Regex(Movable):
     def _class_has(self, idx: Int, cp: Int) -> Bool:
         var hit = False
         var f = _fold(cp)
-        var u = cp
-        if cp >= 97 and cp <= 122:
-            u = cp - 32
+        var u = _unfold(f)
+        var ic = self.cls_ic[idx]
         for i in range(self.cls_start[idx], self.cls_end[idx]):
             var lo = self.cls_lo[i]
             var hi = self.cls_hi[i]
             if cp >= lo and cp <= hi:
                 hit = True
                 break
-            if self.icase and ((f >= lo and f <= hi) or (u >= lo and u <= hi)):
+            if ic and ((f >= lo and f <= hi) or (u >= lo and u <= hi)):
                 hit = True
                 break
         return hit != self.cls_neg[idx]
@@ -635,7 +946,7 @@ struct Regex(Movable):
             if o == _CHAR:
                 if sp < n:
                     var d = decode_cp(b, sp)
-                    var cp = _fold(d[0]) if self.icase else d[0]
+                    var cp = _fold(d[0]) if self.xb[pc] == 1 else d[0]
                     if cp == self.xa[pc]:
                         sp += d[1]
                         pc += 1
@@ -646,7 +957,7 @@ struct Regex(Movable):
             elif o == _ANY:
                 if sp < n:
                     var d = decode_cp(b, sp)
-                    if d[0] == 10 and not self.dotall:
+                    if d[0] == 10 and self.xa[pc] != 1:
                         fail = True
                     else:
                         sp += d[1]
@@ -688,7 +999,7 @@ struct Regex(Movable):
                 else:
                     fail = True
             elif o == _EOL:
-                if sp == n or (self.xa[pc] == 1 and b[sp] == 10) or (sp == n - 1 and b[sp] == 10):
+                if sp == n or (self.xa[pc] == 1 and b[sp] == 10):
                     pc += 1
                 else:
                     fail = True

@@ -40,7 +40,7 @@ from mojo_otel.sdk.metrics import (
     NumberDataPoint,
     SummaryDataPoint,
 )
-from mojo_otel.sdk.trace import Span, SpanGroup
+from mojo_otel.sdk.trace import Span, SpanEvent, SpanGroup
 from mojo_otel.sdk.types import AnyValue, KeyValue, LogGroup, LogRecord, Resource, Scope
 
 
@@ -581,6 +581,24 @@ def _store_dp_number(env: OttlEnv, mut p: NumberDataPoint):
     p.flags = env.dp_flags
 
 
+def _join_names(l: List[String]) -> String:
+    var s = String("")
+    for i in range(len(l)):
+        s += (", " if i > 0 else "") + l[i]
+    return s^
+
+
+def _run_rs(mut blk: OttlBlock, mut resource: Resource, mut scope: Scope) raises:
+    """Run a `resource` / `scope` context block on one (resource, scope) group."""
+    var env = OttlEnv(blk.ctx)
+    env.resource = resource.copy()
+    env.scope = scope.copy()
+    env.reset_cache()
+    _ = run_block(blk, env)
+    resource = env.resource.copy()
+    scope = env.scope.copy()
+
+
 struct TransformProcessor(Processor):
     """`transform`: OTTL statement blocks for logs, traces and metrics."""
 
@@ -596,6 +614,7 @@ struct TransformProcessor(Processor):
     @staticmethod
     def _blocks(n: Node, key: String, allowed: List[String], default_mode: Int) raises -> List[OttlBlock]:
         var out = List[OttlBlock]()
+        var errs = String("")
         var l = n.get(key)
         if l.is_null():
             return out^
@@ -611,7 +630,7 @@ struct TransformProcessor(Processor):
                 try:
                     blk.add_statement(item.text)
                 except e:
-                    raise Error("transform: " + String(e))
+                    errs += "\n" + "transform: " + String(e)
                 out.append(blk^)
                 continue
             if not item.is_map():
@@ -622,7 +641,7 @@ struct TransformProcessor(Processor):
                 if allowed[a] == cname:
                     ok = True
             if not ok:
-                raise Error("transform: context '" + cname + "' is not supported in '" + key + "' (supported: " + allowed[0] + (", " + allowed[1] if len(allowed) > 1 else "") + ")")
+                raise Error("transform: context '" + cname + "' is not supported in '" + key + "' (supported: " + _join_names(allowed) + ")")
             var mode = default_mode
             if item.has("error_mode"):
                 mode = ErrorMode.parse(item.str_("error_mode"))
@@ -633,7 +652,7 @@ struct TransformProcessor(Processor):
                     try:
                         blk.add_condition(conds.at(c).text)
                     except e:
-                        raise Error("transform: " + String(e))
+                        errs += "\n" + "transform: " + String(e)
             var sts = item.get("statements")
             if not sts.is_seq() or sts.size() == 0:
                 raise Error("transform: '" + key + "' entry " + String(i) + " needs a non-empty 'statements' list")
@@ -641,8 +660,10 @@ struct TransformProcessor(Processor):
                 try:
                     blk.add_statement(sts.at(s).text)
                 except e:
-                    raise Error("transform: " + String(e))
+                    errs += "\n" + "transform: " + String(e)
             out.append(blk^)
+        if errs.byte_length() > 0:
+            raise Error(sub(errs, 1, errs.byte_length()))
         return out^
 
     @staticmethod
@@ -651,11 +672,18 @@ struct TransformProcessor(Processor):
         var mode = ErrorMode.parse(n.str_("error_mode", "propagate"))
         var logs = List[String]()
         logs.append("log")
+        logs.append("resource")
+        logs.append("scope")
         var spans = List[String]()
         spans.append("span")
+        spans.append("spanevent")
+        spans.append("resource")
+        spans.append("scope")
         var mets = List[String]()
         mets.append("metric")
         mets.append("datapoint")
+        mets.append("resource")
+        mets.append("scope")
         t.log_blocks = Self._blocks(n, "log_statements", logs, mode)
         t.span_blocks = Self._blocks(n, "trace_statements", spans, mode)
         t.metric_blocks = Self._blocks(n, "metric_statements", mets, mode)
@@ -673,6 +701,10 @@ struct TransformProcessor(Processor):
 
     def process(mut self, var batch: Batch, now_ms: Int, mut out: List[Batch]) raises:
         for b in range(len(self.log_blocks)):
+            if self.log_blocks[b].ctx == Ctx.RESOURCE or self.log_blocks[b].ctx == Ctx.SCOPE:
+                for g in range(len(batch.logs)):
+                    _run_rs(self.log_blocks[b], batch.logs[g].resource, batch.logs[g].scope)
+                continue
             var env = OttlEnv(Ctx.LOG)
             for g in range(len(batch.logs)):
                 env.resource = batch.logs[g].resource.copy()
@@ -685,12 +717,26 @@ struct TransformProcessor(Processor):
                 batch.logs[g].resource = env.resource.copy()
                 batch.logs[g].scope = env.scope.copy()
         for b in range(len(self.span_blocks)):
-            var env = OttlEnv(Ctx.SPAN)
+            if self.span_blocks[b].ctx == Ctx.RESOURCE or self.span_blocks[b].ctx == Ctx.SCOPE:
+                for g in range(len(batch.spans)):
+                    _run_rs(self.span_blocks[b], batch.spans[g].resource, batch.spans[g].scope)
+                continue
+            var sctx = self.span_blocks[b].ctx
+            var env = OttlEnv(sctx)
             for g in range(len(batch.spans)):
                 env.resource = batch.spans[g].resource.copy()
                 env.scope = batch.spans[g].scope.copy()
                 for r in range(len(batch.spans[g].spans)):
                     env.span = batch.spans[g].spans[r].copy()
+                    if sctx == Ctx.SPANEVENT:
+                        for ei in range(len(env.span.events)):
+                            env.ev = env.span.events[ei].copy()
+                            env.ev_idx = ei
+                            env.reset_cache()
+                            _ = run_block(self.span_blocks[b], env)
+                            env.span.events[ei] = env.ev.copy()
+                        batch.spans[g].spans[r] = env.span.copy()
+                        continue
                     env.reset_cache()
                     _ = run_block(self.span_blocks[b], env)
                     batch.spans[g].spans[r] = env.span.copy()
@@ -698,16 +744,29 @@ struct TransformProcessor(Processor):
                 batch.spans[g].scope = env.scope.copy()
         for b in range(len(self.metric_blocks)):
             var ctx = self.metric_blocks[b].ctx
+            if ctx == Ctx.RESOURCE or ctx == Ctx.SCOPE:
+                for g in range(len(batch.metrics)):
+                    _run_rs(self.metric_blocks[b], batch.metrics[g].resource, batch.metrics[g].scope)
+                continue
             var env = OttlEnv(ctx)
             for g in range(len(batch.metrics)):
                 env.resource = batch.metrics[g].resource.copy()
                 env.scope = batch.metrics[g].scope.copy()
-                for m in range(len(batch.metrics[g].metrics)):
+                var m = -1
+                while True:
+                    # metrics appended by the editors (copy_metric, extract_*) are visited too, as in
+                    # the real processor
+                    m += 1
+                    if m >= len(batch.metrics[g].metrics):
+                        break
                     env.metric = batch.metrics[g].metrics[m].copy()
                     if ctx == Ctx.METRIC:
                         env.reset_cache()
+                        env.extra_metrics = List[Metric]()
                         _ = run_block(self.metric_blocks[b], env)
                         batch.metrics[g].metrics[m] = env.metric.copy()
+                        for xm in range(len(env.extra_metrics)):
+                            batch.metrics[g].metrics.append(env.extra_metrics[xm].copy())
                         continue
                     # datapoint context
                     for p in range(len(env.metric.number_points)):
@@ -960,6 +1019,7 @@ struct FilterProcessor(Processor):
 
     var log_conds: List[OttlBlock]
     var span_conds: List[OttlBlock]
+    var ev_conds: List[OttlBlock]
     var metric_conds: List[OttlBlock]
     var dp_conds: List[OttlBlock]
     var log_inc: MatchSpec
@@ -973,6 +1033,7 @@ struct FilterProcessor(Processor):
     def __init__(out self):
         self.log_conds = List[OttlBlock]()
         self.span_conds = List[OttlBlock]()
+        self.ev_conds = List[OttlBlock]()
         self.metric_conds = List[OttlBlock]()
         self.dp_conds = List[OttlBlock]()
         self.log_inc = MatchSpec()
@@ -992,11 +1053,14 @@ struct FilterProcessor(Processor):
         if not l.is_seq():
             raise Error("filter: '" + key + "' must be a list of conditions")
         var blk = OttlBlock(ctx, mode)
+        var errs = String("")
         for i in range(l.size()):
             try:
                 blk.add_condition(l.at(i).text)
             except e:
-                raise Error("filter: " + String(e))
+                errs += "\nfilter: " + String(e)
+        if errs.byte_length() > 0:
+            raise Error(sub(errs, 1, errs.byte_length()))
         if len(blk.conditions) > 0:
             out.append(blk^)
         return out^
@@ -1014,6 +1078,8 @@ struct FilterProcessor(Processor):
         var tr = n.get("traces")
         if tr.has("span"):
             f.span_conds = Self._cond_block(tr, "span", Ctx.SPAN, mode)
+        if tr.has("spanevent"):
+            f.ev_conds = Self._cond_block(tr, "spanevent", Ctx.SPANEVENT, mode)
         var sp = n.get("spans")
         if sp.is_map():
             f.span_inc = _parse_match(sp.get("include"), "", "span_names")
@@ -1049,7 +1115,7 @@ struct FilterProcessor(Processor):
                     else:
                         kept.append(batch.logs[g].records[r].copy())
                 batch.logs[g].records = kept^
-        if len(self.span_conds) > 0 or self.span_inc.present or self.span_exc.present:
+        if len(self.span_conds) > 0 or len(self.ev_conds) > 0 or self.span_inc.present or self.span_exc.present:
             var env = OttlEnv(Ctx.SPAN)
             for g in range(len(batch.spans)):
                 var kept = List[Span]()
@@ -1067,7 +1133,23 @@ struct FilterProcessor(Processor):
                     if drop:
                         self.dropped += 1
                     else:
-                        kept.append(batch.spans[g].spans[r].copy())
+                        var sp1 = batch.spans[g].spans[r].copy()
+                        if len(self.ev_conds) > 0:
+                            var eenv = OttlEnv(Ctx.SPANEVENT)
+                            eenv.resource = batch.spans[g].resource.copy()
+                            eenv.scope = batch.spans[g].scope.copy()
+                            eenv.span = sp1.copy()
+                            var evs = List[SpanEvent]()
+                            for ei in range(len(sp1.events)):
+                                eenv.ev = sp1.events[ei].copy()
+                                eenv.ev_idx = ei
+                                eenv.reset_cache()
+                                if run_block(self.ev_conds[0], eenv):
+                                    self.dropped += 1
+                                else:
+                                    evs.append(sp1.events[ei].copy())
+                            sp1.events = evs^
+                        kept.append(sp1^)
                 batch.spans[g].spans = kept^
         if len(self.metric_conds) > 0 or len(self.dp_conds) > 0 or self.met_inc.present or self.met_exc.present:
             var env = OttlEnv(Ctx.METRIC)
