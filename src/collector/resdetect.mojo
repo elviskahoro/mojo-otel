@@ -27,6 +27,7 @@ Detected attributes:
 """
 
 from std.ffi import external_call
+from std.sys import CompilationTarget
 
 from mojo_otel.collector.batch import Batch
 from mojo_otel.collector.util import find_at, getenv_opt, split_on, starts_with, sub, trim
@@ -202,13 +203,15 @@ def _os_description() -> String:
     """Like gopsutil/the real detector: `<distro pretty name> (<kernel> ...)`
     is not stable across versions, so mirror what the real binary prints
     (verified in COL-8xx against otelcol-contrib on the same machine)."""
-    var u = Buf(65 * 6)
+    # struct utsname: 5 fields of 65 bytes (glibc; 6th is domainname) or 256 (macOS)
+    comptime w = 256 if CompilationTarget.is_macos() else 65
+    var u = Buf(w * 6)
     _ = external_call["uname", Int32](u.addr())
-    var sys_name = _buf_str(u, 0, 65)
-    var node = _buf_str(u, 65, 65)
-    var release = _buf_str(u, 130, 65)
-    var machine = _buf_str(u, 260, 65)
-    var version = _buf_str(u, 195, 65)
+    var sys_name = _buf_str(u, 0, w)
+    var node = _buf_str(u, w, w)
+    var release = _buf_str(u, 2 * w, w)
+    var machine = _buf_str(u, 4 * w, w)
+    var version = _buf_str(u, 3 * w, w)
     var pretty = String("")
     var name = String("")
     var ver = String("")
@@ -235,12 +238,13 @@ def _os_description() -> String:
 
 
 def _go_arch() -> String:
-    var u = Buf(65 * 6)
+    comptime w = 256 if CompilationTarget.is_macos() else 65
+    var u = Buf(w * 6)
     _ = external_call["uname", Int32](u.addr())
-    var m = _buf_str(u, 260, 65)
+    var m = _buf_str(u, 4 * w, w)
     if m == "x86_64":
         return "amd64"
-    if m == "aarch64":
+    if m == "aarch64" or m == "arm64":
         return "arm64"
     if m == "i686" or m == "i386":
         return "386"
@@ -270,7 +274,7 @@ def detect_system(n: Node, mut out: List[KeyValue]) raises:
                 _put(out, "host.name", v)
                 break
     if _enabled(n, "os.type", True):
-        _put(out, "os.type", "linux")
+        _put(out, "os.type", "darwin" if CompilationTarget.is_macos() else "linux")
     if _enabled(n, "host.arch", False):
         _put(out, "host.arch", _go_arch())
     if _enabled(n, "host.id", False):

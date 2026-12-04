@@ -13,7 +13,9 @@ connection is retried with exponential backoff (1 s doubling to 60 s, with
 jitter, both configurable)."""
 
 from std.ffi import external_call
+from std.sys import CompilationTarget
 
+from mojo_otel.mem import Buf
 from mojo_otel.collector.yaml import Node
 from mojo_otel.http.client import HttpClient
 from mojo_otel.opamp.proto import (
@@ -214,6 +216,24 @@ def _read_one_line(path: String) -> String:
 
 def os_description() -> String:
     """`PRETTY_NAME` of /etc/os-release (like the contrib collector's resource detection), or ''."""
+    comptime if CompilationTarget.is_macos():
+        var out = Buf(64)
+        var ln = Buf(8)
+        ln.set_int(0, 63)
+        var key = String("kern.osproductversion")
+        var rc = Int(external_call["sysctlbyname", Int32](Int(key.as_c_string_span().ptr()), out.addr(), ln.addr(), Int(0), Int(0)))
+        _ = ln.get(0)  # keepalive: C writes through these pointers
+        _ = out.get(0)
+        if rc == 0:
+            var vb = List[UInt8]()
+            for i in range(63):
+                var c = out.get(i)
+                if c == 0:
+                    break
+                vb.append(c)
+            _ = key.byte_length()
+            return "macOS " + String(from_utf8_lossy=Span(vb))
+        return String("macOS")
     try:
         with open("/etc/os-release", "r") as f:
             for line in f.read().split("\n"):
@@ -233,6 +253,16 @@ def hostname() -> String:
     var h = _read_one_line("/proc/sys/kernel/hostname")
     if h != "":
         return h
+    var hb = Buf(256)
+    if external_call["gethostname", Int32](hb.addr(), Int(255)) == 0:
+        var hs = List[UInt8]()
+        for i in range(255):
+            var c = hb.get(i)
+            if c == 0:
+                break
+            hs.append(c)
+        if len(hs) > 0:
+            return String(from_utf8_lossy=Span(hs))
     return _read_one_line("/etc/hostname")
 
 
@@ -243,14 +273,15 @@ def build_description(s: OpampSettings, uid: List[UInt8]) -> AgentDescription:
     d.identifying.append(KeyValue.str("service.name", SERVICE_NAME))
     d.identifying.append(KeyValue.str("service.version", SERVICE_VERSION))
     d.identifying.append(KeyValue.str("service.instance.id", uuid_string(uid)))
-    d.non_identifying.append(KeyValue.str("os.type", "linux"))
+    comptime ostype = "darwin" if CompilationTarget.is_macos() else "linux"
+    d.non_identifying.append(KeyValue.str("os.type", ostype))
     var od = os_description()
     if od != "":
         d.non_identifying.append(KeyValue.str("os.description", od))
     var h = hostname()
     if h != "":
         d.non_identifying.append(KeyValue.str("host.name", h))
-    d.non_identifying.append(KeyValue.str("host.arch", "amd64"))
+    d.non_identifying.append(KeyValue.str("host.arch", "amd64" if CompilationTarget.is_x86() else "arm64"))
     for i in range(len(s.identifying)):
         _set_attr(d.identifying, s.identifying[i])
     for i in range(len(s.non_identifying)):

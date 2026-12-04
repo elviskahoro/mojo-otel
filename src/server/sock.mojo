@@ -104,11 +104,22 @@ def ready_events(ready: List[PollFd], fd: Int) -> Int:
     return 0
 
 
+def _fcntl(fd: Int, cmd: Int, arg: Int) -> Int:
+    """fcntl(fd, cmd, arg). fcntl is variadic: on Apple arm64 the variadic
+    argument goes on the stack, but `external_call` passes it in a register
+    (so F_SETFL silently got garbage). Six dummy register arguments push `arg`
+    to the 9th slot, i.e. onto the stack, where the callee looks for it."""
+    comptime if CompilationTarget.is_macos():
+        return Int(external_call["fcntl", Int32](Int32(fd), Int32(cmd), Int(0), Int(0), Int(0), Int(0), Int(0), Int(0), arg))
+    else:
+        return Int(external_call["fcntl", Int32](Int32(fd), Int32(cmd), Int32(arg)))
+
+
 def set_nonblock(fd: Int):
     # F_GETFL = 3, F_SETFL = 4; O_NONBLOCK = 0o4000 (Linux) / 4 (macOS)
     comptime onb = 4 if CompilationTarget.is_macos() else 2048
-    var fl = Int(external_call["fcntl", Int32](Int32(fd), Int32(3), Int32(0)))
-    _ = external_call["fcntl", Int32](Int32(fd), Int32(4), Int32(fl | onb))
+    var fl = _fcntl(fd, 3, 0)
+    _ = _fcntl(fd, 4, fl | onb)
 
 
 def _setsockopt_int(fd: Int, level: Int, name: Int, v: Int):

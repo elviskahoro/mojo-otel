@@ -14,10 +14,24 @@ total="${RWX_PARALLEL_TOTAL:-1}"
 timeout_s="${TEST_FILE_TIMEOUT:-600}"
 
 # Sort by size (largest first) and deal round-robin so slow files spread out.
-mapfile -t files < <(ls -S tests/test_*.mojo)
+# (bash 3.2 on macOS: no mapfile, so a read loop.)
+files=()
+while IFS= read -r line; do files+=("$line"); done < <(ls -S tests/test_*.mojo)
+# TEST_ONLY="<substr> [<substr>...]" restricts the run to matching files (before sharding).
+if [ -n "${TEST_ONLY:-}" ]; then
+    sel=()
+    for f in "${files[@]}"; do
+        for pat in $TEST_ONLY; do
+            case "$f" in *"$pat"*) sel+=("$f"); break ;; esac
+        done
+    done
+    files=("${sel[@]}")
+fi
 mine=()
-for i in "${!files[@]}"; do
-    if [ $((i % total)) -eq "$index" ]; then mine+=("${files[$i]}"); fi
+i=0
+for f in "${files[@]}"; do
+    if [ $((i % total)) -eq "$index" ]; then mine+=("$f"); fi
+    i=$((i + 1))
 done
 
 # Collector process tests need the built binary: under `mojo run` the wrapper
@@ -48,28 +62,59 @@ export MOJO_OTEL_TEST_RUN="$marker"
 sweep() {
     # kill every process (other than this shell) carrying our marker
     local p pid
-    for p in /proc/[0-9]*; do
-        pid="${p#/proc/}"
-        [ "$pid" = "$$" ] && continue
-        [ "$pid" = "$BASHPID" ] && continue
-        [ -r "$p/environ" ] || continue
-        if tr '\0' '\n' < "$p/environ" 2>/dev/null | grep -qx "MOJO_OTEL_TEST_RUN=$marker"; then
-            echo "sweep: killing leftover pid $pid ($(tr '\0' ' ' < "$p/cmdline" 2>/dev/null | cut -c1-100))"
+    if [ -d /proc/self ]; then
+        for p in /proc/[0-9]*; do
+            pid="${p#/proc/}"
+            [ "$pid" = "$$" ] && continue
+            [ "$pid" = "$BASHPID" ] && continue
+            [ -r "$p/environ" ] || continue
+            if tr '\0' '\n' < "$p/environ" 2>/dev/null | grep -qx "MOJO_OTEL_TEST_RUN=$marker"; then
+                echo "sweep: killing leftover pid $pid ($(tr '\0' ' ' < "$p/cmdline" 2>/dev/null | cut -c1-100))"
+                kill -KILL "$pid" 2>/dev/null
+            fi
+        done
+    else
+        # macOS: `ps -E` appends each process's environment to its command.
+        ps -axww -E -o pid=,command= 2>/dev/null | grep -F "MOJO_OTEL_TEST_RUN=$marker" | grep -v -e ' ps -axww' -e ' grep -F' | while read -r pid rest; do
+            [ "$pid" = "$$" ] && continue
+            echo "sweep: killing leftover pid $pid ($(echo "$rest" | cut -c1-100))"
             kill -KILL "$pid" 2>/dev/null
-        fi
-    done
+        done
+    fi
 }
 trap sweep EXIT
 
 fail=0
 for f in "${mine[@]}"; do
     echo "== $f"
-    # own session: pid == pgid == sid, so `kill -- -pid` reaches the whole group
-    setsid timeout --kill-after=10 "$timeout_s" mojo run -I build -I . "$f" < /dev/null &
+    # own session: pid == pgid == sid, so `kill -- -pid` reaches the whole group.
+    # setsid is Linux-only; python3/perl give the same on macOS.
+    if command -v setsid >/dev/null 2>&1; then
+        setsid mojo run -I build -I . "$f" < /dev/null &
+    elif command -v python3 >/dev/null 2>&1; then
+        python3 -c 'import os,sys; os.setsid(); os.execvp(sys.argv[1], sys.argv[1:])' mojo run -I build -I . "$f" < /dev/null &
+    else
+        perl -e 'use POSIX; setsid(); exec @ARGV or die' mojo run -I build -I . "$f" < /dev/null &
+    fi
     gpid=$!
+    # portable watchdog (no coreutils `timeout`): TERM the group at the limit, KILL 10 s later.
+    # Its output goes to /dev/null so a lingering sleep never holds our stdout pipe.
+    (
+        n=0
+        while [ "$n" -lt "$timeout_s" ]; do
+            sleep 1; n=$((n + 1))
+            kill -0 "$gpid" 2>/dev/null || exit 0
+        done
+        echo "TIMEOUT: $f after ${timeout_s}s" >&2
+        kill -TERM -- "-$gpid" 2>/dev/null
+        sleep 10
+        kill -KILL -- "-$gpid" 2>/dev/null
+    ) >/dev/null 2>&1 &
+    wd=$!
     if ! wait "$gpid"; then
         echo "FAILED: $f"; fail=1
     fi
+    { kill "$wd" && wait "$wd"; } 2>/dev/null
     kill -TERM -- "-$gpid" 2>/dev/null
     sleep 0.2
     kill -KILL -- "-$gpid" 2>/dev/null
