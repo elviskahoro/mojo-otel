@@ -14,6 +14,7 @@ jitter, both configurable)."""
 
 from std.ffi import external_call
 
+from mojo_otel.mem import Buf
 from mojo_otel.collector.yaml import Node
 from mojo_otel.http.client import HttpClient
 from mojo_otel.opamp.proto import (
@@ -233,6 +234,16 @@ def hostname() -> String:
     var h = _read_one_line("/proc/sys/kernel/hostname")
     if h != "":
         return h
+    var hb = Buf(256)
+    if external_call["gethostname", Int32](hb.addr(), Int(255)) == 0:
+        var hs = List[UInt8]()
+        for i in range(255):
+            var c = hb.get(i)
+            if c == 0:
+                break
+            hs.append(c)
+        if len(hs) > 0:
+            return String(from_utf8_lossy=Span(hs))
     return _read_one_line("/etc/hostname")
 
 

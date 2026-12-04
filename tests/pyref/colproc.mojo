@@ -13,7 +13,7 @@ def _closefds() -> String:
     extra fds (the `mojo run` crashpad socket is fd 250: a collector that outlives
     the test keeps `modular-crashpad-handler`, and with it the task's stdout
     pipe, alive). Runs in the child only; needs bash (fds > 9 in redirections)."""
-    return "for fd in $(ls /proc/self/fd 2>/dev/null); do if [ $fd -gt 2 ]; then eval \"exec $fd>&-\"; fi; done 2>/dev/null; "
+    return "for fd in $(ls /dev/fd/ 2>/dev/null); do if [ $fd -gt 2 ]; then eval \"exec $fd>&-\"; fi; done 2>/dev/null; "
 
 
 def collector_cmd(cfg: String, log: String, pid: String) -> String:

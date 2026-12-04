@@ -8,6 +8,7 @@ instead of refusing a new client; SRV-142: same for the gRPC server.
 """
 
 from std.ffi import external_call
+from std.sys import CompilationTarget
 
 from mojo_otel.mem import Buf
 from mojo_otel.net import Conn
@@ -25,7 +26,9 @@ def rst_close(mut c: Conn):
     var b = Buf(8)
     b.set_i32(0, 1)
     b.set_i32(4, 0)
-    _ = external_call["setsockopt", Int32](c.fd, Int32(1), Int32(13), b.addr(), Int32(8))
+    comptime sol = 0xFFFF if CompilationTarget.is_macos() else 1
+    comptime solinger = 0x80 if CompilationTarget.is_macos() else 13
+    _ = external_call["setsockopt", Int32](c.fd, Int32(sol), Int32(solinger), b.addr(), Int32(8))
     _ = b.get(0)  # keepalive
     c.close()
 

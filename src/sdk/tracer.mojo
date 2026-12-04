@@ -16,6 +16,7 @@ Everything is single threaded; spans are batched and exported on `flush`.
 """
 
 from std.ffi import external_call
+from std.sys import CompilationTarget
 from std.memory import ArcPointer
 from mojo_otel.sdk.logger import now_unix_nano
 from mojo_otel.mem import Buf
@@ -91,11 +92,16 @@ struct IdGenerator(Movable):
         if self.pos >= 256:
             var got = 0
             while got < 256:
-                var r = external_call["getrandom", Int](
-                    self.pool.addr() + got, 256 - got, Int32(0)
-                )
-                if r > 0:
-                    got += r
+                comptime if CompilationTarget.is_macos():
+                    # getentropy: up to 256 bytes, 0 on success
+                    if external_call["getentropy", Int32](self.pool.addr(), 256) == 0:
+                        got = 256
+                else:
+                    var r = external_call["getrandom", Int](
+                        self.pool.addr() + got, 256 - got, Int32(0)
+                    )
+                    if r > 0:
+                        got += r
             self.pos = 0
         var b = self.pool.get(self.pos)
         self.pos += 1
