@@ -1,0 +1,74 @@
+# E2E-GAP-*: ports 15100-15103.
+#  15100 otelarrow receiver -> file (what the real receiver makes of OUR OTAP)
+#  15102 otlp http receiver -> file (real file exporter output for OTLP input)
+#  15101 otlp http receiver -> otelarrow exporter -> 15103 (OUR decoder reads
+#        what the real Go encoder sends)
+receivers:
+  otelarrow:
+    protocols:
+      grpc:
+        endpoint: 127.0.0.1:15100
+  otlp/http:
+    protocols:
+      http:
+        endpoint: 127.0.0.1:15102
+  otlp/fwd:
+    protocols:
+      http:
+        endpoint: 127.0.0.1:15101
+exporters:
+  file/logs_arrow:
+    path: /tmp/mg_logs_arrow.jsonl
+  file/traces_arrow:
+    path: /tmp/mg_traces_arrow.jsonl
+  file/metrics_arrow:
+    path: /tmp/mg_metrics_arrow.jsonl
+  file/logs_http:
+    path: /tmp/mg_logs_http.jsonl
+  file/traces_http:
+    path: /tmp/mg_traces_http.jsonl
+  file/metrics_http:
+    path: /tmp/mg_metrics_http.jsonl
+  otelarrow/fwd:
+    endpoint: 127.0.0.1:15103
+    tls:
+      insecure: true
+    arrow:
+      num_streams: 1
+      disable_downgrade: true
+    sending_queue:
+      enabled: false
+    retry_on_failure:
+      enabled: false
+service:
+  telemetry:
+    metrics:
+      level: none
+  pipelines:
+    logs/arrow:
+      receivers: [otelarrow]
+      exporters: [file/logs_arrow]
+    traces/arrow:
+      receivers: [otelarrow]
+      exporters: [file/traces_arrow]
+    metrics/arrow:
+      receivers: [otelarrow]
+      exporters: [file/metrics_arrow]
+    logs/http:
+      receivers: [otlp/http]
+      exporters: [file/logs_http]
+    traces/http:
+      receivers: [otlp/http]
+      exporters: [file/traces_http]
+    metrics/http:
+      receivers: [otlp/http]
+      exporters: [file/metrics_http]
+    logs/fwd:
+      receivers: [otlp/fwd]
+      exporters: [otelarrow/fwd]
+    traces/fwd:
+      receivers: [otlp/fwd]
+      exporters: [otelarrow/fwd]
+    metrics/fwd:
+      receivers: [otlp/fwd]
+      exporters: [otelarrow/fwd]

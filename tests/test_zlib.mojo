@@ -32,7 +32,7 @@ def roundtrip_py(name: String, data: List[UInt8]) raises:
     var py = (
         "import zlib,gzip;d=open('" + base + ".raw','rb').read();"
         "assert gzip.decompress(open('" + base + ".ours.gz','rb').read())==d;"
-        "c=zlib.compressobj(6,8,31);g=c.compress(d)+c.flush();"
+        "c=zlib.compressobj(6,8,31);g=bytearray(c.compress(d)+c.flush());g[9]=3;g=bytes(g);"  # gzip OS byte: macOS zlib writes its own code
         "assert g==open('" + base + ".ours.gz','rb').read(),'bytes differ';"
         "open('" + base + ".py.gz','wb').write(gzip.compress(d,5,mtime=12345))"
     )

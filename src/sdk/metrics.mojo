@@ -128,6 +128,7 @@ struct HistogramDataPoint(Copyable, Movable):
     var start_time_unix_nano: UInt64
     var time_unix_nano: UInt64
     var count: UInt64
+    var has_sum: Bool  # OTLP `sum` is optional; True (default) = present
     var sum: Float64
     var bucket_counts: List[UInt64]
     var explicit_bounds: List[Float64]
@@ -143,6 +144,7 @@ struct HistogramDataPoint(Copyable, Movable):
         self.start_time_unix_nano = 0
         self.time_unix_nano = time_unix_nano
         self.count = 0
+        self.has_sum = True
         self.sum = 0.0
         self.bucket_counts = List[UInt64]()
         self.explicit_bounds = List[Float64]()
@@ -162,6 +164,7 @@ struct ExpHistogramDataPoint(Copyable, Movable):
     var start_time_unix_nano: UInt64
     var time_unix_nano: UInt64
     var count: UInt64
+    var has_sum: Bool  # OTLP `sum` is optional; True (default) = present
     var sum: Float64
     var scale: Int
     var zero_count: UInt64
@@ -180,6 +183,7 @@ struct ExpHistogramDataPoint(Copyable, Movable):
         self.start_time_unix_nano = 0
         self.time_unix_nano = time_unix_nano
         self.count = 0
+        self.has_sum = True
         self.sum = 0.0
         self.scale = 0
         self.zero_count = 0

@@ -29,8 +29,8 @@ def encode_log_record(r: LogRecord) -> List[UInt8]:
     pb_attrs(o, 6, r.attributes)
     pb_uint32(o, 7, r.dropped_attributes_count)
     pb_fixed32(o, 8, r.flags)
-    pb_bytes(o, 9, r.trace_id)
-    pb_bytes(o, 10, r.span_id)
+    pb_id(o, 9, r.trace_id)
+    pb_id(o, 10, r.span_id)
     pb_fixed64(o, 11, r.observed_time_unix_nano)
     pb_string(o, 12, r.event_name)
     return o^
@@ -92,12 +92,12 @@ def decode_log_record(data: Span[UInt8, _], s: Int, e: Int) raises -> LogRecord:
             var a = 0
             var b = 0
             rd_len(data, pos, e, a, b)
-            r.trace_id = rd_bytes(data, a, b)
+            r.trace_id = rd_id(data, a, b)
         elif f == 10 and wt == WT_LEN:
             var a = 0
             var b = 0
             rd_len(data, pos, e, a, b)
-            r.span_id = rd_bytes(data, a, b)
+            r.span_id = rd_id(data, a, b)
         elif f == 12 and wt == WT_LEN:
             var a = 0
             var b = 0

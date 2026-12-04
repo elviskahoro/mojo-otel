@@ -13,6 +13,9 @@ on:
       test_only:
         description: 'only run test files whose path contains this (empty: all)'
         default: ''
+      file_timeout:
+        description: 'per-test-file timeout, seconds'
+        default: '600'
       shards:
         description: 'number of shards per OS'
         default: '1'
@@ -36,7 +39,15 @@ jobs:
         run: pixi run mojo --version
       - name: Test suite
         env:
+          TEST_FILE_TIMEOUT: ${{ inputs.file_timeout || '600' }}
           TEST_ONLY: ${{ inputs.test_only }}
           RWX_PARALLEL_INDEX: ${{ matrix.shard }}
           RWX_PARALLEL_TOTAL: ${{ inputs.shards || '1' }}
         run: pixi run test
+      - name: Dump test logs on failure
+        if: failure()
+        run: |
+          for f in /tmp/mo_srv_http/client.log /tmp/*.log /tmp/*/*.log; do
+            [ -f "$f" ] || continue
+            echo "::group::$f"; tail -n 40 "$f"; echo "::endgroup::"
+          done

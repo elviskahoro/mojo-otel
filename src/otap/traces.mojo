@@ -51,6 +51,7 @@ from mojo_otel.otap.common import (
     DictSpec,
     AttrRows,
     Table,
+    base_id,
     T_EMPTY,
     T_STR,
     T_INT,
@@ -58,7 +59,7 @@ from mojo_otel.otap.common import (
     T_BOOL,
     T_BYTES,
 )
-from mojo_otel.sdk.types import AnyValue, KeyValue, Resource, Scope
+from mojo_otel.sdk.types import AnyValue, KeyValue, Resource, Scope, id_is_set, norm_id
 from mojo_otel.sdk.trace import SpanGroup
 
 
@@ -199,22 +200,28 @@ def split_span_groups(
     return out^
 
 
-def events_schema() -> Schema:
+def events_schema(dropped: Bool = False) -> Schema:
     var s = Schema()
     s.add_field(int_field("id", 32, False))
     s.add_field(int_field("parent_id", 16, False, nullable=False))
     s.add_field(timestamp_field("time_unix_nano"))
     s.add_field(utf8_field("name", nullable=False))
+    if dropped:
+        s.add_field(int_field("dropped_attributes_count", 32, False))
     return s^
 
 
-def links_schema() -> Schema:
+def links_schema(dropped: Bool = False, flags: Bool = False) -> Schema:
     var s = Schema()
     s.add_field(int_field("id", 32, False))
     s.add_field(int_field("parent_id", 16, False, nullable=False))
     s.add_field(fixed_binary_field("trace_id", 16, nullable=False))
     s.add_field(fixed_binary_field("span_id", 8, nullable=False))
     s.add_field(utf8_field("trace_state"))
+    if dropped:
+        s.add_field(int_field("dropped_attributes_count", 32, False))
+    if flags:
+        s.add_field(int_field("flags", 32, False))
     return s^
 
 
@@ -281,6 +288,25 @@ def _opt_str(mut b: ArrayBuilder, v: String):
         b.append_null()
 
 
+def _opt_id(mut b: ArrayBuilder, v: List[UInt8]) raises:
+    """An id column cell: null for an absent (empty or all-zero) id."""
+    if id_is_set(v):
+        b.append_fixed(v)
+    else:
+        b.append_null()
+
+
+def _req_id(mut b: ArrayBuilder, v: List[UInt8], width: Int) raises:
+    """A required id column cell (span / link `trace_id` and `span_id`): the Go
+    receiver rejects a null or short id ("invalid trace id length"), so an
+    absent id is sent as `width` zero bytes, exactly what the Go exporter sends;
+    decoders read all-zero as absent (`norm_id`)."""
+    if id_is_set(v):
+        b.append_fixed(v)
+    else:
+        b.append_fixed(List[UInt8](length=width, fill=0))
+
+
 def _opt_u32(mut b: ArrayBuilder, v: Int):
     if v != 0:
         b.append_int(v)
@@ -298,6 +324,10 @@ struct OtapTracesEncoder(Movable):
     var res_attrs: Table
     var scope_attrs: Table
     var cols: SpanCols
+    # Optional EVENTS / LINKS columns, sticky like `cols`.
+    var ev_dropped: Bool
+    var lk_dropped: Bool
+    var lk_flags: Bool
     var next_batch_id: Int64
 
     def __init__(out self):
@@ -310,6 +340,9 @@ struct OtapTracesEncoder(Movable):
         self.res_attrs = Table()
         self.scope_attrs = Table()
         self.cols = SpanCols()
+        self.ev_dropped = False
+        self.lk_dropped = False
+        self.lk_flags = False
         self.next_batch_id = 0
 
     def set_dictionaries(mut self, on: Bool):
@@ -348,6 +381,17 @@ struct OtapTracesEncoder(Movable):
             raise Error("OtapTracesEncoder: more than 65535 spans in one batch")
 
         self.cols.absorb(groups)
+        for g in range(len(groups)):
+            for s in range(len(groups[g].spans)):
+                ref sp = groups[g].spans[s]
+                for e in range(len(sp.events)):
+                    if sp.events[e].dropped_attributes_count != 0:
+                        self.ev_dropped = True
+                for l in range(len(sp.links)):
+                    if sp.links[l].dropped_attributes_count != 0:
+                        self.lk_dropped = True
+                    if sp.links[l].flags != 0:
+                        self.lk_flags = True
         var id = ArrayBuilder.fixed(2)
         var res_id = ArrayBuilder.fixed(2)
         var res_url = ArrayBuilder.varlen()
@@ -416,20 +460,16 @@ struct OtapTracesEncoder(Movable):
                 _opt_u32(d_links, sp.dropped_links_count)
                 _opt_u32(sflags, Int(sp.flags))
                 start.append_int(Int(sp.start_time_unix_nano))
-                var d = 0
-                if sp.end_time_unix_nano > sp.start_time_unix_nano:
-                    d = Int(sp.end_time_unix_nano - sp.start_time_unix_nano)
-                dur.append_int(d)
-                tid.append_fixed(sp.trace_id)
-                sid.append_fixed(sp.span_id)
+                # Duration is a signed Int64: end before start is a negative
+                # duration and decodes back to the same end (wrapping sum).
+                dur.append_int(Int(sp.end_time_unix_nano) - Int(sp.start_time_unix_nano))
+                _req_id(tid, sp.trace_id, 16)
+                _req_id(sid, sp.span_id, 8)
                 if sp.trace_state.byte_length() > 0:
                     tstate.append_str(sp.trace_state)
                 else:
                     tstate.append_null()
-                if len(sp.parent_span_id) == 8:
-                    psid.append_fixed(sp.parent_span_id)
-                else:
-                    psid.append_null()
+                _opt_id(psid, sp.parent_span_id)
                 name.append_str(sp.name)
                 kind.append_int(sp.kind)
                 st_code.append_int(sp.status.code)
@@ -446,7 +486,7 @@ struct OtapTracesEncoder(Movable):
                     ev_s.append(s)
                     ev_x.append(e)
                 for l in range(len(sp.links)):
-                    lk_key.append(_hex(sp.links[l].trace_id))
+                    lk_key.append(_hex(norm_id(sp.links[l].trace_id)))  # zero == absent
                     lk_parent.append(row)
                     lk_g.append(g)
                     lk_s.append(s)
@@ -520,6 +560,7 @@ struct OtapTracesEncoder(Movable):
             var epar = ArrayBuilder.fixed(2)
             var etime = ArrayBuilder.fixed(8)
             var ename = ArrayBuilder.varlen()
+            var edrop = ArrayBuilder.fixed(4)
             for k in range(nev):
                 var i = order[k]
                 ref ev = groups[ev_g[i]].spans[ev_s[i]].events[ev_x[i]]
@@ -530,6 +571,7 @@ struct OtapTracesEncoder(Movable):
                     epar.append_int(ev_parent[i])
                 etime.append_int(Int(ev.time_unix_nano))
                 ename.append_str(ev.name)
+                _opt_u32(edrop, ev.dropped_attributes_count)
                 for j in range(len(ev.attributes)):
                     ea.add(k, ev.attributes[j])
             var erb = RecordBatchBuilder()
@@ -537,11 +579,13 @@ struct OtapTracesEncoder(Movable):
             erb.add_column(epar.finish())
             erb.add_column(etime.finish())
             erb.add_column(ename.finish())
+            if self.ev_dropped:
+                erb.add_column(edrop.finish())
             bar.arrow_payloads.append(
                 self.events.payload(
-                    "span-events-v1",
+                    base_id("span-events-v1", "d" if self.ev_dropped else ""),
                     PAYLOAD_SPAN_EVENTS,
-                    events_schema(),
+                    events_schema(self.ev_dropped),
                     erb,
                     events_specs(),
                 )
@@ -566,6 +610,8 @@ struct OtapTracesEncoder(Movable):
             var ltid = ArrayBuilder.fixed(16)
             var lsid = ArrayBuilder.fixed(8)
             var lts = ArrayBuilder.varlen()
+            var ldrop = ArrayBuilder.fixed(4)
+            var lflags = ArrayBuilder.fixed(4)
             for k in range(nlk):
                 var i = order[k]
                 ref lk = groups[lk_g[i]].spans[lk_s[i]].links[lk_x[i]]
@@ -574,12 +620,14 @@ struct OtapTracesEncoder(Movable):
                     lpar.append_int(lk_parent[i] - lk_parent[order[k - 1]])
                 else:
                     lpar.append_int(lk_parent[i])
-                ltid.append_fixed(lk.trace_id)
-                lsid.append_fixed(lk.span_id)
+                _req_id(ltid, lk.trace_id, 16)
+                _req_id(lsid, lk.span_id, 8)
                 if lk.trace_state.byte_length() > 0:
                     lts.append_str(lk.trace_state)
                 else:
                     lts.append_null()
+                _opt_u32(ldrop, lk.dropped_attributes_count)
+                _opt_u32(lflags, Int(lk.flags))
                 for j in range(len(lk.attributes)):
                     la.add(k, lk.attributes[j])
             var lrb = RecordBatchBuilder()
@@ -588,11 +636,18 @@ struct OtapTracesEncoder(Movable):
             lrb.add_column(ltid.finish())
             lrb.add_column(lsid.finish())
             lrb.add_column(lts.finish())
+            if self.lk_dropped:
+                lrb.add_column(ldrop.finish())
+            if self.lk_flags:
+                lrb.add_column(lflags.finish())
+            var lsfx = String("d") if self.lk_dropped else String("")
+            if self.lk_flags:
+                lsfx += "f"
             bar.arrow_payloads.append(
                 self.links.payload(
-                    "span-links-v1",
+                    base_id("span-links-v1", lsfx),
                     PAYLOAD_SPAN_LINKS,
-                    links_schema(),
+                    links_schema(self.lk_dropped, self.lk_flags),
                     lrb,
                     links_specs(),
                 )

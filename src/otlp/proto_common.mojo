@@ -20,7 +20,7 @@ omission (the same bytes the Python protobuf runtime serializes).
 
 from std.memory import ArcPointer, bitcast
 
-from mojo_otel.sdk.types import AnyValue, KeyValue, Resource, Scope
+from mojo_otel.sdk.types import AnyValue, KeyValue, Resource, Scope, id_is_set, norm_id
 from mojo_otel.proto.wire import (
     WT_VARINT,
     WT_I64,
@@ -160,6 +160,12 @@ def pb_bytes(mut buf: List[UInt8], field: Int, data: List[UInt8]):
     put_tag(buf, field, WT_LEN)
     put_varint(buf, UInt64(len(data)))
     buf.extend(Span(data))
+
+
+def pb_id(mut buf: List[UInt8], field: Int, data: List[UInt8]):
+    """trace / span id: omitted when empty or all zero (the Collector's rule)."""
+    if id_is_set(data):
+        pb_bytes(buf, field, data)
 
 
 def pb_string(mut buf: List[UInt8], field: Int, s: String):
@@ -351,6 +357,11 @@ def rd_skip(data: Span[UInt8, _], mut pos: Int, end: Int, wt: Int) raises:
         rd_len(data, pos, end, s, e)
     else:
         raise Error("otlp-pb: unsupported wire type " + String(wt))
+
+
+def rd_id(data: Span[UInt8, _], s: Int, e: Int) -> List[UInt8]:
+    """trace / span id: an all-zero id decodes as absent (empty)."""
+    return norm_id(rd_bytes(data, s, e))
 
 
 def rd_bytes(data: Span[UInt8, _], s: Int, e: Int) -> List[UInt8]:

@@ -214,6 +214,24 @@ struct Scope(Copyable, Movable):
         return True
 
 
+def id_is_set(b: List[UInt8]) -> Bool:
+    """A trace / span id is present when non-empty and not all zero bytes. The
+    real Collector (pdata `TraceID.IsEmpty`) treats an all-zero id exactly as an
+    absent one on every wire format, so the SDK model has one representation of
+    "no id": the empty list."""
+    for x in b:
+        if x != 0:
+            return True
+    return False
+
+
+def norm_id(b: List[UInt8]) -> List[UInt8]:
+    """`b`, or the empty list when it is all zero (see `id_is_set`)."""
+    if id_is_set(b):
+        return b.copy()
+    return List[UInt8]()
+
+
 def any_equal(a: AnyValue, b: AnyValue) -> Bool:
     """Structural equality of two AnyValues."""
     if a.kind != b.kind:

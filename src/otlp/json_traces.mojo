@@ -5,16 +5,31 @@ int64/uint64 as decimal strings, ids as hex, enums (kind, status code) as ints.
 
 from mojo_otel.otlp.json import _attrs, _hex, json_string, resource_json, scope_json, schema_url_json
 from mojo_otel.sdk.trace import Span, SpanGroup
-from mojo_otel.sdk.types import Resource, Scope
+from mojo_otel.sdk.types import Resource, Scope, id_is_set, norm_id
+
+
+def _ids(trace_id: List[UInt8], span_id: List[UInt8]) -> String:
+    """`"traceId":"..","spanId":".."` members for the ids that are set (the
+    Collector omits absent and all-zero ids), no leading comma."""
+    var o = String()
+    if id_is_set(trace_id):
+        o += '"traceId":"' + _hex(trace_id) + '"'
+    if id_is_set(span_id):
+        if o.byte_length() > 0:
+            o += ","
+        o += '"spanId":"' + _hex(span_id) + '"'
+    return o^
 
 
 def _span(s: Span) -> String:
-    var o = String('{"traceId":"') + _hex(s.trace_id) + '","spanId":"' + _hex(s.span_id) + '"'
+    var ids = _ids(s.trace_id, s.span_id)
+    var o = String("{") + ids
+    o += (',' if ids.byte_length() > 0 else '') + '"name":' + json_string(s.name)
     if s.trace_state.byte_length() > 0:
         o += ',"traceState":' + json_string(s.trace_state)
-    if len(s.parent_span_id) == 8:
+    if id_is_set(s.parent_span_id):
         o += ',"parentSpanId":"' + _hex(s.parent_span_id) + '"'
-    o += ',"name":' + json_string(s.name) + ',"kind":' + String(s.kind)
+    o += ',"kind":' + String(s.kind)
     o += ',"startTimeUnixNano":"' + String(s.start_time_unix_nano) + '"'
     o += ',"endTimeUnixNano":"' + String(s.end_time_unix_nano) + '"'
     o += ',"attributes":' + _attrs(s.attributes)
@@ -41,10 +56,11 @@ def _span(s: Span) -> String:
         if i > 0:
             o += ","
         ref l = s.links[i]
-        o += '{"traceId":"' + _hex(l.trace_id) + '","spanId":"' + _hex(l.span_id) + '"'
+        var lids = _ids(l.trace_id, l.span_id)
+        o += "{" + lids + ("," if lids.byte_length() > 0 else "")
+        o += '"attributes":' + _attrs(l.attributes)
         if l.trace_state.byte_length() > 0:
             o += ',"traceState":' + json_string(l.trace_state)
-        o += ',"attributes":' + _attrs(l.attributes)
         if l.dropped_attributes_count != 0:
             o += ',"droppedAttributesCount":' + String(l.dropped_attributes_count)
         if l.flags != 0:

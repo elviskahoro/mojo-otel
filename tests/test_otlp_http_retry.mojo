@@ -69,7 +69,7 @@ def main() raises:
 
     # Retry-After HTTP-date 4 s ahead.
     _ = sh("rm -rf /tmp/mo_retry_e")
-    _ = sh("python3 -I tests/pyref/otlp_http_retry_server.py 18215 /tmp/mo_retry_e/out \"429:$(date -u -d '+4 seconds' '+%a, %d %b %Y %H:%M:%S GMT'),200\" >/tmp/mo_retry_e.log 2>&1 & echo $! > /tmp/mo_retry_e.pid")
+    _ = sh("python3 -I tests/pyref/otlp_http_retry_server.py 18215 /tmp/mo_retry_e/out \"429:$(python3 -I -c \"import time;print(time.strftime('%a, %d %b %Y %H:%M:%S GMT',time.gmtime(time.time()+4)))\"),200\" >/tmp/mo_retry_e.log 2>&1 & echo $! > /tmp/mo_retry_e.pid")
     sleep_ms(1200)
     var e5 = HttpLogExporter("http://127.0.0.1:18215", res, retry_after_cap_us=10000000)
     ms = one(e5)

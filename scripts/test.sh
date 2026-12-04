@@ -17,11 +17,13 @@ timeout_s="${TEST_FILE_TIMEOUT:-600}"
 # (bash 3.2 on macOS: no mapfile, so a read loop.)
 files=()
 while IFS= read -r line; do files+=("$line"); done < <(ls -S tests/test_*.mojo)
-# TEST_ONLY=<substring> restricts the run to matching files (before sharding).
+# TEST_ONLY="<substr> [<substr>...]" restricts the run to matching files (before sharding).
 if [ -n "${TEST_ONLY:-}" ]; then
     sel=()
     for f in "${files[@]}"; do
-        case "$f" in *"$TEST_ONLY"*) sel+=("$f") ;; esac
+        for pat in $TEST_ONLY; do
+            case "$f" in *"$pat"*) sel+=("$f"); break ;; esac
+        done
     done
     files=("${sel[@]}")
 fi

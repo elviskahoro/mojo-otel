@@ -2,7 +2,7 @@
 SCOPE_ATTRS tables to `LogGroup`s (inverse of `otap/logs.mojo`).
 
 A new group starts whenever the (cumulative) resource id or scope id changes
-between consecutive rows. `event_name` has no SDK field and is dropped.
+between consecutive rows.
 """
 
 from mojo_otel.arrow.reader import RecordBatch
@@ -64,6 +64,7 @@ def decode_logs_batch(
     var sevt = top(batch, "severity_text", W_STR)
     var dropped = top(batch, "dropped_attributes_count", W_INT)
     var flags = top(batch, "flags", W_INT)
+    var ename = top(batch, "event_name", W_STR)
     var body = top(batch, "body", W_STRUCT)
     var bv = any_cols(
         sub(body, "str", W_STR),
@@ -86,6 +87,7 @@ def decode_logs_batch(
         rec.severity_text = sevt.string(r)
         rec.flags = u32(flags.int(r))
         rec.dropped_attributes_count = dropped.int(r)
+        rec.event_name = ename.string(r)
         if body.ok and not body.is_null(r):
             var v = bv.value(r)
             if v.kind == AnyValue.STR:

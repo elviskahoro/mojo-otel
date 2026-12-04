@@ -3,7 +3,7 @@
 int64/uint64 values are emitted as decimal strings, trace/span ids as hex.
 """
 
-from mojo_otel.sdk.types import AnyValue, KeyValue, LogGroup, LogRecord, Resource, Scope
+from mojo_otel.sdk.types import AnyValue, KeyValue, LogGroup, LogRecord, Resource, Scope, id_is_set
 
 
 def _hex(b: List[UInt8]) -> String:
@@ -125,9 +125,9 @@ def _record(r: LogRecord) -> String:
         out += ',"droppedAttributesCount":' + String(r.dropped_attributes_count)
     if r.flags != 0:
         out += ',"flags":' + String(r.flags)
-    if len(r.trace_id) == 16:
+    if id_is_set(r.trace_id):
         out += ',"traceId":"' + _hex(r.trace_id) + '"'
-    if len(r.span_id) == 8:
+    if id_is_set(r.span_id):
         out += ',"spanId":"' + _hex(r.span_id) + '"'
     if r.event_name.byte_length() > 0:
         out += ',"eventName":' + json_string(r.event_name)

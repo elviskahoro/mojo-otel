@@ -396,6 +396,7 @@ def log_row(c: GroupCtx, r: LogRecord) -> String:
     o += ',"ScopeVersion":' + c.scope_version
     o += ',"ScopeAttributes":' + c.scope_attrs
     o += ',"LogAttributes":' + attrs_json(r.attributes)
+    o += ',"EventName":' + json_string(r.event_name)
     o += "}\n"
     return o^
 

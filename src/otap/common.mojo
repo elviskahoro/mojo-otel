@@ -6,7 +6,7 @@ AnyValue type codes follow docs/decisions.md.
 """
 
 from mojo_otel.arrow import *
-from mojo_otel.sdk.types import AnyValue, KeyValue
+from mojo_otel.sdk.types import AnyValue, KeyValue, Resource, Scope
 from mojo_otel.otap.cbor import encode_cbor
 from mojo_otel.proto.arrow import ArrowPayload
 from std.collections import Dict
@@ -585,3 +585,112 @@ def id_delta(row: Int, first_in_group: Bool) -> Int:
     if row == 0 or not first_in_group:
         return 0
     return 1
+
+
+struct RootCols(Copyable, Movable):
+    """Optional resource / scope columns of a root table (LOGS, UNIVARIATE
+    _METRICS): `resource.schema_url`, `resource.dropped_attributes_count`,
+    `scope.dropped_attributes_count` and the top-level `schema_url` (the
+    scope's). Like the optional SPANS columns they appear when first non-empty
+    and then stay (null when empty); the set is part of the base schema id."""
+
+    var res_schema_url: Bool
+    var res_dropped: Bool
+    var scope_dropped: Bool
+    var schema_url: Bool
+
+    def __init__(out self):
+        self.res_schema_url = False
+        self.res_dropped = False
+        self.scope_dropped = False
+        self.schema_url = False
+
+    def suffix(self) -> String:
+        var s = String()
+        if self.schema_url:
+            s += "u"
+        if self.res_schema_url:
+            s += "r"
+        if self.res_dropped:
+            s += "d"
+        if self.scope_dropped:
+            s += "s"
+        return s^
+
+    def absorb(mut self, res: Resource, sc: Scope):
+        if res.schema_url.byte_length() > 0:
+            self.res_schema_url = True
+        if res.dropped_attributes_count != 0:
+            self.res_dropped = True
+        if sc.schema_url.byte_length() > 0:
+            self.schema_url = True
+        if sc.dropped_attributes_count != 0:
+            self.scope_dropped = True
+
+    def add_resource_fields(self, mut f: List[Field]):
+        if self.res_schema_url:
+            f.append(utf8_field("schema_url"))
+        if self.res_dropped:
+            f.append(int_field("dropped_attributes_count", 32, False))
+
+    def add_scope_fields(self, mut f: List[Field]):
+        if self.scope_dropped:
+            f.append(int_field("dropped_attributes_count", 32, False))
+
+    def add_top_field(self, mut s: Schema):
+        if self.schema_url:
+            s.add_field(utf8_field("schema_url"))
+
+
+struct RootBuilders(Movable):
+    """Per-row builders of the `RootCols` columns."""
+
+    var res_url: ArrayBuilder
+    var res_drop: ArrayBuilder
+    var sc_drop: ArrayBuilder
+    var sc_url: ArrayBuilder
+
+    def __init__(out self):
+        self.res_url = ArrayBuilder.varlen()
+        self.res_drop = ArrayBuilder.fixed(4)
+        self.sc_drop = ArrayBuilder.fixed(4)
+        self.sc_url = ArrayBuilder.varlen()
+
+    def add(mut self, res: Resource, sc: Scope):
+        if res.schema_url.byte_length() > 0:
+            self.res_url.append_str(res.schema_url)
+        else:
+            self.res_url.append_null()
+        if res.dropped_attributes_count != 0:
+            self.res_drop.append_int(res.dropped_attributes_count)
+        else:
+            self.res_drop.append_null()
+        if sc.dropped_attributes_count != 0:
+            self.sc_drop.append_int(sc.dropped_attributes_count)
+        else:
+            self.sc_drop.append_null()
+        if sc.schema_url.byte_length() > 0:
+            self.sc_url.append_str(sc.schema_url)
+        else:
+            self.sc_url.append_null()
+
+    def resource_cols(mut self, o: RootCols, mut c: List[Column]) raises:
+        if o.res_schema_url:
+            c.append(self.res_url.finish())
+        if o.res_dropped:
+            c.append(self.res_drop.finish())
+
+    def scope_cols(mut self, o: RootCols, mut c: List[Column]) raises:
+        if o.scope_dropped:
+            c.append(self.sc_drop.finish())
+
+    def top_col(mut self, o: RootCols, mut rb: RecordBatchBuilder) raises:
+        if o.schema_url:
+            rb.add_column(self.sc_url.finish())
+
+
+def base_id(base: String, suffix: String) -> String:
+    """`base` or `base+suffix` (the schema id of a column set)."""
+    if suffix.byte_length() == 0:
+        return base
+    return base + "+" + suffix

@@ -23,6 +23,7 @@ file that is renamed over the queue file. `max_bytes` bounds the queue file
 """
 
 from std.ffi import external_call
+from std.sys import CompilationTarget
 
 from mojo_otel.collector.batch import Batch
 from mojo_otel.mem import Buf
@@ -32,8 +33,8 @@ from mojo_otel.otlp.proto_traces import decode_traces_request, encode_traces_req
 
 comptime MAGIC = 0x4F54514C
 comptime HDR = 20
-comptime O_APPEND_CREAT_WR = 0x41  # O_WRONLY | O_CREAT (writes are positional: pwrite64)
-comptime O_TRUNC_CREAT_WR = 0x241  # O_WRONLY | O_CREAT | O_TRUNC
+comptime O_APPEND_CREAT_WR = 0x201 if CompilationTarget.is_macos() else 0x41  # O_WRONLY | O_CREAT (writes are positional: pwrite64)
+comptime O_TRUNC_CREAT_WR = 0x601 if CompilationTarget.is_macos() else 0x241  # O_WRONLY | O_CREAT | O_TRUNC
 
 
 def _c(s: String) -> List[UInt8]:
@@ -193,7 +194,11 @@ struct PersistentQueue(Movable):
 
     def _openfd(self, path: String, flags: Int) raises -> Int:
         var z = _c(path)
-        var fd = Int(external_call["open64", Int32](Int(z.unsafe_ptr()), Int32(flags), Int32(0o644)))
+        var fd = -1
+        comptime if CompilationTarget.is_macos():
+            fd = Int(external_call["open", Int32](Int(z.unsafe_ptr()), Int32(flags), Int32(0o644)))
+        else:
+            fd = Int(external_call["open64", Int32](Int(z.unsafe_ptr()), Int32(flags), Int32(0o644)))
         _ = z[0]
         if fd < 0:
             raise Error("cannot open " + path)
@@ -202,7 +207,11 @@ struct PersistentQueue(Movable):
     def _write_all(self, fd: Int, data: Span[UInt8, _], at: Int) -> Bool:
         var off = 0
         while off < len(data):
-            var n = Int(external_call["pwrite64", Int](Int32(fd), Int(data.unsafe_ptr()) + off, len(data) - off, at + off))
+            var n = 0
+            comptime if CompilationTarget.is_macos():
+                n = Int(external_call["pwrite", Int](Int32(fd), Int(data.unsafe_ptr()) + off, len(data) - off, at + off))
+            else:
+                n = Int(external_call["pwrite64", Int](Int32(fd), Int(data.unsafe_ptr()) + off, len(data) - off, at + off))
             if n <= 0:
                 return False
             off += n

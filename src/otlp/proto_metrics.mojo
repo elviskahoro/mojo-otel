@@ -5,9 +5,9 @@ All five data kinds (gauge, sum, histogram, exponential histogram, summary),
 exemplars, flags, min/max and metric metadata. Repeated numeric fields accept
 packed and unpacked encodings on decode and are written packed.
 
-Presence notes (the SDK model has no `has_sum`): a histogram / exponential
-histogram `sum` is written when it is non-zero or `count > 0`; `min`/`max` are
-written when `has_min`/`has_max`. A Metric whose data oneof is absent decodes
+Presence notes: a histogram / exponential histogram `sum` is written when
+`has_sum` (decoded from the wire: only when the field is present); `min`/`max`
+are written when `has_min`/`has_max`. A Metric whose data oneof is absent decodes
 as an empty gauge.
 """
 
@@ -36,8 +36,8 @@ def _enc_exemplar(x: Exemplar) -> List[UInt8]:
     pb_fixed64(o, 2, x.time_unix_nano)
     if x.has_value and not x.is_int:
         pb_double_always(o, 3, x.double_value)
-    pb_bytes(o, 4, x.span_id)
-    pb_bytes(o, 5, x.trace_id)
+    pb_id(o, 4, x.span_id)
+    pb_id(o, 5, x.trace_id)
     if x.has_value and x.is_int:
         pb_fixed64_always(o, 6, i2u(x.int_value))
     pb_attrs(o, 7, x.filtered_attributes)
@@ -63,16 +63,12 @@ def _enc_number_dp(p: NumberDataPoint) -> List[UInt8]:
     return o^
 
 
-def _want_sum(sum: Float64, count: UInt64) -> Bool:
-    return f2u(sum) != 0 or count > 0
-
-
 def _enc_hist_dp(p: HistogramDataPoint) -> List[UInt8]:
     var o = List[UInt8]()
     pb_fixed64(o, 2, p.start_time_unix_nano)
     pb_fixed64(o, 3, p.time_unix_nano)
     pb_fixed64(o, 4, p.count)
-    if _want_sum(p.sum, p.count):
+    if p.has_sum:
         pb_double_always(o, 5, p.sum)
     pb_packed_fixed64(o, 6, p.bucket_counts)
     pb_packed_double(o, 7, p.explicit_bounds)
@@ -99,7 +95,7 @@ def _enc_exp_dp(p: ExpHistogramDataPoint) -> List[UInt8]:
     pb_fixed64(o, 2, p.start_time_unix_nano)
     pb_fixed64(o, 3, p.time_unix_nano)
     pb_fixed64(o, 4, p.count)
-    if _want_sum(p.sum, p.count):
+    if p.has_sum:
         pb_double_always(o, 5, p.sum)
     pb_sint32(o, 6, p.scale)
     pb_fixed64(o, 7, p.zero_count)
@@ -209,12 +205,12 @@ def _dec_exemplar(data: Span[UInt8, _], s: Int, e: Int) raises -> Exemplar:
             var a = 0
             var b = 0
             rd_len(data, pos, e, a, b)
-            x.span_id = rd_bytes(data, a, b)
+            x.span_id = rd_id(data, a, b)
         elif f == 5 and wt == WT_LEN:
             var a = 0
             var b = 0
             rd_len(data, pos, e, a, b)
-            x.trace_id = rd_bytes(data, a, b)
+            x.trace_id = rd_id(data, a, b)
         elif f == 7:
             decode_attr(data, pos, e, wt, x.filtered_attributes)
         else:
@@ -274,6 +270,7 @@ def _dec_hist_dp(
     data: Span[UInt8, _], s: Int, e: Int
 ) raises -> HistogramDataPoint:
     var p = HistogramDataPoint()
+    p.has_sum = False
     var pos = s
     while pos < e:
         var f = 0
@@ -286,6 +283,7 @@ def _dec_hist_dp(
         elif f == 4 and wt == WT_I64:
             p.count = rd_fixed64(data, pos, e)
         elif f == 5 and wt == WT_I64:
+            p.has_sum = True
             p.sum = u2f(rd_fixed64(data, pos, e))
         elif f == 6 and (wt == WT_LEN or wt == WT_I64):
             rd_packed_fixed64(data, pos, e, wt, p.bucket_counts)
@@ -330,6 +328,7 @@ def _dec_exp_dp(
     data: Span[UInt8, _], s: Int, e: Int
 ) raises -> ExpHistogramDataPoint:
     var p = ExpHistogramDataPoint()
+    p.has_sum = False
     var pos = s
     while pos < e:
         var f = 0
@@ -344,6 +343,7 @@ def _dec_exp_dp(
         elif f == 4 and wt == WT_I64:
             p.count = rd_fixed64(data, pos, e)
         elif f == 5 and wt == WT_I64:
+            p.has_sum = True
             p.sum = u2f(rd_fixed64(data, pos, e))
         elif f == 6 and wt == WT_VARINT:
             p.scale = unzigzag32(rd_varint(data, pos, e))
