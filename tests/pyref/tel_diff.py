@@ -113,7 +113,7 @@ def run(cmd, tel, tag):
         return families(get("http://127.0.0.1:%d/metrics" % METR))
     finally:
         try: os.killpg(p.pid, signal.SIGTERM)
-        except ProcessLookupError: pass
+        except (ProcessLookupError, PermissionError): pass
         try: p.wait(timeout=20)
         except subprocess.TimeoutExpired:
             os.killpg(p.pid, signal.SIGKILL); p.wait()

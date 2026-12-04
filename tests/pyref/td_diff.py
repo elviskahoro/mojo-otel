@@ -107,7 +107,7 @@ def run(cmd, cfg, out, expect, real):
                 break
     finally:
         try: os.killpg(p.pid, signal.SIGTERM)
-        except ProcessLookupError: pass
+        except (ProcessLookupError, PermissionError): pass
         try: p.wait(timeout=20)
         except subprocess.TimeoutExpired:
             os.killpg(p.pid, signal.SIGKILL); p.wait()

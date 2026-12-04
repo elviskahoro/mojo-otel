@@ -70,7 +70,11 @@ def _page(title: String, body: String) -> String:
 
 def _fd_count() -> Int:
     try:
-        return len(listdir("/proc/self/fd"))  # -1 where /proc is absent (macOS)
+        return len(listdir("/proc/self/fd"))
+    except:
+        pass
+    try:
+        return len(listdir("/dev/fd"))  # macOS
     except:
         return -1
 
