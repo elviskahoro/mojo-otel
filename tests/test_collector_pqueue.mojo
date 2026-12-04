@@ -164,8 +164,8 @@ def main() raises:
         _ = sh("rm -f " + D + "/fail")
         start(c, "b")
         check(wait_lines(30, 40), "COL-706 workers replay own queues")
-    check(sh(PY + "pq_check.py " + D + "/out.txt 30 0") == 0, "COL-706 no loss, no duplicates")
-    _ = signal_collector(c, D + "/b.pid", "TERM")
+        check(sh(PY + "pq_check.py " + D + "/out.txt 30 0") == 0, "COL-706 no loss, no duplicates")
+        _ = signal_collector(c, D + "/b.pid", "TERM")
 
     # ---- COL-709 compressed export paths replay from the queue ----
     reset()  # gzip (otlphttp)
