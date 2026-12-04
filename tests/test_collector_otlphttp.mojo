@@ -95,6 +95,7 @@ def main() raises:
     var rc3 = 1
     try:
         check(wait_port(14630), "mojo-otelcol (otlphttp) did not start")
+        check(wait_port(14631), "real collector did not start")
         _ = sh("rm -f /tmp/col_oh_hdr.log")
         check(sh("python3 -I tests/pyref/col_json_diff.py send 14630 /tmp/col_oh_out_mojo /tmp/col_oh_out_mojo.json") == 0, "send")
         sleep_ms(2000)
