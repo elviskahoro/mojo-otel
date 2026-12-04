@@ -343,3 +343,23 @@ there is no global cap on memory held by in-flight messages (use
 `memory_limiter`; per message the cap is `max_recv_msg_size_mib`); the OTAP
 decoder bounds each message but a stream's dictionaries are bounded only by the
 per-message size and 65 536 entries per column.
+
+## macOS arm64 port (GitHub Actions `platforms.yml`, macos-latest)
+
+- **Variadic C calls**: on Apple arm64 the variadic arguments of `fcntl`/`open`
+  go on the stack, but `external_call` passes them in registers, so
+  `fcntl(fd, F_SETFL, O_NONBLOCK)` silently did nothing and large transfers hung.
+  `server/sock.mojo` `_fcntl` and `pqueue.mojo` pass six dummy register arguments so
+  the real value lands in the ninth (stack) slot. Linux keeps the plain call.
+- Linux-only symbols have macOS branches: `open64`/`pwrite64` -> `open`/`pwrite`,
+  `getrandom` -> `getentropy`, `readlink /proc/self/exe` -> `_NSGetExecutablePath`,
+  `/proc/self/statm` -> `proc_pidinfo`, `MemTotal` -> `sysctl hw.memsize`,
+  `struct utsname` fields are 256 bytes, `SOCK_NONBLOCK`/`prctl` absent.
+- `--workers N` (N > 1) falls back to one process with a warning on macOS
+  (`SO_REUSEPORT` does not balance connections there). `test_collector_workers` and
+  `test_opamp_workers` print `SKIP` and pass on macOS.
+- `scripts/test.sh` runs on bash 3.2 / BSD userland: no `mapfile`, `timeout`,
+  `/proc`; per-file session via `setsid` or python3/perl, a bash watchdog, and an
+  environment sweep through `ps -E`. `TEST_ONLY` selects files by substring.
+- Test portability: the gzip OS byte differs between macOS and Linux zlib, so
+  `test_zlib` normalizes it before comparing with python's output.
