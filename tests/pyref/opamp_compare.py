@@ -271,7 +271,10 @@ def compare_ext(transport, res):
     compare(f"{t}: AgentDisconnect on shutdown", len(rd), len(od),
             "the real HTTP client sends none; ours sends one final POST" if (t == "http" and len(rd) == 0 and len(od) == 1) else "")
     if rd and od:
-        compare(f"{t}: StatusStopping health with the disconnect", rd[0].get("health", {}).get("status"), od[0].get("health", {}).get("status"))
+        rstat = rd[0].get("health", {}).get("status")
+        ostat = od[0].get("health", {}).get("status")
+        compare(f"{t}: StatusStopping health with the disconnect", rstat, ostat,
+                "the real extension's shutdown message only carries health when its health reporter has not already stopped (timing dependent, seen both ways on Linux and macOS); ours always sends StatusStopping" if (rstat is None and ostat == "StatusStopping") else "")
     if t == "http":
         rh = [e["headers"] for e in rev if e["event"] == "http_post"]
         oh = [e["headers"] for e in oev if e["event"] == "http_post"]
