@@ -44,7 +44,6 @@
 - id: log_converters_013
   context: log
   statement: set(log.attributes["r"], ConvertCase(log.attributes["s"], "bogus"))
-  xfail: real checks literal argument values/types when the statement is parsed; we check at run time
 - id: log_converters_014
   context: log
   statement: set(log.attributes["r"], ConvertCase(log.attributes["n"], "lower"))
@@ -211,7 +210,6 @@
 - id: log_converters_068
   context: log
   statement: set(log.attributes["r"], Sort(["a"], "bogus"))
-  xfail: real checks literal argument values/types when the statement is parsed; we check at run time
 - id: log_converters_069
   context: log
   statement: set(log.attributes["r"], ContainsValue([1, 2, 3, 4, 5], 3))
@@ -278,7 +276,6 @@
 - id: log_converters_090
   context: log
   statement: set(log.attributes["r"], IsBool(42))
-  xfail: real checks literal argument values/types when the statement is parsed; we check at run time
 - id: log_converters_091
   context: log
   statement: set(log.attributes["r"], IsMap(log.attributes["m"]))
@@ -312,7 +309,6 @@
 - id: log_converters_101
   context: log
   statement: set(log.attributes["r"], Int("2.0"))
-  xfail: real checks literal argument values/types when the statement is parsed; we check at run time
 - id: log_converters_102
   context: log
   statement: set(log.attributes["r"], Int("17"))
@@ -331,7 +327,6 @@
 - id: log_converters_107
   context: log
   statement: set(log.attributes["r"], Int("-9223372036854775808"))
-  xfail: int64 minimum is not parsed by our Int()
 - id: log_converters_108
   context: log
   statement: set(log.attributes["r"], Int(log.attributes["m"]))
@@ -350,7 +345,6 @@
 - id: log_converters_113
   context: log
   statement: set(log.attributes["r"], Double("x"))
-  xfail: real checks literal argument values/types when the statement is parsed; we check at run time
 - id: log_converters_114
   context: log
   statement: set(log.attributes["r"], Double(log.attributes["s"]))
@@ -372,7 +366,6 @@
 - id: log_converters_120
   context: log
   statement: set(log.attributes["r"], Bool("yes"))
-  xfail: real checks literal argument values/types when the statement is parsed; we check at run time
 - id: log_converters_121
   context: log
   statement: set(log.attributes["r"], Bool(log.attributes["missing"]))
@@ -593,7 +586,6 @@
 - id: log_converters_191
   context: log
   statement: set(log.attributes["r"], Decode("xx", "bogus"))
-  xfail: real checks literal argument values/types when the statement is parsed; we check at run time
 - id: log_converters_192
   context: log
   statement: set(log.attributes["r"], SHA1("name"))
@@ -624,7 +616,6 @@
 - id: log_converters_201
   context: log
   statement: set(log.attributes["r"], SHA512("name"))
-  xfail: not implemented (see docs/ottl-coverage.md)
 - id: log_converters_202
   context: log
   statement: set(log.attributes["r"], Hex(255))
@@ -645,7 +636,6 @@
 - id: log_converters_207
   context: log
   statement: set(log.attributes["r"], Log("x"))
-  xfail: real checks literal argument values/types when the statement is parsed; we check at run time
 - id: log_converters_208
   context: log
   statement: set(log.attributes["r"], ParseJSON("{\"attr\":true}"))
@@ -694,7 +684,7 @@
 - id: log_converters_223
   context: log
   statement: set(log.attributes["r"], ExtractPatterns("GIT_SHA=abc123 other", "GIT_SHA=(?P<git.sha>\\w+)"))
-  xfail: real checks literal argument values/types when the statement is parsed; we check at run time
+  xfail: real rejects the dotted group name (Go regexp names are word characters only); not checked at startup
 - id: log_converters_224
   context: log
   statement: set(log.attributes["r"], ExtractPatterns("abc", "(?P<x>z)"))

@@ -11,15 +11,15 @@ through the real collector and mojo-otelcol and compares the exported JSON and t
 | | count |
 |---|---|
 | functions in the real processor (editors and converters, incl. metric functions) | 133 |
-| implemented here | 93 |
-| missing | 39 |
+| implemented here | 94 |
+| missing | 38 |
 | not planned | 1 |
 | context paths (all contexts, as listed in the context READMEs) | 167 |
 | paths implemented | 147 |
 | paths accepted but not modelled (partial) | 12 |
 | paths missing / not planned | 1 / 7 |
-| differential corpus entries passing (same output / same accept-reject as the real collector) | 883 / 950 (92.9%) |
-| of the failures, documented known gaps (`xfail`) | 67 |
+| differential corpus entries passing (same output / same accept-reject as the real collector) | 893 / 950 (94.0%) |
+| of the failures, documented known gaps (`xfail`) | 57 |
 
 ### Corpus by file
 
@@ -29,7 +29,7 @@ through the real collector and mojo-otelcol and compares the exported JSON and t
 | datapoint.yaml | 51 | 45 | 6 |
 | filter.yaml | 48 | 48 | 0 |
 | log_basic.yaml | 7 | 7 | 0 |
-| log_converters.yaml | 318 | 269 | 49 |
+| log_converters.yaml | 318 | 279 | 39 |
 | log_editors.yaml | 169 | 169 | 0 |
 | metric.yaml | 50 | 47 | 3 |
 | readme_examples.yaml | 19 | 19 | 0 |
@@ -123,7 +123,7 @@ Priority applies to what is missing: P1 common in real configs, P2 useful, P3 ra
 | `set` | editor | done |  | all contexts; `nil` rules as the real processor |
 | `SHA1` | converter | done |  |  |
 | `SHA256` | converter | done |  |  |
-| `SHA512` | converter | missing | P3 |  |
+| `SHA512` | converter | done |  |  |
 | `SliceToMap` | converter | missing | P3 |  |
 | `Sort` | converter | done |  | numbers sort before strings before bools; `order` must be asc or desc |
 | `SpanID` | converter | done |  | returns bytes |

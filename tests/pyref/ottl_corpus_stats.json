@@ -20,8 +20,8 @@
   "total": 7
  },
  "log_converters.yaml": {
-  "known_gaps": 49,
-  "passed": 269,
+  "known_gaps": 39,
+  "passed": 279,
   "total": 318
  },
  "log_editors.yaml": {

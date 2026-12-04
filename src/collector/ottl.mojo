@@ -37,6 +37,7 @@ from mojo_otel.collector.ottlfuncs import (
 )
 from mojo_otel.collector.regex import Regex
 from mojo_otel.collector.sha256 import sha256
+from mojo_otel.collector.sha512 import sha512
 from mojo_otel.sdk.logger import now_unix_nano
 from mojo_otel.collector.util import find_at, from_bytes, hex_of, lower, split_on, starts_with, sub, upper
 from mojo_otel.collector.yaml import parse_float
@@ -683,6 +684,18 @@ struct _Parser(Movable):
                 var sv = self.arena.lit[sa].s
                 if not (sv == "insert" or sv == "update" or sv == "upsert"):
                     raise self.err("merge_maps strategy must be insert, update or upsert, got '" + sv + "'")
+        if nkid > 0:
+            var l0 = self.arena.kids[n][0]
+            if self.arena.kind[l0] == _N_LIT:
+                var msg0 = _literal_error(name, self.arena.lit[l0].copy())
+                if msg0.byte_length() > 0:
+                    raise self.err(msg0)
+        if nkid > 1:
+            var l1 = self.arena.kids[n][1]
+            if self.arena.kind[l1] == _N_LIT and self.arena.lit[l1].kind == AnyValue.STR:
+                var e1 = self.arena.lit[l1].s
+                if (name == "ConvertCase" and not (e1 == "lower" or e1 == "upper" or e1 == "snake" or e1 == "camel")) or (name == "Sort" and not (e1 == "asc" or e1 == "desc")) or (name == "Decode" and not (e1 == "base64" or e1 == "base64-raw" or e1 == "base64-url" or e1 == "base64-raw-url")):
+                    raise self.err(name + ": invalid literal argument '" + e1 + "'")
         if (name == "replace_pattern" and len(self.arena.kids[n]) > 3 and self.arena.kind[self.arena.kids[n][3]] != _N_LIT) or (name == "replace_all_patterns" and len(self.arena.kids[n]) > 4 and self.arena.kind[self.arena.kids[n][4]] != _N_LIT):
             raise self.err(name + ": function= arguments are not supported")
         return n
@@ -832,7 +845,7 @@ def _sig(name: String) -> String:
     if (
         name == "Bool" or name == "Keys" or name == "Values" or name == "IsEmpty"
         or name == "ToCamelCase" or name == "ToSnakeCase" or name == "SHA1"
-        or name == "SHA256" or name == "MD5" or name == "FNV" or name == "Log"
+        or name == "SHA256" or name == "SHA512" or name == "MD5" or name == "FNV" or name == "Log"
         or name == "URL"
     ):
         return "target"
@@ -878,6 +891,30 @@ def _sig(name: String) -> String:
     if name == "TrimSuffix":
         return "target,suffix"
     return ""
+
+
+def _literal_error(name: String, v: AnyValue) -> String:
+    """Startup check of a literal first argument (the real parser rejects these)."""
+    if name == "IsBool" and v.kind != AnyValue.BOOL and v.kind != AnyValue.EMPTY:
+        return "IsBool: argument must be a bool"
+    if name == "Log" and v.kind != AnyValue.INT and v.kind != AnyValue.DOUBLE and v.kind != AnyValue.EMPTY:
+        return "Log: argument must be a number"
+    if v.kind == AnyValue.STR:
+        if name == "Int":
+            var b = v.s.as_bytes()
+            var st = 1 if len(b) > 0 and (b[0] == 45 or b[0] == 43) else 0
+            if len(b) <= st:
+                return "Int: cannot convert '" + v.s + "'"
+            for k in range(st, len(b)):
+                if b[k] < 48 or b[k] > 57:
+                    return "Int: cannot convert '" + v.s + "'"
+        if name == "Double" and not parse_float(v.s):
+            return "Double: cannot convert '" + v.s + "'"
+        if name == "Bool":
+            var t = v.s
+            if not (t == "1" or t == "t" or t == "T" or t == "TRUE" or t == "true" or t == "True" or t == "0" or t == "f" or t == "F" or t == "FALSE" or t == "false" or t == "False"):
+                return "Bool: cannot convert '" + t + "'"
+    return String("")
 
 
 def _rx_arg(name: String) -> Int:
@@ -2280,16 +2317,20 @@ def _call(mut a: Arena, n: Int, mut env: OttlEnv) raises -> AnyValue:
             var b = v.s.as_bytes()
             var neg = len(b) > 0 and b[0] == 45
             var st = 1 if len(b) > 0 and (b[0] == 45 or b[0] == 43) else 0
-            if len(b) > st and len(b) - st < 19:
+            if len(b) > st and len(b) - st < 20:
                 var acc = 0
                 var good = True
                 for k in range(st, len(b)):
                     if b[k] < 48 or b[k] > 57:
                         good = False
                         break
-                    acc = acc * 10 + Int(b[k] - 48)
-                if good:
-                    return AnyValue(-acc if neg else acc)
+                    var dg = Int(b[k] - 48)
+                    if acc < -922337203685477580 or (acc == -922337203685477580 and dg > 8):
+                        good = False
+                        break
+                    acc = acc * 10 - dg
+                if good and (neg or acc != -9223372036854775807 - 1):
+                    return AnyValue(acc if neg else -acc)
         raise Error("ottl: Int cannot convert this value")
     if f == "Double":
         if v.kind == AnyValue.DOUBLE:
@@ -2388,6 +2429,8 @@ def _call(mut a: Arena, n: Int, mut env: OttlEnv) raises -> AnyValue:
         return AnyValue(hex_of(sha1(_bytes_of(v, "SHA1"))))
     if f == "SHA256":
         return AnyValue(hex_of(sha256(_bytes_of(v, "SHA256"))))
+    if f == "SHA512":
+        return AnyValue(hex_of(sha512(_bytes_of(v, "SHA512"))))
     if f == "MD5":
         return AnyValue(hex_of(md5(_bytes_of(v, "MD5"))))
     if f == "FNV":
