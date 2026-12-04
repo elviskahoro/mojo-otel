@@ -34,6 +34,7 @@ from mojo_otel.collector.receiver_registry import (
 from mojo_otel.collector.receivers import Inbound
 from mojo_otel.collector.util import mono_ms
 from mojo_otel.mem import Buf, peek_int
+from mojo_otel.opamp.agent import OpampSettings
 from mojo_otel.server.sock import PollFd, poll_fds, ready_events
 
 
@@ -92,11 +93,14 @@ struct Collector(Movable):
         self.ran = False
 
     @staticmethod
-    def build(cfg: CollectorConfig, worker_id: Int = 0, workers: Int = 1) raises -> Collector:
+    def build(
+        cfg: CollectorConfig, worker_id: Int = 0, workers: Int = 1, attach_storage: Bool = True
+    ) raises -> Collector:
         """Instantiate every component named in a pipeline (or extension list)
         from a validated config. Raises on bad component settings. In worker
         `worker_id` of `workers` (> 1): single-instance receivers (testdata)
-        exist only in worker 0 and health_check is served by the supervisor."""
+        exist only in worker 0 and health_check is served by the supervisor.
+        `attach_storage=False` builds for validation only (no queue files opened)."""
         var c = Collector()
         var rx_index = List[String]()
         var ex_index = List[String]()
@@ -135,7 +139,7 @@ struct Collector(Movable):
                             var an = d.settings.get("auth").str_("authenticator")
                             if an != "":
                                 _attach_basic_auth(cfg, slot, an)
-                        if slot.storage_id != "":
+                        if slot.storage_id != "" and attach_storage:
                             _attach_storage(cfg, slot, worker_id, workers)
                         c.engine.exporters.append(slot^)
                     except e:
@@ -148,6 +152,10 @@ struct Collector(Movable):
             var d = cfg.extensions[cfg.find(Kind.EXTENSION, cfg.service_extensions[i])].copy()
             if d.type_name == "file_storage" or d.type_name == "basicauth":
                 continue  # configuration only: used by sending_queue.storage
+            if d.type_name == "opamp":
+                # run by the managed loop / supervisor (src/opamp), not a component here
+                _ = OpampSettings.from_config(d.settings)
+                continue
             if workers > 1 and d.type_name == "health_check":
                 continue
             c.extensions.append(build_extension(d))
@@ -196,15 +204,29 @@ struct Collector(Movable):
                 return False
         return True
 
+    def collect_fds(mut self, mut fds: List[PollFd]):
+        for i in range(len(self.receivers)):
+            rx_fds(self.receivers[i], fds)
+        for i in range(len(self.extensions)):
+            self.extensions[i][HealthCheck].fds(fds)
+
+    def service_ready(mut self, fds: List[PollFd]) raises:
+        """Let receivers and extensions handle their ready fds, then run timers."""
+        var now = mono_ms()
+        for i in range(len(self.receivers)):
+            var inbox = List[Inbound]()
+            rx_service(self.receivers[i], fds, inbox)
+            self._handle_inbox(i, inbox, now)
+        for i in range(len(self.extensions)):
+            self.extensions[i][HealthCheck].service(fds)
+        self.tick(mono_ms())
+
     def poll_once(mut self, timeout_ms: Int, stop_fd: Int) raises -> Bool:
         """One loop turn. Returns True when `stop_fd` is readable."""
         var fds = List[PollFd]()
         if stop_fd >= 0:
             fds.append(PollFd(stop_fd, 1))
-        for i in range(len(self.receivers)):
-            rx_fds(self.receivers[i], fds)
-        for i in range(len(self.extensions)):
-            self.extensions[i][HealthCheck].fds(fds)
+        self.collect_fds(fds)
         var stop = False
         if len(fds) == 0:
             if timeout_ms > 0:
@@ -214,14 +236,7 @@ struct Collector(Movable):
             if stop_fd >= 0 and ready_events(fds, stop_fd) != 0:
                 stop = True
         if not stop:
-            var now = mono_ms()
-            for i in range(len(self.receivers)):
-                var inbox = List[Inbound]()
-                rx_service(self.receivers[i], fds, inbox)
-                self._handle_inbox(i, inbox, now)
-            for i in range(len(self.extensions)):
-                self.extensions[i][HealthCheck].service(fds)
-            self.tick(mono_ms())
+            self.service_ready(fds)
         return stop
 
     def run(mut self, stop_fd: Int = -1, exit_when_done: Bool = False, max_wait_ms: Int = 100) raises:
@@ -280,4 +295,25 @@ def open_stop_signalfd() -> Int:
     # argument types and one symbol cannot have two declarations in a binary.
     _ = external_call["sigset", Int](Int32(15), _stop_handler)
     _ = external_call["sigset", Int](Int32(2), _stop_handler)
+    return r
+
+
+def _hup_handler(sig: Int32):
+    """SIGHUP: write one byte to fd 249 (see `open_hup_fd`)."""
+    var b = UInt8(1)
+    _ = external_call["send", Int](Int32(249), Int(Pointer(to=b)), 1, Int32(0))
+
+
+def open_hup_fd() -> Int:
+    """Install a SIGHUP handler and return a descriptor that becomes readable
+    on each SIGHUP (socketpair whose write end is fd 249). -1 on failure."""
+    var sv = Buf(8)
+    if external_call["socketpair", Int32](Int32(1), Int32(1 | 2048), Int32(0), sv.addr()) != 0:
+        return -1
+    var r = sv.get_i32(0)
+    var w = sv.get_i32(4)
+    if external_call["dup2", Int32](Int32(w), Int32(249)) < 0:
+        return -1
+    _ = external_call["close", Int32](Int32(w))
+    _ = external_call["sigset", Int](Int32(1), _hup_handler)
     return r

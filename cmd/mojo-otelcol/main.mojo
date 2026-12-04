@@ -6,6 +6,7 @@
     mojo-otelcol --config path.yaml --workers N|auto    N worker processes (Linux)
 Flags: --workers N|auto (or service.workers; default 1), --exit-when-done (stop once finite receivers are exhausted),
 --stats (print self-metrics JSON at exit).
+SIGHUP reloads the config file; the `opamp` extension reports to and takes remote config from an OpAMP server.
 Build: mojo build -I build -I . cmd/mojo-otelcol/main.mojo -o mojo-otelcol
 """
 
@@ -14,7 +15,8 @@ from std.sys import argv
 from std.ffi import external_call
 
 from mojo_otel.collector.config import parse_config, parse_workers
-from mojo_otel.collector.pipeline import Collector, open_stop_signalfd
+from mojo_otel.collector.pipeline import Collector, open_hup_fd, open_stop_signalfd
+from mojo_otel.opamp.manager import run_managed
 from mojo_otel.collector.supervisor import EXIT_STARTUP, cpu_count, run_supervisor, write_text
 from mojo_otel.collector.util import mono_ms, setenv
 
@@ -95,7 +97,8 @@ def main() raises:
         return
     if workers > 1 and worker_id < 0:
         var fd = open_stop_signalfd()
-        var rc = run_supervisor(cfg, config, workers, once, stats, fd)
+        var hup = open_hup_fd()
+        var rc = run_supervisor(cfg, config, workers, once, stats, fd, hup)
         if rc != 0:
             external_call["exit", NoneType](Int32(rc))
         return
@@ -105,6 +108,16 @@ def main() raises:
         setenv("MOJO_OTELCOL_WORKER_ID", String(worker_id))
         setenv("MOJO_OTELCOL_WORKERS", String(workers))
         _ = external_call["prctl", Int32](Int32(1), Int(15))  # PR_SET_PDEATHSIG, SIGTERM
+    if worker_id < 0:
+        # single process: managed loop (SIGHUP reload, opamp extension)
+        var sfd = open_stop_signalfd()
+        var hfd = open_hup_fd()
+        var done = run_managed(config, _read(config), once, sfd, hfd)
+        if stats_file != "":
+            write_text(stats_file, done[].engine.metrics.to_lines())
+        elif stats:
+            print(done[].engine.metrics.dump())
+        return
     var col = Collector()
     try:
         col = Collector.build(cfg, max(worker_id, 0), workers)

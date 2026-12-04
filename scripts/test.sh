@@ -26,7 +26,7 @@ done
 need_bin=0
 for f in "${mine[@]}"; do
     # Any test that uses the built binary (directly, or through colproc.mojo).
-    if grep -qE 'MOJO_OTELCOL_BIN|pyref\.colproc|pyref/colproc' "$f"; then need_bin=1; fi
+    if grep -qE 'MOJO_OTELCOL_BIN|pyref\.colproc|pyref/colproc|pyref\.opamp_harness|opamp_compare' "$f"; then need_bin=1; fi
 done
 if [ "$need_bin" = 1 ] && [ -z "${MOJO_OTELCOL_BIN:-}" ]; then
     echo "== building build/mojo-otelcol"

@@ -4,3 +4,4 @@ __pycache__/
 *.pyc
 .context/
 .rwx/downloads/
+mojo-otelcol-state/

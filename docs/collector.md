@@ -77,6 +77,7 @@ Not supported: connectors, anchors, multi-document YAML.
 | exporter `clickhouse` | `endpoint` (http[s]), `database`, `username`, `password`, `table_prefix`, `logs_table_name`, `traces_table_name`, `ttl` (`INTERVAL ..` or duration), `create_schema`, `async_insert`, `compression`, `timeout`, `batch_size` |
 | any exporter | `sending_queue` (`enabled`, `queue_size`), `retry_on_failure` (`enabled`, `initial_interval`, `max_interval`, `max_elapsed_time`) |
 | extension `health_check` | `endpoint` (default 0.0.0.0:13133), `path`; GET answers 200 JSON |
+| extension `opamp` | OpAMP agent (client): `server.ws` or `server.http` with `endpoint` (`ws://`, `wss://`, `http://`, `https://`), `headers`, `tls.ca_file`, `tls.insecure_skip_verify`, `polling_interval` (http, 30s); `instance_uid`, `state_dir`, `capabilities`, `agent_description`, `heartbeat_interval`, `backoff`. See "OpAMP" below |
 
 ## Scaling across cores: `--workers N` (COL-600..COL-609)
 
@@ -224,7 +225,7 @@ checked against a real ClickHouse server binary.
 
 ## Out of scope for now
 
-OpAMP, full OTTL (a small subset only), tail sampling, persistent queues.
+Full OTTL (a small subset only), tail sampling, OpAMP packages / connection-settings offers / own telemetry (the messages are parsed and ignored).
 
 ## Persistent sending queue and resource detection
 
@@ -265,3 +266,99 @@ batch back to the engine. Tests: `tests/test_collector_otelarrow_exp.mojo`
 resource detection: `tests/test_collector_resdetect.mojo` (COL-810..818, fake
 ec2/gcp/azure servers and a fake docker unix socket in `tests/pyref/meta_server.py`);
 COL-709 in `tests/test_collector_pqueue.mojo` replays through gzip and zstd.
+
+## OpAMP (OPAMP-001..OPAMP-401)
+
+`extensions: opamp` makes mojo-otelcol an OpAMP agent. It behaves like the contrib
+`opamp` extension (reports to the server) plus the part the contrib
+`opampsupervisor` plays (takes remote configuration and applies it), in one process.
+
+```yaml
+extensions:
+  opamp:
+    server:
+      ws:                      # or `http:`; the endpoint scheme picks the transport
+        endpoint: wss://opamp.example.com/v1/opamp   # ws:// wss:// http:// https://
+        headers: {Authorization: "Bearer ${env:OPAMP_TOKEN}"}
+        tls: {ca_file: /etc/ca.pem}                  # insecure_skip_verify; no client certs
+        # polling_interval: 30s                      # http only
+    instance_uid: 0192f3a2-...                        # optional; default: generated and persisted
+    state_dir: /var/lib/mojo-otelcol                  # instance_uid, remote_config.yaml/.hash (default ./mojo-otelcol-state)
+    heartbeat_interval: 30s
+    capabilities:
+      reports_effective_config: true                  # default true
+      reports_health: true                            # default true
+      reports_heartbeat: true                         # default true
+      accepts_remote_config: false                    # default false (the contrib extension has no such option)
+      reports_remote_config: false
+    agent_description:
+      identifying_attributes: {}                      # extra / overriding attributes
+      non_identifying_attributes: {team: infra}
+    backoff: {initial_interval: 1s, max_interval: 60s}  # reconnect (+ up to 25% jitter)
+service:
+  extensions: [opamp]
+```
+
+**Transports.** WebSocket (RFC 6455 client over `net.Conn`, TLS for `wss`): upgrade
+handshake with `Sec-WebSocket-Accept` verified, masked frames, ping/pong, close
+handshake, fragmented messages, every payload preceded by the varint header `0`. HTTP:
+`POST` of `application/x-protobuf` every `polling_interval` (a change, such as a remote
+config status, is sent at once), `Opamp-Instance-Uid` header, keep-alive, `Retry-After`
+honoured on 429/503. A lost connection is retried with exponential backoff; telemetry keeps
+flowing meanwhile. On SIGTERM an `AgentDisconnect` (with `StatusStopping` health) is sent.
+
+**Messages** (`src/opamp/proto.mojo`, byte-exact against Python protobuf generated from the real
+`opamp.proto`, `tests/pyref/gen`): AgentToServer (instance_uid, sequence_num from 0, agent_description,
+capabilities, health, effective_config, remote_config_status, agent_disconnect, flags,
+custom_capabilities) and ServerToAgent (error_response with retry_info, remote_config,
+flags `ReportFullState`, capabilities, agent_identification, command, custom_capabilities;
+`connection_settings`, `packages_available`, `custom_message` are parsed and ignored).
+The first message after (re)connecting, and any after `ReportFullState`, is a full report;
+later messages carry what changed. `instance_uid` is 16 bytes (UUIDv7), persisted in
+`state_dir`; the server may replace it (`agent_identification`).
+
+**Description** like the contrib collector: identifying `service.name` (`mojo-otelcol`),
+`service.version`, `service.instance.id`; non-identifying `os.type`, `os.description`,
+`host.name`, `host.arch`. **Health** is a tree: `extensions` -> `extension:<id>`, and
+`pipeline:<id>` -> `receiver:<id>`, `processor:<id>`, `exporter:<id>`.
+
+**Remote config** (`accepts_remote_config: true`): every file of the AgentConfigMap
+is YAML (or JSON); the default file (`""`) first, then the others by name, are merged
+into one remote config, which is merged into the base config file exactly as the
+opampsupervisor merges (maps recursively, scalars and lists replace). The `opamp` extension
+always comes from the base file. The result is checked (YAML, structure, references, component
+settings), then applied; the hash is echoed in `RemoteConfigStatus`: APPLYING, then APPLIED or
+FAILED with the error text. The last good remote config is persisted atomically
+(`state_dir/remote_config.yaml`, `.hash`) and re-applied at startup before the server is
+reached; a config whose hash was already processed is not applied twice.
+
+- `workers: 1`: validation first (a rejected config never touches the running pipelines), then
+  the running collector is stopped (listeners closed, queues drained), the new one started and,
+  if that fails (for instance a port in use), the previous config is started again (rollback)
+  and FAILED reported. Receivers are rebound, not handed over: ports are unbound for the length
+  of the drain.
+- `workers > 1`: the supervisor process runs the agent and validates; the new config is written
+  to `state_dir/effective-N.yaml` and workers are restarted one at a time (each gets 0.5 s to
+  prove it started). A worker that cannot start it (exit 78) aborts the roll: the workers
+  already restarted return to the previous config, FAILED is reported.
+- **SIGHUP** re-reads the config file (and re-applies the remote config on top); a bad file is
+  refused and logged, the running config stays.
+
+**Differences from the contrib implementations** (v0.166.0, `tests/test_opamp_compare.mojo`):
+- No `available_components`, `package_statuses` (opamp-go sends it empty), packages, connection
+  settings, own telemetry, restart command. The real extension also reports `ReportsAvailableComponents`
+  (capability bit 0x4000): ours does not.
+- `service.instance.id` equals the instance uid; the real extension uses a separate random UUID.
+- The real WebSocket client sends the effective config in a second message; ours puts it in the full report.
+- The real extension does not apply remote config at all (the supervisor does); capabilities `accepts_remote_config`
+  / `reports_remote_config` are our additions. The supervisor reports the collector's resolved
+  effective config; ours reports the merged config text (env references unexpanded, no defaults added).
+- A rejected or failing config is rolled back here; the real supervisor leaves the agent crashed
+  and reports FAILED ("Agent exited unexpectedly").
+- HTTP: ours sends a final POST with `AgentDisconnect`; the real client sends none.
+- Not implemented: client certificates (`tls.cert_file`), proxies, `Content-Encoding: gzip` requests.
+
+**Limitations.** One loop thread: connecting and HTTP exchanges block the collector for at most
+5 s (an unreachable server that drops packets stalls receivers that long; a refused connection
+is instant). Config bodies are limited to 64 MiB. Multi-worker mode does not report per-worker health.
+Run `scripts/fetch_otelcol.sh scripts/fetch_opampsupervisor.sh` to enable the comparison test.

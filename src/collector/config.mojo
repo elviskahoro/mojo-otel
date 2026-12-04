@@ -78,6 +78,7 @@ def known_types(kind: Int) -> List[String]:
         t.append("health_check")
         t.append("file_storage")
         t.append("basicauth")
+        t.append("opamp")
     return t^
 
 

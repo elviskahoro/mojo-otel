@@ -78,7 +78,7 @@ build/mojo-otelcol --config config.yaml
 Receivers: `otlp` (gRPC and HTTP, protobuf and JSON, gzip, TLS), `otelarrow` (gRPC gzip/zstd/zstdarrowN).
 Processors: `batch`, `memory_limiter`, `resource`, `attributes`, `filter`,
 `transform` (OTTL subset incl. `ParseJSON`, `merge_maps`, `flatten`; the ClickStack `transform` blocks run unmodified). Exporters: `clickhouse` (ClickStack schema),
-`otlphttp`, `otelarrow`, `file`, `debug`. Extension: `health_check`. Checked in
+`otlphttp`, `otelarrow`, `file`, `debug`. Extensions: `health_check`, `opamp` (OpAMP agent over WebSocket or HTTP: reports health/effective config, applies remote config with rollback; SIGHUP reloads the config file, see docs/collector.md). Checked in
 both directions against the real OpenTelemetry Collector and against a real
 ClickHouse.
 

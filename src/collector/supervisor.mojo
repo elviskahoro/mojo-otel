@@ -24,11 +24,22 @@ Workers die with the supervisor (PR_SET_PDEATHSIG)."""
 
 from std.ffi import external_call
 
-from mojo_otel.collector.config import CollectorConfig, Kind
+from mojo_otel.collector.config import CollectorConfig, Kind, parse_config
 from mojo_otel.collector.extensions import HealthCheck
 from mojo_otel.collector.stats import SelfMetrics
-from mojo_otel.collector.util import mono_ms
+from mojo_otel.collector.util import hex_of, mono_ms
+from mojo_otel.collector.yaml import Node
 from mojo_otel.mem import Buf, peek_int, poke_int
+from mojo_otel.opamp.agent import OpampAgent
+from mojo_otel.opamp.manager import (
+    ConfigState,
+    opamp_settings_of,
+    remote_to_node,
+    health_for,
+    validate_text,
+)
+from mojo_otel.opamp.proto import RCS_APPLIED, RCS_APPLYING, RCS_FAILED
+from mojo_otel.opamp.state import mkdir_p, read_file, unix_nanos, write_atomic
 from mojo_otel.server.http1 import HttpHandler, HttpRequest, HttpResponse, HttpServer
 from mojo_otel.server.sock import PollFd, poll_fds
 
@@ -168,13 +179,68 @@ def _worker_args(
 
 
 def run_supervisor(
-    cfg: CollectorConfig, config: String, n: Int, once: Bool, stats: Bool, stop_fd: Int
+    cfg: CollectorConfig, base_config: String, n: Int, once: Bool, stats: Bool, stop_fd: Int, hup_fd: Int = -1
 ) raises -> Int:
-    """Run `n` workers until stopped. Returns the process exit status."""
+    """Run `n` workers until stopped. Returns the process exit status.
+
+    The supervisor also runs the `opamp` extension and handles SIGHUP: a new
+    configuration (remote or file) is validated here, written to
+    `<state_dir>/effective-<generation>.yaml` and applied by a rolling restart
+    of the workers, one at a time, each given 0.5 s to prove it started. A
+    worker that cannot start the new config (exit 78) aborts the roll: the
+    workers already restarted go back to the previous config and the failure
+    is reported (RemoteConfigStatus FAILED)."""
     var exe = self_exe()
     if exe.byte_length() >= 4 and String(exe[byte = exe.byte_length() - 4 :]) == "/mojo":
         raise Error("--workers > 1 needs the built binary (mojo build), not `mojo run`")
     var prefix = String("/tmp/mojo-otelcol-") + String(Int(external_call["getpid", Int32]()))
+    var config = base_config  # config file path workers are started with
+    var agents = List[OpampAgent]()
+    var osettings = opamp_settings_of(cfg)
+    var sdir = osettings[0].state_dir if len(osettings) > 0 else String("")
+    var cs = ConfigState(base_config, read_file(base_config), sdir)
+    var generation = 0
+    var health_cfg = cfg.copy()
+    if len(osettings) > 0:
+        var restored = List[UInt8]()
+        if osettings[0].accepts_remote_config:
+            restored = cs.load_persisted()
+        if len(restored) > 0:
+            try:
+                var t = cs.effective()
+                if validate_text(t) == "":
+                    mkdir_p(sdir)
+                    config = sdir + "/effective-0.yaml"
+                    write_atomic(config, t)
+                    health_cfg = parse_config(t)
+                else:
+                    cs.remote = Node(Node.MAP)
+                    restored = List[UInt8]()
+            except:
+                cs.remote = Node(Node.MAP)
+                restored = List[UInt8]()
+        agents.append(OpampAgent(osettings[0].copy()))
+        if len(restored) > 0:
+            agents[0].set_remote_status(restored, RCS_APPLIED, "")
+            agents[0].rcs_dirty = False
+        agents[0].set_health(health_for(health_cfg, unix_nanos()))
+        try:
+            agents[0].set_effective_config(cs.effective())
+        except:
+            pass
+    var prev_config = config
+    var planned = List[Bool]()
+    var roll_active = False
+    var roll_idx = 0
+    var roll_phase = 0
+    var roll_back = False
+    var roll_hash = List[UInt8]()
+    var roll_remote = Node(Node.MAP)
+    var roll_base = String("")
+    var roll_from_remote = False
+    var roll_error = String("")
+    var roll_end = 0
+    var hup_pending = False
     var pids = List[Int]()
     var started = List[Int]()
     var gen = List[Int]()
@@ -191,6 +257,7 @@ def run_supervisor(
         next_start.append(0)
         fails.append(0)
         done.append(False)
+        planned.append(False)
     # health_check served by the supervisor
     var hsrv = List[HttpServer[SupervisorHealth]]()
     for i in range(len(cfg.service_extensions)):
@@ -221,11 +288,22 @@ def run_supervisor(
                     var pid = pids[i]
                     pids[i] = 0
                     state.set_int(8 * (2 + i), 0)
-                    if stopping:
+                    if planned[i] and not stopping:
+                        planned[i] = False  # rolling restart: respawned below
+                        gen[i] = 0
+                        next_start[i] = now
+                    elif stopping:
                         if (normal and code != 0) or (not normal and sig != 15 and sig != 9):
                             rc = 1
                     elif normal and code == 0:
                         done[i] = True
+                    elif normal and code == EXIT_STARTUP and gen[i] == 1 and roll_active and roll_idx == i:
+                        roll_error = String(_read_text(prefix + ".w" + String(i) + ".err").strip())
+                        if roll_error == "":
+                            roll_error = "worker " + String(i) + " could not start the new configuration"
+                        config = prev_config  # the respawn below must already use the previous config
+                        gen[i] = 0
+                        next_start[i] = now
                     elif normal and code == EXIT_STARTUP and gen[i] == 1:
                         var msg = _read_text(prefix + ".w" + String(i) + ".err")
                         print("error: worker " + String(i) + " failed to start: " + String(msg.strip()))
@@ -265,6 +343,129 @@ def run_supervisor(
                 pending += 1
         if alive == 0 and (pending == 0 or stopping):
             break
+        if roll_active and not stopping:
+            if roll_error != "":
+                # a worker refused the new config: restart the ones already on it with the previous config
+                print("error: rolling restart failed: " + roll_error)
+                if roll_from_remote and len(agents) > 0:
+                    agents[0].set_remote_status(roll_hash, RCS_FAILED, roll_error)
+                    agents[0].flush(now)
+                config = prev_config
+                roll_error = String("")
+                if roll_idx == 0:
+                    roll_active = False
+                else:
+                    roll_back = True
+                    roll_end = roll_idx
+                    roll_idx = 0
+                    roll_phase = 0
+                    roll_from_remote = False
+            elif roll_phase == 0:
+                if roll_idx >= roll_end:
+                    roll_active = False
+                    if not roll_back:
+                        if roll_from_remote:
+                            cs.remote = roll_remote.copy()
+                            cs.have_remote = True
+                            try:
+                                cs.persist(roll_hash)
+                            except e:
+                                print("opamp: cannot persist the remote config: " + String(e))
+                            print("opamp: remote config " + hex_of(roll_hash) + " applied")
+                        else:
+                            cs.base_text = roll_base
+                            print("reloaded " + base_config)
+                        try:
+                            health_cfg = parse_config(cs.effective())
+                        except:
+                            pass
+                        if len(agents) > 0:
+                            agents[0].set_health(health_for(health_cfg, unix_nanos()))
+                            try:
+                                agents[0].set_effective_config(cs.effective())
+                            except:
+                                pass
+                            if roll_from_remote:
+                                agents[0].set_remote_status(roll_hash, RCS_APPLIED, "")
+                            agents[0].flush(now)
+                    roll_back = False
+                else:
+                    planned[roll_idx] = True
+                    if pids[roll_idx] > 0:
+                        _kill(pids[roll_idx], 15)
+                        roll_phase = 1
+                    else:
+                        planned[roll_idx] = False
+                        gen[roll_idx] = 0
+                        next_start[roll_idx] = now
+                        roll_phase = 1
+            elif roll_phase == 1:
+                if pids[roll_idx] > 0 and not planned[roll_idx]:
+                    roll_phase = 2
+            elif roll_phase == 2:
+                if pids[roll_idx] > 0 and now - started[roll_idx] >= 500:
+                    roll_idx += 1
+                    roll_phase = 0
+        if not roll_active and not stopping:
+            var new_text = String("")
+            var begin = False
+            var remote_new = Node(Node.MAP)
+            var err = String("")
+            if len(agents) > 0 and agents[0].has_remote():
+                var rc = agents[0].pop_remote()
+                roll_hash = rc.hash.copy()
+                roll_from_remote = True
+                agents[0].set_remote_status(rc.hash, RCS_APPLYING, "")
+                agents[0].flush(now)
+                try:
+                    remote_new = remote_to_node(rc)
+                    new_text = cs.compose_with(cs.base_text, remote_new)
+                    err = validate_text(new_text)
+                except e:
+                    err = String(e)
+                if err != "":
+                    print("opamp: remote config " + hex_of(rc.hash) + " rejected: " + err)
+                    agents[0].set_remote_status(rc.hash, RCS_FAILED, err)
+                    agents[0].flush(now)
+                else:
+                    begin = True
+            elif hup_pending:
+                hup_pending = False
+                roll_from_remote = False
+                var file_text = read_file(base_config)
+                try:
+                    new_text = cs.compose_with(file_text, cs.remote)
+                    err = validate_text(new_text) if file_text.strip() != "" else String("cannot read " + base_config)
+                except e:
+                    err = String(e)
+                if err != "":
+                    print("error: reload of " + base_config + " failed: " + err + "; keeping the running configuration")
+                else:
+                    roll_base = file_text
+                    begin = True
+            if begin:
+                try:
+                    var dir = sdir if sdir != "" else String("/tmp/mojo-otelcol-") + String(Int(external_call["getpid", Int32]())) + ".cfg"
+                    mkdir_p(dir)
+                    if generation == 0:
+                        write_atomic(dir + "/effective-0.yaml", cs.effective())
+                        prev_config = dir + "/effective-0.yaml"
+                    else:
+                        prev_config = config
+                    generation += 1
+                    config = dir + "/effective-" + String(generation) + ".yaml"
+                    write_atomic(config, new_text)
+                    roll_remote = remote_new^
+                    roll_active = True
+                    roll_idx = 0
+                    roll_end = n
+                    roll_phase = 0
+                    roll_back = False
+                except e:
+                    print("error: cannot stage the new configuration: " + String(e))
+                    if roll_from_remote and len(agents) > 0:
+                        agents[0].set_remote_status(roll_hash, RCS_FAILED, String(e))
+                        agents[0].flush(now)
         if stopping and now - stop_at > KILL_AFTER_MS:
             for i in range(n):
                 _kill(pids[i], 9)
@@ -274,14 +475,29 @@ def run_supervisor(
             fds.append(PollFd(stop_fd, 1))
         for h in range(len(hsrv)):
             hsrv[h].fds(fds)
-        _ = poll_fds(fds, 50)
+        var hup_at = len(fds)
+        if hup_fd >= 0:
+            fds.append(PollFd(hup_fd, 1))
+        if len(agents) > 0:
+            agents[0].fds(fds)
+        _ = poll_fds(fds, 0 if (len(agents) > 0 and agents[0].has_buffered()) else 50)
         for h in range(len(hsrv)):
             hsrv[h].service(fds)
+        if hup_fd >= 0 and fds[hup_at].revents != 0:
+            var junk = Buf(64)
+            _ = external_call["recv", Int](Int32(hup_fd), junk.addr(), 64, Int32(0))
+            _ = junk.get(0)  # keepalive (freed before recv otherwise)
+            hup_pending = True
+        if len(agents) > 0:
+            agents[0].service(fds, mono_ms())
+            agents[0].tick(mono_ms())
         if stop_fd >= 0 and not stopping and fds[0].revents != 0:
             stopping = True
             stop_at = mono_ms()
             for i in range(n):
                 _kill(pids[i], 15)
+    if len(agents) > 0:
+        agents[0].shutdown()
     for h in range(len(hsrv)):
         hsrv[h].close()
     if stats:
