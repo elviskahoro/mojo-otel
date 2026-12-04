@@ -133,7 +133,24 @@ struct HttpSender(Movable):
             _ = external_call["usleep", Int32](UInt32(d))
 
     def send(mut self, path: String, payload: String) -> Bool:
-        """POST `payload`; True if accepted (2xx), False if dropped."""
+        """POST JSON `payload` to endpoint + path; True if accepted (2xx),
+        False if dropped."""
+        return self.send_bytes(
+            self.endpoint + path,
+            payload.as_bytes(),
+            "application/json",
+            List[String](),
+        )
+
+    def send_bytes(
+        mut self,
+        url: String,
+        body: Span[UInt8, _],
+        content_type: String,
+        headers: List[String],
+    ) -> Bool:
+        """POST `body` to the full `url` with extra `Name: value` headers,
+        retrying 429/502/503/504 and network errors."""
         var attempt = 0
         while True:
             var ok = False
@@ -141,9 +158,10 @@ struct HttpSender(Movable):
             var retry_after = -1
             try:
                 var r = self.client.post(
-                    self.endpoint + path,
-                    payload.as_bytes(),
-                    "application/json",
+                    url,
+                    body,
+                    content_type,
+                    headers,
                     compression=self.compression,
                 )
                 if r.status >= 200 and r.status < 300:

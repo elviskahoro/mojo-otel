@@ -1,7 +1,8 @@
 """OTLP/JSON request decoding for the `otlp` HTTP receiver (COL-092):
 ExportLogsServiceRequest, ExportTraceServiceRequest and
-ExportMetricsServiceRequest (gauge, sum, histogram; exponential histograms and
-summaries are rejected) from a JSON document into the SDK groups.
+ExportMetricsServiceRequest (gauge, sum, histogram, exponentialHistogram,
+summary, with exemplars, flags, min/max and metric metadata) from a JSON
+document into the SDK groups.
 
 Follows the OTLP/JSON mapping: lowerCamelCase names, 64-bit integers as
 decimal strings or numbers, ids as hex, bytes as base64, enums as numbers or
@@ -10,13 +11,19 @@ names."""
 from mojo_otel.collector.ottl import _severity_const
 from mojo_otel.collector.util import from_bytes, starts_with, sub
 from mojo_otel.collector.yaml import Node, parse_float, parse_json
+from std.math import inf, nan
 from mojo_otel.sdk.metrics import (
+    Exemplar,
+    ExpHistogramBuckets,
+    ExpHistogramDataPoint,
     HistogramDataPoint,
     Metric,
     MetricGroup,
     MetricKind,
     NumberDataPoint,
+    SummaryDataPoint,
     Temporality,
+    ValueAtQuantile,
 )
 from mojo_otel.sdk.trace import Span, SpanEvent, SpanGroup, SpanLink
 from mojo_otel.sdk.types import AnyValue, KeyValue, LogGroup, LogRecord, Resource, Scope
@@ -51,6 +58,12 @@ def _i(n: Node) raises -> Int:
 
 
 def _f(n: Node) raises -> Float64:
+    if n.text == "NaN":
+        return nan[DType.float64]()
+    if n.text == "Infinity":
+        return inf[DType.float64]()
+    if n.text == "-Infinity":
+        return -inf[DType.float64]()
     var f = parse_float(n.text)
     if not f:
         raise Error("json: bad number '" + n.text + "'")
@@ -217,6 +230,7 @@ def decode_logs_json(text: String) raises -> List[LogGroup]:
                 r.observed_time_unix_nano = _u64(ln.get("observedTimeUnixNano"))
                 r.severity_number = _enum(ln.get("severityNumber"), "SEVERITY_NUMBER_")
                 r.severity_text = ln.str_("severityText")
+                r.event_name = ln.str_("eventName")
                 r.attributes = attrs(ln.get("attributes"))
                 r.trace_id = _hex(ln.get("traceId"))
                 r.span_id = _hex(ln.get("spanId"))
@@ -251,12 +265,15 @@ def decode_traces_json(text: String) raises -> List[SpanGroup]:
                 for e in range(evs.size()):
                     var ev = SpanEvent(evs.at(e).str_("name"), _u64(evs.at(e).get("timeUnixNano")))
                     ev.attributes = attrs(evs.at(e).get("attributes"))
+                    ev.dropped_attributes_count = _i(evs.at(e).get("droppedAttributesCount"))
                     s.events.append(ev^)
                 var lks = sn.get("links")
                 for e in range(lks.size()):
                     var lk = SpanLink(_hex(lks.at(e).get("traceId")), _hex(lks.at(e).get("spanId")))
                     lk.trace_state = lks.at(e).str_("traceState")
                     lk.attributes = attrs(lks.at(e).get("attributes"))
+                    lk.dropped_attributes_count = _i(lks.at(e).get("droppedAttributesCount"))
+                    lk.flags = UInt32(_i(lks.at(e).get("flags")))
                     s.links.append(lk^)
                 var st = sn.get("status")
                 s.status.code = _enum(st.get("code"), "STATUS_CODE_")
@@ -267,6 +284,33 @@ def decode_traces_json(text: String) raises -> List[SpanGroup]:
                 s.flags = UInt32(_i(sn.get("flags")))
                 g.spans.append(s^)
             out.append(g^)
+    return out^
+
+
+def _exemplars(n: Node) raises -> List[Exemplar]:
+    var out = List[Exemplar]()
+    for i in range(n.size()):
+        var d = n.at(i)
+        var e = Exemplar(time_unix_nano=_u64(d.get("timeUnixNano")))
+        if d.has("asDouble"):
+            e.has_value = True
+            e.is_int = False
+            e.double_value = _f(d.get("asDouble"))
+        elif d.has("asInt"):
+            e.has_value = True
+            e.is_int = True
+            e.int_value = _i(d.get("asInt"))
+        e.trace_id = _hex(d.get("traceId"))
+        e.span_id = _hex(d.get("spanId"))
+        e.filtered_attributes = attrs(d.get("filteredAttributes"))
+        out.append(e^)
+    return out^
+
+
+def _u64_list(n: Node) raises -> List[UInt64]:
+    var out = List[UInt64]()
+    for x in range(n.size()):
+        out.append(_u64(n.at(x)))
     return out^
 
 
@@ -282,7 +326,15 @@ def _number_points(dps: Node, mut m: Metric) raises:
         p.start_time_unix_nano = _u64(d.get("startTimeUnixNano"))
         p.attributes = attrs(d.get("attributes"))
         p.flags = UInt32(_i(d.get("flags")))
+        p.exemplars = _exemplars(d.get("exemplars"))
         m.number_points.append(p^)
+
+
+def _buckets(n: Node) raises -> ExpHistogramBuckets:
+    var b = ExpHistogramBuckets()
+    b.offset = _i(n.get("offset"))
+    b.bucket_counts = _u64_list(n.get("bucketCounts"))
+    return b^
 
 
 def decode_metrics_json(text: String) raises -> List[MetricGroup]:
@@ -324,9 +376,7 @@ def decode_metrics_json(text: String) raises -> List[MetricGroup]:
                         p.count = _u64(d.get("count"))
                         if d.has("sum"):
                             p.sum = _f(d.get("sum"))
-                        var bc = d.get("bucketCounts")
-                        for x in range(bc.size()):
-                            p.bucket_counts.append(_u64(bc.at(x)))
+                        p.bucket_counts = _u64_list(d.get("bucketCounts"))
                         var eb = d.get("explicitBounds")
                         for x in range(eb.size()):
                             p.explicit_bounds.append(_f(eb.at(x)))
@@ -338,9 +388,54 @@ def decode_metrics_json(text: String) raises -> List[MetricGroup]:
                             p.max = _f(d.get("max"))
                         p.attributes = attrs(d.get("attributes"))
                         p.flags = UInt32(_i(d.get("flags")))
+                        p.exemplars = _exemplars(d.get("exemplars"))
                         m.histogram_points.append(p^)
+                elif mn.has("exponentialHistogram"):
+                    var hn = mn.get("exponentialHistogram")
+                    m.kind = MetricKind.EXP_HISTOGRAM
+                    m.temporality = _enum(hn.get("aggregationTemporality"), "AGGREGATION_TEMPORALITY_")
+                    var dps = hn.get("dataPoints")
+                    for e in range(dps.size()):
+                        var d = dps.at(e)
+                        var p = ExpHistogramDataPoint(_u64(d.get("timeUnixNano")))
+                        p.start_time_unix_nano = _u64(d.get("startTimeUnixNano"))
+                        p.count = _u64(d.get("count"))
+                        if d.has("sum"):
+                            p.sum = _f(d.get("sum"))
+                        p.scale = _i(d.get("scale"))
+                        p.zero_count = _u64(d.get("zeroCount"))
+                        if d.has("zeroThreshold"):
+                            p.zero_threshold = _f(d.get("zeroThreshold"))
+                        p.positive = _buckets(d.get("positive"))
+                        p.negative = _buckets(d.get("negative"))
+                        if d.has("min"):
+                            p.has_min = True
+                            p.min = _f(d.get("min"))
+                        if d.has("max"):
+                            p.has_max = True
+                            p.max = _f(d.get("max"))
+                        p.attributes = attrs(d.get("attributes"))
+                        p.flags = UInt32(_i(d.get("flags")))
+                        p.exemplars = _exemplars(d.get("exemplars"))
+                        m.exp_histogram_points.append(p^)
+                elif mn.has("summary"):
+                    m.kind = MetricKind.SUMMARY
+                    var dps = mn.get("summary").get("dataPoints")
+                    for e in range(dps.size()):
+                        var d = dps.at(e)
+                        var p = SummaryDataPoint(_u64(d.get("timeUnixNano")))
+                        p.start_time_unix_nano = _u64(d.get("startTimeUnixNano"))
+                        p.count = _u64(d.get("count"))
+                        if d.has("sum"):
+                            p.sum = _f(d.get("sum"))
+                        var qv = d.get("quantileValues")
+                        for x in range(qv.size()):
+                            p.quantiles.append(ValueAtQuantile(_f(qv.at(x).get("quantile")), _f(qv.at(x).get("value"))))
+                        p.attributes = attrs(d.get("attributes"))
+                        p.flags = UInt32(_i(d.get("flags")))
+                        m.summary_points.append(p^)
                 else:
-                    raise Error("json: only gauge, sum and histogram metrics are supported over OTLP/JSON")
+                    raise Error("json: metric '" + m.name + "' has no gauge, sum, histogram, exponentialHistogram or summary")
                 g.metrics.append(m^)
             out.append(g^)
     return out^

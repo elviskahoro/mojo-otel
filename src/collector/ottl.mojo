@@ -10,17 +10,22 @@
 
 Contexts: log, span, metric, datapoint (plus `resource`, `scope` /
 `instrumentation_scope` paths everywhere and a per-item `cache` map).
-Converters: IsString IsMap IsList IsBool IsInt IsDouble Len IsMatch
-ConvertCase Substring ExtractPatterns Concat String Int. Not implemented:
-merge_maps, flatten, ParseJSON, time/duration functions, named arguments.
+Editors: set delete_key delete_matching_keys keep_keys merge_maps flatten
+truncate_all limit replace_pattern replace_all_patterns replace_match
+replace_all_matches. Converters: IsString IsMap IsList IsBool IsInt IsDouble
+Len IsMatch ConvertCase ToLowerCase ToUpperCase Substring ExtractPatterns
+Concat Split Trim TrimPrefix TrimSuffix String Int Double ParseJSON. Named
+arguments (`flatten(attrs, depth=1)`) are supported. Not implemented: time and
+duration functions, `function=` arguments, hashing, `[...]`/`{...}` globs.
 
 Evaluation works on a copy of the current item held in `OttlEnv`; the caller
 loads the item, runs statements, and stores it back.
 """
 
 from std.memory import ArcPointer
+from mojo_otel.collector.anyjson import any_as_string, any_to_json, parse_any_json
 from mojo_otel.collector.regex import Regex
-from mojo_otel.collector.util import from_bytes, hex_of, lower, starts_with, sub, upper
+from mojo_otel.collector.util import from_bytes, hex_of, lower, split_on, starts_with, sub, upper
 from mojo_otel.collector.yaml import parse_float
 from mojo_otel.sdk.metrics import (
     ExpHistogramDataPoint,
@@ -241,13 +246,13 @@ struct Arena(Movable):
 
 struct Statement(Copyable, Movable):
     var editor: String
-    var args: List[Int]
+    var call: Int  # node id of the editor call (kids = arguments)
     var where: Int  # node id or -1
     var text: String
 
     def __init__(out self, editor: String, text: String):
         self.editor = editor
-        self.args = List[Int]()
+        self.call = -1
         self.where = -1
         self.text = text
 
@@ -292,26 +297,16 @@ struct _Parser(Movable):
         var t = self.cur()
         if t.kind != _T_IDENT:
             raise self.err("expected an editor name")
-        self.i += 1
         var name = t.text
-        if not (name == "set" or name == "delete_key" or name == "delete_matching_keys" or name == "keep_keys"):
+        if not _is_editor(name):
             raise self.err("unknown editor '" + name + "'")
+        var next = self.toks[self.i + 1].copy()
+        if not (next.kind == _T_PUNCT and next.text == "("):
+            raise self.err("expected '(' after " + name)
         var st = Statement(name, self.src)
-        self.expect("(")
-        if not self.is_punct(")"):
-            while True:
-                st.args.append(self.parse_value())
-                if self.is_punct(","):
-                    self.i += 1
-                    continue
-                break
-        self.expect(")")
-        var want = 2
-        if name == "keep_keys" or name == "delete_key" or name == "delete_matching_keys" or name == "set":
-            want = 2
-        if len(st.args) != want:
-            raise self.err("editor " + name + " takes " + String(want) + " arguments, got " + String(len(st.args)))
-        if self.arena.kind[st.args[0]] != _N_PATH:
+        st.call = self.parse_call()
+        var first = self.arena.kids[st.call][0]
+        if self.arena.kind[first] != _N_PATH:
             raise self.err("first argument of " + name + " must be a path")
         if self.is_word("where"):
             self.i += 1
@@ -420,49 +415,76 @@ struct _Parser(Movable):
             return self.lit(AnyValue(sev))
         var next = self.toks[self.i + 1].copy()
         if next.kind == _T_PUNCT and next.text == "(":
+            if _is_editor(w):
+                raise self.err("editor '" + w + "' cannot be used as a value")
             return self.parse_call()
         return self.parse_path()
 
     def parse_call(mut self) raises -> Int:
         var name = self.cur().text
+        var sig = _sig(name)
+        if sig.byte_length() == 0:
+            raise self.err("unknown function '" + name + "'")
+        var params = split_on(sig, 44)
         self.i += 2
         var n = self.arena.add(_N_CALL, name)
+        var slots = List[Int]()
+        for _ in range(len(params)):
+            slots.append(-1)
+        var pos = 0
         if not self.is_punct(")"):
             while True:
+                var slot = pos
+                var named = False
+                if self.cur().kind == _T_IDENT and self.toks[self.i + 1].kind == _T_PUNCT and self.toks[self.i + 1].text == "=":
+                    var an = self.cur().text
+                    slot = -1
+                    for p in range(len(params)):
+                        if _pname(params[p]) == an:
+                            slot = p
+                    if slot < 0:
+                        raise self.err("function " + name + " has no argument named '" + an + "'")
+                    self.i += 2
+                    named = True
+                if slot >= len(params):
+                    raise self.err("function " + name + " takes at most " + String(len(params)) + " arguments")
                 var a = self.parse_or()
-                self.arena.kids[n].append(a)
+                slots[slot] = a
+                if not named:
+                    pos += 1
                 if self.is_punct(","):
                     self.i += 1
                     continue
                 break
         self.expect(")")
-        var argc = len(self.arena.kids[n])
-        var lo = -1
-        var hi = -1
-        if name == "IsString" or name == "IsMap" or name == "IsList" or name == "IsBool" or name == "IsInt" or name == "IsDouble" or name == "Len" or name == "String" or name == "Int":
-            lo = 1
-            hi = 1
-        elif name == "IsMatch" or name == "ExtractPatterns" or name == "ConvertCase":
-            lo = 2
-            hi = 2
-        elif name == "Substring":
-            lo = 2
-            hi = 3
-        elif name == "Concat":
-            lo = 2
-            hi = 2
-        else:
-            raise self.err("unknown function '" + name + "'")
-        if argc < lo or argc > hi:
-            raise self.err("function " + name + " takes " + String(lo) + (" arguments" if lo == hi else "-" + String(hi) + " arguments") + ", got " + String(argc))
-        if name == "IsMatch" or name == "ExtractPatterns":
-            var pa = self.arena.kids[n][1]
+        var last = -1
+        for p in range(len(params)):
+            if slots[p] >= 0:
+                last = p
+            elif _pname(params[p]) == params[p]:
+                raise self.err("function " + name + " is missing argument '" + params[p] + "'")
+        for p in range(last + 1):
+            if slots[p] < 0:
+                slots[p] = self.lit(AnyValue.empty())
+            self.arena.kids[n].append(slots[p])
+        # compile literal patterns and validate literal enums
+        var rxi = _rx_arg(name)
+        if rxi >= 0 and rxi < len(self.arena.kids[n]):
+            var pa = self.arena.kids[n][rxi]
             if self.arena.kind[pa] == _N_LIT and self.arena.lit[pa].kind == AnyValue.STR:
                 try:
                     self.arena.regexes.append(Regex(self.arena.lit[pa].s))
                 except e:
                     raise self.err(String(e))
                 self.arena.rx[n] = len(self.arena.regexes) - 1
+        if name == "merge_maps":
+            var sa = self.arena.kids[n][2]
+            if self.arena.kind[sa] == _N_LIT and self.arena.lit[sa].kind == AnyValue.STR:
+                var sv = self.arena.lit[sa].s
+                if not (sv == "insert" or sv == "update" or sv == "upsert"):
+                    raise self.err("merge_maps strategy must be insert, update or upsert, got '" + sv + "'")
+        if (name == "replace_pattern" and len(self.arena.kids[n]) > 3 and self.arena.kind[self.arena.kids[n][3]] != _N_LIT) or (name == "replace_all_patterns" and len(self.arena.kids[n]) > 4 and self.arena.kind[self.arena.kids[n][4]] != _N_LIT):
+            raise self.err(name + ": function= arguments are not supported")
         return n
 
     def parse_path(mut self) raises -> Int:
@@ -504,6 +526,83 @@ struct _Parser(Movable):
         if not ok:
             raise self.err("unknown path '" + _join(segs) + "' for context " + Ctx.name(self.ctx))
         return n
+
+
+def _is_editor(name: String) -> Bool:
+    return (
+        name == "set" or name == "delete_key" or name == "delete_matching_keys"
+        or name == "keep_keys" or name == "merge_maps" or name == "flatten"
+        or name == "truncate_all" or name == "limit" or name == "replace_pattern"
+        or name == "replace_all_patterns" or name == "replace_match"
+        or name == "replace_all_matches"
+    )
+
+
+def _pname(p: String) -> String:
+    """Parameter name without the `?` (optional) suffix."""
+    if p.byte_length() > 0 and p.as_bytes()[p.byte_length() - 1] == 63:
+        return sub(p, 0, p.byte_length() - 1)
+    return p
+
+
+def _sig(name: String) -> String:
+    """Comma-separated parameter names; a trailing `?` marks optional ones.
+    Empty for unknown functions."""
+    if name == "set":
+        return "target,value"
+    if name == "delete_key":
+        return "target,key"
+    if name == "delete_matching_keys":
+        return "target,pattern"
+    if name == "keep_keys":
+        return "target,keys"
+    if name == "merge_maps":
+        return "target,source,strategy"
+    if name == "flatten":
+        return "target,prefix?,depth?"
+    if name == "truncate_all":
+        return "target,limit"
+    if name == "limit":
+        return "target,limit,priority_keys?"
+    if name == "replace_pattern":
+        return "target,regex,replacement,function?,replacement_format?"
+    if name == "replace_all_patterns":
+        return "target,mode,regex,replacement,function?,replacement_format?"
+    if name == "replace_match" or name == "replace_all_matches":
+        return "target,pattern,replacement"
+    if (
+        name == "IsString" or name == "IsMap" or name == "IsList" or name == "IsBool"
+        or name == "IsInt" or name == "IsDouble" or name == "Len" or name == "String"
+        or name == "Int" or name == "Double" or name == "ParseJSON"
+        or name == "ToLowerCase" or name == "ToUpperCase"
+    ):
+        return "target"
+    if name == "IsMatch" or name == "ExtractPatterns":
+        return "target,pattern"
+    if name == "ConvertCase":
+        return "target,toCase"
+    if name == "Substring":
+        return "target,start,length"
+    if name == "Concat":
+        return "values,delimiter"
+    if name == "Split":
+        return "target,delimiter"
+    if name == "Trim":
+        return "target,replacement?"
+    if name == "TrimPrefix":
+        return "target,prefix"
+    if name == "TrimSuffix":
+        return "target,suffix"
+    return ""
+
+
+def _rx_arg(name: String) -> Int:
+    """Index of the regex-pattern argument, or -1."""
+    if name == "IsMatch" or name == "ExtractPatterns" or name == "delete_matching_keys" or name == "replace_pattern":
+        return 1
+    if name == "replace_all_patterns":
+        return 2
+    return -1
 
 
 def _join(l: List[String]) -> String:
@@ -685,9 +784,31 @@ def _any_hex(b: List[UInt8]) -> AnyValue:
     return AnyValue(hex_of(b))
 
 
+def _kind_name(k: Int) -> String:
+    if k == AnyValue.STR:
+        return "Str"
+    if k == AnyValue.BOOL:
+        return "Bool"
+    if k == AnyValue.INT:
+        return "Int"
+    if k == AnyValue.DOUBLE:
+        return "Double"
+    if k == AnyValue.BYTES:
+        return "Bytes"
+    if k == AnyValue.ARRAY:
+        return "Slice"
+    if k == AnyValue.MAP:
+        return "Map"
+    return "Empty"
+
+
 def _lookup_keys(v: AnyValue, keys: List[AnyValue], start: Int) raises -> AnyValue:
+    """v[keys[start]]...: a missing map key is nil; indexing a value of the
+    wrong type is an error (as in the real OTTL)."""
     var cur = v.copy()
     for k in range(start, len(keys)):
+        if cur.kind == AnyValue.EMPTY:
+            return AnyValue.empty()
         if cur.kind == AnyValue.MAP and keys[k].kind == AnyValue.STR:
             var idx = -1
             for i in range(len(cur.keys)):
@@ -701,11 +822,11 @@ def _lookup_keys(v: AnyValue, keys: List[AnyValue], start: Int) raises -> AnyVal
         elif cur.kind == AnyValue.ARRAY and keys[k].kind == AnyValue.INT:
             var i = keys[k].i
             if i < 0 or i >= len(cur.items):
-                return AnyValue.empty()
+                raise Error("ottl: index " + String(i) + " out of bounds")
             var nxt = cur.items[i][].copy()
             cur = nxt^
         else:
-            return AnyValue.empty()
+            raise Error("ottl: type " + _kind_name(cur.kind) + " does not support this kind of indexing")
     return cur^
 
 
@@ -750,7 +871,7 @@ def _get_path(mut a: Arena, n: Int, mut env: OttlEnv) raises -> AnyValue:
         return _lookup_keys(l[i].value, keys, 1)
     if j == "cache":
         return _lookup_keys(env.cache, keys, 0)
-    if len(keys) > 0:
+    if len(keys) > 0 and not (j == "body" and env.ctx == Ctx.LOG and root == _R_ITEM):
         raise Error("ottl: path '" + j + "' cannot be indexed")
     if root == _R_RESOURCE:
         if j == "schema_url":
@@ -779,12 +900,12 @@ def _get_path(mut a: Arena, n: Int, mut env: OttlEnv) raises -> AnyValue:
     if env.ctx == Ctx.LOG:
         ref r = env.log
         if j == "body":
-            if r.has_body_value:
-                return r.body_value.copy()
-            return AnyValue(r.body)
+            if len(keys) > 0:
+                return _lookup_keys(r.body_any(), keys, 0)
+            return r.body_any()
         if j == "body.string":
             if r.has_body_value:
-                return AnyValue.empty() if r.body_value.kind != AnyValue.STR else AnyValue(r.body_value.s)
+                return AnyValue(any_as_string(r.body_value))
             return AnyValue(r.body)
         if j == "severity_text":
             return AnyValue(r.severity_text)
@@ -913,8 +1034,8 @@ def _set_path(mut a: Arena, n: Int, mut env: OttlEnv, v: AnyValue) raises:
     var root = a.root[n]
     var j = _join(a.fields[n])
     var keys = _eval_keys(a, n, env)
-    if v.kind == AnyValue.EMPTY:
-        return  # setting nil is a no-op
+    if v.kind == AnyValue.EMPTY and not ((j == "attributes" or j == "cache") and len(keys) > 0):
+        raise Error("ottl: setting a value to nil is not supported for " + j)
     if j == "attributes":
         var l = _get_attr_list(env, root)
         if len(keys) == 0:
@@ -943,7 +1064,7 @@ def _set_path(mut a: Arena, n: Int, mut env: OttlEnv, v: AnyValue) raises:
         else:
             _set_in(env.cache, keys, 0, v)
         return
-    if len(keys) > 0:
+    if len(keys) > 0 and not (j == "body" and env.ctx == Ctx.LOG and root == _R_ITEM):
         raise Error("ottl: path '" + j + "' cannot be indexed")
     if root == _R_RESOURCE:
         if j == "schema_url":
@@ -972,7 +1093,14 @@ def _set_path(mut a: Arena, n: Int, mut env: OttlEnv, v: AnyValue) raises:
             raise Error("ottl: metric." + j + " is read-only")
         return
     if env.ctx == Ctx.LOG:
-        if j == "body":
+        if j == "body" and len(keys) > 0:
+            var nb = env.log.body_any()
+            _set_in(nb, keys, 0, v)
+            env.log.set_body(nb)
+        elif j == "body.string":
+            env.log.body = _want_str(v, j)
+            env.log.has_body_value = False
+        elif j == "body":
             if v.kind == AnyValue.STR:
                 env.log.body = v.s
                 env.log.has_body_value = False
@@ -1083,17 +1211,14 @@ def _compare(op: String, l: AnyValue, r: AnyValue) raises -> Bool:
 
 
 def _to_string(v: AnyValue) -> String:
+    """The `String()` converter (maps and lists as Go json.Marshal output)."""
     if v.kind == AnyValue.STR:
         return v.s
-    if v.kind == AnyValue.INT:
-        return String(v.i)
-    if v.kind == AnyValue.DOUBLE:
-        return String(v.d)
-    if v.kind == AnyValue.BOOL:
-        return "true" if v.i != 0 else "false"
     if v.kind == AnyValue.EMPTY:
         return ""
-    return "<" + String(v.kind) + ">"
+    if v.kind == AnyValue.BYTES:
+        return any_as_string(v)
+    return any_to_json(v)
 
 
 def _truth(v: AnyValue) raises -> Bool:
@@ -1106,7 +1231,7 @@ def _regex_for(mut a: Arena, n: Int, mut env: OttlEnv) raises -> Int:
     """Index into a.regexes (compiling a non-literal pattern on the spot)."""
     if a.rx[n] >= 0:
         return a.rx[n]
-    var p = eval_node(a, a.kids[n][1], env)
+    var p = eval_node(a, a.kids[n][_rx_arg(a.sval[n])], env)
     a.regexes.append(Regex(_want_str(p, "pattern")))
     return len(a.regexes) - 1
 
@@ -1136,8 +1261,162 @@ def eval_node(mut a: Arena, n: Int, mut env: OttlEnv) raises -> AnyValue:
         var l = eval_node(a, a.kids[n][0], env)
         var r = eval_node(a, a.kids[n][1], env)
         return AnyValue(_compare(a.sval[n], l, r))
-    # call
+    return _call(a, n, env)
+
+
+def _bslice(s: String, lo: Int, hi: Int) -> String:
+    """Bytes [lo, hi) of `s`; a cut inside a UTF-8 sequence becomes U+FFFD."""
+    var b = s.as_bytes()
+    var out = List[UInt8]()
+    for i in range(lo, hi):
+        out.append(b[i])
+    return from_bytes(out)
+
+
+def _cp_case(c: Int, to_upper: Bool) -> Int:
+    """Simple Unicode case mapping for Latin-1/Extended-A, Greek and Cyrillic."""
+    if c < 128:
+        if to_upper and c >= 97 and c <= 122:
+            return c - 32
+        if not to_upper and c >= 65 and c <= 90:
+            return c + 32
+        return c
+    if c >= 0xC0 and c <= 0xFF:
+        if to_upper and c >= 0xE0 and c != 0xF7:
+            return c - 32 if c != 0xFF else 0x178
+        if not to_upper and c <= 0xDE and c != 0xD7:
+            return c + 32
+        return c
+    if c == 0xB5 and to_upper:
+        return 0x39C
+    if c == 0x178 and not to_upper:
+        return 0xFF
+    if c >= 0x100 and c <= 0x17F:
+        if c == 0x130 or c == 0x131 or c == 0x138 or c == 0x149 or c == 0x17F or c == 0x178:
+            return c
+        var odd_upper = (c >= 0x139 and c <= 0x148) or (c >= 0x179 and c <= 0x17E)
+        var is_upper = (c % 2 == 1) if odd_upper else (c % 2 == 0)
+        if to_upper and not is_upper:
+            return c - 1
+        if not to_upper and is_upper:
+            return c + 1
+        return c
+    if c >= 0x391 and c <= 0x3A9 and c != 0x3A2:
+        return c if to_upper else c + 32
+    if c >= 0x3B1 and c <= 0x3C9:
+        if c == 0x3C2:
+            return 0x3A3 if to_upper else c
+        return c - 32 if to_upper else c
+    if c >= 0x410 and c <= 0x42F:
+        return c if to_upper else c + 32
+    if c >= 0x430 and c <= 0x44F:
+        return c - 32 if to_upper else c
+    if c >= 0x400 and c <= 0x40F:
+        return c if to_upper else c + 80
+    if c >= 0x450 and c <= 0x45F:
+        return c - 80 if to_upper else c
+    return c
+
+
+def _case_map(s: String, to_upper: Bool) -> String:
+    var out = List[UInt8]()
+    for cp in s.codepoints():
+        var c = _cp_case(Int(cp.to_u32()), to_upper)
+        if c < 0x80:
+            out.append(UInt8(c))
+        elif c < 0x800:
+            out.append(UInt8(0xC0 | (c >> 6)))
+            out.append(UInt8(0x80 | (c & 63)))
+        elif c < 0x10000:
+            out.append(UInt8(0xE0 | (c >> 12)))
+            out.append(UInt8(0x80 | ((c >> 6) & 63)))
+            out.append(UInt8(0x80 | (c & 63)))
+        else:
+            out.append(UInt8(0xF0 | (c >> 18)))
+            out.append(UInt8(0x80 | ((c >> 12) & 63)))
+            out.append(UInt8(0x80 | ((c >> 6) & 63)))
+            out.append(UInt8(0x80 | (c & 63)))
+    return from_bytes(out)
+
+
+def _opt(mut a: Arena, n: Int, i: Int, mut env: OttlEnv) raises -> AnyValue:
+    """Optional argument i (nil when absent)."""
+    if i >= len(a.kids[n]):
+        return AnyValue.empty()
+    return eval_node(a, a.kids[n][i], env)
+
+
+def _split_str(s: String, sep: String) -> List[String]:
+    var out = List[String]()
+    var b = s.as_bytes()
+    var d = sep.as_bytes()
+    if len(d) == 0:
+        for cp in s.codepoints():
+            out.append(String(cp))
+        return out^
+    var start = 0
+    var i = 0
+    while i + len(d) <= len(b):
+        var hit = True
+        for k in range(len(d)):
+            if b[i + k] != d[k]:
+                hit = False
+                break
+        if hit:
+            out.append(_bslice(s, start, i))
+            i += len(d)
+            start = i
+        else:
+            i += 1
+    out.append(_bslice(s, start, len(b)))
+    return out^
+
+
+def _is_ws(c: UInt8) -> Bool:
+    return c == 32 or c == 9 or c == 10 or c == 13 or c == 11 or c == 12
+
+
+def _trim_set(s: String, cutset: String, has_set: Bool) -> String:
+    var b = s.as_bytes()
+    var lo = 0
+    var hi = len(b)
+    var cs = cutset.as_bytes()
+    while lo < hi:
+        var hit = False
+        if has_set:
+            for k in range(len(cs)):
+                if cs[k] == b[lo]:
+                    hit = True
+        else:
+            hit = _is_ws(b[lo])
+        if not hit:
+            break
+        lo += 1
+    while hi > lo:
+        var hit = False
+        if has_set:
+            for k in range(len(cs)):
+                if cs[k] == b[hi - 1]:
+                    hit = True
+        else:
+            hit = _is_ws(b[hi - 1])
+        if not hit:
+            break
+        hi -= 1
+    return _bslice(s, lo, hi)
+
+
+def _match_text(v: AnyValue) -> Optional[String]:
+    if v.kind == AnyValue.STR:
+        return v.s
+    if v.kind == AnyValue.INT or v.kind == AnyValue.DOUBLE or v.kind == AnyValue.BOOL:
+        return _to_string(v)
+    return None
+
+
+def _call(mut a: Arena, n: Int, mut env: OttlEnv) raises -> AnyValue:
     var f = a.sval[n]
+    var nk = len(a.kids[n])
     var v = eval_node(a, a.kids[n][0], env)
     if f == "IsString":
         return AnyValue(v.kind == AnyValue.STR)
@@ -1153,7 +1432,7 @@ def eval_node(mut a: Arena, n: Int, mut env: OttlEnv) raises -> AnyValue:
         return AnyValue(v.kind == AnyValue.DOUBLE)
     if f == "Len":
         if v.kind == AnyValue.STR:
-            return AnyValue(len(v.s.codepoints()))
+            return AnyValue(v.s.byte_length())
         if v.kind == AnyValue.ARRAY or v.kind == AnyValue.MAP:
             return AnyValue(len(v.items))
         if v.kind == AnyValue.BYTES:
@@ -1169,15 +1448,49 @@ def eval_node(mut a: Arena, n: Int, mut env: OttlEnv) raises -> AnyValue:
         if v.kind == AnyValue.BOOL:
             return AnyValue(v.i)
         if v.kind == AnyValue.STR:
+            var b = v.s.as_bytes()
+            var neg = len(b) > 0 and b[0] == 45
+            var st = 1 if len(b) > 0 and (b[0] == 45 or b[0] == 43) else 0
+            if len(b) > st and len(b) - st < 19:
+                var acc = 0
+                var good = True
+                for k in range(st, len(b)):
+                    if b[k] < 48 or b[k] > 57:
+                        good = False
+                        break
+                    acc = acc * 10 + Int(b[k] - 48)
+                if good:
+                    return AnyValue(-acc if neg else acc)
+        raise Error("ottl: Int cannot convert this value")
+    if f == "Double":
+        if v.kind == AnyValue.DOUBLE:
+            return v^
+        if v.kind == AnyValue.INT:
+            return AnyValue(Float64(v.i))
+        if v.kind == AnyValue.BOOL:
+            return AnyValue(Float64(v.i))
+        if v.kind == AnyValue.STR:
             var fl = parse_float(v.s)
             if fl:
-                return AnyValue(Int(fl.value()))
-        raise Error("ottl: Int cannot convert this value")
-    if f == "IsMatch":
+                return AnyValue(fl.value())
+        raise Error("ottl: Double cannot convert this value")
+    if f == "ParseJSON":
         if v.kind != AnyValue.STR:
+            raise Error("ottl: ParseJSON expects a string")
+        var out = parse_any_json(v.s)
+        if out.kind != AnyValue.MAP and out.kind != AnyValue.ARRAY:
+            raise Error("ottl: ParseJSON: the document is neither an object nor an array")
+        return out^
+    if f == "ToLowerCase":
+        return AnyValue(_case_map(_want_str(v, "ToLowerCase target"), False))
+    if f == "ToUpperCase":
+        return AnyValue(_case_map(_want_str(v, "ToUpperCase target"), True))
+    if f == "IsMatch":
+        var t = _match_text(v)
+        if not t:
             return AnyValue(False)
         var ri = _regex_for(a, n, env)
-        return AnyValue(a.regexes[ri].search(v.s))
+        return AnyValue(a.regexes[ri].search(t.value()))
     if f == "ExtractPatterns":
         var s = _want_str(v, "ExtractPatterns target")
         var ri = _regex_for(a, n, env)
@@ -1196,31 +1509,26 @@ def eval_node(mut a: Arena, n: Int, mut env: OttlEnv) raises -> AnyValue:
                 var t = a.regexes[ri].group(s, g)
                 m.put(nm, AnyValue(t.value() if t else String("")))
         return m^
-    var arg1 = eval_node(a, a.kids[n][1], env)
+    var arg1 = _opt(a, n, 1, env)
     if f == "ConvertCase":
         var s = _want_str(v, "ConvertCase target")
         var mode = _want_str(arg1, "ConvertCase mode")
         if mode == "lower":
-            return AnyValue(lower(s))
+            return AnyValue(_case_map(s, False))
         if mode == "upper":
-            return AnyValue(upper(s))
+            return AnyValue(_case_map(s, True))
         raise Error("ottl: ConvertCase mode must be lower or upper")
     if f == "Substring":
         var s = _want_str(v, "Substring target")
         var start = _want_int(arg1, "Substring start")
-        var cps = List[String]()
-        for cp in s.codepoints():
-            cps.append(String(cp))
-        var total = len(cps)
+        var total = s.byte_length()
         var length = total - start
-        if len(a.kids[n]) == 3:
-            length = _want_int(eval_node(a, a.kids[n][2], env), "Substring length")
+        var la = _opt(a, n, 2, env)
+        if la.kind != AnyValue.EMPTY:
+            length = _want_int(la, "Substring length")
         if start < 0 or length < 0 or start + length > total:
             raise Error("ottl: Substring range out of bounds")
-        var out = String("")
-        for i in range(start, start + length):
-            out += cps[i]
-        return AnyValue(out)
+        return AnyValue(_bslice(s, start, start + length))
     if f == "Concat":
         if v.kind != AnyValue.ARRAY:
             raise Error("ottl: Concat expects a list")
@@ -1231,6 +1539,31 @@ def eval_node(mut a: Arena, n: Int, mut env: OttlEnv) raises -> AnyValue:
                 out += sep
             out += _to_string(v.items[i][])
         return AnyValue(out)
+    if f == "Split":
+        var parts = _split_str(_want_str(v, "Split target"), _want_str(arg1, "Split delimiter"))
+        var out = AnyValue.array()
+        for i in range(len(parts)):
+            out.append(AnyValue(parts[i]))
+        return out^
+    if f == "Trim":
+        var s = _want_str(v, "Trim target")
+        if arg1.kind == AnyValue.EMPTY:
+            return AnyValue(_trim_set(s, "", False))
+        return AnyValue(_trim_set(s, _want_str(arg1, "Trim cutset"), True))
+    if f == "TrimPrefix":
+        var s = _want_str(v, "TrimPrefix target")
+        var p = _want_str(arg1, "TrimPrefix prefix")
+        if starts_with(s, p):
+            return AnyValue(_bslice(s, p.byte_length(), s.byte_length()))
+        return AnyValue(s)
+    if f == "TrimSuffix":
+        var s = _want_str(v, "TrimSuffix target")
+        var p = _want_str(arg1, "TrimSuffix suffix")
+        var n0 = s.byte_length()
+        var k = p.byte_length()
+        if k <= n0 and _bslice(s, n0 - k, n0) == p:
+            return AnyValue(_bslice(s, 0, n0 - k))
+        return AnyValue(s)
     raise Error("ottl: unknown function " + f)
 
 
@@ -1238,50 +1571,295 @@ def eval_bool(mut a: Arena, n: Int, mut env: OttlEnv) raises -> Bool:
     return _truth(eval_node(a, n, env))
 
 
+def _glob_match(pat: String, s: String) -> Bool:
+    """`*` (any run) and `?` (any one byte-char) glob over the whole string."""
+    var p = pat.as_bytes()
+    var t = s.as_bytes()
+    var pi = 0
+    var ti = 0
+    var star = -1
+    var mark = 0
+    while ti < len(t):
+        if pi < len(p) and p[pi] == 42:
+            star = pi
+            mark = ti
+            pi += 1
+        elif pi < len(p) and (p[pi] == 63 or p[pi] == t[ti]):
+            pi += 1
+            ti += 1
+            if p[pi - 1] == 63:
+                while ti < len(t) and (Int(t[ti]) & 0xC0) == 0x80:
+                    ti += 1
+        elif star >= 0:
+            pi = star + 1
+            mark += 1
+            while mark < len(t) and (Int(t[mark]) & 0xC0) == 0x80:
+                mark += 1
+            ti = mark
+        else:
+            return False
+    while pi < len(p) and p[pi] == 42:
+        pi += 1
+    return pi == len(p)
+
+
+def _is_word_byte(c: UInt8) -> Bool:
+    return (c >= 48 and c <= 57) or (c >= 65 and c <= 90) or (c >= 97 and c <= 122) or c == 95
+
+
+def _go_expand(tpl: String, mut rx: Regex, s: String) -> String:
+    """`regexp.Expand`: `$1`, `${1}`, `$name`, `${name}`, `$$`."""
+    var b = tpl.as_bytes()
+    var out = String("")
+    var i = 0
+    var lit_start = 0
+    while i < len(b):
+        if b[i] != 36:
+            i += 1
+            continue
+        out += _bslice(tpl, lit_start, i)
+        if i + 1 < len(b) and b[i + 1] == 36:
+            out += "$"
+            i += 2
+            lit_start = i
+            continue
+        var j = i + 1
+        var braced = j < len(b) and b[j] == 123
+        if braced:
+            j += 1
+        var ns = j
+        while j < len(b) and _is_word_byte(b[j]):
+            j += 1
+        var ok = j > ns
+        if braced:
+            ok = ok and j < len(b) and b[j] == 125
+        if not ok:
+            out += "$"
+            i += 1
+            lit_start = i
+            continue
+        var name = _bslice(tpl, ns, j)
+        if braced:
+            j += 1
+        var gi = -1
+        var numeric = True
+        for c in name.as_bytes():
+            if c < 48 or c > 57:
+                numeric = False
+        if numeric:
+            gi = 0
+            for c in name.as_bytes():
+                gi = gi * 10 + Int(c - 48)
+                if gi > 1000000:
+                    gi = 1000000
+        else:
+            for g in range(1, rx.ngroups + 1):
+                if rx.names[g] == name:
+                    gi = g
+                    break
+        if gi >= 0:
+            var t = rx.group(s, gi)
+            if t:
+                out += t.value()
+        i = j
+        lit_start = i
+    out += _bslice(tpl, lit_start, len(b))
+    return out^
+
+
+def _replace_all(mut rx: Regex, s: String, tpl: String) -> String:
+    var n = s.byte_length()
+    var b = s.as_bytes()
+    var out = String("")
+    var last = 0
+    var pos = 0
+    var prev_end = -1
+    while pos <= n:
+        if not rx.search(s, pos):
+            break
+        var ms = rx.match_start()
+        var me = rx.match_end()
+        if me == ms and ms == prev_end:
+            pos = ms + 1
+            while pos < n and (Int(b[pos]) & 0xC0) == 0x80:
+                pos += 1
+            continue
+        out += _bslice(s, last, ms)
+        out += _go_expand(tpl, rx, s)
+        last = me
+        prev_end = me
+        if me > ms:
+            pos = me
+        else:
+            pos = me + 1
+            while pos < n and (Int(b[pos]) & 0xC0) == 0x80:
+                pos += 1
+    out += _bslice(s, last, n)
+    return out^
+
+
+def _flatten_into(mut out: AnyValue, v: AnyValue, prefix: String, cur: Int, maxd: Int):
+    if v.kind == AnyValue.MAP:
+        for i in range(len(v.keys)):
+            _flatten_child(out, v.items[i][], prefix + v.keys[i], cur, maxd)
+    else:
+        for i in range(len(v.items)):
+            _flatten_child(out, v.items[i][], prefix + String(i), cur, maxd)
+
+
+def _flatten_child(mut out: AnyValue, v: AnyValue, key: String, cur: Int, maxd: Int):
+    if (v.kind == AnyValue.MAP or v.kind == AnyValue.ARRAY) and cur < maxd:
+        _flatten_into(out, v, key + ".", cur + 1, maxd)
+    else:
+        _put_replace(out, key, v)
+
+
+def _put_replace(mut m: AnyValue, key: String, v: AnyValue):
+    for i in range(len(m.keys)):
+        if m.keys[i] == key:
+            m.items[i] = ArcPointerAnyValue(v.copy())
+            return
+    m.put(key, v)
+
+
 def _exec_editor(mut blk: OttlBlock, idx: Int, mut env: OttlEnv) raises:
-    var ed = blk.statements[idx].editor
-    var target = blk.statements[idx].args[0]
-    var arg = blk.statements[idx].args[1]
+    ref st = blk.statements[idx]
+    var ed = st.editor
+    var call = st.call
+    var target = blk.arena.kids[call][0]
+    var nk = len(blk.arena.kids[call])
     if ed == "set":
-        var v = eval_node(blk.arena, arg, env)
+        var v = eval_node(blk.arena, blk.arena.kids[call][1], env)
         _set_path(blk.arena, target, env, v)
         return
-    # map editors: target must be a map-valued path
-    var m = _get_path(blk.arena, target, env)
-    if m.kind != AnyValue.MAP:
+    var cur = _get_path(blk.arena, target, env)
+    if ed == "replace_pattern" or ed == "replace_match":
+        if cur.kind != AnyValue.STR:
+            return
+        var res = String("")
+        if ed == "replace_pattern":
+            var ri = _regex_for(blk.arena, call, env)
+            var tpl = _want_str(eval_node(blk.arena, blk.arena.kids[call][2], env), "replacement")
+            res = _replace_all(blk.arena.regexes[ri], cur.s, tpl)
+        else:
+            var pat = _want_str(eval_node(blk.arena, blk.arena.kids[call][1], env), "pattern")
+            res = _want_str(eval_node(blk.arena, blk.arena.kids[call][2], env), "replacement") if _glob_match(pat, cur.s) else cur.s
+        _set_path(blk.arena, target, env, AnyValue(res))
+        return
+    if cur.kind != AnyValue.MAP:
         raise Error("ottl: " + ed + " target is not a map")
     var out = AnyValue.map()
     if ed == "delete_key":
-        var key = _want_str(eval_node(blk.arena, arg, env), "delete_key key")
-        for i in range(len(m.keys)):
-            if m.keys[i] != key:
-                out.put(m.keys[i], m.items[i][])
+        var key = _want_str(eval_node(blk.arena, blk.arena.kids[call][1], env), "delete_key key")
+        for i in range(len(cur.keys)):
+            if cur.keys[i] != key:
+                out.put(cur.keys[i], cur.items[i][])
     elif ed == "delete_matching_keys":
-        var pat = _want_str(eval_node(blk.arena, arg, env), "pattern")
-        var rx = Regex(pat)
-        for i in range(len(m.keys)):
-            if not rx.search(m.keys[i]):
-                out.put(m.keys[i], m.items[i][])
-    else:  # keep_keys
-        var keep = eval_node(blk.arena, arg, env)
+        var ri = _regex_for(blk.arena, call, env)
+        for i in range(len(cur.keys)):
+            if not blk.arena.regexes[ri].search(cur.keys[i]):
+                out.put(cur.keys[i], cur.items[i][])
+    elif ed == "keep_keys":
+        var keep = eval_node(blk.arena, blk.arena.kids[call][1], env)
         if keep.kind != AnyValue.ARRAY:
             raise Error("ottl: keep_keys expects a list of keys")
-        for i in range(len(m.keys)):
+        for i in range(len(cur.keys)):
             var found = False
             for j in range(len(keep.items)):
-                if keep.items[j][].kind == AnyValue.STR and keep.items[j][].s == m.keys[i]:
+                if keep.items[j][].kind == AnyValue.STR and keep.items[j][].s == cur.keys[i]:
                     found = True
             if found:
-                out.put(m.keys[i], m.items[i][])
-    # write back (attributes / cache); bypass the nil/no-op rule
-    var root = blk.arena.root[target]
-    var j = _join(blk.arena.fields[target])
-    if j == "attributes":
-        _set_attr_list(env, root, map_to_attrs(out))
-    elif j == "cache":
-        env.cache = out^
+                out.put(cur.keys[i], cur.items[i][])
+    elif ed == "merge_maps":
+        var src = eval_node(blk.arena, blk.arena.kids[call][1], env)
+        var strat = _want_str(eval_node(blk.arena, blk.arena.kids[call][2], env), "merge_maps strategy")
+        if src.kind != AnyValue.MAP:
+            raise Error("ottl: merge_maps source is not a map")
+        if not (strat == "insert" or strat == "update" or strat == "upsert"):
+            raise Error("ottl: merge_maps strategy must be insert, update or upsert")
+        out = cur.copy()
+        for i in range(len(src.keys)):
+            var at = -1
+            for j in range(len(out.keys)):
+                if out.keys[j] == src.keys[i]:
+                    at = j
+                    break
+            if at >= 0:
+                if strat != "insert":
+                    out.items[at] = ArcPointerAnyValue(src.items[i][].copy())
+            elif strat != "update":
+                out.put(src.keys[i], src.items[i][])
+    elif ed == "flatten":
+        var prefix = String("")
+        var pv = _opt(blk.arena, call, 1, env)
+        if pv.kind != AnyValue.EMPTY:
+            prefix = _want_str(pv, "flatten prefix")
+            if prefix.byte_length() > 0:
+                prefix += "."
+        var maxd = 9223372036854775807
+        var dv = _opt(blk.arena, call, 2, env)
+        if dv.kind != AnyValue.EMPTY:
+            maxd = _want_int(dv, "flatten depth")
+            if maxd < 0:
+                raise Error("ottl: flatten depth must be non-negative")
+        _flatten_into(out, cur, prefix, 0, maxd)
+    elif ed == "truncate_all":
+        var lim = _want_int(eval_node(blk.arena, blk.arena.kids[call][1], env), "truncate_all limit")
+        if lim < 0:
+            raise Error("ottl: truncate_all limit must be non-negative")
+        for i in range(len(cur.keys)):
+            var val = cur.items[i][].copy()
+            if val.kind == AnyValue.STR and val.s.byte_length() > lim:
+                val = AnyValue(_bslice(val.s, 0, lim))
+            out.put(cur.keys[i], val)
+    elif ed == "limit":
+        var lim = _want_int(eval_node(blk.arena, blk.arena.kids[call][1], env), "limit")
+        if lim < 0:
+            raise Error("ottl: limit must be non-negative")
+        var pri = _opt(blk.arena, call, 2, env)
+        var keep = List[Bool]()
+        var kept = 0
+        for _ in range(len(cur.keys)):
+            keep.append(False)
+        if pri.kind == AnyValue.ARRAY:
+            for j in range(len(pri.items)):
+                if pri.items[j][].kind == AnyValue.STR:
+                    for i in range(len(cur.keys)):
+                        if cur.keys[i] == pri.items[j][].s and not keep[i] and kept < lim:
+                            keep[i] = True
+                            kept += 1
+        for i in range(len(cur.keys)):
+            if not keep[i] and kept < lim:
+                keep[i] = True
+                kept += 1
+        for i in range(len(cur.keys)):
+            if keep[i]:
+                out.put(cur.keys[i], cur.items[i][])
+    elif ed == "replace_all_patterns":
+        var mode = _want_str(eval_node(blk.arena, blk.arena.kids[call][1], env), "mode")
+        if not (mode == "key" or mode == "value"):
+            raise Error("ottl: replace_all_patterns mode must be key or value")
+        var ri = _regex_for(blk.arena, call, env)
+        var tpl = _want_str(eval_node(blk.arena, blk.arena.kids[call][3], env), "replacement")
+        for i in range(len(cur.keys)):
+            var key = cur.keys[i]
+            var val = cur.items[i][].copy()
+            if mode == "key":
+                key = _replace_all(blk.arena.regexes[ri], key, tpl)
+            elif val.kind == AnyValue.STR:
+                val = AnyValue(_replace_all(blk.arena.regexes[ri], val.s, tpl))
+            _put_replace(out, key, val)
+    elif ed == "replace_all_matches":
+        var pat = _want_str(eval_node(blk.arena, blk.arena.kids[call][1], env), "pattern")
+        var repl = _want_str(eval_node(blk.arena, blk.arena.kids[call][2], env), "replacement")
+        for i in range(len(cur.keys)):
+            var val = cur.items[i][].copy()
+            if val.kind == AnyValue.STR and _glob_match(pat, val.s):
+                val = AnyValue(repl)
+            out.put(cur.keys[i], val)
     else:
-        raise Error("ottl: " + ed + " target must be attributes or cache")
+        raise Error("ottl: unknown editor " + ed)
+    _set_path(blk.arena, target, env, out)
 
 
 def run_block(mut blk: OttlBlock, mut env: OttlEnv) raises -> Bool:

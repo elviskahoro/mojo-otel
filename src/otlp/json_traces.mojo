@@ -32,7 +32,10 @@ def _span(s: Span) -> String:
             o += ","
         ref e = s.events[i]
         o += '{"timeUnixNano":"' + String(e.time_unix_nano) + '","name":' + json_string(e.name)
-        o += ',"attributes":' + _attrs(e.attributes) + "}"
+        o += ',"attributes":' + _attrs(e.attributes)
+        if e.dropped_attributes_count != 0:
+            o += ',"droppedAttributesCount":' + String(e.dropped_attributes_count)
+        o += "}"
     o += '],"links":['
     for i in range(len(s.links)):
         if i > 0:
@@ -41,7 +44,12 @@ def _span(s: Span) -> String:
         o += '{"traceId":"' + _hex(l.trace_id) + '","spanId":"' + _hex(l.span_id) + '"'
         if l.trace_state.byte_length() > 0:
             o += ',"traceState":' + json_string(l.trace_state)
-        o += ',"attributes":' + _attrs(l.attributes) + "}"
+        o += ',"attributes":' + _attrs(l.attributes)
+        if l.dropped_attributes_count != 0:
+            o += ',"droppedAttributesCount":' + String(l.dropped_attributes_count)
+        if l.flags != 0:
+            o += ',"flags":' + String(l.flags)
+        o += "}"
     o += '],"status":{'
     if s.status.message.byte_length() > 0:
         o += '"message":' + json_string(s.status.message) + ","

@@ -77,7 +77,7 @@ build/mojo-otelcol --config config.yaml
 
 Receivers: `otlp` (gRPC and HTTP, protobuf and JSON, gzip, TLS), `otelarrow` (gRPC gzip/zstd/zstdarrowN).
 Processors: `batch`, `memory_limiter`, `resource`, `attributes`, `filter`,
-`transform` (OTTL subset). Exporters: `clickhouse` (ClickStack schema),
+`transform` (OTTL subset incl. `ParseJSON`, `merge_maps`, `flatten`; the ClickStack `transform` blocks run unmodified). Exporters: `clickhouse` (ClickStack schema),
 `otlphttp`, `otelarrow`, `file`, `debug`. Extension: `health_check`. Checked in
 both directions against the real OpenTelemetry Collector and against a real
 ClickHouse.

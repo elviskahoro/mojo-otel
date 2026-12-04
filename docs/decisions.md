@@ -273,3 +273,15 @@ decodes with a streaming, size-capped loop (frames without a content size and
 bombs both bounded by `max_recv_msg_bytes`); empty input decodes to empty.
 `grpcio` (C-core) accepts only identity/gzip/deflate, so captures of the real
 exporter at its default use `tests/pyref/zstd_capture.mojo` (our GrpcServer).
+
+## Collector OTTL and otlphttp (COL-2xx, COL-3xx)
+
+Semantics were taken from the real transform processor (contrib v0.166) by
+differential tests, not from the spec text: `ParseJSON` numbers are doubles,
+`flatten` indexes arrays and drops empty containers, `Len` and `Substring` are
+byte based, `set(attributes["k"], nil)` stores the empty value while setting
+a typed field to nil is an error, indexing a scalar is an error but a missing
+key is nil, `log.body.string` is JSON for map bodies (no HTML escaping, unlike
+the `String` converter), `merge_maps` strategy is validated at config time.
+Our `otlphttp` exporter defaults to protobuf like the real one (it used to
+send JSON); `encoding: json` keeps the old behaviour.

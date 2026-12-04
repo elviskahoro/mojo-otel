@@ -83,7 +83,7 @@ def main() raises:
     o = ottl_log('delete_key(log.attributes, "k")', r.copy())
     check(attr(o.attributes, "k") == "<none>" and attr(o.attributes, "n") == "5", "COL-074 delete_key")
     o = ottl_log('set(log.attributes["z"], nil) where log.attributes["missing"] == nil', r.copy())
-    check(attr(o.attributes, "z") == "<none>", "COL-074 nil compare / nil set no-op")
+    check(len(o.attributes) == 3 and o.attributes[2].key == "z" and o.attributes[2].value.kind == AnyValue.EMPTY, "COL-074 nil compare / set(attr, nil) stores the empty value (as the real OTTL)")
     o = ottl_log('set(log.attributes["c"], Concat(["a", "b", String(7)], "-"))', r.copy())
     check(attr(o.attributes, "c") == "a-b-7", "COL-073 Concat")
     o = ottl_log('set(log.body, "new")', r.copy())

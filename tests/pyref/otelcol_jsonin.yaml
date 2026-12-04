@@ -1,0 +1,28 @@
+# COL-3xx: OTLP/HTTP receiver -> file exporters, run by the real collector and
+# mojo-otelcol. Env: CS_PORT, CS_OUT (prefix; <prefix>.{logs,traces,metrics}.jsonl).
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 127.0.0.1:${env:CS_PORT}
+exporters:
+  file/logs:
+    path: ${env:CS_OUT}.logs.jsonl
+  file/traces:
+    path: ${env:CS_OUT}.traces.jsonl
+  file/metrics:
+    path: ${env:CS_OUT}.metrics.jsonl
+service:
+  telemetry:
+    metrics:
+      level: none
+  pipelines:
+    logs:
+      receivers: [otlp]
+      exporters: [file/logs]
+    traces:
+      receivers: [otlp]
+      exporters: [file/traces]
+    metrics:
+      receivers: [otlp]
+      exporters: [file/metrics]

@@ -1,0 +1,53 @@
+# COL-3xx: mojo-otelcol OTLP/HTTP receiver -> otlphttp exporters (proto and json)
+# into the REAL collector, plus our file exporter. Env: CS_IN (receiver port),
+# CS_REAL (real collector port), CS_OUT (file prefix), HDR_PORT (header logger).
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 127.0.0.1:${env:CS_IN}
+exporters:
+  otlphttp/proto:
+    endpoint: http://127.0.0.1:${env:CS_REAL}
+  otlphttp/json:
+    endpoint: http://127.0.0.1:${env:CS_REAL}
+    encoding: json
+  otlphttp/gzjson:
+    endpoint: http://127.0.0.1:${env:CS_REAL}
+    encoding: json
+    compression: gzip
+  otlphttp/gzproto:
+    endpoint: http://127.0.0.1:${env:CS_REAL}
+    compression: gzip
+  otlphttp/hdr:
+    endpoint: http://127.0.0.1:${env:HDR_PORT}/base/
+    logs_endpoint: http://127.0.0.1:${env:HDR_PORT}/custom/logs-here
+    headers:
+      X-Api-Key: secret-key
+      X-Multi: "a b; c"
+    compression: gzip
+    encoding: json
+  otlphttp/hdrproto:
+    endpoint: 127.0.0.1:${env:HDR_PORT}
+    headers:
+      authorization: Bearer abc
+  file/logs:
+    path: ${env:CS_OUT}.logs.jsonl
+  file/traces:
+    path: ${env:CS_OUT}.traces.jsonl
+  file/metrics:
+    path: ${env:CS_OUT}.metrics.jsonl
+service:
+  telemetry:
+    metrics:
+      level: none
+  pipelines:
+    logs:
+      receivers: [otlp]
+      exporters: [otlphttp/proto, otlphttp/json, otlphttp/gzjson, otlphttp/gzproto, otlphttp/hdr, otlphttp/hdrproto, file/logs]
+    traces:
+      receivers: [otlp]
+      exporters: [otlphttp/proto, otlphttp/json, otlphttp/gzjson, otlphttp/gzproto, otlphttp/hdr, otlphttp/hdrproto, file/traces]
+    metrics:
+      receivers: [otlp]
+      exporters: [otlphttp/proto, otlphttp/json, otlphttp/gzjson, otlphttp/gzproto, otlphttp/hdr, otlphttp/hdrproto, file/metrics]

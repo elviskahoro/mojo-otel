@@ -118,6 +118,8 @@ def _record(r: LogRecord) -> String:
         out += ',"traceId":"' + _hex(r.trace_id) + '"'
     if len(r.span_id) == 8:
         out += ',"spanId":"' + _hex(r.span_id) + '"'
+    if r.event_name.byte_length() > 0:
+        out += ',"eventName":' + json_string(r.event_name)
     out += "}"
     return out^
 

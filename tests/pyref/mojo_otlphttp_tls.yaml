@@ -1,0 +1,37 @@
+# COL-303: otlphttp TLS options against a TLS server (otlp_hdr_server.py).
+# Env: CS_IN, TLS_PORT, CA_FILE. Each exporter tags its requests with X-Case.
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 127.0.0.1:${env:CS_IN}
+exporters:
+  otlphttp/ca:
+    endpoint: https://127.0.0.1:${env:TLS_PORT}
+    encoding: json
+    headers:
+      X-Case: ca
+    tls:
+      ca_file: ${env:CA_FILE}
+  otlphttp/skip:
+    endpoint: https://127.0.0.1:${env:TLS_PORT}
+    headers:
+      X-Case: skip
+    tls:
+      insecure_skip_verify: true
+  otlphttp/untrusted:
+    endpoint: https://127.0.0.1:${env:TLS_PORT}
+    headers:
+      X-Case: untrusted
+    sending_queue:
+      enabled: true
+    retry_on_failure:
+      enabled: false
+service:
+  telemetry:
+    metrics:
+      level: none
+  pipelines:
+    logs:
+      receivers: [otlp]
+      exporters: [otlphttp/ca, otlphttp/skip, otlphttp/untrusted]

@@ -26,6 +26,9 @@ from mojo_otel.otlp.http_send import HttpSender
 from mojo_otel.otlp.json import encode_log_groups
 from mojo_otel.otlp.json_metrics import encode_metric_groups
 from mojo_otel.otlp.json_traces import encode_trace_groups
+from mojo_otel.otlp.proto_logs import encode_logs_request
+from mojo_otel.otlp.proto_metrics import encode_metrics_request
+from mojo_otel.otlp.proto_traces import encode_traces_request
 from mojo_otel.sdk.types import Resource, Scope
 from mojo_otel.collector.util import find_at, starts_with, sub
 
@@ -137,37 +140,131 @@ struct FileExporter(Exporter):
 
 
 struct HttpExporter(Exporter):
-    """`otlphttp`: OTLP/HTTP JSON via the SDK HTTP sender. Settings: endpoint,
-    compression (gzip|none), tls.ca_file, tls.insecure_skip_verify. Custom
-    headers are not supported."""
+    """`otlphttp`: OTLP/HTTP via the SDK HTTP sender. Settings: `endpoint`
+    (base URL; `/v1/{logs,traces,metrics}` is appended), per-signal
+    `logs_endpoint` / `traces_endpoint` / `metrics_endpoint` (full URLs, used
+    as given), `encoding` (`proto` default, or `json`), `compression`
+    (`gzip`|`none`), `headers` (map), `tls.ca_file`, `tls.insecure_skip_verify`
+    (`tls.insecure` is accepted: plain `http://` endpoints need no TLS)."""
 
     var sender: HttpSender
+    var proto: Bool
+    var logs_url: String
+    var traces_url: String
+    var metrics_url: String
+    var headers: List[String]
 
-    def __init__(out self, endpoint: String, compression: String, ca_file: String, verify: Bool):
+    def __init__(
+        out self,
+        endpoint: String,
+        compression: String,
+        ca_file: String,
+        verify: Bool,
+        proto: Bool = False,
+    ):
         self.sender = HttpSender(endpoint, 0, ca_file, verify, compression=compression)
+        self.proto = proto
+        self.logs_url = endpoint + "/v1/logs"
+        self.traces_url = endpoint + "/v1/traces"
+        self.metrics_url = endpoint + "/v1/metrics"
+        self.headers = List[String]()
+
+    @staticmethod
+    def _url(s: String) -> String:
+        if not starts_with(s, "http://") and not starts_with(s, "https://"):
+            return "http://" + s
+        return s
 
     @staticmethod
     def from_config(n: Node) raises -> HttpExporter:
         var ep = n.str_("endpoint")
-        if ep == "":
-            raise Error("otlphttp: 'endpoint' is required")
-        if not starts_with(ep, "http://") and not starts_with(ep, "https://"):
-            ep = "http://" + ep
+        var le = n.str_("logs_endpoint")
+        var te = n.str_("traces_endpoint")
+        var me = n.str_("metrics_endpoint")
+        if ep == "" and (le == "" or te == "" or me == ""):
+            # like the real exporter: a missing endpoint is only allowed
+            # when every signal has its own endpoint
+            if ep == "" and le == "" and te == "" and me == "":
+                raise Error("otlphttp: 'endpoint' is required")
+        if ep != "":
+            ep = Self._url(ep)
+            while ep.byte_length() > 0 and ep.as_bytes()[ep.byte_length() - 1] == 47:
+                ep = sub(ep, 0, ep.byte_length() - 1)
         var comp = n.str_("compression", "")
-        if comp == "none":
+        if comp == "none" or comp == "":
             comp = ""
+        elif comp != "gzip":
+            raise Error("otlphttp: compression must be gzip or none, got '" + comp + "'")
+        var enc = n.str_("encoding", "proto")
+        if enc != "proto" and enc != "json":
+            raise Error("otlphttp: encoding must be proto or json, got '" + enc + "'")
         var tls = n.get("tls")
-        return HttpExporter(ep, comp, tls.str_("ca_file"), not tls.bool_("insecure_skip_verify", False))
+        var ex = HttpExporter(
+            ep, comp, tls.str_("ca_file"), not tls.bool_("insecure_skip_verify", False), enc == "proto"
+        )
+        if le != "":
+            ex.logs_url = Self._url(le)
+        elif ep == "":
+            ex.logs_url = ""
+        if te != "":
+            ex.traces_url = Self._url(te)
+        elif ep == "":
+            ex.traces_url = ""
+        if me != "":
+            ex.metrics_url = Self._url(me)
+        elif ep == "":
+            ex.metrics_url = ""
+        var h = n.get("headers")
+        if not h.is_null():
+            if not h.is_map():
+                raise Error("otlphttp: 'headers' must be a map")
+            for i in range(len(h.keys)):
+                var k = h.keys[i]
+                var v = h.at(i)
+                if not v.is_scalar():
+                    raise Error("otlphttp: header '" + k + "' must be a string")
+                for c in k.as_bytes():
+                    if c <= 32 or c == 58 or c >= 127:
+                        raise Error("otlphttp: bad header name '" + k + "'")
+                for c in v.text.as_bytes():
+                    if c == 13 or c == 10:
+                        raise Error("otlphttp: header '" + k + "' has a line break")
+                ex.headers.append(k + ": " + v.text)
+        return ex^
+
+    def _ctype(self) -> String:
+        return "application/x-protobuf" if self.proto else "application/json"
 
     def consume(mut self, batch: Batch) raises:
-        if batch.log_count() > 0:
-            if not self.sender.send("/v1/logs", encode_log_groups(batch.logs)):
+        if batch.log_count() > 0 and self.logs_url != "":
+            var ok: Bool
+            if self.proto:
+                var b = encode_logs_request(batch.logs)
+                ok = self.sender.send_bytes(self.logs_url, Span(b), self._ctype(), self.headers)
+            else:
+                var j = encode_log_groups(batch.logs)
+                ok = self.sender.send_bytes(self.logs_url, j.as_bytes(), self._ctype(), self.headers)
+            if not ok:
                 raise Error("otlphttp: logs request failed")
-        if batch.span_count() > 0:
-            if not self.sender.send("/v1/traces", encode_trace_groups(batch.spans)):
+        if batch.span_count() > 0 and self.traces_url != "":
+            var ok: Bool
+            if self.proto:
+                var b = encode_traces_request(batch.spans)
+                ok = self.sender.send_bytes(self.traces_url, Span(b), self._ctype(), self.headers)
+            else:
+                var j = encode_trace_groups(batch.spans)
+                ok = self.sender.send_bytes(self.traces_url, j.as_bytes(), self._ctype(), self.headers)
+            if not ok:
                 raise Error("otlphttp: traces request failed")
-        if batch.point_count() > 0:
-            if not self.sender.send("/v1/metrics", encode_metric_groups(batch.metrics)):
+        if batch.point_count() > 0 and self.metrics_url != "":
+            var ok: Bool
+            if self.proto:
+                var b = encode_metrics_request(batch.metrics)
+                ok = self.sender.send_bytes(self.metrics_url, Span(b), self._ctype(), self.headers)
+            else:
+                var j = encode_metric_groups(batch.metrics)
+                ok = self.sender.send_bytes(self.metrics_url, j.as_bytes(), self._ctype(), self.headers)
+            if not ok:
                 raise Error("otlphttp: metrics request failed")
 
     def flush(mut self) raises:

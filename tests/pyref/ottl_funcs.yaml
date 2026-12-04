@@ -1,0 +1,72 @@
+# COL-2xx: OTTL functions beyond the ClickStack config, run by the real collector
+# and mojo-otelcol (outputs compared by cs_diff.py with CS_CASES=funcs).
+# Env: CS_PORT, CS_OUT.
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 127.0.0.1:${env:CS_PORT}
+processors:
+  transform:
+    error_mode: ignore
+    log_statements:
+      - context: log
+        statements:
+          - set(log.attributes["pj"], ParseJSON(log.attributes["json"]))
+          - set(log.attributes["lo"], ToLowerCase(log.attributes["s"]))
+          - set(log.attributes["up"], ToUpperCase(log.attributes["s"]))
+          - set(log.attributes["sp"], Split(log.attributes["csv"], ","))
+          - set(log.attributes["cc"], Concat([log.attributes["s"], "-", log.attributes["n"], 1.5, true], "|"))
+          - set(log.attributes["tr"], Trim(log.attributes["pad"]))
+          - set(log.attributes["tr2"], Trim(log.attributes["pad"], "x "))
+          - set(log.attributes["tp"], TrimPrefix(log.attributes["s"], "He"))
+          - set(log.attributes["ts"], TrimSuffix(log.attributes["s"], "lo"))
+          - set(log.attributes["blen"], Len(log.body.string))
+          - set(log.attributes["slen"], Len(log.attributes["s"]))
+          - set(log.attributes["sub"], Substring(log.attributes["s"], 1, 3))
+          - set(log.attributes["im"], IsMatch(log.attributes["n"], "^4"))
+          - set(log.attributes["i"], Int(log.attributes["numstr"]))
+          - set(log.attributes["d"], Double(log.attributes["n"]))
+          - set(log.attributes["str"], String(log.attributes["m"]))
+          - set(log.attributes["str2"], String(log.attributes["n"]))
+          - set(log.attributes["bx"], log.body["a"]["b"])
+          - set(log.attributes["bs"], log.body.string)
+          - set(log.cache, ParseJSON(log.attributes["json"]))
+          - merge_maps(log.attributes, log.cache, "insert")
+          - set(log.attributes["ins"], "done")
+          - flatten(log.cache, "pfx", 1)
+          - merge_maps(log.attributes, log.cache, "upsert")
+          - set(log.cache, log.attributes)
+          - delete_matching_keys(log.cache, "^(tmp|p)")
+          - set(log.attributes["dmk"], String(log.cache))
+          - keep_keys(log.cache, ["s", "n", "zz"])
+          - set(log.attributes["kk"], String(log.cache))
+          - set(log.cache, log.attributes)
+          - truncate_all(log.cache, 3)
+          - set(log.attributes["ta"], String(log.cache))
+          - set(log.cache, log.attributes)
+          - limit(log.cache, 3, ["tmp1", "s"])
+          - set(log.attributes["lim"], String(log.cache))
+          - replace_pattern(log.attributes["s"], "l+", "<$0>")
+          - replace_pattern(log.attributes["csv"], "(?P<a>\\w+),(\\w+)", "$2:$${a}")
+          - replace_all_patterns(log.attributes, "key", "^tmp(\\d)", "T$1")
+          - replace_all_patterns(log.attributes, "value", "[0-9]", "#")
+          - replace_match(log.attributes["pad"], "*x*", "GLOB")
+          - replace_all_matches(log.attributes, "?? ", "G2")
+          - delete_key(log.attributes, "json")
+          - delete_key(log.attributes, "missing")
+          - set(log.attributes["nilv"], nil)
+          - set(log.attributes["badint"], Int(log.attributes["s"]))
+          - set(log.attributes["after"], "reached")
+exporters:
+  file:
+    path: ${env:CS_OUT}
+service:
+  telemetry:
+    metrics:
+      level: none
+  pipelines:
+    logs:
+      receivers: [otlp]
+      processors: [transform]
+      exporters: [file]

@@ -60,7 +60,7 @@ Not supported: connectors, anchors, multi-document YAML.
 
 | Component | Options |
 | --- | --- |
-| receiver `otlp` | `protocols.grpc` / `protocols.http`: `endpoint`, `tls.cert_file`/`key_file`, grpc `max_recv_msg_size_mib`. HTTP: POST `/v1/{logs,traces,metrics}`, protobuf or JSON (gauge/sum/histogram metrics only in JSON), gzip bodies. gRPC unary `Export` |
+| receiver `otlp` | `protocols.grpc` / `protocols.http`: `endpoint`, `tls.cert_file`/`key_file`, grpc `max_recv_msg_size_mib`. HTTP: POST `/v1/{logs,traces,metrics}`, protobuf or JSON (all five metric kinds, exemplars, flags, min/max, metadata, `eventName`; validated against the real collector, COL-300), gzip bodies. gRPC unary `Export` |
 | receiver `otelarrow` | `protocols.grpc` as above; OTAP `Arrow{Logs,Traces,Metrics}` bidi streams plus plain OTLP unary. gRPC messages may be identity, `gzip`, `zstd` or `zstdarrow1`..`zstdarrow10` (the Go otelarrow exporter's default is `zstdarrow5`: one zstd frame per message); replies use the request's codec; decompressed size capped by `max_recv_msg_size_mib` |
 | receiver `testdata` | `logs`, `traces`, `metrics` (counts), `records_per_batch`, `interval` |
 | processor `batch` | `send_batch_size`, `send_batch_max_size`, `timeout` |
@@ -70,7 +70,7 @@ Not supported: connectors, anchors, multi-document YAML.
 | processor `transform` | `log_statements`, `trace_statements`, `metric_statements` (context blocks with `context` log/span/metric/datapoint, `error_mode`, `conditions`, `statements`), `error_mode` |
 | exporter `debug` | `verbosity` basic/normal/detailed |
 | exporter `file` | `path` (one OTLP/JSON request per line, appended), `format: json` |
-| exporter `otlphttp` | `endpoint`, `compression` (gzip/none), `tls.ca_file`, `tls.insecure_skip_verify` (OTLP/JSON; no custom headers) |
+| exporter `otlphttp` | `endpoint` (`/v1/<signal>` is appended; a path prefix is kept), `logs_endpoint` / `traces_endpoint` / `metrics_endpoint` (full URLs), `encoding` (`proto` default like the real exporter, or `json`), `compression` (`gzip`/`none`; no zstd/snappy), `headers` (map), `tls.ca_file`, `tls.insecure_skip_verify` (`tls.insecure` accepted, no effect; no client certs). Checked against the real collector in both encodings (COL-301..303). Not implemented: `timeout`, `auth`, `proxy_url` options, partial-success handling |
 | exporter `otelarrow` | `endpoint` host:port, `tls.insecure`, `tls.ca_file`, `compression` (`none` default, `gzip`, `zstd`, `zstdarrowN`; unlike the Go exporter the default is off) |
 | exporter `clickhouse` | `endpoint` (http[s]), `database`, `username`, `password`, `table_prefix`, `logs_table_name`, `traces_table_name`, `ttl` (`INTERVAL ..` or duration), `create_schema`, `async_insert`, `compression`, `timeout`, `batch_size` |
 | any exporter | `sending_queue` (`enabled`, `queue_size`), `retry_on_failure` (`enabled`, `initial_interval`, `max_interval`, `max_elapsed_time`) |
@@ -80,15 +80,36 @@ Not supported: connectors, anchors, multi-document YAML.
 
 ```
 statement := editor "(" args ")" [ "where" condition ]
-editor    := set | delete_key | delete_matching_keys | keep_keys
+args      := value {"," value} | named args (`flatten(attrs, depth=1)`)
 condition := or;  or := and {"or" and};  and := not {"and" not}
 not       := "not" not | cmp;  cmp := value [("=="|"!="|"<"|"<="|">"|">=") value]
 value     := literal | path | converter "(" args ")" | "[" values "]" | "(" condition ")"
 ```
-Converters: IsString IsMap IsList IsBool IsInt IsDouble Len IsMatch ConvertCase Substring
-ExtractPatterns Concat String Int. Constants `SEVERITY_NUMBER_*`. Not implemented: merge_maps,
-flatten, ParseJSON, time/duration functions. The regex engine (`regex.mojo`) is a backtracking
-VM with `. [] \d\w\s\b * + ? {n,m} (?:) (?P<n>) | ^ $ (?i)`, checked against Python `re`.
+
+Editors: `set`, `delete_key`, `delete_matching_keys`, `keep_keys`, `merge_maps`
+(`insert`/`update`/`upsert`), `flatten` (`prefix`, `depth`), `truncate_all`, `limit`
+(`priority_keys`), `replace_pattern`, `replace_all_patterns` (`key`/`value`), `replace_match`,
+`replace_all_matches` (`*` and `?` globs). Converters: `IsString IsMap IsList IsBool IsInt
+IsDouble Len IsMatch ConvertCase ToLowerCase ToUpperCase Substring ExtractPatterns Concat Split
+Trim TrimPrefix TrimSuffix String Int Double ParseJSON`. Constants `SEVERITY_NUMBER_*`. Paths:
+`log.{body,body.string,severity_text,severity_number,attributes,cache,...}` (`log.body[...]`
+indexes map bodies), `span.*`, `metric.*`, `datapoint.*`, `resource.*`, `scope.*`. Block options:
+`context`, `error_mode` (`ignore`, `silent`, `propagate`), `conditions`, `statements`.
+
+Behaviour follows the real transform processor (checked by feeding identical logs through both,
+COL-206/207; the full ClickStack `transform` and `transform/session_id` blocks run unmodified in
+`tests/pyref/clickstack_like.yaml`):
+numbers from `ParseJSON` are doubles and `null` is the empty value; `flatten` indexes arrays
+(`a.b.0`) and drops empty maps and lists; `Len`/`Substring` count bytes; `set(attr["k"], nil)`
+stores the empty value but `set(log.severity_text, nil)` is an error; indexing a missing key is
+nil, indexing a scalar is an error; `ExtractPatterns` without a match is an error;
+`log.body.string` renders map/list bodies as JSON.
+
+Differences and limits: map key order from `ParseJSON` is insertion order (the real collector's
+is random); `ToUpperCase`/`ToLowerCase`/`ConvertCase` map Latin-1/Extended-A, Greek and
+Cyrillic only; no `function=` arguments, hashing, time/duration functions, `Format`, `Join`
+(not an OTTL function; use `Concat`), `[...]`/`{...}` globs. The regex engine (`regex.mojo`) is a backtracking VM with `. [] \d\w\s\b * + ? {n,m}
+(?:) (?P<n>) | ^ $ (?i)`, checked against Python `re`. `resourcedetection` is not implemented.
 
 ## Validation rule
 

@@ -1,5 +1,5 @@
 """COL-170: ClickStack-like pipeline: OTLP/HTTP in -> memory_limiter ->
-transform (the real ClickStack severity extraction / session id statements)
+transform (the full real ClickStack transform blocks: JSON body parsing, severity extraction, session id)
 -> batch -> clickhouse exporter into a real ClickHouse; rows read back with
 SELECT. COL-171: graceful SIGTERM drains the 5s batch timer into ClickHouse."""
 
@@ -55,6 +55,7 @@ def main() raises:
         lvl.attributes.append(KeyValue("level", AnyValue("WARN")))
         g.records.append(lvl^)
         g.records.append(rec("z", 17, "ERROR"))
+        g.records.append(rec('{"level":"warn","user":{"id":5}}', 0, ""))
         var gs = List[LogGroup]()
         gs.append(g^)
         var body = encode_logs_request(gs)
@@ -90,8 +91,10 @@ def main() raises:
         var logs = query("SELECT Body, SeverityText, SeverityNumber, LogAttributes['session.id'], ServiceName FROM clickstack.otel_logs ORDER BY Body")
         var want = String("ERROR: db down\terror\t17\tsess-9\tshop\nx\twarn\t13\tsess-9\tshop\ny\twarn\t13\tsess-9\tshop\nz\terror\t17\tsess-9\tshop\njust some text\tinfo\t9\tsess-9\tshop")
         # ORDER BY Body is byte order: uppercase 'E' < 'j' < 'x' ...
-        var wantsorted = String("ERROR: db down\terror\t17\tsess-9\tshop\njust some text\tinfo\t9\tsess-9\tshop\nx\twarn\t13\tsess-9\tshop\ny\twarn\t13\tsess-9\tshop\nz\terror\t17\tsess-9\tshop")
+        var wantsorted = String("ERROR: db down\terror\t17\tsess-9\tshop\njust some text\tinfo\t9\tsess-9\tshop\nx\twarn\t13\tsess-9\tshop\ny\twarn\t13\tsess-9\tshop\nz\terror\t17\tsess-9\tshop\n{\"level\":\"warn\",\"user\":{\"id\":5}}\twarn\t13\tsess-9\tshop")
         check(logs == wantsorted, "COL-170 log rows: [" + logs + "]")
+        var js = query("SELECT LogAttributes['level'], LogAttributes['user.id'] FROM clickstack.otel_logs WHERE Body LIKE '{%'")
+        check(js == "warn\t5", "COL-2xx JSON body parsed and flattened into LogAttributes: [" + js + "]")
         var spans = query("SELECT SpanName, SpanAttributes['session.id'], ServiceName FROM clickstack.otel_traces")
         check(spans == "GET /\tsess-9\tshop", "COL-170 span row with session.id: [" + spans + "]")
         check(query("SELECT count() FROM clickstack.otel_metrics_gauge") == "2", "COL-170 gauge rows")
