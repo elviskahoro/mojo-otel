@@ -75,7 +75,7 @@ build/mojo-otelcol validate --config config.yaml
 build/mojo-otelcol --config config.yaml
 ```
 
-Receivers: `otlp` (gRPC and HTTP, protobuf and JSON, gzip, TLS), `otelarrow`.
+Receivers: `otlp` (gRPC and HTTP, protobuf and JSON, gzip, TLS), `otelarrow` (gRPC gzip/zstd/zstdarrowN).
 Processors: `batch`, `memory_limiter`, `resource`, `attributes`, `filter`,
 `transform` (OTTL subset). Exporters: `clickhouse` (ClickStack schema),
 `otlphttp`, `otelarrow`, `file`, `debug`. Extension: `health_check`. Checked in

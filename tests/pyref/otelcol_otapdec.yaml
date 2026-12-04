@@ -6,7 +6,6 @@ receivers:
 exporters:
   otelarrow:
     endpoint: 127.0.0.1:14497
-    compression: none
     tls:
       insecure: true
     arrow:

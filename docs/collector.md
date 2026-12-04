@@ -61,7 +61,7 @@ Not supported: connectors, anchors, multi-document YAML.
 | Component | Options |
 | --- | --- |
 | receiver `otlp` | `protocols.grpc` / `protocols.http`: `endpoint`, `tls.cert_file`/`key_file`, grpc `max_recv_msg_size_mib`. HTTP: POST `/v1/{logs,traces,metrics}`, protobuf or JSON (gauge/sum/histogram metrics only in JSON), gzip bodies. gRPC unary `Export` |
-| receiver `otelarrow` | `protocols.grpc` as above; OTAP `Arrow{Logs,Traces,Metrics}` bidi streams plus plain OTLP unary. No `zstd` message compression (src/server) |
+| receiver `otelarrow` | `protocols.grpc` as above; OTAP `Arrow{Logs,Traces,Metrics}` bidi streams plus plain OTLP unary. gRPC messages may be identity, `gzip`, `zstd` or `zstdarrow1`..`zstdarrow10` (the Go otelarrow exporter's default is `zstdarrow5`: one zstd frame per message); replies use the request's codec; decompressed size capped by `max_recv_msg_size_mib` |
 | receiver `testdata` | `logs`, `traces`, `metrics` (counts), `records_per_batch`, `interval` |
 | processor `batch` | `send_batch_size`, `send_batch_max_size`, `timeout` |
 | processor `memory_limiter` | `check_interval`, `limit_mib`, `spike_limit_mib`, `limit_percentage`, `spike_limit_percentage` (RSS from /proc/self/statm; refuses at limit-spike) |
@@ -71,7 +71,7 @@ Not supported: connectors, anchors, multi-document YAML.
 | exporter `debug` | `verbosity` basic/normal/detailed |
 | exporter `file` | `path` (one OTLP/JSON request per line, appended), `format: json` |
 | exporter `otlphttp` | `endpoint`, `compression` (gzip/none), `tls.ca_file`, `tls.insecure_skip_verify` (OTLP/JSON; no custom headers) |
-| exporter `otelarrow` | `endpoint` host:port, `tls.insecure`, `tls.ca_file`, `compression` |
+| exporter `otelarrow` | `endpoint` host:port, `tls.insecure`, `tls.ca_file`, `compression` (`none` default, `gzip`, `zstd`, `zstdarrowN`; unlike the Go exporter the default is off) |
 | exporter `clickhouse` | `endpoint` (http[s]), `database`, `username`, `password`, `table_prefix`, `logs_table_name`, `traces_table_name`, `ttl` (`INTERVAL ..` or duration), `create_schema`, `async_insert`, `compression`, `timeout`, `batch_size` |
 | any exporter | `sending_queue` (`enabled`, `queue_size`), `retry_on_failure` (`enabled`, `initial_interval`, `max_interval`, `max_elapsed_time`) |
 | extension `health_check` | `endpoint` (default 0.0.0.0:13133), `path`; GET answers 200 JSON |

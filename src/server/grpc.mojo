@@ -51,7 +51,14 @@ from mojo_otel.server.sock import (
 )
 from mojo_otel.server.tls import TlsCtx
 from mojo_otel.zlib import gzip_compress, gzip_decompress
+from mojo_otel.zstd import (
+    zstd_compress,
+    zstd_decompress_capped,
+    is_zstd_encoding,
+    zstd_level_for_encoding,
+)
 
+comptime ACCEPT_ENCODING = "identity,gzip,zstd,zstdarrow1,zstdarrow2,zstdarrow3,zstdarrow4,zstdarrow5,zstdarrow6,zstdarrow7,zstdarrow8,zstdarrow9,zstdarrow10"
 comptime GRPC_OK = 0
 comptime GRPC_CANCELLED = 1
 comptime GRPC_UNKNOWN = 2
@@ -87,7 +94,7 @@ trait GrpcHandler(Movable, Deinitable):
 struct GrpcConfig(Copyable, Movable):
     var h2: H2Config
     var max_recv_msg_bytes: Int
-    var compress_replies: Bool  # gzip replies for clients that accept gzip
+    var compress_replies: Bool  # gzip replies for clients that accept gzip (a client that compresses its request is always answered with the same codec)
     var paths: List[String]  # when non-empty, other paths -> UNIMPLEMENTED
 
     def __init__(out self):
@@ -176,6 +183,7 @@ struct GrpcServer[H: GrpcHandler](Movable):
     var rejected: Int
     var calls: Int
     var messages: Int
+    var req_encodings: List[String]  # distinct request grpc-encoding values seen ("identity" when absent), for tests and diagnostics
 
     def __init__(
         out self,
@@ -195,6 +203,7 @@ struct GrpcServer[H: GrpcHandler](Movable):
         self.rejected = 0
         self.calls = 0
         self.messages = 0
+        self.req_encodings = List[String]()
 
     def __init__(
         out self,
@@ -215,6 +224,7 @@ struct GrpcServer[H: GrpcHandler](Movable):
         self.rejected = 0
         self.calls = 0
         self.messages = 0
+        self.req_encodings = List[String]()
 
     def port(self) -> Int:
         return bound_port(self.listen_fd)
@@ -247,11 +257,14 @@ struct GrpcServer[H: GrpcHandler](Movable):
 
     # ---- replies -------------------------------------------------------
 
-    def _frame_message(self, reply_gzip: Bool, msg: List[UInt8]) raises -> List[UInt8]:
+    def _frame_message(self, reply_enc: String, msg: List[UInt8]) raises -> List[UInt8]:
         var body: List[UInt8]
         var flag = 0
-        if reply_gzip and len(msg) > 0:
+        if reply_enc == "gzip" and len(msg) > 0:
             body = gzip_compress(Span(msg))
+            flag = 1
+        elif is_zstd_encoding(reply_enc) and len(msg) > 0:
+            body = zstd_compress(Span(msg), zstd_level_for_encoding(reply_enc))
             flag = 1
         else:
             body = msg.copy()
@@ -271,9 +284,9 @@ struct GrpcServer[H: GrpcHandler](Movable):
         var hs = List[Header]()
         hs.append(Header(":status", "200"))
         hs.append(Header("content-type", "application/grpc"))
-        if self.conns[i].streams[si].reply_gzip:
-            hs.append(Header("grpc-encoding", "gzip"))
-        hs.append(Header("grpc-accept-encoding", "identity,gzip"))
+        if self.conns[i].streams[si].reply_enc.byte_length() > 0:
+            hs.append(Header("grpc-encoding", self.conns[i].streams[si].reply_enc))
+        hs.append(Header("grpc-accept-encoding", ACCEPT_ENCODING))
         var sid = self.conns[i].streams[si].id
         self.conns[i].send_headers(sid, hs, False)
 
@@ -281,10 +294,10 @@ struct GrpcServer[H: GrpcHandler](Movable):
         if len(replies) == 0:
             return
         self._start_reply(i, si)
-        var gz = self.conns[i].streams[si].reply_gzip
+        var renc = self.conns[i].streams[si].reply_enc
         var sid = self.conns[i].streams[si].id
         for k in range(len(replies)):
-            var framed = self._frame_message(gz, replies[k])
+            var framed = self._frame_message(renc, replies[k])
             self.conns[i].queue_data(sid, Span(framed))
 
     def _finish(mut self, i: Int, si: Int, status: Int, message: String):
@@ -379,15 +392,25 @@ struct GrpcServer[H: GrpcHandler](Movable):
         self.conns[i].streams[si].path = path
         self.conns[i].streams[si].call_id = (self.conns[i].serial << 32) | self.conns[i].streams[si].id
         var enc = self.conns[i].streams[si].header("grpc-encoding").lower()
-        if enc == "gzip":
-            self.conns[i].streams[si].req_gzip = True
+        var seen = enc if enc.byte_length() > 0 else String("identity")
+        var known_enc = False
+        for k in range(len(self.req_encodings)):
+            if self.req_encodings[k] == seen:
+                known_enc = True
+        if not known_enc and len(self.req_encodings) < 32:
+            self.req_encodings.append(seen)
+        if enc == "gzip" or is_zstd_encoding(enc):
+            self.conns[i].streams[si].req_enc = enc
         elif enc.byte_length() > 0 and enc != "identity":
             self._finish(i, si, GRPC_UNIMPLEMENTED, "unsupported grpc-encoding " + enc)
             return
-        var accepts = _has_token(self.conns[i].streams[si].header("grpc-accept-encoding"), "gzip")
-        self.conns[i].streams[si].reply_gzip = accepts and (
-            self.conns[i].streams[si].req_gzip or self.cfg.compress_replies
-        )
+        var accept = self.conns[i].streams[si].header("grpc-accept-encoding")
+        var renc = self.conns[i].streams[si].req_enc
+        if renc.byte_length() == 0 and self.cfg.compress_replies:
+            renc = String("gzip")
+        if renc.byte_length() > 0 and not _has_token(accept, renc):
+            renc = String("")
+        self.conns[i].streams[si].reply_enc = renc
         var to = self.conns[i].streams[si].header("grpc-timeout")
         if to.byte_length() > 0:
             var ms = parse_grpc_timeout_ms(to)
@@ -425,17 +448,22 @@ struct GrpcServer[H: GrpcHandler](Movable):
             append_bytes(msg, Span(self.conns[i].streams[si].in_buf)[p + 5 : p + 5 + mlen])
             self.conns[i].streams[si].in_pos = p + 5 + mlen
             if flag == 1:
-                if not self.conns[i].streams[si].req_gzip:
+                var qenc = self.conns[i].streams[si].req_enc
+                if qenc.byte_length() == 0:
                     self._finish(i, si, GRPC_INTERNAL, "compressed message without grpc-encoding")
                     return
                 try:
-                    var d = gzip_decompress(Span(msg), self.cfg.max_recv_msg_bytes)
+                    var d: List[UInt8]
+                    if qenc == "gzip":
+                        d = gzip_decompress(Span(msg), self.cfg.max_recv_msg_bytes)
+                    else:
+                        d = zstd_decompress_capped(Span(msg), self.cfg.max_recv_msg_bytes)
                     msg = d^
                 except e:
                     if String(e).find("exceeds limit"):
                         self._finish(i, si, GRPC_RESOURCE_EXHAUSTED, "decompressed message too large")
                     else:
-                        self._finish(i, si, GRPC_INTERNAL, "bad gzip message")
+                        self._finish(i, si, GRPC_INTERNAL, "bad compressed message")
                     return
             elif flag != 0:
                 self._finish(i, si, GRPC_INTERNAL, "bad compression flag")

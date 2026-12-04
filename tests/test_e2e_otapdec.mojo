@@ -1,8 +1,9 @@
 """OTAP-DEC-030..032: decode what the REAL OpenTelemetry Collector's `otelarrow`
 exporter (Go encoder) sends. OTLP/JSON logs, traces and metrics are POSTed to
 the Collector's otlp receiver (port 14498, tests/pyref/otelcol_otapdec.yaml);
-its otelarrow exporter sends them to tests/pyref/otapdec_server.py (port 14497),
-which stores every BatchArrowRecords message and acks OK. The captured bytes
+its otelarrow exporter sends them to tests/pyref/zstd_capture.mojo (port 14497, our own GrpcServer: the
+exporter runs at its DEFAULT compression, zstdarrow5 per-message frames, which
+grpcio cannot accept), which stores every BatchArrowRecords message and acks OK. The captured bytes
 are decoded in Mojo (one `OtapDecodeState` per captured gRPC stream) and
 compared canonically with what was sent (030 logs, 031 traces, 032 metrics)."""
 
@@ -87,8 +88,8 @@ def diff(label: String, want: List[String], got: List[String]) raises:
 def main() raises:
     check(sh("bash scripts/fetch_otelcol.sh") == 0, "fetch collector")
     _ = sh("rm -rf " + OUT + " && mkdir -p " + OUT)
-    _ = sh("python3 tests/pyref/otapdec_server.py " + OUT + " --max-secs 280 > /tmp/otapdec_server.log 2>&1 &")
-    for _ in range(100):
+    _ = sh("mojo run -I build -I . tests/pyref/zstd_capture.mojo " + OUT + " 14497 280 > /tmp/otapdec_server.log 2>&1 &")
+    for _ in range(900):
         if sh("test -f " + OUT + "/ready") == 0:
             break
         sleep_ms(100)
@@ -177,7 +178,10 @@ def main() raises:
     wait_for("metrics", mposts)
     c.close()
     _ = sh("kill $(cat /tmp/otapdec_col.pid) 2>/dev/null")
-    _ = sh("kill $(cat " + OUT + "/ready) 2>/dev/null")
+    _ = sh("touch " + OUT + "/stop")
+    # ZSTD-020: the real exporter's default gRPC compression is zstdarrow<N>
+    var encs = read_text(OUT + "/encodings")
+    check("zstdarrow" in encs, "exporter did not use zstd gRPC compression: " + encs)
 
     # ---- decode the captured real-Go bytes ----
     var got_logs = List[LogGroup]()

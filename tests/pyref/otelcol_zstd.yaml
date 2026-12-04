@@ -1,0 +1,54 @@
+receivers:
+  otelarrow/z:
+    protocols:
+      grpc:
+        endpoint: 127.0.0.1:14570
+  otelarrow/a:
+    protocols:
+      grpc:
+        endpoint: 127.0.0.1:14571
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 127.0.0.1:14572
+exporters:
+  file/logs_z:
+    path: /tmp/otelcol_zstd_logs_z.jsonl
+  file/logs_a:
+    path: /tmp/otelcol_zstd_logs_a.jsonl
+  file/metrics_z:
+    path: /tmp/otelcol_zstd_metrics_z.jsonl
+  file/metrics_a:
+    path: /tmp/otelcol_zstd_metrics_a.jsonl
+  file/traces_z:
+    path: /tmp/otelcol_zstd_traces_z.jsonl
+  file/traces_a:
+    path: /tmp/otelcol_zstd_traces_a.jsonl
+  file/unary:
+    path: /tmp/otelcol_zstd_unary.jsonl
+service:
+  telemetry:
+    metrics:
+      level: none
+  pipelines:
+    logs/z:
+      receivers: [otelarrow/z]
+      exporters: [file/logs_z]
+    logs/a:
+      receivers: [otelarrow/a]
+      exporters: [file/logs_a]
+    metrics/z:
+      receivers: [otelarrow/z]
+      exporters: [file/metrics_z]
+    metrics/a:
+      receivers: [otelarrow/a]
+      exporters: [file/metrics_a]
+    traces/z:
+      receivers: [otelarrow/z]
+      exporters: [file/traces_z]
+    traces/a:
+      receivers: [otelarrow/a]
+      exporters: [file/traces_a]
+    logs/unary:
+      receivers: [otlp]
+      exporters: [file/unary]

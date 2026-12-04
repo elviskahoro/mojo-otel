@@ -6,7 +6,9 @@ trailers carrying `grpc-status` / `grpc-message`, bidirectional streaming
 and per-call deadlines. Message compression: opt-in `compression="gzip"` on
 `GrpcChannel` / `start_call` sends gzip messages (flag byte 1,
 `grpc-encoding: gzip`); gzip responses are always decoded transparently
-(`grpc-accept-encoding: gzip,identity`), bounded by `max_recv_size`.
+(`grpc-accept-encoding: gzip,zstd,zstdarrow1..10,identity`), bounded by
+`max_recv_size`. `compression="zstd"` or `"zstdarrowN"` (N 1..10, the Go
+otelarrow names, also the level) sends one zstd frame per message.
 
 Error model: gRPC statuses (including non-OK and DEADLINE_EXCEEDED) are
 reported through `status_code` / `status_message` after `recv_message`
@@ -19,6 +21,34 @@ from std.time import monotonic
 from mojo_otel.h2.client import H2Client, header_value, DEADLINE_PREFIX, ERR_CANCEL
 from mojo_otel.h2.hpack import Header
 from mojo_otel.zlib import gzip_compress, gzip_decompress
+from mojo_otel.zstd import (
+    zstd_compress,
+    zstd_decompress_capped,
+    is_zstd_encoding,
+    zstd_level_for_encoding,
+)
+
+comptime ACCEPT_ENCODING = "gzip,zstd,zstdarrow1,zstdarrow2,zstdarrow3,zstdarrow4,zstdarrow5,zstdarrow6,zstdarrow7,zstdarrow8,zstdarrow9,zstdarrow10,identity"
+
+
+def _check_compression(comp: String) raises:
+    if comp != "" and comp != "gzip" and not is_zstd_encoding(comp):
+        raise Error("grpc: unsupported compression " + comp)
+
+
+def _pack(comp: String, msg: Span[UInt8, _]) raises -> List[UInt8]:
+    if comp == "gzip":
+        return gzip_compress(msg)
+    return zstd_compress(msg, zstd_level_for_encoding(comp))
+
+
+def _unpack(enc: String, raw: List[UInt8], max_out: Int) raises -> List[UInt8]:
+    if enc == "gzip":
+        return gzip_decompress(Span(raw), max_out)
+    if is_zstd_encoding(enc):
+        return zstd_decompress_capped(Span(raw), max_out)
+    raise Error("grpc: unsupported grpc-encoding '" + enc + "'")
+
 
 comptime GRPC_OK = 0
 comptime GRPC_CANCELLED = 1
@@ -147,7 +177,7 @@ struct GrpcChannel(Movable):
     var status_code: Int  # -1 until the call has finished
     var status_message: String
     var deadline_ns: Int
-    var compression: String  # "" (identity) or "gzip"
+    var compression: String  # "" (identity), "gzip", "zstd" or "zstdarrow1".."zstdarrow10"
     var max_recv_size: Int  # decompressed message size limit
 
     def __init__(
@@ -162,8 +192,7 @@ struct GrpcChannel(Movable):
         compression: String = "",
         max_recv_size: Int = 268435456,
     ) raises:
-        if compression != "" and compression != "gzip":
-            raise Error("grpc: unsupported compression " + compression)
+        _check_compression(compression)
         self.compression = compression
         self.max_recv_size = max_recv_size
         self.h2 = H2Client(host, port, use_tls, verify, ca_file, timeout_secs)
@@ -189,8 +218,7 @@ struct GrpcChannel(Movable):
         """Open a stream for `path` (e.g. "/pkg.Service/Method").
         `compression="gzip"` overrides the channel default for this call."""
         if compression != "":
-            if compression != "gzip":
-                raise Error("grpc: unsupported compression " + compression)
+            _check_compression(compression)
             self.compression = compression
         var hs = List[Header]()
         hs.append(Header(":method", "POST"))
@@ -200,9 +228,9 @@ struct GrpcChannel(Movable):
         hs.append(Header("content-type", "application/grpc"))
         hs.append(Header("te", "trailers"))
         hs.append(Header("user-agent", "mojo-otel-grpc/0.1"))
-        if self.compression == "gzip":
-            hs.append(Header("grpc-encoding", "gzip"))
-        hs.append(Header("grpc-accept-encoding", "gzip,identity"))
+        if self.compression != "":
+            hs.append(Header("grpc-encoding", self.compression))
+        hs.append(Header("grpc-accept-encoding", ACCEPT_ENCODING))
         if deadline_ms > 0:
             if deadline_ms > 99999999:
                 hs.append(Header("grpc-timeout", String(deadline_ms // 1000) + "S"))
@@ -226,8 +254,8 @@ struct GrpcChannel(Movable):
         """Send one length-prefixed message; `end` also half-closes."""
         if not self.in_call or self.finished:
             raise Error("grpc: no active call")
-        var compress = self.compression == "gzip"
-        var packed = gzip_compress(msg) if compress else List[UInt8]()
+        var compress = self.compression != ""
+        var packed = _pack(self.compression, msg) if compress else List[UInt8]()
         var body = Span(packed) if compress else msg
         var n = len(body)
         var framed = List[UInt8](capacity=n + 5)
@@ -310,12 +338,10 @@ struct GrpcChannel(Movable):
             raise Error("grpc: invalid message compressed-flag")
         if flag == 1:
             var enc = header_value(self.h2.resp_headers, "grpc-encoding")
-            if enc != "gzip":
-                raise Error("grpc: unsupported grpc-encoding '" + enc + "'")
             var raw = List[UInt8](capacity=n)
             for i in range(n):
                 raw.append(self.inbuf[p + 5 + i])
-            out = gzip_decompress(Span(raw), self.max_recv_size)
+            out = _unpack(enc, raw, self.max_recv_size)
         else:
             out = List[UInt8](capacity=n)
             for i in range(n):
@@ -403,8 +429,7 @@ struct GrpcChannel(Movable):
         """Open a call and return its handle; many may be open concurrently.
         Blocks while the peer's MAX_CONCURRENT_STREAMS is reached."""
         var comp = compression if compression != "" else self.compression
-        if comp != "" and comp != "gzip":
-            raise Error("grpc: unsupported compression " + comp)
+        _check_compression(comp)
         var hs = List[Header]()
         hs.append(Header(":method", "POST"))
         hs.append(Header(":scheme", self.scheme))
@@ -413,9 +438,9 @@ struct GrpcChannel(Movable):
         hs.append(Header("content-type", "application/grpc"))
         hs.append(Header("te", "trailers"))
         hs.append(Header("user-agent", "mojo-otel-grpc/0.1"))
-        if comp == "gzip":
-            hs.append(Header("grpc-encoding", "gzip"))
-        hs.append(Header("grpc-accept-encoding", "gzip,identity"))
+        if comp != "":
+            hs.append(Header("grpc-encoding", comp))
+        hs.append(Header("grpc-accept-encoding", ACCEPT_ENCODING))
         var dl = 0
         if deadline_ms > 0:
             if deadline_ms > 99999999:
@@ -470,8 +495,8 @@ struct GrpcChannel(Movable):
         """Send one length-prefixed message; `end` also half-closes."""
         if c.finished or c.released:
             raise Error("grpc: no active call")
-        var compress = c.compression == "gzip"
-        var packed = gzip_compress(msg) if compress else List[UInt8]()
+        var compress = c.compression != ""
+        var packed = _pack(c.compression, msg) if compress else List[UInt8]()
         var body = Span(packed) if compress else msg
         var n = len(body)
         var framed = List[UInt8](capacity=n + 5)
@@ -587,12 +612,11 @@ struct GrpcChannel(Movable):
         if flag > 1:
             raise Error("grpc: invalid message compressed-flag")
         if flag == 1:
-            if c.resp_encoding != "gzip":
-                raise Error("grpc: unsupported grpc-encoding '" + c.resp_encoding + "'")
+            var enc = c.resp_encoding
             var raw = List[UInt8](capacity=n)
             for i in range(n):
                 raw.append(c.inbuf[p + 5 + i])
-            out = gzip_decompress(Span(raw), self.max_recv_size)
+            out = _unpack(enc, raw, self.max_recv_size)
         else:
             out = List[UInt8](capacity=n)
             for i in range(n):

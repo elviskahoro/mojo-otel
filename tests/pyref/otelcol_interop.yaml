@@ -12,7 +12,6 @@ exporters:
     endpoint: http://127.0.0.1:14541
   otelarrow/a:
     endpoint: 127.0.0.1:14542
-    compression: none
     arrow:
       num_streams: 1
       disable_downgrade: true

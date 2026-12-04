@@ -99,8 +99,8 @@ struct SrvStream(Movable):
     var call_id: Int
     var deadline_ms: Int  # absolute, 0 = none
     var done: Bool  # status sent / no longer served
-    var req_gzip: Bool
-    var reply_gzip: Bool
+    var req_enc: String  # grpc-encoding of requests: "", gzip, zstd, zstdarrowN
+    var reply_enc: String  # codec used for replies ("" = identity)
 
     def __init__(out self, id: Int, send_window: Int, recv_window: Int):
         self.id = id
@@ -121,8 +121,8 @@ struct SrvStream(Movable):
         self.call_id = 0
         self.deadline_ms = 0
         self.done = False
-        self.req_gzip = False
-        self.reply_gzip = False
+        self.req_enc = String("")
+        self.reply_enc = String("")
 
     def header(self, name: String) -> String:
         for i in range(len(self.req_headers)):

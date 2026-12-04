@@ -259,3 +259,17 @@ acked batches can vanish with the process; a CI run lost 1 of 4000 metric
 points. The sender cannot prevent that, so the kill scenarios allow
 `MAX_LOST_PCT=2` while the graceful SIGTERM scenario stays strict (0 lost).
 Unacked batches are resent, so a larger loss still fails the test.
+
+## gRPC zstd (ZSTD-*)
+
+Wire format (Go `internal/otelarrow/compression/zstd`, klauspost): every gRPC
+message is one standalone zstd frame (flag byte 1, no dictionary, no state kept
+across messages, content size usually absent). Names: the otelarrow exporter
+uses `grpc-encoding: zstdarrow<N>` (N = `arrow.zstd.level`, default 5) on the
+Arrow streams and plain `zstd` for unary OTLP; the N only selects the encoder,
+any decoder reads all of them. Go peers advertise `grpc-accept-encoding` with
+every registered name and reply with the request's codec. `src/zstd.mojo`
+decodes with a streaming, size-capped loop (frames without a content size and
+bombs both bounded by `max_recv_msg_bytes`); empty input decodes to empty.
+`grpcio` (C-core) accepts only identity/gzip/deflate, so captures of the real
+exporter at its default use `tests/pyref/zstd_capture.mojo` (our GrpcServer).

@@ -15,6 +15,7 @@ pyarrow = "*"
 protobuf = "*"
 grpcio = "*"
 cryptography = "*"
+zstandard = ">=0.25.0,<0.26"
 
 [tasks]
 test = "bash scripts/test.sh"
