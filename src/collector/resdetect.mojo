@@ -274,7 +274,7 @@ def detect_system(n: Node, mut out: List[KeyValue]) raises:
                 _put(out, "host.name", v)
                 break
     if _enabled(n, "os.type", True):
-        _put(out, "os.type", "linux")
+        _put(out, "os.type", "darwin" if CompilationTarget.is_macos() else "linux")
     if _enabled(n, "host.arch", False):
         _put(out, "host.arch", _go_arch())
     if _enabled(n, "host.id", False):

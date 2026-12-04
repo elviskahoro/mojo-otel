@@ -12,6 +12,7 @@ COL-707 SIGTERM with an unreachable exporter persists instead of dropping;
 COL-709 gzip/zstd exporter paths replay from the queue; COL-708 config validation (storage must name a file_storage extension in
 service.extensions). Ports 14900-14909."""
 
+from std.sys import CompilationTarget
 from tests.pyref.colproc import collector_cmd, signal_collector, use_binary
 from tests.pyref.harness import check, read_text, sh, sleep_ms
 

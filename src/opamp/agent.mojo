@@ -13,6 +13,7 @@ connection is retried with exponential backoff (1 s doubling to 60 s, with
 jitter, both configurable)."""
 
 from std.ffi import external_call
+from std.sys import CompilationTarget
 
 from mojo_otel.mem import Buf
 from mojo_otel.collector.yaml import Node
@@ -215,6 +216,21 @@ def _read_one_line(path: String) -> String:
 
 def os_description() -> String:
     """`PRETTY_NAME` of /etc/os-release (like the contrib collector's resource detection), or ''."""
+    comptime if CompilationTarget.is_macos():
+        var out = Buf(64)
+        var ln = Buf(8)
+        ln.set_int(0, 63)
+        var key = String("kern.osproductversion")
+        if Int(external_call["sysctlbyname", Int32](Int(key.as_c_string_span().ptr()), out.addr(), ln.addr(), Int(0), Int(0))) == 0:
+            var vb = List[UInt8]()
+            for i in range(63):
+                var c = out.get(i)
+                if c == 0:
+                    break
+                vb.append(c)
+            _ = key.byte_length()
+            return "macOS " + String(from_utf8_lossy=Span(vb))
+        return String("macOS")
     try:
         with open("/etc/os-release", "r") as f:
             for line in f.read().split("\n"):
@@ -254,7 +270,8 @@ def build_description(s: OpampSettings, uid: List[UInt8]) -> AgentDescription:
     d.identifying.append(KeyValue.str("service.name", SERVICE_NAME))
     d.identifying.append(KeyValue.str("service.version", SERVICE_VERSION))
     d.identifying.append(KeyValue.str("service.instance.id", uuid_string(uid)))
-    d.non_identifying.append(KeyValue.str("os.type", "linux"))
+    comptime ostype = "darwin" if CompilationTarget.is_macos() else "linux"
+    d.non_identifying.append(KeyValue.str("os.type", ostype))
     var od = os_description()
     if od != "":
         d.non_identifying.append(KeyValue.str("os.description", od))
