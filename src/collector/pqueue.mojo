@@ -61,7 +61,8 @@ def mkdir_p(path: String) raises:
             cur += "/"
         cur += String(p)
         var z = _c(cur)
-        _ = external_call["mkdirat", Int32](Int32(-100), Int(z.unsafe_ptr()), Int32(0o755))
+        comptime atcwd = -2 if CompilationTarget.is_macos() else -100  # AT_FDCWD
+        _ = external_call["mkdirat", Int32](Int32(atcwd), Int(z.unsafe_ptr()), Int32(0o755))
         _ = z[0]
     var z = _c(path)
     var ok = external_call["access", Int32](Int(z.unsafe_ptr()), Int32(0)) == 0

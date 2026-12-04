@@ -1,18 +1,22 @@
-from std.ffi import external_call
-from std.time import monotonic
-from mojo_otel.mem import Buf
-from mojo_otel.server.sock import set_nonblock
+from mojo_otel.http.client import HttpClient
+from tests.pyref.harness import sh, sleep_ms
 
 
 def main() raises:
-    var sv = Buf(8)
-    _ = external_call["socketpair", Int32](Int32(1), Int32(1), Int32(0), sv.addr())
-    var a = Int(sv.get_i32(0))
-    set_nonblock(a)
-    var tv = Buf(16)
-    tv.set_int(0, 3)
-    _ = external_call["setsockopt", Int32](Int32(a), Int32(0xFFFF), Int32(0x1006), tv.addr(), Int32(16))
-    var b = Buf(16)
-    var t0 = monotonic()
-    var r = Int(external_call["recv", Int](Int32(a), b.addr(), 16, Int32(0)))
-    print("PROBE recv ->", r, "after ms", (monotonic() - t0) // 1000000)
+    _ = sh("bash scripts/fetch_otelcol.sh")
+    _ = sh("CS_PORT=14631 CS_OUT=/tmp/probe_out build/otelcol/otelcol-contrib --config tests/pyref/otelcol_jsonin.yaml > /tmp/probe_real.log 2>&1 & echo $! > /tmp/probe_real.pid")
+    sleep_ms(3000)
+    _ = sh("curl -s -i --noproxy '*' -X POST -d '{}' -H 'content-type: application/json' http://127.0.0.1:14631/v1/logs | head -20")
+    var c = HttpClient()
+    var p = String("{}")
+    try:
+        var r = c.post("http://127.0.0.1:14631/v1/logs", p.as_bytes(), "application/json")
+        print("PROBE status", r.status, len(r.body))
+    except e:
+        print("PROBE error:", String(e))
+    try:
+        var r = c.post("http://127.0.0.1:14631/v1/logs", p.as_bytes(), "application/json", compression="gzip")
+        print("PROBE gzip status", r.status, len(r.body))
+    except e:
+        print("PROBE gzip error:", String(e))
+    _ = sh("kill $(cat /tmp/probe_real.pid)")

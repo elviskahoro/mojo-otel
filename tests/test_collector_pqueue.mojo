@@ -149,18 +149,21 @@ def main() raises:
     check(wait_lines(10, 30), "COL-707 replayed after restart")
     _ = signal_collector(c, D + "/b.pid", "TERM")
 
-    # ---- COL-706 workers ----
-    reset()
-    write(c, cfg(14900, 14901, "", "", 2))
-    sink(0)
-    start(c, "a")
-    _ = sh(PY + "pq_client.py 14900 0 30 > /dev/null")
-    check(sh("test -d " + D + "/store/worker-0 && test -d " + D + "/store/worker-1") == 0, "COL-706 per-worker directories")
-    _ = signal_collector(c, D + "/a.pid", "TERM")
-    sleep_ms(1500)
-    _ = sh("rm -f " + D + "/fail")
-    start(c, "b")
-    check(wait_lines(30, 40), "COL-706 workers replay own queues")
+    comptime if CompilationTarget.is_macos():
+        print("SKIP COL-706: --workers is Linux-only")
+    else:
+        # ---- COL-706 workers ----
+        reset()
+        write(c, cfg(14900, 14901, "", "", 2))
+        sink(0)
+        start(c, "a")
+        _ = sh(PY + "pq_client.py 14900 0 30 > /dev/null")
+        check(sh("test -d " + D + "/store/worker-0 && test -d " + D + "/store/worker-1") == 0, "COL-706 per-worker directories")
+        _ = signal_collector(c, D + "/a.pid", "TERM")
+        sleep_ms(1500)
+        _ = sh("rm -f " + D + "/fail")
+        start(c, "b")
+        check(wait_lines(30, 40), "COL-706 workers replay own queues")
     check(sh(PY + "pq_check.py " + D + "/out.txt 30 0") == 0, "COL-706 no loss, no duplicates")
     _ = signal_collector(c, D + "/b.pid", "TERM")
 
