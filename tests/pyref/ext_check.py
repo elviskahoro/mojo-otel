@@ -289,7 +289,7 @@ try:
     check(sorted(json.loads(b)["extensions"]) == ["health_check", "zpages"], "COL-1213 extensionz: %s" % b)
     s, b, h = get("http://127.0.0.1:%d/debug/runtime?format=json" % ZP_P)
     j = json.loads(b)
-    check(j["rss_bytes"] > 0 and j["open_fds"] > 0 and j["pid"] == p.pid or j["rss_bytes"] > 0 and j["open_fds"] > 0, "COL-1214 runtime page (RSS, fds, uptime): %s" % b)
+    check(j["rss_bytes"] > 0 and j["open_fds"] > 0, "COL-1214 runtime page (RSS, fds, uptime): %s" % b)
     check(get("http://127.0.0.1:%d/debug/nope" % ZP_P)[0] == 404, "zpages unknown page is 404")
 finally:
     stop(p)

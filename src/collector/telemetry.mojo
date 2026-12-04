@@ -21,6 +21,7 @@ from mojo_otel.collector.config import Kind
 from mojo_otel.collector.engine import Engine
 from mojo_otel.collector.stats import N_BOUNDS, batch_bounds
 from mojo_otel.collector.tellog import COLLECTOR_NAME, COLLECTOR_VERSION
+from mojo_otel.collector.processors import read_rss_bytes
 from mojo_otel.collector.util import mono_ms
 
 
@@ -33,15 +34,8 @@ def _slurp(path: String) -> String:
 
 
 def process_rss_bytes() -> Int:
-    """Resident set size from /proc/self/statm (0 where unavailable)."""
-    var t = _slurp("/proc/self/statm")
-    var f = t.split(" ")
-    if len(f) < 2:
-        return 0
-    try:
-        return Int(atol(String(f[1]))) * 4096
-    except:
-        return 0
+    """Resident set size (proc_pidinfo on macOS, /proc/self/statm elsewhere)."""
+    return read_rss_bytes()
 
 
 def process_cpu_seconds() -> Float64:
