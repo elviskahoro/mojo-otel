@@ -118,7 +118,7 @@ def main() raises:
             has_host = True
     check(ot == "keep-me" and has_host, "COL-815 override false only adds")
     var f = mk("detectors: [system]\nattributes: [os.type]\nsystem:\n  hostname_sources: [os]\n")
-    check(len(f.attrs) == 1 and get(f, "os.type") == "linux", "COL-816 attributes filter")
+    check(len(f.attrs) == 1 and get(f, "os.type") == want_os, "COL-816 attributes filter")
     var bad = False
     try:
         _ = mk("detectors: [bogus]\n")

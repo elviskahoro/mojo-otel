@@ -4,6 +4,7 @@ reports over WebSocket and HTTP, remote config apply / reject / roll back,
 SIGHUP reload, reconnect with backoff, large configs, server misbehaviour.
 Ports 15001-15045."""
 
+from std.sys import CompilationTarget
 from std.os import getenv
 
 from tests.pyref.harness import check, file_exists, read_text, sh
@@ -56,7 +57,9 @@ def test_101_ws_reports() raises:
     check(wait_serves(15010), "collector serves")
     check(qok(log, 'attr(msgs[0], "service.name") == "mojo-otelcol"'), "service.name")
     check(qok(log, 'attr(msgs[0], "service.version") == "0.1.0"'), "service.version")
-    check(qok(log, 'attr(msgs[0], "os.type") == "linux" and attr(msgs[0], "host.arch") == "amd64"'), "os attrs")
+    comptime want_os = "darwin" if CompilationTarget.is_macos() else "linux"
+    comptime want_arch = "amd64" if CompilationTarget.is_x86() else "arm64"
+    check(qok(log, 'attr(msgs[0], "os.type") == "' + want_os + '" and attr(msgs[0], "host.arch") == "' + want_arch + '"'), "os attrs")
     check(qok(log, 'attr(msgs[0], "service.instance.id") == uid_text(msgs[0])'), "service.instance.id is the instance uid")
     check(qok(log, 'len(__import__("base64").b64decode(msgs[0]["instance_uid"])) == 16'), "16 byte uid")
     check(qok(log, 'int(msgs[0]["capabilities"]) == 0x1 | 0x2 | 0x4 | 0x800 | 0x1000 | 0x2000'), "capabilities: " + qshow(log, 'msgs[0]["capabilities"]'))

@@ -221,7 +221,10 @@ def os_description() -> String:
         var ln = Buf(8)
         ln.set_int(0, 63)
         var key = String("kern.osproductversion")
-        if Int(external_call["sysctlbyname", Int32](Int(key.as_c_string_span().ptr()), out.addr(), ln.addr(), Int(0), Int(0))) == 0:
+        var rc = Int(external_call["sysctlbyname", Int32](Int(key.as_c_string_span().ptr()), out.addr(), ln.addr(), Int(0), Int(0)))
+        _ = ln.get(0)  # keepalive: C writes through these pointers
+        _ = out.get(0)
+        if rc == 0:
             var vb = List[UInt8]()
             for i in range(63):
                 var c = out.get(i)
@@ -278,7 +281,7 @@ def build_description(s: OpampSettings, uid: List[UInt8]) -> AgentDescription:
     var h = hostname()
     if h != "":
         d.non_identifying.append(KeyValue.str("host.name", h))
-    d.non_identifying.append(KeyValue.str("host.arch", "amd64"))
+    d.non_identifying.append(KeyValue.str("host.arch", "amd64" if CompilationTarget.is_x86() else "arm64"))
     for i in range(len(s.identifying)):
         _set_attr(d.identifying, s.identifying[i])
     for i in range(len(s.non_identifying)):

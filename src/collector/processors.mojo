@@ -293,7 +293,10 @@ def read_total_memory_bytes() -> Int:
         var ln = Buf(8)
         ln.set_int(0, 8)
         var name = String("hw.memsize")
-        if Int(external_call["sysctlbyname", Int32](Int(name.as_c_string_span().ptr()), v.addr(), ln.addr(), Int(0), Int(0))) != 0:
+        var rc = Int(external_call["sysctlbyname", Int32](Int(name.as_c_string_span().ptr()), v.addr(), ln.addr(), Int(0), Int(0)))
+        _ = ln.get(0)  # keepalive: C writes through these pointers
+        _ = name.byte_length()
+        if rc != 0:
             return 0
         return v.get_int(0)
     try:
