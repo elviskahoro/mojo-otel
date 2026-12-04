@@ -25,6 +25,7 @@ from mojo_otel.collector.processors import (
 )
 from mojo_otel.collector.pqueue import PersistentQueue
 from mojo_otel.collector.stats import SelfMetrics
+from mojo_otel.collector.tellog import kv_i, kv_s
 from mojo_otel.collector.util import mono_ms
 from mojo_otel.collector.yaml import Node
 
@@ -125,33 +126,45 @@ struct ExporterSlot(Movable):
         """Hand a batch to the exporter (it takes ownership). False = refused
         (queue full)."""
         var items = batch.item_count()
+        var nl = batch.log_count()
+        var ns = batch.span_count()
+        var nm = batch.point_count()
         if self.queue_enabled:
             if len(self.queue) >= self.queue_size:
                 metrics.stats[self.stat].refused += items
+                metrics.add_sig(self.stat, 1, nl, ns, nm)
+                metrics.log.warn("Dropping data because the sending queue is full", [kv_s("exporter", self.id), kv_i("dropped_items", items)])
                 return False
             var seq = -1
             if len(self.pq) > 0:
                 seq = self.pq[0].append(batch)
                 if seq < 0:  # disk limit or write error
                     metrics.stats[self.stat].refused += items
+                    metrics.add_sig(self.stat, 1, nl, ns, nm)
                     return False
             self.queue.append(QueueItem(batch^, items, now, seq))
             metrics.stats[self.stat].accepted += items
+            metrics.add_sig(self.stat, 0, nl, ns, nm)
             self.drain_queue(now, metrics, False)
             return True
         metrics.stats[self.stat].accepted += items
+        metrics.add_sig(self.stat, 0, nl, ns, nm)
         var attempts = 0
         var start = now
         while True:
             try:
                 exp_consume(self.exp, batch)
                 metrics.stats[self.stat].sent += items
+                metrics.add_sig(self.stat, 2, nl, ns, nm)
                 return True
-            except:
+            except e:
                 attempts += 1
+                metrics.stats[self.stat].attempt_fail += 1
+                metrics.log.error("Exporting failed", [kv_s("exporter", self.id), kv_s("error", String(e))])
                 var wait = self._backoff(attempts)
                 if not self.retry_enabled or (mono_ms() - start) + wait > self.max_elapsed_ms:
                     metrics.stats[self.stat].failed += items
+                    metrics.add_sig(self.stat, 3, nl, ns, nm)
                     return True
                 _ = external_call["usleep", Int32](UInt32(wait * 1000))
 
@@ -162,23 +175,35 @@ struct ExporterSlot(Movable):
             if not force and self.queue[0].next_at > now:
                 break
             var ok = True
+            var err = String("")
             try:
                 exp_consume(self.exp, self.queue[0].batch)
-            except:
+            except e:
                 ok = False
+                err = String(e)
             var items = self.queue[0].items
+            var nl = self.queue[0].batch.log_count()
+            var ns = self.queue[0].batch.span_count()
+            var nm = self.queue[0].batch.point_count()
             if ok:
                 metrics.stats[self.stat].sent += items
+                metrics.add_sig(self.stat, 2, nl, ns, nm)
                 self._ack(self.queue[0].seq)
                 _ = self.queue.pop(0)
                 continue
             if force and len(self.pq) > 0:
                 break  # shutdown: the batch stays on disk for the next start
             self.queue[0].attempts += 1
+            metrics.stats[self.stat].attempt_fail += 1
+            metrics.log.error(
+                "Exporting failed. Will retry the request after interval." if self.retry_enabled and not force else "Exporting failed. Dropping data.",
+                [kv_s("exporter", self.id), kv_s("error", err), kv_i("dropped_items", items)],
+            )
             var wait = self._backoff(self.queue[0].attempts)
             var elapsed = now - self.queue[0].first_at
             if force or not self.retry_enabled or elapsed + wait > self.max_elapsed_ms:
                 metrics.stats[self.stat].failed += items
+                metrics.add_sig(self.stat, 3, nl, ns, nm)
                 self._ack(self.queue[0].seq)
                 _ = self.queue.pop(0)
                 continue
@@ -198,11 +223,13 @@ struct Pipeline(Movable):
     var receivers: List[Int]
     var processors: List[ProcessorVariant]
     var proc_stats: List[Int]
+    var proc_types: List[String]
     var exporters: List[Int]
 
     def __init__(out self, id: String, signal: Int):
         self.id = id
         self.signal = signal
+        self.proc_types = List[String]()
         self.receivers = List[Int]()
         self.processors = List[ProcessorVariant]()
         self.proc_stats = List[Int]()
@@ -267,13 +294,22 @@ struct Engine(Movable):
             for i in range(len(cur)):
                 var items = cur[i].item_count()
                 var st = self.pipelines[pi].proc_stats[s]
+                var nl = cur[i].log_count()
+                var ns = cur[i].span_count()
+                var nm = cur[i].point_count()
+                var before = len(next)
                 try:
                     var owned = Batch()
                     swap(owned, cur[i])
                     proc_process(self.pipelines[pi].processors[s], owned^, now, next)
                     self.metrics.stats[st].accepted += items
+                    self.metrics.add_sig(st, 0, nl, ns, nm)
+                    if s < len(self.pipelines[pi].proc_types) and self.pipelines[pi].proc_types[s] == "batch":
+                        for k in range(before, len(next)):
+                            self.metrics.observe_batch(st, next[k].item_count(), False)
                 except e:
                     self.metrics.stats[st].refused += items
+                    self.metrics.add_sig(st, 1, nl, ns, nm)
                     raise e^
             cur = next^
         for i in range(len(cur)):
@@ -283,11 +319,14 @@ struct Engine(Movable):
                 self._fanout(pi, owned^, now)
 
 
-    def dispatch(mut self, rx: Int, var b: Batch, now: Int) -> Tuple[Bool, String]:
+    def dispatch(mut self, rx: Int, var b: Batch, now: Int, transport: Int = 0) -> Tuple[Bool, String]:
         """Run a received batch through every pipeline listing receiver `rx`
         (the batch is consumed; only a second matching pipeline pays a copy).
         Returns (accepted, message)."""
         var items = b.item_count()
+        var nl = b.log_count()
+        var ns = b.span_count()
+        var nm = b.point_count()
         var st = self.rx_stats[rx]
         var ok = True
         var msg = String("")
@@ -321,8 +360,13 @@ struct Engine(Movable):
                 msg = String(e)
         if ok:
             self.metrics.stats[st].accepted += items
+            self.metrics.add_sig(st, 0, nl, ns, nm)
+            self.metrics.add_tr(st, transport, False, nl, ns, nm)
         else:
             self.metrics.stats[st].refused += items
+            self.metrics.add_sig(st, 1, nl, ns, nm)
+            self.metrics.add_tr(st, transport, True, nl, ns, nm)
+            self.metrics.log.warn("Data refused by the pipeline", [kv_s("receiver", self.metrics.stats[st].id), kv_i("refused_items", items), kv_s("reason", msg)])
         return (ok, msg)
 
 
@@ -344,6 +388,9 @@ struct Engine(Movable):
             for s in range(len(self.pipelines[pi].processors)):
                 var out = List[Batch]()
                 proc_tick(self.pipelines[pi].processors[s], now, out)
+                if len(out) > 0 and s < len(self.pipelines[pi].proc_types) and self.pipelines[pi].proc_types[s] == "batch":
+                    for k in range(len(out)):
+                        self.metrics.observe_batch(self.pipelines[pi].proc_stats[s], out[k].item_count(), True)
                 if len(out) > 0:
                     try:
                         self._run_from(pi, s + 1, out^, now)

@@ -14,11 +14,14 @@ from std.ffi import external_call
 from mojo_otel.collector.batch import Batch
 from mojo_otel.collector.config import CollectorConfig, Kind
 from mojo_otel.collector.engine import Engine, ExporterSlot, Pipeline
-from mojo_otel.collector.exporters import OtapExporter, _b64enc, build_exporter
+from mojo_otel.collector.auth import is_auth_type, resolve_auth
+from mojo_otel.collector.exporters import build_exporter, exp_add_header_lines
 from mojo_otel.collector.extensions import ExtensionVariant, HealthCheck, build_extension
 from mojo_otel.collector.processors import build_processor
+from mojo_otel.collector.tellog import COLLECTOR_VERSION, kv_i, kv_s
 from mojo_otel.collector.receiver_registry import (
     ReceiverVariant,
+    attach_receiver_auth,
     build_receiver,
     receiver_single_instance,
     rx_bind,
@@ -36,18 +39,6 @@ from mojo_otel.collector.util import mono_ms
 from mojo_otel.mem import Buf, peek_int
 from mojo_otel.opamp.agent import OpampSettings
 from mojo_otel.server.sock import PollFd, poll_fds, ready_events
-
-
-def _attach_basic_auth(cfg: CollectorConfig, mut slot: ExporterSlot, id: String) raises:
-    """auth.authenticator: basicauth/<id> with client_auth {username, password}."""
-    var i = cfg.find(Kind.EXTENSION, id)
-    if i < 0 or cfg.extensions[i].type_name != "basicauth":
-        raise Error("auth.authenticator '" + id + "' is not a basicauth extension")
-    var ca = cfg.extensions[i].settings.get("client_auth")
-    var user = ca.str_("username")
-    if user == "":
-        raise Error("basicauth: client_auth.username is required")
-    slot.exp[OtapExporter].add_header("authorization", "Basic " + _b64enc(user + ":" + ca.str_("password")))
 
 
 def _attach_storage(cfg: CollectorConfig, mut slot: ExporterSlot, worker_id: Int, workers: Int) raises:
@@ -117,6 +108,7 @@ struct Collector(Movable):
                     if worker_id > 0 and receiver_single_instance(d.type_name):
                         continue
                     c.receivers.append(build_receiver(d))
+                    attach_receiver_auth(cfg, d, c.receivers[len(c.receivers) - 1])
                     c.engine.rx_stats.append(c.engine.metrics.register(Kind.RECEIVER, d.id))
                     rx_index.append(d.id)
                     idx = len(rx_index) - 1
@@ -125,6 +117,7 @@ struct Collector(Movable):
                 var d = cfg.processors[cfg.find(Kind.PROCESSOR, pd.processors[i])].copy()
                 pl.processors.append(build_processor(d))
                 pl.proc_stats.append(c.engine.metrics.register(Kind.PROCESSOR, d.id))
+                pl.proc_types.append(d.type_name)
             for i in range(len(pd.exporters)):
                 var idx = -1
                 for k in range(len(ex_index)):
@@ -135,10 +128,7 @@ struct Collector(Movable):
                     var st = c.engine.metrics.register(Kind.EXPORTER, d.id)
                     try:
                         var slot = ExporterSlot(d.id, build_exporter(d), d.settings, st)
-                        if d.type_name == "otelarrow":
-                            var an = d.settings.get("auth").str_("authenticator")
-                            if an != "":
-                                _attach_basic_auth(cfg, slot, an)
+                        exp_add_header_lines(slot.exp, resolve_auth(cfg, d.settings, "auth", False).client_headers())
                         if slot.storage_id != "" and attach_storage:
                             _attach_storage(cfg, slot, worker_id, workers)
                         c.engine.exporters.append(slot^)
@@ -150,7 +140,7 @@ struct Collector(Movable):
             c.engine.pipelines.append(pl^)
         for i in range(len(cfg.service_extensions)):
             var d = cfg.extensions[cfg.find(Kind.EXTENSION, cfg.service_extensions[i])].copy()
-            if d.type_name == "file_storage" or d.type_name == "basicauth":
+            if d.type_name == "file_storage" or is_auth_type(d.type_name):
                 continue  # configuration only: used by sending_queue.storage
             if d.type_name == "opamp":
                 # run by the managed loop / supervisor (src/opamp), not a component here
@@ -160,6 +150,14 @@ struct Collector(Movable):
                 continue
             c.extensions.append(build_extension(d))
             _ = c.engine.metrics.register(Kind.EXTENSION, d.id)
+        if cfg.tel_logs:
+            c.engine.metrics.log.configure(cfg.tel_log_level, cfg.tel_log_encoding, cfg.tel_log_outputs)
+        if cfg.tel_metrics_level > 0 and worker_id == 0 and attach_storage:
+            c.extensions.append(ExtensionVariant(HealthCheck.metrics(cfg.tel_metrics_host, cfg.tel_metrics_port, cfg.tel_metrics_level)))
+        c.engine.metrics.log.info(
+            "Configuration loaded",
+            [kv_i("receivers", len(c.receivers)), kv_i("exporters", len(c.engine.exporters)), kv_i("pipelines", len(c.engine.pipelines)), kv_i("extensions", len(c.extensions))],
+        )
         return c^
 
     def start(mut self, now: Int) raises:
@@ -168,10 +166,17 @@ struct Collector(Movable):
         var addr = Int(Pointer(to=self.engine))
         for i in range(len(self.receivers)):
             rx_bind(self.receivers[i], addr, i)
+        self.engine.metrics.log.info("Starting mojo-otelcol...", [kv_s("Version", COLLECTOR_VERSION)])
         for i in range(len(self.extensions)):
+            self.extensions[i][HealthCheck].bind(addr)
             self.extensions[i][HealthCheck].start(now)
+            self.engine.metrics.log.info("Starting extension", [kv_s("otelcol.component.kind", "extension"), kv_i("index", i)])
         for i in range(len(self.receivers)):
             rx_start(self.receivers[i])
+            self.engine.metrics.log.info(
+                "Starting receiver", [kv_s("otelcol.component.kind", "receiver"), kv_s("otelcol.component.id", self.engine.metrics.stats[self.engine.rx_stats[i]].id)]
+            )
+        self.engine.metrics.log.info("Everything is ready. Begin running and processing data.")
         self.started = True
 
     # ---- loop ----
@@ -262,11 +267,16 @@ struct Collector(Movable):
         self.shutdown()
 
     def shutdown(mut self) raises:
+        self.engine.metrics.log.info("Starting shutdown...")
         for i in range(len(self.receivers)):
             rx_shutdown(self.receivers[i])
+            self.engine.metrics.log.info(
+                "Stopped receiver", [kv_s("otelcol.component.kind", "receiver"), kv_s("otelcol.component.id", self.engine.metrics.stats[self.engine.rx_stats[i]].id)]
+            )
         self.engine.drain_all(mono_ms())
         for i in range(len(self.extensions)):
             self.extensions[i][HealthCheck].shutdown()
+        self.engine.metrics.log.info("Shutdown complete.")
         self.started = False
 
 

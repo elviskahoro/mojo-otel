@@ -78,6 +78,9 @@ def known_types(kind: Int) -> List[String]:
         t.append("health_check")
         t.append("file_storage")
         t.append("basicauth")
+        t.append("bearertokenauth")
+        t.append("headers_setter")
+        t.append("zpages")
         t.append("opamp")
     return t^
 
@@ -131,6 +134,14 @@ struct CollectorConfig(Copyable, Movable):
     var pipelines: List[PipelineDef]
     var service_extensions: List[String]
     var workers: Int  # service.workers: 1 (default), N, or 0 = auto (one per CPU)
+    # service.telemetry (COL-1100..): metrics level 0 none (default) / 1 basic / 2 normal / 3 detailed
+    var tel_metrics_level: Int
+    var tel_metrics_host: String
+    var tel_metrics_port: Int
+    var tel_logs: Bool
+    var tel_log_level: String
+    var tel_log_encoding: String
+    var tel_log_outputs: List[String]
     var errors: List[String]
     var warnings: List[String]
 
@@ -142,6 +153,13 @@ struct CollectorConfig(Copyable, Movable):
         self.pipelines = List[PipelineDef]()
         self.service_extensions = List[String]()
         self.workers = 1
+        self.tel_metrics_level = 0
+        self.tel_metrics_host = "127.0.0.1"
+        self.tel_metrics_port = 8888
+        self.tel_logs = False
+        self.tel_log_level = "info"
+        self.tel_log_encoding = "console"
+        self.tel_log_outputs = List[String]()
         self.errors = List[String]()
         self.warnings = List[String]()
 
@@ -274,6 +292,70 @@ def parse_workers(text: String) raises -> Int:
     return n
 
 
+def _parse_hostport(addr: String, mut host: String, mut port: Int) -> Bool:
+    var c = find_at(addr, ":")
+    if c < 0:
+        return False
+    var ps = sub(addr, c + 1, addr.byte_length())
+    if ps.byte_length() == 0:
+        return False
+    for b in ps.as_bytes():
+        if b < 48 or b > 57:
+            return False
+    try:
+        port = Int(atol(ps))
+    except:
+        return False
+    var h = sub(addr, 0, c)
+    host = "127.0.0.1" if h == "" or h == "localhost" else h
+    return True
+
+
+def _parse_telemetry(mut cfg: CollectorConfig, t: Node) raises:
+    if t.kind == Node.NULL:
+        return
+    if t.kind != Node.MAP:
+        cfg.errors.append(_where(t) + "'service.telemetry' must be a map")
+        return
+    var m = t.get("metrics")
+    if m.kind == Node.MAP:
+        var lv = m.str_("level", "normal")
+        if lv == "none":
+            cfg.tel_metrics_level = 0
+        elif lv == "basic":
+            cfg.tel_metrics_level = 1
+        elif lv == "normal":
+            cfg.tel_metrics_level = 2
+        elif lv == "detailed":
+            cfg.tel_metrics_level = 3
+        else:
+            cfg.errors.append(_where(m) + "service.telemetry.metrics.level must be none, basic, normal or detailed, got '" + lv + "'")
+        if m.has("address"):
+            if not _parse_hostport(m.str_("address"), cfg.tel_metrics_host, cfg.tel_metrics_port):
+                cfg.errors.append(_where(m) + "service.telemetry.metrics.address must be host:port, got '" + m.str_("address") + "'")
+        var rd = m.get("readers")
+        if rd.kind == Node.SEQ:
+            for i in range(rd.size()):
+                var pr = rd.at(i).get("pull").get("exporter").get("prometheus")
+                if pr.kind == Node.MAP:
+                    cfg.tel_metrics_host = pr.str_("host", "127.0.0.1")
+                    cfg.tel_metrics_port = pr.int_("port", 8888)
+    elif m.kind != Node.NULL:
+        cfg.errors.append(_where(m) + "'service.telemetry.metrics' must be a map")
+    var l = t.get("logs")
+    if l.kind == Node.MAP:
+        cfg.tel_logs = True
+        cfg.tel_log_level = l.str_("level", "info")
+        cfg.tel_log_encoding = l.str_("encoding", "console")
+        cfg.tel_log_outputs = l.str_list("output_paths")
+        if not (cfg.tel_log_level == "debug" or cfg.tel_log_level == "info" or cfg.tel_log_level == "warn" or cfg.tel_log_level == "error"):
+            cfg.errors.append(_where(l) + "service.telemetry.logs.level must be debug, info, warn or error, got '" + cfg.tel_log_level + "'")
+        if cfg.tel_log_encoding != "console" and cfg.tel_log_encoding != "json":
+            cfg.errors.append(_where(l) + "service.telemetry.logs.encoding must be console or json, got '" + cfg.tel_log_encoding + "'")
+    elif l.kind != Node.NULL:
+        cfg.errors.append(_where(l) + "'service.telemetry.logs' must be a map")
+
+
 def parse_config(text: String, expand: Bool = True) raises -> CollectorConfig:
     """Parse YAML and build the typed config. Validation problems are collected
     in `errors` / `warnings` (see `check_config`); a YAML syntax error raises."""
@@ -310,6 +392,7 @@ def parse_config(text: String, expand: Bool = True) raises -> CollectorConfig:
             cfg.workers = parse_workers(svc.get("workers").text)
         except e:
             cfg.errors.append(_where(svc.get("workers")) + "service.workers: " + String(e))
+    _parse_telemetry(cfg, svc.get("telemetry"))
     var errs = List[String]()
     cfg.service_extensions = _ref_list(cfg, errs, svc, "extensions", "service", Kind.EXTENSION, False)
     for e in errs:

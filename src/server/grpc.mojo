@@ -92,6 +92,11 @@ trait GrpcHandler(Movable, Deinitable):
     ) raises -> Int:
         ...
 
+    def authorize(mut self, authorization: String) raises -> Bool:
+        """Called once per call with the `authorization` request header ("" when
+        absent); False answers UNAUTHENTICATED (16). Default: accept."""
+        return True
+
 
 struct GrpcConfig(Copyable, Movable):
     var h2: H2Config
@@ -393,6 +398,9 @@ struct GrpcServer[H: GrpcHandler](Movable):
             return
         if not ctype.startswith("application/grpc"):
             self._reject_http(i, si, 415)
+            return
+        if not self.handler.authorize(self.conns[i].streams[si].header("authorization")):
+            self._finish(i, si, 16, "authentication failed")
             return
         self.conns[i].streams[si].path = path
         self.conns[i].streams[si].call_id = (self.conns[i].serial << 32) | self.conns[i].streams[si].id

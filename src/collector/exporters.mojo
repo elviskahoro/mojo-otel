@@ -696,3 +696,15 @@ def exp_shutdown(mut v: ExporterVariant) raises:
         v[OtapExporter].shutdown()
     elif v.isa[ChExporter]():
         v[ChExporter].shutdown()
+
+
+def exp_add_header_lines(mut v: ExporterVariant, lines: List[String]):
+    """Add `name: value` request headers (authenticator output) to an exporter
+    that sends HTTP or gRPC requests (otlphttp, otelarrow)."""
+    for i in range(len(lines)):
+        if v.isa[HttpExporter]():
+            v[HttpExporter].headers.append(lines[i])
+        elif v.isa[OtapExporter]():
+            var c = find_at(lines[i], ": ")
+            if c > 0:
+                v[OtapExporter].add_header(sub(lines[i], 0, c), sub(lines[i], c + 2, lines[i].byte_length()))

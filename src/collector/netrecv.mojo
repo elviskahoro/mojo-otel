@@ -17,6 +17,7 @@ and the three OTAP Arrow* bidi streams (otelarrow only). An OTAP stream gets
 one decoder state (OtapDecodeState) and each batch is acked with a BatchStatus.
 """
 
+from mojo_otel.collector.auth import AuthSpec
 from mojo_otel.collector.batch import Batch
 from mojo_otel.collector.config import ComponentDef
 from mojo_otel.collector.engine import Engine
@@ -56,14 +57,19 @@ struct RxGrpcHandler(GrpcHandler):
     var arrow: Bool
     var stream_ids: List[Int]
     var states: List[OtapDecodeState]
+    var auth: AuthSpec
 
     def __init__(out self, otlp: Bool, arrow: Bool):
+        self.auth = AuthSpec()
         self.engine_addr = 0
         self.rx_index = 0
         self.otlp = otlp
         self.arrow = arrow
         self.stream_ids = List[Int]()
         self.states = List[OtapDecodeState]()
+
+    def authorize(mut self, authorization: String) raises -> Bool:
+        return not self.auth.enabled() or self.auth.check(authorization)
 
     def _state(mut self, stream_id: Int) -> Int:
         for i in range(len(self.stream_ids)):
@@ -92,7 +98,7 @@ struct RxGrpcHandler(GrpcHandler):
                     b.metrics = decode_metrics_request(msg)
             except e:
                 raise Error("grpc:3:cannot decode request: " + String(e))
-            var r = _engine(self.engine_addr)[].dispatch(self.rx_index, b^, now)
+            var r = _engine(self.engine_addr)[].dispatch(self.rx_index, b^, now, 1)
             if not r[0]:
                 raise Error("grpc:14:" + r[1])
             if path == LOGS_EXPORT:
@@ -119,7 +125,7 @@ struct RxGrpcHandler(GrpcHandler):
             except e:
                 replies.append(status_invalid(bar, String(e)).encode())
                 return -1
-            var r = _engine(self.engine_addr)[].dispatch(self.rx_index, b^, now)
+            var r = _engine(self.engine_addr)[].dispatch(self.rx_index, b^, now, 1)
             if r[0]:
                 replies.append(status_ok(bar).encode())
             else:
@@ -149,12 +155,19 @@ struct RxGrpcHandler(GrpcHandler):
 struct RxHttpHandler(HttpHandler):
     var engine_addr: Int
     var rx_index: Int
+    var auth: AuthSpec
 
     def __init__(out self):
+        self.auth = AuthSpec()
         self.engine_addr = 0
         self.rx_index = 0
 
     def handle(mut self, req: HttpRequest, mut resp: HttpResponse) raises:
+        if self.auth.enabled() and not self.auth.check(req.header("authorization")):
+            resp.status = 401
+            resp.set_header("www-authenticate", self.auth.challenge())
+            resp.set_text("authentication failed")
+            return
         var sig = -1
         if req.path == "/v1/logs":
             sig = 0
@@ -198,7 +211,7 @@ struct RxHttpHandler(HttpHandler):
             resp.status = 400
             resp.set_text("cannot decode request: " + String(e))
             return
-        var r = _engine(self.engine_addr)[].dispatch(self.rx_index, b^, mono_ms())
+        var r = _engine(self.engine_addr)[].dispatch(self.rx_index, b^, mono_ms(), 2)
         if not r[0]:
             resp.status = 503
             resp.set_header("retry-after", "1")
@@ -256,8 +269,12 @@ struct NetReceiver(Receiver):
     var rx_index: Int
     var grpc: List[GrpcServer[RxGrpcHandler]]
     var http: List[HttpServer[RxHttpHandler]]
+    var grpc_auth: AuthSpec
+    var http_auth: AuthSpec
 
     def __init__(out self, kind: String):
+        self.grpc_auth = AuthSpec()
+        self.http_auth = AuthSpec()
         self.kind = kind
         self.grpc_on = False
         self.grpc_host = "127.0.0.1"
@@ -317,6 +334,7 @@ struct NetReceiver(Receiver):
     def start(mut self) raises:
         if self.grpc_on:
             var h = RxGrpcHandler(True, self.kind == "otelarrow")
+            h.auth = self.grpc_auth.copy()
             h.engine_addr = self.engine_addr
             h.rx_index = self.rx_index
             var cfg = GrpcConfig()
@@ -330,6 +348,7 @@ struct NetReceiver(Receiver):
                 raise Error("cannot start grpc listener on " + self.grpc_host + ":" + String(self.grpc_port) + ": " + String(e))
         if self.http_on:
             var h = RxHttpHandler()
+            h.auth = self.http_auth.copy()
             h.engine_addr = self.engine_addr
             h.rx_index = self.rx_index
             var cfg = HttpConfig()

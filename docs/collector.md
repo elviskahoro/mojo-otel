@@ -53,7 +53,7 @@ debug/file), driven by a YAML config, as one binary `mojo-otelcol`.
 ## Config reference (supported options)
 
 Top level: `receivers`, `processors`, `exporters`, `extensions`, `service` (`pipelines`,
-`extensions`, `workers`, `telemetry` (ignored)). Component ids `type` or `type/name`; pipeline ids
+`extensions`, `workers`, `telemetry` (`metrics`, `logs`: see "Self telemetry")). Component ids `type` or `type/name`; pipeline ids
 `logs|traces|metrics[/name]`. `${env:VAR}`, `${VAR}`, `${env:VAR:-default}`, `$$` are expanded in
 scalars. Unused components are warnings; undefined references, unknown types/keys are errors.
 Not supported: connectors, anchors, multi-document YAML.
@@ -62,7 +62,7 @@ Not supported: connectors, anchors, multi-document YAML.
 | --- | --- |
 | receiver `otlp` | `protocols.grpc` / `protocols.http`: `endpoint`, `tls.cert_file`/`key_file`, grpc `max_recv_msg_size_mib`. HTTP: POST `/v1/{logs,traces,metrics}`, protobuf or JSON (all five metric kinds, exemplars, flags, min/max, metadata, `eventName`; validated against the real collector, COL-300), gzip bodies. gRPC unary `Export` |
 | receiver `otelarrow` | `protocols.grpc` as above; OTAP `Arrow{Logs,Traces,Metrics}` bidi streams plus plain OTLP unary. gRPC messages may be identity, `gzip`, `zstd` or `zstdarrow1`..`zstdarrow10` (the Go otelarrow exporter's default is `zstdarrow5`: one zstd frame per message); replies use the request's codec; decompressed size capped by `max_recv_msg_size_mib` |
-| receiver `testdata` | `logs`, `traces`, `metrics` (counts), `records_per_batch`, `interval` |
+| receiver `testdata` | generator: `logs`, `traces`, `metrics` (counts), `records_per_batch`, `interval`. File input (exclusive with the counts): `path` / `paths` (globs), `signal` (`logs`/`traces`/`metrics`/`auto`), `loop` (N or `forever`), `interval`, `rate` (records/s), `timestamps` (`keep`/`rewrite_now`), `format`, `framing`. See "testdata file input" |
 | receiver `filelog` | `include`, `exclude` (globs `*` `**` `?` `[a-z]` `{a,b}`), `start_at` (`end` default, `beginning`), `poll_interval` (200ms), `fingerprint_size` (1000), `encoding` (`utf-8`, `utf-16le`, `utf-16be`, `latin1`), `multiline.line_start_pattern` / `line_end_pattern`, `force_flush_period` (500ms), `max_log_size` (1MiB), `max_concurrent_files` (1024), `include_file_name` (true), `include_file_path`, `include_file_name_resolved`, `include_file_path_resolved`, `include_file_record_number`, `attributes`, `resource`, `operators`, `offset_file`. See "filelog and prometheus receivers" below |
 | receiver `prometheus` | `config.scrape_configs[]`: `job_name`, `scrape_interval` (1m), `scrape_timeout` (10s), `metrics_path`, `scheme`, `static_configs[].targets` / `labels`, `honor_labels`, `honor_timestamps`, `basic_auth`, `bearer_token`, `authorization`, `tls_config` (`ca_file`, `insecure_skip_verify`) |
 | processor `batch` | `send_batch_size`, `send_batch_max_size`, `timeout` |
@@ -76,7 +76,9 @@ Not supported: connectors, anchors, multi-document YAML.
 | exporter `otelarrow` | `endpoint` host:port, `tls.insecure`, `tls.ca_file`, `compression` (`none` default, `gzip`, `zstd`, `zstdarrowN`; unlike the Go exporter the default is off) |
 | exporter `clickhouse` | `endpoint` (http[s]), `database`, `username`, `password`, `table_prefix`, `logs_table_name`, `traces_table_name`, `ttl` (`INTERVAL ..` or duration), `create_schema`, `async_insert`, `compression`, `timeout`, `batch_size` |
 | any exporter | `sending_queue` (`enabled`, `queue_size`), `retry_on_failure` (`enabled`, `initial_interval`, `max_interval`, `max_elapsed_time`) |
-| extension `health_check` | `endpoint` (default 0.0.0.0:13133), `path`; GET answers 200 JSON |
+| extension `health_check` | `endpoint` (default 0.0.0.0:13133), `path`, `response_body` (`{healthy, unhealthy}` or one string), `check_collector_pipeline` (`enabled`, `interval` 5m, `exporter_failure_threshold` 5); GET answers 200 JSON, or 503 while the pipelines fail |
+| extension `zpages` | `endpoint` (default 127.0.0.1:55679): `/debug/servicez`, `/debug/pipelinez`, `/debug/extensionz`, `/debug/runtime` (HTML, or JSON with `?format=json`) |
+| extensions `basicauth`, `bearertokenauth`, `headers_setter` | authenticators, see "Authenticator extensions"; referenced by `auth: {authenticator: id}` |
 | extension `opamp` | OpAMP agent (client): `server.ws` or `server.http` with `endpoint` (`ws://`, `wss://`, `http://`, `https://`), `headers`, `tls.ca_file`, `tls.insecure_skip_verify`, `polling_interval` (http, 30s); `instance_uid`, `state_dir`, `capabilities`, `agent_description`, `heartbeat_interval`, `backoff`. See "OpAMP" below |
 
 ## Scaling across cores: `--workers N` (COL-600..COL-609)
@@ -128,6 +130,80 @@ ack for is lost (COL-605). Limits: Linux only (macOS `SO_REUSEPORT` does not loa
 workers > 1 is unsupported there); a second collector group started with workers on the same ports
 silently shares them (that is what SO_REUSEPORT does for the same uid); the workers re-read
 the config file, which must stay in place; no hot reload.
+
+## testdata file input (COL-1000..COL-1009)
+
+`testdata` replays files as if they had just been received. OTLP/JSON: the real collector's `file`
+exporter output (one request per line) or a plain request body (also pretty-printed); the signal of
+each request comes from its `resourceLogs` / `resourceSpans` / `resourceMetrics` key (`signal:` filters).
+Protobuf (`.pb`, `.bin`, or `format: proto`): one `Export*ServiceRequest` per file, or with
+`framing: delimited` (or a `.pbd` file) a stream of varint-length-prefixed requests; protobuf has no
+signal marker, so `signal` is required. Each request is one batch, emitted every `interval`; `rate`
+adds a delay of `records / rate` seconds per batch. `loop: N` replays the files N times, `forever`
+until stopped (otherwise the receiver finishes, and `--exit-when-done` exits). `timestamps:
+rewrite_now` sets log/span/metric times to the current time keeping durations. Files are loaded at
+start (a missing glob match is an error); order is the sorted file name, then file order. Checked
+against the real collector's `otlpjsonfile` receiver on the same files: identical `file` exporter
+output (tests/pyref/td_diff.py; the real receiver adds `log.file.name` unless `include_file_name:
+false`).
+
+## Self telemetry (COL-1100..COL-1119)
+
+```yaml
+service:
+  telemetry:
+    metrics: {level: normal, address: "127.0.0.1:8888"}   # none (default when absent) | basic | normal | detailed
+    logs: {level: info, encoding: json, output_paths: [stderr, /var/log/otelcol.log]}
+```
+
+**Metrics**: Prometheus text at `GET /metrics` on `address` (default `127.0.0.1:8888`; the real
+collector's `readers: [{pull: {exporter: {prometheus: {host, port}}}}]` shape is accepted too). Names
+follow the real collector's default Prometheus reader (no `_total` / unit suffixes):
+`otelcol_receiver_{accepted,refused,failed}_{log_records,spans,metric_points}{receiver,transport}`,
+`otelcol_exporter_{sent,send_failed,enqueue_failed}_{...}{exporter}`,
+`otelcol_exporter_queue_size` / `_queue_capacity{exporter,data_type}`,
+`otelcol_processor_batch_batch_send_size` (histogram), `_timeout_trigger_send`, `_batch_size_trigger_send`,
+`_metadata_cardinality`, `otelcol_process_{uptime,cpu_seconds,memory_rss,runtime_heap_alloc_bytes,
+runtime_total_sys_memory_bytes}`, `target_info`. Levels: `basic` = process, receiver, exporter and queue
+metrics; `normal` adds the batch processor; `detailed` adds `otelcol_processor_{incoming,outgoing}_items`.
+`tests/pyref/tel_diff.py` runs the same pipeline and traffic through the real collector and ours
+and compares family names, types, label keys and receiver/exporter counter values.
+Differences: the real otlphttp exporter adds `server_address`, `server_port`, `url_path` labels to
+`exporter_sent_*` (ours only `exporter`); not implemented: `otelcol_exporter_in_flight_requests`,
+`otelcol_exporter_enqueue_size[_bytes]`, `otelcol_processor_batch_batch_send_size_bytes`,
+`otelcol_process_runtime_total_alloc_bytes` (no allocator counter), `http_server_*`/`rpc_server_*`
+instrumentation; `runtime_heap_alloc_bytes` / `total_sys_memory_bytes` are VmData / VmSize from
+`/proc/self/status`; `failed` receiver counters are always 0 (ours counts refusals only); receivers
+that are not network receivers use `transport=""`. Series appear when first used, as in the real
+collector. Counters are per process: with `workers` > 1 only worker 0 serves `/metrics` (its own counts).
+
+**Logs**: off unless a `logs` section exists (the binary's own stderr lines are unchanged). JSON lines
+are `{"level","ts","msg","resource":{service.instance.id,service.name,service.version},<fields>}`
+like the real collector's (without `caller`); `console` is `ts<TAB>level<TAB>msg<TAB>{fields}`.
+`output_paths`: `stderr` (default), `stdout` or file paths (appended). Messages: `Configuration
+loaded`, `Starting mojo-otelcol...`, `Starting extension` / `Starting receiver` (`otelcol.component.kind`,
+`otelcol.component.id`), `Everything is ready. Begin running and processing data.`, `Exporting failed.
+Will retry the request after interval.` / `Exporting failed. Dropping data.` (`exporter`, `error`,
+`dropped_items`), `Dropping data because the sending queue is full`, `Data refused by the pipeline`
+(`receiver`, `refused_items`, `reason`), `Starting shutdown...`, `Stopped receiver`, `Shutdown complete.`
+(checked against the real collector's field shape by tests/pyref/tel_logs_check.py).
+
+## Authenticator extensions (COL-1200..COL-1219)
+
+| Extension | Settings | Notes |
+| --- | --- | --- |
+| `basicauth` | server: `htpasswd: {file, inline}`; client: `client_auth: {username, password}` | htpasswd entries: plain text, `{SHA}` (base64 SHA-1), `$apr1$` (Apache MD5). bcrypt entries are rejected at startup |
+| `bearertokenauth` | `scheme` (Bearer), `token`, `tokens`, `filename` | server accepts any listed token; client sends the first |
+| `headers_setter` | `headers: [{key, value or default_value, action}]` | static values only; `from_context` / `from_attribute` are rejected. Client side only |
+
+Receivers: `protocols.http.auth.authenticator` / `protocols.grpc.auth.authenticator` (otlp, otelarrow):
+HTTP 401 with `WWW-Authenticate`, gRPC UNAUTHENTICATED. Exporters (otlphttp, otelarrow): `auth:
+{authenticator: id}` adds the headers to every request. The same credential matrix (plain, SHA,
+apr1, wrong, unknown user, missing header, wrong scheme, bad base64, empty password) is sent to the
+real collector and to ours: accept/reject and gRPC status are identical, and the client headers are
+byte-identical (tests/pyref/ext_check.py). The extension must be defined in `extensions`; listing it in
+`service.extensions` is customary. Not implemented: `http_forwarder`; `pprof` is Go specific, the
+substitute is `zpages` `/debug/runtime` (pid, RSS, CPU seconds, open fds, uptime).
 
 ## OTTL subset
 

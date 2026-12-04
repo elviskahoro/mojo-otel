@@ -78,9 +78,13 @@ build/mojo-otelcol --config config.yaml
 Receivers: `otlp` (gRPC and HTTP, protobuf and JSON, gzip, TLS), `otelarrow` (gRPC gzip/zstd/zstdarrowN).
 Processors: `batch`, `memory_limiter`, `resource`, `attributes`, `filter`,
 `transform` (OTTL subset incl. `ParseJSON`, `merge_maps`, `flatten`; the ClickStack `transform` blocks run unmodified). Exporters: `clickhouse` (ClickStack schema),
-`otlphttp`, `otelarrow`, `file`, `debug`. Extensions: `health_check`, `opamp` (OpAMP agent over WebSocket or HTTP: reports health/effective config, applies remote config with rollback; SIGHUP reloads the config file, see docs/collector.md). Checked in
+`otlphttp`, `otelarrow`, `file`, `debug`. Extensions: `health_check` (path, response body, pipeline failure check), `zpages`, `basicauth` / `bearertokenauth` / `headers_setter` (server and client side), `opamp` (OpAMP agent over WebSocket or HTTP: reports health/effective config, applies remote config with rollback; SIGHUP reloads the config file, see docs/collector.md). Checked in
 both directions against the real OpenTelemetry Collector and against a real
 ClickHouse.
+
+`testdata` can replay OTLP/JSON and protobuf files (`path`, `loop`, `rate`, `timestamps`), and
+`service.telemetry` serves Prometheus self metrics (`/metrics`, the real collector's names) and
+structured logs; see docs/collector.md.
 
 Benchmarks against the real Collector, fuzz/chaos tests and an opt-in soak are described in
 [bench/README.md](bench/README.md), `tests/test_fuzz_*.mojo` and `scripts/soak.sh` (`SOAK=1`).
@@ -97,6 +101,20 @@ pixi run test                       # whole suite
 rwx sandbox exec -- pixi run test   # same, in the RWX sandbox (Linux, like CI)
 pixi run mojo run -I build -I . tests/test_otap_logs.mojo   # one file
 ```
+
+Run builds, tests and servers in the RWX sandbox only (never as a local workload); local use is
+editing, git and the `gh` / `rwx` CLIs:
+
+- `export RWX_ACCESS_TOKEN="$(printenv RWX_ACCESS_TOKEN_<OWNER>)"`, then `rwx sandbox exec -- <cmd>`
+  from your own worktree directory (each worktree gets its own sandbox).
+- One git worktree per agent: `git worktree add -b <branch> ../mojo-otel-<name> origin/main`; add
+  explicit file paths (never `git add -A`) and never switch branches in another agent's directory.
+- Long suites: `rwx sandbox background --key suite -- bash -c 'pixi run bash scripts/test.sh > /tmp/suite.log 2>&1; echo done >> /tmp/suite.log'`,
+  poll with `rwx sandbox exec -- tail -5 /tmp/suite.log` or `rwx sandbox background logs --key suite --follow`;
+  stop with `rwx sandbox background stop --key suite` and `rwx sandbox stop`.
+- Tests must be deterministic on 2-CPU containers (poll for conditions, no fixed sleeps). A test that
+  needs the built collector references `MOJO_OTELCOL_BIN` (or `pyref.colproc`) and `scripts/test.sh`
+  builds the binary for it.
 
 `mojo run` needs `build/mojo_otel -> ../src` (`scripts/test.sh` creates it).
 `tests/test_e2e_collector.mojo` downloads the contrib Collector

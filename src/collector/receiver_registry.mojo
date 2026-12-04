@@ -2,7 +2,8 @@
 
 from std.utils import Variant
 
-from mojo_otel.collector.config import ComponentDef
+from mojo_otel.collector.auth import resolve_auth
+from mojo_otel.collector.config import CollectorConfig, ComponentDef
 from mojo_otel.collector.filelog import FilelogReceiver
 from mojo_otel.collector.netrecv import NetReceiver
 from mojo_otel.collector.promrecv import PrometheusReceiver
@@ -103,3 +104,15 @@ def rx_shutdown(mut v: ReceiverVariant):
         v[FilelogReceiver].shutdown()
     elif v.isa[PrometheusReceiver]():
         v[PrometheusReceiver].shutdown()
+
+
+def attach_receiver_auth(cfg: CollectorConfig, d: ComponentDef, mut v: ReceiverVariant) raises:
+    """`protocols.http|grpc.auth.authenticator` of an otlp/otelarrow receiver."""
+    if not v.isa[NetReceiver]():
+        return
+    try:
+        var prot = d.settings.get("protocols")
+        v[NetReceiver].grpc_auth = resolve_auth(cfg, prot.get("grpc"), "grpc", True)
+        v[NetReceiver].http_auth = resolve_auth(cfg, prot.get("http"), "http", True)
+    except e:
+        raise Error("receiver '" + d.id + "': " + String(e))
