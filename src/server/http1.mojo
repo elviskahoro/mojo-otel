@@ -587,6 +587,7 @@ struct HttpServer[H: HttpHandler](Movable):
     var stopping: Bool
     var accepted: Int
     var rejected: Int
+    var evicted: Int
     var requests: Int
     var timeouts: Int
 
@@ -605,6 +606,7 @@ struct HttpServer[H: HttpHandler](Movable):
         self.stopping = False
         self.accepted = 0
         self.rejected = 0
+        self.evicted = 0
         self.requests = 0
         self.timeouts = 0
 
@@ -624,6 +626,7 @@ struct HttpServer[H: HttpHandler](Movable):
         self.stopping = False
         self.accepted = 0
         self.rejected = 0
+        self.evicted = 0
         self.requests = 0
         self.timeouts = 0
 
@@ -659,11 +662,36 @@ struct HttpServer[H: HttpHandler](Movable):
             return -1
         return 100
 
-    def _accept_all(mut self) raises:
+    def _idlest_conn(self) -> Int:
+        """Longest-idle connection that never sent a request byte, or -1."""
+        var best = -1
+        var best_t = 0
+        for i in range(len(self.conns)):
+            ref c = self.conns[i]
+            # only connections that never completed a request (half-open,
+            # silent): a keep-alive client that has been served is kept
+            if c.served > 0 or c.req_started > 0 or c.io.pending_write() > 0 or c.io.handshaking:
+                continue
+            if best < 0 or c.io.last_active < best_t:
+                best = i
+                best_t = c.io.last_active
+        return best
+
+    def _accept_all(mut self, mut n_polled: Int) raises:
         for _ in range(256):
             var fd = accept_fd(self.listen_fd)
             if fd < 0:
                 return
+            if len(self.conns) >= self.cfg.max_conns and not self.stopping:
+                # At the limit: evict the longest-idle connection that never
+                # sent a request (half-open) rather than refusing a new client.
+                var victim = self._idlest_conn()
+                if victim >= 0:
+                    self.evicted += 1
+                    if victim < n_polled:
+                        n_polled -= 1
+                    self.conns[victim].io.close()
+                    _ = self.conns.pop(victim)
             if len(self.conns) >= self.cfg.max_conns or self.stopping:
                 self.rejected += 1
                 close_fd(fd)
@@ -729,16 +757,21 @@ struct HttpServer[H: HttpHandler](Movable):
 
     def service(mut self, ready: List[PollFd]) raises:
         """Handle the events in `ready` (a shared poll list) and run timers."""
+        # See GrpcServer.service: fds accepted this turn may reuse the number of
+        # a connection closed by another server, so they get no stale revents.
+        var n_polled = len(self.conns)
         if (
             self.listen_fd >= 0
             and (ready_events(ready, self.listen_fd) & POLLIN) != 0
         ):
-            self._accept_all()
+            self._accept_all(n_polled)
         var now = now_ms()
         var rmap = ready_map(ready)
         var i = 0
+        var visited = 0
         while i < len(self.conns):
-            var rev = rmap.get(self.conns[i].io.fd, 0)
+            var rev = rmap.get(self.conns[i].io.fd, 0) if visited < n_polled else 0
+            visited += 1
             self._expire(i, now)
             if rev != 0 or self.conns[i].io.has_backlog() or self.conns[i].io.close_after_flush:
                 self._service_conn(i, rev)

@@ -32,12 +32,47 @@ if [ "$need_bin" = 1 ] && [ -z "${MOJO_OTELCOL_BIN:-}" ]; then
     mojo build -I build -I . cmd/mojo-otelcol/main.mojo -o build/mojo-otelcol && export MOJO_OTELCOL_BIN="$PWD/build/mojo-otelcol"
 fi
 
+# Background processes: many tests start collectors, python servers and
+# workers with `&`. One that survives its test (the test failed before its
+# cleanup, or crashed) holds the task's stdout pipe open, and CI then waits for
+# the task timeout after the last line. So every test file runs in its own
+# session (process group) that is killed when the file ends, and every process
+# that inherited this run's marker (even a daemonized one) is swept after each
+# file and at exit. `modular-crashpad-handler` is one such process: `mojo run`
+# starts it, and a collector left running keeps its socket (fd 250) open, so
+# the handler never exits.
+marker="tui-test-$$-$RANDOM"
+export MOJO_OTEL_TEST_RUN="$marker"
+
+sweep() {
+    # kill every process (other than this shell) carrying our marker
+    local p pid
+    for p in /proc/[0-9]*; do
+        pid="${p#/proc/}"
+        [ "$pid" = "$$" ] && continue
+        [ "$pid" = "$BASHPID" ] && continue
+        [ -r "$p/environ" ] || continue
+        if tr '\0' '\n' < "$p/environ" 2>/dev/null | grep -qx "MOJO_OTEL_TEST_RUN=$marker"; then
+            echo "sweep: killing leftover pid $pid ($(tr '\0' ' ' < "$p/cmdline" 2>/dev/null | cut -c1-100))"
+            kill -KILL "$pid" 2>/dev/null
+        fi
+    done
+}
+trap sweep EXIT
+
 fail=0
 for f in "${mine[@]}"; do
     echo "== $f"
-    if ! timeout --kill-after=10 "$timeout_s" mojo run -I build -I . "$f"; then
+    # own session: pid == pgid == sid, so `kill -- -pid` reaches the whole group
+    setsid timeout --kill-after=10 "$timeout_s" mojo run -I build -I . "$f" < /dev/null &
+    gpid=$!
+    if ! wait "$gpid"; then
         echo "FAILED: $f"; fail=1
     fi
+    kill -TERM -- "-$gpid" 2>/dev/null
+    sleep 0.2
+    kill -KILL -- "-$gpid" 2>/dev/null
+    sweep
 done
 echo "mojo-otel test suite: shard $index/$total ran ${#mine[@]} file(s), fail=$fail"
 exit $fail

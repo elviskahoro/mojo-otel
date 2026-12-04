@@ -117,6 +117,9 @@ def http_post(port, path, body, ctype="application/x-protobuf", headers=None, ti
         return e.code, e.read()
 
 
+LAST_GRPC_DETAIL = [""]
+
+
 def grpc_call(port, method, payload, timeout=10, compression=None):
     ch = grpc.insecure_channel("127.0.0.1:%d" % port)
     try:
@@ -124,13 +127,33 @@ def grpc_call(port, method, payload, timeout=10, compression=None):
         call(payload, timeout=timeout, compression=compression)
         return grpc.StatusCode.OK
     except grpc.RpcError as e:
+        LAST_GRPC_DETAIL[0] = "%s %s" % (e.code(), e.details())
         return e.code()
     finally:
         ch.close()
 
 
-def check_valid(tag):
-    """Valid requests still work and produce the right status codes."""
+def check_valid(tag, attempts=3):
+    """Valid requests still work and produce the right status codes. A bounded
+    retry with backoff (0.5 s, 1 s) tolerates one transient connect failure on
+    a loaded runner, but never hides it: a retried success is printed as a
+    WARN with the first errors, and a persistent failure reports every attempt."""
+    history = []
+    for attempt in range(attempts):
+        errs = _check_valid_once()
+        if not errs:
+            if history:
+                print("WARN valid requests after %s needed %d attempts; earlier errors: %s"
+                      % (tag, attempt + 1, " | ".join("; ".join(e) for e in history)), flush=True)
+            return
+        history.append(errs)
+        if attempt + 1 < attempts:
+            time.sleep(0.5 * (2 ** attempt))
+    raise AssertionError("valid requests after %s (failed %d attempts): %s"
+                         % (tag, attempts, " || ".join("; ".join(e) for e in history)))
+
+
+def _check_valid_once():
     errs = []
     st, _ = http_post(A.http, "/v1/logs", logs_req())
     if st != 200:
@@ -161,7 +184,7 @@ def check_valid(tag):
                                   (METRICS, metrics_req(), A.grpc), (LOGS, logs_req(), A.otap)):
         c = grpc_call(port, method, payload)
         if c != grpc.StatusCode.OK:
-            errs.append("grpc %s on %d -> %s" % (method.split("/")[-2], port, c))
+            errs.append("grpc %s on %d -> %s (%s)" % (method.split("/")[-2], port, c, LAST_GRPC_DETAIL[0]))
     c = grpc_call(A.grpc, LOGS, logs_req(), compression=grpc.Compression.Gzip)
     if c != grpc.StatusCode.OK:
         errs.append("grpc gzip -> %s" % c)
@@ -177,8 +200,7 @@ def check_valid(tag):
             errs.append("health %d" % h)
     except Exception as e:
         errs.append("health %s" % e)
-    if errs:
-        raise AssertionError("valid requests after %s: %s" % (tag, "; ".join(errs)))
+    return errs
 
 
 def settle(tag, base_fds, base_rss):

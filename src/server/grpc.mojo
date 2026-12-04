@@ -183,6 +183,7 @@ struct GrpcServer[H: GrpcHandler](Movable):
     var next_serial: Int
     var accepted: Int
     var rejected: Int
+    var evicted: Int
     var calls: Int
     var messages: Int
     var req_encodings: List[String]  # distinct request grpc-encoding values seen ("identity" when absent), for tests and diagnostics
@@ -203,6 +204,7 @@ struct GrpcServer[H: GrpcHandler](Movable):
         self.next_serial = 1
         self.accepted = 0
         self.rejected = 0
+        self.evicted = 0
         self.calls = 0
         self.messages = 0
         self.req_encodings = List[String]()
@@ -224,6 +226,7 @@ struct GrpcServer[H: GrpcHandler](Movable):
         self.next_serial = 1
         self.accepted = 0
         self.rejected = 0
+        self.evicted = 0
         self.calls = 0
         self.messages = 0
         self.req_encodings = List[String]()
@@ -579,11 +582,27 @@ struct GrpcServer[H: GrpcHandler](Movable):
         self.conns[i].sweep()
 
     def service(mut self, ready: List[PollFd]) raises:
+        # Connections that existed when the shared poll list was built. A
+        # connection accepted below may reuse the fd number of a connection
+        # another server closed earlier in this same turn, so it must not
+        # inherit that fd's (stale) revents; level-triggered poll reports it
+        # on the next turn.
+        var n_polled = len(self.conns)
         if self.listen_fd >= 0 and (ready_events(ready, self.listen_fd) & POLLIN) != 0:
             for _ in range(256):
                 var fd = accept_fd(self.listen_fd)
                 if fd < 0:
                     break
+                if len(self.conns) >= self.cfg.h2.max_conns and not self.stopping:
+                    # At the limit: make room by evicting the longest-idle
+                    # preface-less connection instead of refusing a
+                    # new (likely valid) client; abusive idlers go first.
+                    var victim = self._idlest_conn()
+                    if victim >= 0:
+                        self.evicted += 1
+                        if victim < n_polled:
+                            n_polled -= 1
+                        self._drop_conn(victim)
                 if len(self.conns) >= self.cfg.h2.max_conns or self.stopping:
                     self.rejected += 1
                     close_fd(fd)
@@ -595,8 +614,10 @@ struct GrpcServer[H: GrpcHandler](Movable):
         var now = now_ms()
         var rmap = ready_map(ready)
         var i = 0
+        var visited = 0
         while i < len(self.conns):
-            var rev = rmap.get(self.conns[i].io.fd, 0)
+            var rev = rmap.get(self.conns[i].io.fd, 0) if visited < n_polled else 0
+            visited += 1
             self._check_deadlines(i, now)
             if rev != 0 or self.conns[i].io.has_backlog():
                 self._service_conn(i, rev)
@@ -636,6 +657,23 @@ struct GrpcServer[H: GrpcHandler](Movable):
                 self._drop_conn(i)
             else:
                 i += 1
+
+    def _idlest_conn(self) -> Int:
+        """Index of the longest-idle connection that never sent a preface, or -1."""
+        var best = -1
+        var best_t = 0
+        for i in range(len(self.conns)):
+            # only connections that never sent the client preface (half-open
+            # or silent); an established client is never evicted
+            if self.conns[i].got_preface or self.conns[i].open_streams() != 0 or self.conns[i].io.pending_write() > 0:
+                continue
+            if self.conns[i].io.handshaking:
+                continue
+            var t = self.conns[i].io.last_active
+            if best < 0 or t < best_t:
+                best = i
+                best_t = t
+        return best
 
     def _drop_conn(mut self, i: Int):
         for si in range(len(self.conns[i].streams)):

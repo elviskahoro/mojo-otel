@@ -150,7 +150,7 @@ def raise_nofile_limit():
     _ = b.get(0)  # keepalive
 
 
-def tcp_listen(host: String, port: Int, backlog: Int = 256) raises -> Int:
+def tcp_listen(host: String, port: Int, backlog: Int = 1024) raises -> Int:
     """Non-blocking IPv4 listening socket (SO_REUSEADDR, close-on-exec). port 0
     = ephemeral. With the environment variable `MOJO_OTELCOL_REUSEPORT=1` (set
     by mojo-otelcol worker processes; Mojo has no globals to carry a flag) the

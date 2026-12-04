@@ -8,9 +8,17 @@ def use_binary() -> Bool:
     return sh('test -n "$MOJO_OTELCOL_BIN"') == 0
 
 
+def _closefds() -> String:
+    """Bash snippet for a background child: it must not inherit the parent's
+    extra fds (the `mojo run` crashpad socket is fd 250: a collector that outlives
+    the test keeps `modular-crashpad-handler`, and with it the task's stdout
+    pipe, alive). Runs in the child only; needs bash (fds > 9 in redirections)."""
+    return "for fd in $(ls /proc/self/fd 2>/dev/null); do if [ $fd -gt 2 ]; then eval \"exec $fd>&-\"; fi; done 2>/dev/null; "
+
+
 def collector_cmd(cfg: String, log: String, pid: String) -> String:
     if use_binary():
-        return "$MOJO_OTELCOL_BIN --config " + cfg + " --stats > " + log + " 2>&1 & echo $! > " + pid
+        return "bash -c '" + _closefds() + "exec $MOJO_OTELCOL_BIN --config " + cfg + " --stats' > " + log + " 2>&1 & echo $! > " + pid
     return "pixi run mojo run -I build -I . cmd/mojo-otelcol/main.mojo --config " + cfg + " --stats > " + log + " 2>&1 & echo $! > " + pid
 
 

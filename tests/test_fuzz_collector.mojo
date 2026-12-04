@@ -58,6 +58,16 @@ service:
 
 
 def main() raises:
+    try:
+        run()
+    except e:
+        # never leave the collector behind on a failed run: it would keep the
+        # task's stdout pipe (and the crashpad socket) open for the whole CI timeout
+        _ = signal_collector("/tmp/col_fuzz.yaml", "/tmp/col_fuzz.pid", "KILL")
+        raise e^
+
+
+def run() raises:
     with open("/tmp/col_fuzz.yaml", "w") as f:
         f.write(String(CFG))
     _ = sh("rm -f /tmp/col_fuzz.log /tmp/col_fuzz.pid")
