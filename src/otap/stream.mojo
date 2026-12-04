@@ -286,6 +286,9 @@ struct OtapStream(Movable):
         if self.channel:
             try:
                 self.channel.value().close_send()
+                # graceful: wait for the server's status so it has seen the end
+                # of the stream before the connection is closed
+                self.channel.value().wait_status()
             except:
                 pass
         self._drop_stream()

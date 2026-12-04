@@ -140,6 +140,10 @@ def main() raises:
         feed(2)
         sleep_ms(700)
     stop_ours(c)
+    for _i in range(100):  # bounded wait for the server to log the final ends
+        if sh("test $(grep -c '^open logs' /tmp/col9_events) -eq $(grep -c '^end logs' /tmp/col9_events)") == 0:
+            break
+        sleep_ms(100)
     check(sh("test $(grep -c '^open logs md=hv|' /tmp/col9_events) -ge 3") == 0, "COL-903 streams rotated")
     check(sh("test $(grep -c '^end logs' /tmp/col9_events) -ge 3") == 0, "COL-903 old streams ended cleanly")
     check(sh("test $(grep -c '^open logs' /tmp/col9_events) -eq $(grep -c '^end logs' /tmp/col9_events)") == 0, "COL-903 every stream ended cleanly (incl. shutdown)")
