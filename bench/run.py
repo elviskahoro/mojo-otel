@@ -17,8 +17,10 @@ TMP = "/tmp/bench"
 REAL_TEL = "  telemetry:\n    metrics:\n      level: none\n    logs:\n      level: error\n"
 
 
-def cfg(impl, scenario, signals):
+def cfg(impl, scenario, signals, workers=1):
     tel = ("service:\n" + REAL_TEL) if impl == "real" else "service:\n"
+    if impl == "ours" and workers != 1:
+        tel += "  workers: %s\n" % workers
     pipes = ""
     if scenario == "ceiling":
         rx = "receivers:\n  otlp:\n    protocols:\n      grpc:\n        endpoint: 127.0.0.1:%d\n        max_recv_msg_size_mib: 64\n      http:\n        endpoint: 127.0.0.1:%d\n" % (GRPC, HTTP)
@@ -73,13 +75,28 @@ def wait_port(port, secs=30):
     return False
 
 
-def proc_stats(pid):
+def _one_stats(pid):
     st = open("/proc/%d/stat" % pid).read().rsplit(")", 1)[1].split()
-    ticks = int(st[11]) + int(st[12])
     hwm = 0
     for l in open("/proc/%d/status" % pid):
         if l.startswith("VmHWM"):
             hwm = int(l.split()[1]) / 1024.0
+    return int(st[11]) + int(st[12]), hwm, int(st[1])
+
+
+def proc_stats(pid):
+    """CPU seconds and summed peak RSS of `pid` and its child processes (the
+    mojo-otelcol workers). Workers restarted between two samples are not counted."""
+    ticks, hwm, _ = _one_stats(pid)
+    for d in os.listdir("/proc"):
+        if d.isdigit() and int(d) != pid:
+            try:
+                t, h, ppid = _one_stats(int(d))
+            except (OSError, IndexError):
+                continue
+            if ppid == pid:
+                ticks += t
+                hwm += h
     return ticks / os.sysconf("SC_CLK_TCK"), hwm
 
 
@@ -121,9 +138,9 @@ def run_load(cmd):
     return json.loads(out.stdout.strip().splitlines()[-1])
 
 
-def one(impl, scenario, proto, signal_, records, batch, rows):
-    name = "%s_%s_%s_%s" % (impl, scenario, proto, signal_)
-    p = start(impl, name, cfg(impl, scenario, [signal_]))
+def one(impl, scenario, proto, signal_, records, batch, rows, workers=1, conns=4):
+    name = "%s_%s_%s_%s_w%s" % (impl, scenario, proto, signal_, workers)
+    p = start(impl, name, cfg(impl, scenario, [signal_], workers))
     sink = None
     if scenario == "otelarrow":
         sink = start("real", "sink_" + name, cfg("real", "sink", [signal_]))
@@ -134,7 +151,7 @@ def one(impl, scenario, proto, signal_, records, batch, rows):
     if scenario == "clickhouse":
         # the collector must start after the database exists
         stop(p)
-        p = start(impl, name, cfg(impl, scenario, [signal_]))
+        p = start(impl, name, cfg(impl, scenario, [signal_], workers))
     port = {"grpc": GRPC, "http": HTTP, "http-gzip": HTTP, "otap": OTAP}[proto]
     if not wait_port(port):
         print("collector %s did not start; see %s/%s.log" % (impl, TMP, name), file=sys.stderr)
@@ -143,7 +160,7 @@ def one(impl, scenario, proto, signal_, records, batch, rows):
     time.sleep(1)
     cpu0, _ = proc_stats(p.pid)
     py = [sys.executable, ROOT + "/bench/loadgen.py", "--signal", signal_, "--port", str(port),
-          "--records", str(records), "--batch", str(batch), "--procs", "4"]
+          "--records", str(records), "--batch", str(batch), "--procs", str(conns)]
     if proto == "grpc":
         cmd = py + ["--proto", "grpc"]
     elif proto == "http":
@@ -151,14 +168,14 @@ def one(impl, scenario, proto, signal_, records, batch, rows):
     elif proto == "http-gzip":
         cmd = py + ["--proto", "http", "--gzip"]
     else:
-        per = records // 4
+        per = records // conns
         cmd = None
     t0 = time.time()
     if cmd:
         r = run_load(cmd)
     else:
         procs = [subprocess.Popen([LOADGEN_OTAP, "127.0.0.1", str(OTAP), signal_, str(per), str(batch), "zstd", "4"],
-                                  stdout=subprocess.PIPE, text=True) for _ in range(4)]
+                                  stdout=subprocess.PIPE, text=True) for _ in range(conns)]
         outs = [json.loads(q.communicate()[0].strip().splitlines()[-1]) for q in procs]
         secs = max(o["seconds"] for o in outs)
         n = sum(o["exported"] for o in outs)
@@ -175,7 +192,7 @@ def one(impl, scenario, proto, signal_, records, batch, rows):
             extra = ch_query("SELECT count() FROM bench." + tbl)
         except Exception as e:
             extra = "?"
-    row = {"impl": impl, "scenario": scenario, "proto": proto, "signal": signal_, "records": r["records"],
+    row = {"impl": impl, "workers": workers if impl == "ours" else 0, "conns": conns, "scenario": scenario, "proto": proto, "signal": signal_, "records": r["records"],
            "records_per_s": round(r["records_per_s"]), "wire_mb_per_s": round(r["wire_mb_per_s"], 1),
            "raw_mb_per_s": round(r["raw_mb_per_s"], 1), "p50_ms": round(r["p50_ms"], 1), "p99_ms": round(r["p99_ms"], 1),
            "peak_rss_mb": round(hwm), "cpu_s": round(cpu1 - cpu0, 1), "cpu_pct": round(100 * (cpu1 - cpu0) / max(r["seconds"], 0.001)),
@@ -196,22 +213,27 @@ def main():
     ap.add_argument("--scenarios", default="ceiling,clickhouse,otelarrow")
     ap.add_argument("--records", type=int, default=1000000)
     ap.add_argument("--batch", type=int, default=1000)
+    ap.add_argument("--workers", default="1", help="mojo-otelcol worker counts to run, e.g. 1,2,4 (service.workers)")
+    ap.add_argument("--signals", default="logs,traces,metrics", help="signals for the ceiling scenario")
+    ap.add_argument("--conns", type=int, default=4, help="load generator processes = client connections")
     ap.add_argument("--tag", default="", help="results file name bench/results/<tag>.json (default: the impl list)")
     ap.add_argument("--otap-records", type=int, default=0, help="records per OTAP run (default records/2)")
     a = ap.parse_args()
     rows = []
     for impl in a.impl.split(","):
+      for w in (a.workers.split(",") if impl == "ours" else ["1"]):
+        w = int(w) if w != "auto" else w
         for sc in a.scenarios.split(","):
             if sc == "ceiling":
                 for proto in ("grpc", "http-gzip"):
-                    for sig in ("logs", "traces", "metrics"):
-                        one(impl, sc, proto, sig, a.records, a.batch, rows)
+                    for sig in a.signals.split(","):
+                        one(impl, sc, proto, sig, a.records, a.batch, rows, w, a.conns)
             elif sc == "clickhouse":
                 for proto in ("grpc", "http-gzip"):
-                    one(impl, sc, proto, "logs", a.records // 2, a.batch, rows)
+                    one(impl, sc, proto, "logs", a.records // 2, a.batch, rows, w, a.conns)
             elif sc == "otelarrow":
                 for sig in ("logs", "traces"):
-                    one(impl, sc, "otap", sig, a.otap_records or a.records // 2, a.batch, rows)
+                    one(impl, sc, "otap", sig, a.otap_records or a.records // 2, a.batch, rows, w, a.conns)
     os.makedirs(ROOT + "/bench/results", exist_ok=True)
     json.dump(rows, open("%s/bench/results/%s.json" % (ROOT, a.tag or a.impl.replace(",", "+")), "w"), indent=1)
 

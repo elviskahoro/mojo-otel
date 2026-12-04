@@ -8,6 +8,7 @@ descriptors it wants watched, the loop calls `poll_fds`, then each server's
 
 from std.collections import Dict
 from std.ffi import external_call, get_errno
+from std.os import getenv
 from std.sys import CompilationTarget
 from std.time import monotonic
 
@@ -150,15 +151,24 @@ def raise_nofile_limit():
 
 
 def tcp_listen(host: String, port: Int, backlog: Int = 256) raises -> Int:
-    """Non-blocking IPv4 listening socket (SO_REUSEADDR). port 0 = ephemeral."""
+    """Non-blocking IPv4 listening socket (SO_REUSEADDR, close-on-exec). port 0
+    = ephemeral. With the environment variable `MOJO_OTELCOL_REUSEPORT=1` (set
+    by mojo-otelcol worker processes; Mojo has no globals to carry a flag) the
+    socket also gets SO_REUSEPORT so sibling workers can bind the same port and
+    the kernel spreads connections across them (Linux)."""
     ignore_sigpipe()
     raise_nofile_limit()
-    var fd = Int(external_call["socket", Int32](Int32(2), Int32(1), Int32(0)))
+    # SOCK_STREAM | SOCK_CLOEXEC (0o2000000) so spawned workers do not inherit it
+    comptime stype = 1 if CompilationTarget.is_macos() else 1 | 0x80000
+    var fd = Int(external_call["socket", Int32](Int32(2), Int32(stype), Int32(0)))
     if fd < 0:
         raise Error("server: socket() failed")
     comptime sol = 0xFFFF if CompilationTarget.is_macos() else 1
     comptime reuse = 4 if CompilationTarget.is_macos() else 2
     _setsockopt_int(fd, sol, reuse, 1)
+    if getenv("MOJO_OTELCOL_REUSEPORT", "") == "1":
+        comptime rport = 0x200 if CompilationTarget.is_macos() else 15
+        _setsockopt_int(fd, sol, rport, 1)
     var sa = _parse_ipv4(host, port)
     var rc = Int(
         external_call["bind", Int32](Int32(fd), Int(sa.unsafe_ptr()), Int32(16))

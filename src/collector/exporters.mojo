@@ -30,7 +30,7 @@ from mojo_otel.otlp.proto_logs import encode_logs_request
 from mojo_otel.otlp.proto_metrics import encode_metrics_request
 from mojo_otel.otlp.proto_traces import encode_traces_request
 from mojo_otel.sdk.types import Resource, Scope
-from mojo_otel.collector.util import find_at, starts_with, sub
+from mojo_otel.collector.util import find_at, getenv_opt, starts_with, sub
 
 
 trait Exporter(Movable):
@@ -125,6 +125,9 @@ struct FileExporter(Exporter):
         var fmt = n.str_("format", "json")
         if fmt != "json":
             raise Error("file: only format json is supported, got '" + fmt + "'")
+        var w = getenv_opt("MOJO_OTELCOL_WORKER_ID")
+        if w:  # set only in worker processes of a multi-worker run
+            p += ".worker-" + w.value()  # one file per worker process
         return FileExporter(p)
 
     def consume(mut self, batch: Batch) raises:

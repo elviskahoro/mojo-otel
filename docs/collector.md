@@ -53,7 +53,7 @@ debug/file), driven by a YAML config, as one binary `mojo-otelcol`.
 ## Config reference (supported options)
 
 Top level: `receivers`, `processors`, `exporters`, `extensions`, `service` (`pipelines`,
-`extensions`, `telemetry` (ignored)). Component ids `type` or `type/name`; pipeline ids
+`extensions`, `workers`, `telemetry` (ignored)). Component ids `type` or `type/name`; pipeline ids
 `logs|traces|metrics[/name]`. `${env:VAR}`, `${VAR}`, `${env:VAR:-default}`, `$$` are expanded in
 scalars. Unused components are warnings; undefined references, unknown types/keys are errors.
 Not supported: connectors, anchors, multi-document YAML.
@@ -63,6 +63,8 @@ Not supported: connectors, anchors, multi-document YAML.
 | receiver `otlp` | `protocols.grpc` / `protocols.http`: `endpoint`, `tls.cert_file`/`key_file`, grpc `max_recv_msg_size_mib`. HTTP: POST `/v1/{logs,traces,metrics}`, protobuf or JSON (all five metric kinds, exemplars, flags, min/max, metadata, `eventName`; validated against the real collector, COL-300), gzip bodies. gRPC unary `Export` |
 | receiver `otelarrow` | `protocols.grpc` as above; OTAP `Arrow{Logs,Traces,Metrics}` bidi streams plus plain OTLP unary. gRPC messages may be identity, `gzip`, `zstd` or `zstdarrow1`..`zstdarrow10` (the Go otelarrow exporter's default is `zstdarrow5`: one zstd frame per message); replies use the request's codec; decompressed size capped by `max_recv_msg_size_mib` |
 | receiver `testdata` | `logs`, `traces`, `metrics` (counts), `records_per_batch`, `interval` |
+| receiver `filelog` | `include`, `exclude` (globs `*` `**` `?` `[a-z]` `{a,b}`), `start_at` (`end` default, `beginning`), `poll_interval` (200ms), `fingerprint_size` (1000), `encoding` (`utf-8`, `utf-16le`, `utf-16be`, `latin1`), `multiline.line_start_pattern` / `line_end_pattern`, `force_flush_period` (500ms), `max_log_size` (1MiB), `max_concurrent_files` (1024), `include_file_name` (true), `include_file_path`, `include_file_name_resolved`, `include_file_path_resolved`, `include_file_record_number`, `attributes`, `resource`, `operators`, `offset_file`. See "filelog and prometheus receivers" below |
+| receiver `prometheus` | `config.scrape_configs[]`: `job_name`, `scrape_interval` (1m), `scrape_timeout` (10s), `metrics_path`, `scheme`, `static_configs[].targets` / `labels`, `honor_labels`, `honor_timestamps`, `basic_auth`, `bearer_token`, `authorization`, `tls_config` (`ca_file`, `insecure_skip_verify`) |
 | processor `batch` | `send_batch_size`, `send_batch_max_size`, `timeout` |
 | processor `memory_limiter` | `check_interval`, `limit_mib`, `spike_limit_mib`, `limit_percentage`, `spike_limit_percentage` (RSS from /proc/self/statm; refuses at limit-spike) |
 | processor `resource`, `attributes` | `actions` (or `attributes`): `key`, `action` insert/update/upsert/delete/hash (SHA-256), `value`, `from_attribute` |
@@ -75,6 +77,56 @@ Not supported: connectors, anchors, multi-document YAML.
 | exporter `clickhouse` | `endpoint` (http[s]), `database`, `username`, `password`, `table_prefix`, `logs_table_name`, `traces_table_name`, `ttl` (`INTERVAL ..` or duration), `create_schema`, `async_insert`, `compression`, `timeout`, `batch_size` |
 | any exporter | `sending_queue` (`enabled`, `queue_size`), `retry_on_failure` (`enabled`, `initial_interval`, `max_interval`, `max_elapsed_time`) |
 | extension `health_check` | `endpoint` (default 0.0.0.0:13133), `path`; GET answers 200 JSON |
+
+## Scaling across cores: `--workers N` (COL-600..COL-609)
+
+One process is one `poll` loop is one core, and threads are unsafe here, so the collector scales
+with processes: `mojo-otelcol --config c.yaml --workers 4` or `service: {workers: 4}` (`auto` = one
+per online CPU; default 1; integer 1..256; the CLI flag wins over the config). Needs the built
+binary (not `mojo run`) and Linux.
+
+Supervisor (`src/collector/supervisor.mojo`): the process you start. It touches no telemetry. It
+`fork`+`execv`s `/proc/self/exe` N times as `--worker-id i --workers N` (nothing of the Mojo runtime
+is used between fork and exec), then
+
+- workers bind every receiver port with `SO_REUSEPORT` (env `MOJO_OTELCOL_REUSEPORT=1`, read by
+  `tcp_listen`); the kernel balances accepted *connections* across workers, so one long-lived
+  connection (a gRPC stream, an OTAP stream) stays on its worker. Few connections balance badly;
+  use at least ~4x as many client connections as workers;
+- a worker that exits non-zero or on a signal is restarted with backoff (100 ms doubling to 5 s,
+  reset after 10 s of uptime; a `warning:` line is printed). A worker that exits 0 (for example
+  `--exit-when-done` finished) is not restarted, and the supervisor exits when all workers are done;
+- a worker that cannot start on its first launch (bad component settings, a port held by a socket
+  without SO_REUSEPORT) exits 78; the supervisor prints `error: worker i failed to start: ...` once,
+  terminates the others and exits 1;
+- SIGTERM/SIGINT are forwarded as SIGTERM to every worker (each drains its pipelines as in single
+  mode), the supervisor waits (SIGKILL after 30 s) and exits 0 if every worker exited cleanly,
+  else 1. Workers also die with the supervisor (`PR_SET_PDEATHSIG`);
+- `health_check` is served by the supervisor only (workers skip it): 200
+  `{"status":"Server available","workers":N,"workers_up":N,"restarts":R,...}` when all N workers are
+  running, 503 `Server not ready` otherwise;
+- `--stats` prints the sum over workers (workers write tab-separated counters to
+  `/tmp/mojo-otelcol-<pid>.w<i>.g<n>.stats` at exit; the supervisor merges them and adds `"workers"` and
+  `"restarts"`). Counters of a worker that was killed are lost.
+
+Per-worker state (nothing is shared):
+
+| Component | With N workers |
+| --- | --- |
+| `batch` | one batch per worker: N partial batches, so batches are ~N times smaller at low load and every worker waits `timeout` independently |
+| `memory_limiter` | applied to each worker's own RSS: the limit is per worker (total up to N x `limit_mib`); `limit_percentage` is a percentage of machine memory per worker. Divide `limit_mib` by N yourself if you want a total budget |
+| exporters | one instance and sending queue per worker (N ClickHouse inserts / N upstream connections in parallel) |
+| `file` exporter | `<path>.worker-<i>` per worker (no shared appends); concatenate to merge. Not applied when workers = 1 |
+| `testdata` and other single-instance receivers (`receiver_single_instance` in `receiver_registry.mojo`) | worker 0 only |
+| `health_check` | supervisor only |
+
+Failure semantics: when a worker is killed (SIGKILL, OOM), data it had accepted and acknowledged but
+not yet exported (batch processor, exporter queue) is lost; its connections reset, and clients that
+retry on connection errors reconnect to a live worker and resend, so nothing they did not get an
+ack for is lost (COL-605). Limits: Linux only (macOS `SO_REUSEPORT` does not load-balance, so
+workers > 1 is unsupported there); a second collector group started with workers on the same ports
+silently shares them (that is what SO_REUSEPORT does for the same uid); the workers re-read
+the config file, which must stay in place; no hot reload.
 
 ## OTTL subset
 
@@ -110,6 +162,58 @@ is random); `ToUpperCase`/`ToLowerCase`/`ConvertCase` map Latin-1/Extended-A, Gr
 Cyrillic only; no `function=` arguments, hashing, time/duration functions, `Format`, `Join`
 (not an OTTL function; use `Concat`), `[...]`/`{...}` globs. The regex engine (`regex.mojo`) is a backtracking VM with `. [] \d\w\s\b * + ? {n,m}
 (?:) (?P<n>) | ^ $ (?i)`, checked against Python `re`. `resourcedetection` is not implemented.
+
+## filelog and prometheus receivers
+
+Both run on the poll loop (a scrape or a file read blocks it for its duration) and, with workers > 1,
+only in worker 0. Checked against the real collector (contrib 0.166.0) with the same config, the
+`file` exporter output compared as JSON (observed time dropped, attribute and kvlist order
+normalised): `tests/pyref/fl_diff.py` (COL-440..449, scenarios in `tests/pyref/fl_scenarios.py`) and
+`tests/pyref/prom_diff.py` (COL-520..539).
+
+**filelog.** Files are identified by a fingerprint of their first `fingerprint_size` bytes, as in the
+real receiver: a rename keeps the offset, a copy-truncate does not re-read the copy, a file
+truncated in place restarts at 0, and a file that appears later is read from its start (`start_at`
+only applies to files present at the first poll). Entries are trimmed of surrounding whitespace and
+empty lines are dropped (but counted by `log.file.record_number`). An unterminated last line (or
+multiline entry) is emitted after `force_flush_period` without growth. Offsets are committed only
+when the pipeline accepted the batch; a refused batch is read again after one second. `offset_file`
+persists `<fingerprint hex> <offset> <records>` per file (written at most once a second and at
+shutdown) so a restart resumes; there is no `storage` extension (the key is accepted and ignored).
+A file that cannot be opened (permissions) is skipped and retried on every poll.
+
+Operators (`operators:` list, run in order; `on_error: send` (default) or `drop`): `regex_parser`
+(`regex` with named groups, `parse_from` body, `parse_to` attributes), `json_parser` (numbers become
+doubles as in the real receiver), `move`, `copy`, `add` (literal values), `remove` (a field or
+`all`), `severity_parser`, with the shared `timestamp` block (`parse_from`, `layout_type`
+`strptime` (default; `%Y %y %m %d %e %H %I %M %S %L %f %N %b %B %a %A %p %j %s %z %Z %T %F %R %D`),
+`gotime` or `epoch` (`s ms us ns s.ns`), `layout`) and `severity` block (`parse_from`, `preset`,
+`mapping` with names, ints, `Nxx` and `{min,max}`; default preset: trace/debug/info/warn/error/fatal
+(+ `2`..`4`), `warning`, `err`, and 1..24). Fields: `body`, `body.x.y`, `attributes.k`,
+`attributes["k.x"]`, `resource.k`. Output matches the real receiver: scope
+`.../receiver/filelogreceiver`, attributes `log.file.name` (default), `log.file.path`,
+`log.file.name_resolved`, `log.file.path_resolved`, `log.file.record_number`.
+
+Not supported: `if` expressions, `recombine`/`filter`/`router` and other operators, `ordering_criteria`,
+`delete_after_read`, `header`, `compression`, `storage` extensions, `include_file_owner_*`,
+EXPR values in `add`,
+time zones other than UTC / explicit offsets (`location`). Timestamps without a year parse as 1970.
+Throughput: 1.2M records / 100 MB through filelog to `nop` in about 1.3 s after start (sandbox,
+COL-452).
+
+**prometheus.** `receivers.prometheus.config.scrape_configs` (or `scrape_configs` directly).
+Scrapes are blocking and sequential (one target per tick, no keep-alive, timeout rounded up to whole
+seconds); the first scrape is at startup. Text exposition 0.0.4 plus the OpenMetrics subset
+(`# EOF`, `# UNIT`); counters become monotonic cumulative sums, gauges/untyped gauges, histograms
+explicit-bounds histograms (cumulative buckets converted to per-bucket counts), summaries summaries,
+with `prometheus.type` metadata, `# HELP` as description, `# UNIT` as unit. `job`/`instance` become
+`service.name` / `service.instance.id` (plus `server.port`, `url.scheme`, `target_info` labels) on
+the resource; a scraped label clashing with a target label becomes `exported_<name>` unless
+`honor_labels`; `otel_scope_*` labels set the scope. Synthetic series per scrape: `up`,
+`scrape_duration_seconds`, `scrape_samples_scraped`, `scrape_samples_post_metric_relabeling`,
+`scrape_series_added`; a failed scrape (down, timeout, HTTP error, malformed text) emits only
+those with `up` 0. Not supported: relabeling, service discovery, `params`, proxies, `sample_limit`,
+exemplars, native histograms, `_created` series, the stale marker.
 
 ## Validation rule
 

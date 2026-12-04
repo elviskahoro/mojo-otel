@@ -20,6 +20,7 @@ from mojo_otel.collector.processors import build_processor
 from mojo_otel.collector.receiver_registry import (
     ReceiverVariant,
     build_receiver,
+    receiver_single_instance,
     rx_bind,
     rx_complete,
     rx_deadline,
@@ -41,17 +42,21 @@ struct Collector(Movable):
     var extensions: List[ExtensionVariant]
     var engine: Engine
     var started: Bool
+    var ran: Bool  # the main loop was entered (start() succeeded)
 
     def __init__(out self):
         self.receivers = List[ReceiverVariant]()
         self.extensions = List[ExtensionVariant]()
         self.engine = Engine()
         self.started = False
+        self.ran = False
 
     @staticmethod
-    def build(cfg: CollectorConfig) raises -> Collector:
+    def build(cfg: CollectorConfig, worker_id: Int = 0, workers: Int = 1) raises -> Collector:
         """Instantiate every component named in a pipeline (or extension list)
-        from a validated config. Raises on bad component settings."""
+        from a validated config. Raises on bad component settings. In worker
+        `worker_id` of `workers` (> 1): single-instance receivers (testdata)
+        exist only in worker 0 and health_check is served by the supervisor."""
         var c = Collector()
         var rx_index = List[String]()
         var ex_index = List[String]()
@@ -65,6 +70,8 @@ struct Collector(Movable):
                         idx = k
                 if idx < 0:
                     var d = cfg.receivers[cfg.find(Kind.RECEIVER, pd.receivers[i])].copy()
+                    if worker_id > 0 and receiver_single_instance(d.type_name):
+                        continue
                     c.receivers.append(build_receiver(d))
                     c.engine.rx_stats.append(c.engine.metrics.register(Kind.RECEIVER, d.id))
                     rx_index.append(d.id)
@@ -92,6 +99,8 @@ struct Collector(Movable):
             c.engine.pipelines.append(pl^)
         for i in range(len(cfg.service_extensions)):
             var d = cfg.extensions[cfg.find(Kind.EXTENSION, cfg.service_extensions[i])].copy()
+            if workers > 1 and d.type_name == "health_check":
+                continue
             c.extensions.append(build_extension(d))
             _ = c.engine.metrics.register(Kind.EXTENSION, d.id)
         return c^
@@ -170,6 +179,7 @@ struct Collector(Movable):
         """Main loop until `stop_fd` is readable (signal) or, with
         `exit_when_done`, every finite receiver is exhausted."""
         self.start(mono_ms())
+        self.ran = True
         try:
             while True:
                 var now = mono_ms()

@@ -3,15 +3,20 @@
     mojo-otelcol --config path.yaml        run
     mojo-otelcol validate --config path    validate (parse, check, build components)
     mojo-otelcol --version
-Flags: --exit-when-done (stop once finite receivers are exhausted),
+    mojo-otelcol --config path.yaml --workers N|auto    N worker processes (Linux)
+Flags: --workers N|auto (or service.workers; default 1), --exit-when-done (stop once finite receivers are exhausted),
 --stats (print self-metrics JSON at exit).
 Build: mojo build -I build -I . cmd/mojo-otelcol/main.mojo -o mojo-otelcol
 """
 
 from std.sys import argv
 
-from mojo_otel.collector.config import parse_config
+from std.ffi import external_call
+
+from mojo_otel.collector.config import parse_config, parse_workers
 from mojo_otel.collector.pipeline import Collector, open_stop_signalfd
+from mojo_otel.collector.supervisor import EXIT_STARTUP, cpu_count, run_supervisor, write_text
+from mojo_otel.collector.util import mono_ms, setenv
 
 comptime VERSION = "0.1.0"
 
@@ -24,7 +29,7 @@ def _read(path: String) raises -> String:
 
 
 def _usage():
-    print("usage: mojo-otelcol [validate] --config <file> [--exit-when-done] [--stats] | --version")
+    print("usage: mojo-otelcol [validate] --config <file> [--workers N|auto] [--exit-when-done] [--stats] | --version")
 
 
 def main() raises:
@@ -33,6 +38,10 @@ def main() raises:
     var validate = False
     var once = False
     var stats = False
+    var workers = -1  # -1: from config; 0 = auto
+    var worker_id = -1  # internal: set on worker processes by the supervisor
+    var stats_file = String("")
+    var err_file = String("")
     var i = 1
     while i < len(args):
         var a = String(args[i])
@@ -48,6 +57,21 @@ def main() raises:
             once = True
         elif a == "--stats":
             stats = True
+        elif a == "--workers" and i + 1 < len(args):
+            i += 1
+            try:
+                workers = parse_workers(String(args[i]))
+            except e:
+                raise Error("--workers: " + String(e))
+        elif a == "--worker-id" and i + 1 < len(args):
+            i += 1
+            worker_id = Int(atol(String(args[i])))
+        elif a == "--stats-file" and i + 1 < len(args):
+            i += 1
+            stats_file = String(args[i])
+        elif a == "--err-file" and i + 1 < len(args):
+            i += 1
+            err_file = String(args[i])
         else:
             _usage()
             raise Error("unknown argument '" + a + "'")
@@ -61,11 +85,39 @@ def main() raises:
     if len(cfg.errors) > 0:
         print(cfg.error_text())
         raise Error("invalid configuration: " + String(len(cfg.errors)) + " error(s)")
-    var col = Collector.build(cfg)
+    if workers < 0:
+        workers = cfg.workers
+    if workers == 0:
+        workers = cpu_count()
     if validate:
+        _ = Collector.build(cfg)
         print("configuration is valid")
         return
-    var fd = open_stop_signalfd()
-    col.run(fd, once)
-    if stats:
+    if workers > 1 and worker_id < 0:
+        var fd = open_stop_signalfd()
+        var rc = run_supervisor(cfg, config, workers, once, stats, fd)
+        if rc != 0:
+            external_call["exit", NoneType](Int32(rc))
+        return
+    if worker_id >= 0:
+        # worker process of a supervisor: share the receiver ports, die with the parent
+        setenv("MOJO_OTELCOL_REUSEPORT", "1")
+        setenv("MOJO_OTELCOL_WORKER_ID", String(worker_id))
+        setenv("MOJO_OTELCOL_WORKERS", String(workers))
+        _ = external_call["prctl", Int32](Int32(1), Int(15))  # PR_SET_PDEATHSIG, SIGTERM
+    var col = Collector()
+    try:
+        col = Collector.build(cfg, max(worker_id, 0), workers)
+        var fd = open_stop_signalfd()
+        col.run(fd, once)
+    except e:
+        if worker_id < 0:
+            raise e^
+        if err_file != "":
+            write_text(err_file, String(e))
+        print("error: " + String(e))
+        external_call["exit", NoneType](Int32(1 if col.ran else EXIT_STARTUP))
+    if stats_file != "":
+        write_text(stats_file, col.engine.metrics.to_lines())
+    elif stats:
         print(col.engine.metrics.dump())

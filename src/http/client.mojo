@@ -467,6 +467,50 @@ struct HttpClient(Movable):
             self.reuses += 1
         return resp^
 
+    def get(
+        mut self,
+        url: String,
+        extra_headers: List[String] = List[String](),
+    ) raises -> Response:
+        """GET `url` directly (no proxy; used by the prometheus receiver). Each
+        entry of `extra_headers` is a full `Name: value` line."""
+        var u = Url(url)
+        var authority = u.host + ":" + String(u.port)
+        var key = String("https://") if u.tls else String("http://")
+        key += authority
+        var head = String()
+        head += "GET " + u.path + " HTTP/1.1\r\n"
+        head += "Host: " + authority + "\r\n"
+        head += "User-Agent: mojo-otel/0.1\r\n"
+        head += "Accept-Encoding: gzip\r\n"
+        if not self.keep_alive:
+            head += "Connection: close\r\n"
+        for h in extra_headers:
+            head += h + "\r\n"
+        head += "\r\n"
+        var conn = self._acquire(key, u, "")
+        var resp: Response
+        var empty = List[UInt8]()
+        try:
+            resp = _exchange(conn, head, Span(empty))
+        except e:
+            conn.close()
+            if not self.last_reused:
+                raise e^
+            var fresh = self._acquire_fresh(u, "")
+            conn = fresh^
+            try:
+                resp = _exchange(conn, head, Span(empty))
+            except e2:
+                conn.close()
+                raise e2^
+        if self.keep_alive and resp.keep_alive:
+            self.keys.append(key)
+            self.conns.append(conn^)
+        else:
+            conn.close()
+        return resp^
+
     def _acquire_fresh(mut self, u: Url, proxy_url: String) raises -> Conn:
         var was = self.keep_alive
         self.keep_alive = False

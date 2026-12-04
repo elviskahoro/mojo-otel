@@ -62,6 +62,39 @@ processor `send_batch_size 8192, timeout 200ms`. CPU % is of one core (100 = one
 
 (c) "before" was run with 60k records (it processes ~1.7k records/s).
 
+## Scaling with `--workers` (COL-600..COL-609)
+
+`run.py --workers 1,2,4 --conns 16` runs `mojo-otelcol` with `service.workers: N` (supervisor plus N
+SO_REUSEPORT worker processes, see docs/collector.md); CPU % and peak RSS are summed over the workers.
+Same sandbox (4 CPUs) for everything: the load generators (16 Python gRPC/HTTP processes, or 8 Mojo
+OTAP processes) compete with the collector for the same 4 cores, so the 4-worker and contrib numbers
+are generator-limited lower bounds; one run per cell, 6M records (OTAP 1M). Results:
+`results/scale_ceiling.json`, `results/scale_otap.json`.
+
+| scenario | input | impl | records/s | scaling vs 1 worker | p50 ms | p99 ms | peak RSS MB (sum) | CPU % |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| (a) otlp>batch>nop logs | grpc | mojo-otelcol 1 worker | 731,518 | 1.0x | 21.0 | 42.2 | 69 | 100 |
+| (a) | grpc | mojo-otelcol 2 workers | 1,424,125 | 1.9x | 10.3 | 21.6 | 148 | 203 |
+| (a) | grpc | mojo-otelcol 4 workers | 1,682,510 | 2.3x | 7.3 | 17.2 | 263 | 253 |
+| (a) | grpc | otelcol-contrib | 1,803,340 | - | 7.3 | 26.3 | 341 | 317 |
+| (a) | http-gzip | mojo-otelcol 1 worker | 642,525 | 1.0x | 23.7 | 48.0 | 70 | 100 |
+| (a) | http-gzip | mojo-otelcol 2 workers | 913,407 | 1.4x | 15.1 | 33.5 | 141 | 148 |
+| (a) | http-gzip | mojo-otelcol 4 workers | 1,537,043 | 2.4x | 7.0 | 21.2 | 251 | 266 |
+| (a) | http-gzip | otelcol-contrib | 1,423,370 | - | 8.2 | 42.7 | 346 | 353 |
+| (c) otelarrow>batch>otelarrow logs | otap | mojo-otelcol 1 worker | 85,444 | 1.0x | - | - | 177 | 79 |
+| (c) | otap | mojo-otelcol 2 workers | 152,880 | 1.8x | - | - | 338 | 150 |
+| (c) | otap | mojo-otelcol 4 workers | 150,028 | 1.8x | - | - | 509 | 151 |
+| (c) | otap | otelcol-contrib | 124,052 | - | - | - | 532 | 115 |
+| (c) traces | otap | mojo-otelcol 1 / 2 / 4 workers | 85,581 / 152,862 / 182,799 | 1.0x / 1.8x / 2.1x | - | - | 176 / 341 / 639 | 78 / 149 / 192 |
+| (c) traces | otap | otelcol-contrib | 106,578 | - | - | - | 530 | 107 |
+
+Reading: near-linear from 1 to 2 workers; at 4 workers all 4 cores are shared with the generators
+(collector CPU 250-270 % of 400 %), and connections are hashed to workers by the kernel, so 8-16
+connections spread unevenly (OTAP with 8 streams on 4 workers). With 4 workers `mojo-otelcol`
+matches contrib on gRPC/HTTP ingest (1.68M vs 1.80M, 1.54M vs 1.42M) and beats it on OTAP (150-183k vs
+107-124k) with about half the CPU per record on OTAP. Memory scales with workers (about 65 MB each,
+OTAP 130-160 MB each). Not measured: ClickHouse scenario with workers.
+
 ## Reading the numbers
 
 - mojo-otelcol is single threaded (one `poll` loop): it saturates exactly one core in (a) and (c),

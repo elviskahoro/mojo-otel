@@ -57,6 +57,8 @@ def known_types(kind: Int) -> List[String]:
         t.append("otlp")
         t.append("otelarrow")
         t.append("testdata")
+        t.append("filelog")
+        t.append("prometheus")
     elif kind == Kind.PROCESSOR:
         t.append("batch")
         t.append("memory_limiter")
@@ -124,6 +126,7 @@ struct CollectorConfig(Copyable, Movable):
     var extensions: List[ComponentDef]
     var pipelines: List[PipelineDef]
     var service_extensions: List[String]
+    var workers: Int  # service.workers: 1 (default), N, or 0 = auto (one per CPU)
     var errors: List[String]
     var warnings: List[String]
 
@@ -134,6 +137,7 @@ struct CollectorConfig(Copyable, Movable):
         self.extensions = List[ComponentDef]()
         self.pipelines = List[PipelineDef]()
         self.service_extensions = List[String]()
+        self.workers = 1
         self.errors = List[String]()
         self.warnings = List[String]()
 
@@ -248,6 +252,24 @@ def _ref_list(cfg: CollectorConfig, mut errors: List[String], p: Node, key: Stri
     return out^
 
 
+def parse_workers(text: String) raises -> Int:
+    """`auto` -> 0 (one worker per CPU), else an integer 1..256."""
+    var t = text.strip()
+    if t == "auto":
+        return 0
+    var n = 0
+    var b = t.as_bytes()
+    if len(b) == 0 or len(b) > 4:
+        raise Error("expects a positive integer 1..256 or 'auto', got '" + t + "'")
+    for c in b:
+        if c < 48 or c > 57:
+            raise Error("expects a positive integer 1..256 or 'auto', got '" + t + "'")
+        n = n * 10 + Int(c) - 48
+    if n < 1 or n > 256:
+        raise Error("must be between 1 and 256, got " + String(n))
+    return n
+
+
 def parse_config(text: String, expand: Bool = True) raises -> CollectorConfig:
     """Parse YAML and build the typed config. Validation problems are collected
     in `errors` / `warnings` (see `check_config`); a YAML syntax error raises."""
@@ -277,8 +299,13 @@ def parse_config(text: String, expand: Bool = True) raises -> CollectorConfig:
         return cfg^
     for i in range(len(svc.keys)):
         var k = svc.keys[i]
-        if not (k == "pipelines" or k == "extensions" or k == "telemetry"):
+        if not (k == "pipelines" or k == "extensions" or k == "telemetry" or k == "workers"):
             cfg.errors.append(_where(svc.at(i)) + "unknown key 'service." + k + "'")
+    if svc.has("workers"):
+        try:
+            cfg.workers = parse_workers(svc.get("workers").text)
+        except e:
+            cfg.errors.append(_where(svc.get("workers")) + "service.workers: " + String(e))
     var errs = List[String]()
     cfg.service_extensions = _ref_list(cfg, errs, svc, "extensions", "service", Kind.EXTENSION, False)
     for e in errs:
