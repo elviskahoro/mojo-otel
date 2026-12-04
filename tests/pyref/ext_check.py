@@ -57,7 +57,17 @@ def apr1(pw, salt):
 
 
 SHA = "{SHA}" + base64.b64encode(hashlib.sha1(b"hunter2").digest()).decode()
+import bcrypt
+PW72, PW73 = "q" * 72, "q" * 73
+
+
+def bc(pw, cost, ver):
+    return (ver + bcrypt.hashpw(pw.encode(), bcrypt.gensalt(cost))[4:]).decode()
+
+
 HT = "alice:secret\n" + "bob:" + SHA + "\n" + "carol:" + apr1("p@ss:w0rd", "xyz12345") + "\n"
+HT += "dave:" + bc("bc:pass w0rd", 5, b"$2y$") + "\n" + "erin:" + bc("h\u00e9llo", 10, b"$2a$") + "\n"
+HT += "frank:" + bc(PW72, 4, b"$2b$") + "\n"
 
 SERVER = """
 extensions:
@@ -110,6 +120,13 @@ MATRIX = {
         ("{SHA} wrong", basic("bob", "hunter3")),
         ("apr1 ok (password has a colon)", basic("carol", "p@ss:w0rd")),
         ("apr1 wrong", basic("carol", "p@ss")),
+        ("bcrypt $2y$ ok (colon and space in password)", basic("dave", "bc:pass w0rd")),
+        ("bcrypt $2y$ wrong", basic("dave", "bc:pass w0rd!")),
+        ("bcrypt $2a$ cost 10 ok (utf-8)", basic("erin", "h\u00e9llo")),
+        ("bcrypt $2a$ wrong", basic("erin", "hello")),
+        ("bcrypt $2b$ 72-byte password ok", basic("frank", PW72)),
+        ("bcrypt 73-byte password (first 72 bytes count)", basic("frank", PW73)),
+        ("bcrypt repeated ok (cache)", basic("dave", "bc:pass w0rd")),
         ("no header", {}),
         ("Bearer scheme", {"authorization": "Bearer abc"}),
         ("lowercase scheme", {"authorization": "basic " + base64.b64encode(b"alice:secret").decode()}),
@@ -215,7 +232,9 @@ def start_fails(text, tag):
     return r.returncode != 0
 BASEC = "receivers:\n  otlp:\n    protocols:\n      http: {endpoint: \"127.0.0.1:%d\", auth: {authenticator: %s}}\nexporters:\n  nop:\nextensions:\n  %s\nservice:\n  extensions: [%s]\n  pipelines:\n    logs: {receivers: [otlp], exporters: [nop]}\n"
 check(start_fails(BASEC % (HTTP_P, "nope/x", "basicauth/x:\n    htpasswd: {inline: 'a:b'}", "basicauth/x"), "bad2"), "undefined authenticator is an error")
-check(start_fails(BASEC % (HTTP_P, "basicauth/x", "basicauth/x:\n    htpasswd: {inline: 'a:$2y$10$abcdefghijklmnopqrstuuabcdefghijklmnopqrstuvwxyz0123'}", "basicauth/x"), "bad3"), "bcrypt htpasswd is rejected, not silently accepted")
+check(start_fails(BASEC % (HTTP_P, "basicauth/x", "basicauth/x:\n    htpasswd: {inline: 'a:$2y$10$abcdefghijklmnopqrstuuabcdefghijklmnopqrstuvwxyz0123'}", "basicauth/x"), "bad3"), "malformed bcrypt htpasswd entry is rejected")
+check(start_fails(BASEC % (HTTP_P, "basicauth/x", "basicauth/x:\n    htpasswd: {inline: 'a:%s'}" % bc("x", 13, b"$2y$"), "basicauth/x"), "bad4"), "bcrypt cost above max_bcrypt_cost (12) is rejected at startup")
+check(not start_fails(BASEC % (HTTP_P, "basicauth/x", "basicauth/x:\n    htpasswd: {max_bcrypt_cost: 14, inline: 'a:%s'}" % bc("x", 13, b"$2y$"), "basicauth/x"), "ok4"), "max_bcrypt_cost raises the cap")
 
 # ---- health_check, zpages (ours) ----
 HC = """

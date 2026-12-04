@@ -162,8 +162,30 @@ def reason_phrase(code: Int) -> String:
         return "Internal Server Error"
     if code == 501:
         return "Not Implemented"
+    if code == 502:
+        return "Bad Gateway"
     if code == 503:
         return "Service Unavailable"
+    if code == 504:
+        return "Gateway Timeout"
+    if code == 206:
+        return "Partial Content"
+    if code == 302:
+        return "Found"
+    if code == 303:
+        return "See Other"
+    if code == 307:
+        return "Temporary Redirect"
+    if code == 308:
+        return "Permanent Redirect"
+    if code == 409:
+        return "Conflict"
+    if code == 410:
+        return "Gone"
+    if code == 418:
+        return "I'm a teapot"
+    if code == 422:
+        return "Unprocessable Entity"
     return "Status"
 
 

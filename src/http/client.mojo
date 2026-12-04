@@ -224,8 +224,15 @@ def _read_head(mut conn: Conn, mut buf: List[UInt8], chunk: Buf) raises -> Int:
     return header_end
 
 
-def _exchange(mut conn: Conn, head: String, body: Span[UInt8, _]) raises -> Response:
-    """Send one request and read the complete response."""
+def _exchange(
+    mut conn: Conn,
+    head: String,
+    body: Span[UInt8, _],
+    decode_gzip: Bool = True,
+    head_only: Bool = False,
+) raises -> Response:
+    """Send one request and read the complete response (`head_only`: the
+    answer to HEAD, which has no body whatever its Content-Length says)."""
     conn.send_all(head.as_bytes())
     if len(body) > 0:
         conn.send_all(body)
@@ -262,7 +269,7 @@ def _exchange(mut conn: Conn, head: String, body: Span[UInt8, _]) raises -> Resp
     var cl = resp.header("content-length")
     if cl.byte_length() > 0:
         clen = Int(cl)
-    var no_body = resp.status < 200 or resp.status == 204 or resp.status == 304
+    var no_body = head_only or resp.status < 200 or resp.status == 204 or resp.status == 304
     if no_body:
         clen = 0
         chunked = False
@@ -294,7 +301,7 @@ def _exchange(mut conn: Conn, head: String, body: Span[UInt8, _]) raises -> Resp
         and connection != "close"
         and (version == "HTTP/1.1" or connection == "keep-alive")
     )
-    if resp.header("content-encoding").lower() == "gzip" and len(resp.body) > 0:
+    if decode_gzip and resp.header("content-encoding").lower() == "gzip" and len(resp.body) > 0:
         resp.body = gzip_decompress(Span(resp.body), MAX_RESPONSE_SIZE)
     return resp^
 
@@ -456,6 +463,87 @@ struct HttpClient(Movable):
             conn = fresh^
             try:
                 resp = _exchange(conn, head, payload)
+            except e2:
+                conn.close()
+                raise e2^
+        if self.keep_alive and resp.keep_alive:
+            self.keys.append(key)
+            self.conns.append(conn^)
+        else:
+            conn.close()
+        if self.last_reused:
+            self.reuses += 1
+        return resp^
+
+    def request(
+        mut self,
+        method: String,
+        url: String,
+        headers: List[String],
+        body: Span[UInt8, _],
+    ) raises -> Response:
+        """Any method with exactly the given `Name: value` header lines (a
+        reverse proxy: no Accept-Encoding / Content-Type added, the response
+        body is returned as the server sent it, gzip included). Host and
+        Content-Length are added unless `headers` carries them."""
+        var u = Url(url)
+        var proxy_url = self.proxy
+        if proxy_url.byte_length() == 0 and self.use_env_proxy:
+            proxy_url = env_proxy(u.tls, u.host)
+        var prx = (
+            ProxyConfig(proxy_url) if proxy_url.byte_length() > 0 else ProxyConfig()
+        )
+        var authority = u.host + ":" + String(u.port)
+        var plain_proxy = proxy_url.byte_length() > 0 and not u.tls
+        var key: String
+        if proxy_url.byte_length() == 0:
+            key = String("https://") if u.tls else String("http://")
+            key += authority
+        elif plain_proxy:
+            key = "proxy://" + prx.host + ":" + String(prx.port)
+        else:
+            key = "tunnel://" + prx.host + ":" + String(prx.port) + "/" + authority
+        var target = u.path
+        if plain_proxy:
+            target = "http://" + authority + u.path
+        var has_host = False
+        var has_len = False
+        for h in headers:
+            var l = h.lower()
+            if l.startswith("host:"):
+                has_host = True
+            elif l.startswith("content-length:"):
+                has_len = True
+        var head = method + " " + target + " HTTP/1.1\r\n"
+        if not has_host:
+            head += "Host: " + authority + "\r\n"
+        for h in headers:
+            head += h + "\r\n"
+        if not has_len and (len(body) > 0 or method == "POST" or method == "PUT" or method == "PATCH"):
+            head += "Content-Length: " + String(len(body)) + "\r\n"
+        if plain_proxy and prx.auth.byte_length() > 0:
+            head += "Proxy-Authorization: " + prx.auth + "\r\n"
+        if not self.keep_alive:
+            head += "Connection: close\r\n"
+        head += "\r\n"
+        var is_head = method == "HEAD"
+        var conn = self._acquire(key, u, proxy_url)
+        var resp: Response
+        try:
+            resp = _exchange(conn, head, body, False, is_head)
+        except e:
+            conn.close()
+            # Retry on a fresh connection only when an idle one was closed under us
+            # (never after a timeout: the request may have been processed).
+            var m = String(e)
+            if not self.last_reused or not (
+                m.find("closed before response headers") or m.find("send failed")
+            ):
+                raise e^
+            var fresh = self._acquire_fresh(u, proxy_url)
+            conn = fresh^
+            try:
+                resp = _exchange(conn, head, body, False, is_head)
             except e2:
                 conn.close()
                 raise e2^

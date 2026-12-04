@@ -81,6 +81,7 @@ def known_types(kind: Int) -> List[String]:
         t.append("bearertokenauth")
         t.append("headers_setter")
         t.append("zpages")
+        t.append("http_forwarder")
         t.append("opamp")
     return t^
 

@@ -10,6 +10,13 @@ shared poll loop.
 `zpages`: `endpoint` (127.0.0.1:55679); `/debug/servicez`, `/debug/pipelinez`,
     `/debug/extensionz` (HTML tables, JSON with `?format=json` or
     `Accept: application/json`) and `/debug/runtime` (pid, RSS, fds, uptime).
+`http_forwarder`: `ingress: {endpoint (localhost:6060), tls: {cert_file, key_file},
+    max_request_body_size (20 MiB)}`, `egress: {endpoint (required, http[s]://host:port;
+    its path is ignored as in the Collector), headers (set on every forwarded request),
+    timeout (10s), tls: {ca_file, insecure_skip_verify}}`. Each ingress request goes to
+    the egress origin with the same method, path, raw query, headers (hop-by-hop ones
+    stripped, `Via` set) and body; the upstream status, headers and body come back,
+    502 with the error text when the upstream cannot be reached. See docs/collector.md.
 Self metrics (Prometheus text at /metrics, `service.telemetry.metrics`) are
 served by the same server type: see telemetry.mojo."""
 
@@ -22,15 +29,18 @@ from mojo_otel.collector.engine import Engine
 from mojo_otel.collector.netrecv import split_endpoint
 from mojo_otel.collector.tellog import COLLECTOR_NAME, COLLECTOR_VERSION
 from mojo_otel.collector.telemetry import process_cpu_seconds, process_rss_bytes, render_metrics
-from mojo_otel.collector.util import find_at, lower, mono_ms
+from mojo_otel.collector.util import find_at, lower, mono_ms, split_on, starts_with, sub, trim
 from mojo_otel.collector.yaml import Node
 from mojo_otel.otlp.json import json_string
+from mojo_otel.http.client import HttpClient
+from mojo_otel.server.tls import ALPN_HTTP1, TlsCtx
 from mojo_otel.server.http1 import HttpConfig, HttpHandler, HttpRequest, HttpResponse, HttpServer
 from mojo_otel.server.sock import PollFd
 
 comptime MODE_HEALTH = 0
 comptime MODE_METRICS = 1
 comptime MODE_ZPAGES = 2
+comptime MODE_FORWARD = 3
 
 
 def _engine(addr: Int) -> Pointer[Engine, MutAnyOrigin]:
@@ -79,6 +89,54 @@ def _fd_count() -> Int:
         return -1
 
 
+def _hop_by_hop(n: String) -> Bool:
+    """Per-connection headers a proxy must not forward (RFC 9110 7.6.1)."""
+    return (
+        n == "connection"
+        or n == "keep-alive"
+        or n == "proxy-authenticate"
+        or n == "proxy-authorization"
+        or n == "proxy-connection"
+        or n == "te"
+        or n == "trailer"
+        or n == "transfer-encoding"
+        or n == "upgrade"
+    )
+
+
+def _origin(url: String) -> String:
+    var sch = find_at(url, "://") + 3
+    var slash = find_at(url, "/", sch)
+    return url if slash < 0 else sub(url, 0, slash)
+
+
+def _resolve(base: String, loc: String) -> String:
+    """`loc` (a Location header) against the URL `base`."""
+    if starts_with(loc, "http://") or starts_with(loc, "https://"):
+        return loc
+    var o = _origin(base)
+    if starts_with(loc, "//"):
+        return sub(o, 0, find_at(o, ":") + 1) + loc
+    if starts_with(loc, "/"):
+        return o + loc
+    var path = sub(base, o.byte_length(), base.byte_length())
+    var q = find_at(path, "?")
+    if q >= 0:
+        path = sub(path, 0, q)
+    var last = path.byte_length()
+    while last > 0 and path.as_bytes()[last - 1] != 47:
+        last -= 1
+    return o + sub(path, 0, last if last > 0 else 0) + (loc if last > 0 else "/" + loc)
+
+
+def _drop(lines: List[String], name: String) -> List[String]:
+    var out = List[String]()
+    for l in lines:
+        if not starts_with(lower(l), name + ":"):
+            out.append(l)
+    return out^
+
+
 struct ExtHandler(HttpHandler):
     var mode: Int
     var path: String
@@ -92,6 +150,11 @@ struct ExtHandler(HttpHandler):
     var threshold: Int
     var samples_t: List[Int]
     var samples_v: List[Int]
+    # http_forwarder
+    var client: HttpClient
+    var egress: String  # scheme://host:port
+    var set_names: List[String]  # configured egress headers (lowercase)
+    var set_lines: List[String]  # "Name: value"
 
     def __init__(out self, mode: Int, path: String):
         self.mode = mode
@@ -106,6 +169,10 @@ struct ExtHandler(HttpHandler):
         self.threshold = 5
         self.samples_t = List[Int]()
         self.samples_v = List[Int]()
+        self.client = HttpClient()
+        self.egress = ""
+        self.set_names = List[String]()
+        self.set_lines = List[String]()
 
     def _attempt_failures(self) -> Int:
         var n = 0
@@ -133,6 +200,8 @@ struct ExtHandler(HttpHandler):
     def handle(mut self, req: HttpRequest, mut resp: HttpResponse) raises:
         if self.mode == MODE_HEALTH:
             self._health(req, resp)
+        elif self.mode == MODE_FORWARD:
+            self._forward(req, resp)
         elif self.mode == MODE_METRICS:
             if req.path != "/metrics":
                 resp.status = 404
@@ -142,6 +211,80 @@ struct ExtHandler(HttpHandler):
             resp.set_text(render_metrics(_engine(self.engine_addr), self.level, self.started_ms))
         else:
             self._zpages(req, resp)
+
+    def _forward(mut self, req: HttpRequest, mut resp: HttpResponse) raises:
+        var target = req.target
+        if not starts_with(target, "/"):
+            target = req.path + (("?" + req.query) if req.query != "" else "")
+        var url = self.egress + target
+        var via = "HTTP/1.1 " + req.header("host")
+        # headers named by Connection are hop-by-hop too
+        var conn_tokens = List[String]()
+        for t in split_on(req.header("connection"), 44):
+            conn_tokens.append(lower(trim(t)))
+        var out = List[String]()
+        for i in range(len(req.headers)):
+            var n = req.headers[i].name
+            if _hop_by_hop(n) or n == "host" or n == "content-length" or n == "via" or n == "expect":
+                continue
+            if n == "content-encoding" and req.was_gzip:
+                continue  # the server already inflated the body
+            var listed = False
+            for t in conn_tokens:
+                if t == n:
+                    listed = True
+            var overridden = False
+            for k in self.set_names:
+                if k == n:
+                    overridden = True
+            if listed or overridden:
+                continue
+            out.append(n + ": " + req.headers[i].value)
+        for l in self.set_lines:
+            out.append(l)
+        out.append("via: " + via)
+        try:
+            var method = req.method
+            var body = req.body.copy()
+            var r = self.client.request(method, url, out, Span(body))
+            var hops = 0
+            while r.status >= 301 and r.status <= 308 and r.status != 304 and r.status != 305 and r.status != 306:
+                var loc = r.header("location")
+                if loc == "":
+                    break
+                hops += 1
+                if hops > 10:
+                    raise Error("stopped after 10 redirects")
+                var prev = url
+                url = _resolve(url, loc)
+                if r.status != 307 and r.status != 308:
+                    if method != "GET" and method != "HEAD":
+                        method = "GET"
+                    body = List[UInt8]()
+                    out = _drop(out, "content-length")
+                    out = _drop(out, "content-type")
+                if _origin(url) != _origin(prev):
+                    out = _drop(out, "authorization")
+                    out = _drop(out, "www-authenticate")
+                    out = _drop(out, "cookie")
+                    out = _drop(out, "cookie2")
+                out = _drop(out, "referer")
+                out.append("referer: " + prev)
+                r = self.client.request(method, url, out, Span(body))
+            resp.status = r.status
+            for h in r.headers:
+                var c = find_at(h, ":")
+                var n = lower(String(h[byte=:c]))
+                if _hop_by_hop(n) or n == "content-length" or n == "via":
+                    continue
+                resp.set_header(n, trim(String(h[byte = c + 1 :])))
+            resp.set_header("via", via)
+            resp.body = r.body.copy()
+        except e:
+            resp.status = 502
+            resp.set_header("content-type", "text/plain; charset=utf-8")
+            resp.set_header("x-content-type-options", "nosniff")
+            resp.set_text(req.method + ' "' + url + '": ' + String(e) + "\n")
 
     def _health(mut self, req: HttpRequest, mut resp: HttpResponse) raises:
         if req.path != self.path:
@@ -327,6 +470,9 @@ struct HealthCheck(Movable):
     var settings: Node
     var engine_addr: Int
     var srv: List[HttpServer[ExtHandler]]
+    var cert: String
+    var key: String
+    var max_body: Int
 
     def __init__(out self, host: String, port: Int, path: String):
         self.host = host
@@ -337,6 +483,38 @@ struct HealthCheck(Movable):
         self.settings = Node()
         self.engine_addr = 0
         self.srv = List[HttpServer[ExtHandler]]()
+        self.cert = ""
+        self.key = ""
+        self.max_body = 4194304
+
+    @staticmethod
+    def forwarder(n: Node) raises -> HealthCheck:
+        var ing = n.get("ingress")
+        var eg = n.get("egress")
+        if eg.is_null() or eg.str_("endpoint") == "":
+            raise Error("http_forwarder: egress.endpoint is required")
+        var ep = eg.str_("endpoint")
+        if not starts_with(ep, "http://") and not starts_with(ep, "https://"):
+            raise Error("http_forwarder: egress.endpoint must start with http:// or https://")
+        var hp = split_endpoint(ing.str_("endpoint", "localhost:6060"), "127.0.0.1", 6060)
+        var h = HealthCheck(hp[0], hp[1], "")
+        h.mode = MODE_FORWARD
+        h.settings = n.copy()
+        h.cert = ing.get("tls").str_("cert_file")
+        h.key = ing.get("tls").str_("key_file")
+        if (h.cert == "") != (h.key == ""):
+            raise Error("http_forwarder: ingress.tls needs both cert_file and key_file")
+        h.max_body = ing.int_("max_request_body_size", 20971520)
+        if h.max_body <= 0:
+            raise Error("http_forwarder: ingress.max_request_body_size must be > 0")
+        if eg.get("tls").str_("cert_file") != "" or eg.get("tls").str_("key_file") != "":
+            raise Error("http_forwarder: egress client certificates (tls.cert_file / key_file) are not supported")
+        if eg.dur_ms("timeout", 10000) <= 0:
+            raise Error("http_forwarder: egress.timeout must be > 0")
+        var hs = eg.get("headers")
+        if not hs.is_null() and not hs.is_map():
+            raise Error("http_forwarder: egress.headers must be a map")
+        return h^
 
     @staticmethod
     def from_config(n: Node) raises -> HealthCheck:
@@ -370,6 +548,28 @@ struct HealthCheck(Movable):
 
     def start(mut self, now_ms: Int) raises:
         var h = ExtHandler(self.mode, self.path)
+        var cfg = HttpConfig()
+        if self.mode == MODE_FORWARD:
+            var eg = self.settings.get("egress")
+            var ep = eg.str_("endpoint")
+            var sch = find_at(ep, "://") + 3
+            var slash = find_at(ep, "/", sch)
+            var origin = ep if slash < 0 else sub(ep, 0, slash)
+            h.egress = origin
+            var secs = (eg.dur_ms("timeout", 10000) + 999) // 1000
+            h.client = HttpClient(
+                not eg.get("tls").bool_("insecure_skip_verify", False),
+                eg.get("tls").str_("ca_file"),
+                secs,
+            )
+            var hs = eg.get("headers")
+            if hs.is_map():
+                for i in range(hs.size()):
+                    var k = hs.keys[i]
+                    h.set_names.append(lower(k))
+                    h.set_lines.append(k + ": " + hs.at(i).text)
+            cfg.max_body_bytes = self.max_body
+            cfg.max_decoded_bytes = max(self.max_body, 67108864)
         h.engine_addr = self.engine_addr
         h.level = self.level
         h.started_ms = now_ms
@@ -386,8 +586,13 @@ struct HealthCheck(Movable):
             h.interval_ms = cp.dur_ms("interval", 300000)
             h.threshold = cp.int_("exporter_failure_threshold", 5)
         var what = "health_check" if self.mode == MODE_HEALTH else ("zpages" if self.mode == MODE_ZPAGES else "telemetry metrics")
+        if self.mode == MODE_FORWARD:
+            what = "http_forwarder"
         try:
-            self.srv.append(HttpServer[ExtHandler](h^, self.host, self.port))
+            if self.cert != "":
+                self.srv.append(HttpServer[ExtHandler](h^, self.host, self.port, TlsCtx(self.cert, self.key, ALPN_HTTP1), cfg))
+            else:
+                self.srv.append(HttpServer[ExtHandler](h^, self.host, self.port, cfg))
         except e:
             raise Error(what + ": cannot listen on " + self.host + ":" + String(self.port) + ": " + String(e))
 
@@ -415,6 +620,8 @@ def build_extension(d: ComponentDef) raises -> ExtensionVariant:
             return ExtensionVariant(HealthCheck.from_config(d.settings))
         if d.type_name == "zpages":
             return ExtensionVariant(HealthCheck.zpages(d.settings))
+        if d.type_name == "http_forwarder":
+            return ExtensionVariant(HealthCheck.forwarder(d.settings))
     except e:
         raise Error("extension '" + d.id + "': " + String(e))
     raise Error("extension '" + d.id + "': unknown type '" + d.type_name + "'")

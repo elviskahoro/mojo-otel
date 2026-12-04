@@ -436,3 +436,32 @@ generators in `tests/pyref/rand_models.mojo`).
   environment sweep through `ps -E`. `TEST_ONLY` selects files by substring.
 - Test portability: the gzip OS byte differs between macOS and Linux zlib, so
   `test_zlib` normalizes it before comparing with python's output.
+
+## Collector: bcrypt, http_forwarder, COL-602 (COL-15xx, COL-16xx)
+
+- **bcrypt in basicauth** is implemented in pure Mojo (`bcrypt.mojo`, Blowfish tables generated from the hex
+  digits of pi by `scripts/gen_blowfish_tables.py`, not pasted). Semantics follow Go's `x/crypto/bcrypt` as
+  measured against the real collector: only the first 72 password bytes count (a 73-byte password is accepted
+  when its 72-byte prefix matches), `$2a$`/`$2b$`/`$2y$` are equivalent. python `bcrypt` joined `pixi.toml` as a
+  test-only pypi dependency (it generates the vectors and the htpasswd files fed to the real collector).
+- **Protecting the poll loop**: bcrypt cost 10 is ~40 ms and everything runs on one loop, so a verified-credential
+  cache, a per-user failure lockout, a global compute budget and a cost cap (default 12, hard 16) were added
+  (numbers in docs/collector.md). Lockout is per user, not per client address, because the receiver handlers do not
+  receive the peer address; the cost is that a known user name can be locked out of uncached logins for one
+  window. The cache check comes first, so established clients are unaffected. Plumbing the peer address
+  through `HttpHandler`/`GrpcHandler` would allow per-address limits; left as a follow-up.
+- **http_forwarder** reuses the `HealthCheck` extension server (mode `MODE_FORWARD`) and a new
+  `HttpClient.request()` (any method, caller's headers, no gzip decoding, HEAD aware, retry on a stale
+  keep-alive connection only, never after a timeout, so a request is not sent twice). Behaviour was
+  fixed by probing the real extension first: base path of `egress.endpoint` ignored, `Via` set on both legs,
+  configured headers replace (not append), redirects followed, hop-by-hop headers forwarded by the Collector but
+  stripped here (deliberate, listed in docs/collector.md).
+- **COL-602 "no worker left" flake.** The assertion was `pgrep -x mojo-otelcol | wc -l == 0`, a machine-wide
+  count. The supervisor `waitpid`s every worker before it exits (`run_supervisor` leaves its loop only when
+  `alive == 0`), so once `kill -0 <supervisor>` fails no worker of that run can exist; the only way the line fails is a
+  mojo-otelcol process that is not this run's (another test shard or earlier leaked collector in the same
+  sandbox, a developer's own run), which is exactly what happens when an agent runs two things in one sandbox.
+  20 runs of the file on 2 pinned CPUs with 8 busy-loop jobs (plus 12 on 4 CPUs) did not reproduce a failure, which is
+  consistent with that reading and rules out a supervisor ordering or reaping race. The test now records the pids of
+  its own four workers before SIGTERM and asserts that exactly those are gone, with a bounded 30 s poll (strict, not
+  weakened); COL-606 checks only processes whose command line names its own config.

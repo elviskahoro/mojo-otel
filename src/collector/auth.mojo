@@ -3,8 +3,15 @@ and `headers_setter`, server side (receivers) and client side (exporters).
 
 `basicauth`
     server: `htpasswd: {file: <path>, inline: "<user>:<password-or-hash>\\n..."}`;
-            hashes: `$apr1$` (Apache MD5), `{SHA}` (base64 SHA-1), plain text.
-            bcrypt (`$2y$`) is rejected at startup, not silently accepted.
+            hashes: `$2a$`/`$2b$`/`$2y$` (bcrypt, cost 4..max_bcrypt_cost),
+            `$apr1$` (Apache MD5), `{SHA}` (base64 SHA-1), plain text.
+            htpasswd tuning: `max_bcrypt_cost` (12; entries above it are
+            rejected at startup, hard limit 16), `max_failures` (10 per
+            `failure_window`, 60 s, per user, then the user is locked out
+            for the rest of the window without computing), `cache_ttl` (5 m;
+            verified credentials are cached keyed by a SHA-256 of
+            user, password and hash), `bcrypt_budget` (500 ms of bcrypt
+            compute per second; excess uncached attempts are rejected).
     client: `client_auth: {username, password}` -> `Authorization: Basic ...`
 `bearertokenauth`
     `scheme` (Bearer), `token`, `tokens` (server: any of them), `filename`
@@ -20,8 +27,10 @@ their own settings.
 
 from std.math import sin
 
+from mojo_otel.collector.bcrypt import bcrypt_cost, bcrypt_hash
 from mojo_otel.collector.config import CollectorConfig, ComponentDef, Kind
-from mojo_otel.collector.util import find_at, from_bytes, lower, split_on, starts_with, sub, trim
+from mojo_otel.collector.sha256 import sha256_hex
+from mojo_otel.collector.util import find_at, from_bytes, lower, mono_ms, split_on, starts_with, sub, trim
 from mojo_otel.collector.yaml import Node
 from mojo_otel.opamp.ws import sha1
 
@@ -241,6 +250,22 @@ struct AuthSpec(Copyable, Movable):
     var set_keys: List[String]
     var set_values: List[String]
     var set_actions: List[String]
+    # bcrypt protection (server mode)
+    var max_cost: Int
+    var max_failures: Int
+    var fail_window_ms: Int
+    var cache_ttl_ms: Int
+    var budget_ms: Int
+    var cache_keys: List[String]
+    var cache_exp: List[Int]
+    var cache_pos: Int
+    var fail_users: List[String]
+    var fail_count: List[Int]
+    var fail_start: List[Int]
+    var fail_lock: List[Int]
+    var budget_start: Int
+    var budget_spent: Int
+    var hash_computations: Int
 
     def __init__(out self):
         self.kind = 0
@@ -254,11 +279,26 @@ struct AuthSpec(Copyable, Movable):
         self.set_keys = List[String]()
         self.set_values = List[String]()
         self.set_actions = List[String]()
+        self.max_cost = 12
+        self.max_failures = 10
+        self.fail_window_ms = 60000
+        self.cache_ttl_ms = 300000
+        self.budget_ms = 500
+        self.cache_keys = List[String]()
+        self.cache_exp = List[Int]()
+        self.cache_pos = 0
+        self.fail_users = List[String]()
+        self.fail_count = List[Int]()
+        self.fail_start = List[Int]()
+        self.fail_lock = List[Int]()
+        self.budget_start = 0
+        self.budget_spent = 0
+        self.hash_computations = 0
 
     def enabled(self) -> Bool:
         return self.kind != 0
 
-    def _add_htpasswd(mut self, text: String) raises:
+    def add_htpasswd(mut self, text: String) raises:
         for ln in split_on(text, 10):
             var line = trim(ln)
             if line.byte_length() == 0 or starts_with(line, "#"):
@@ -267,12 +307,79 @@ struct AuthSpec(Copyable, Movable):
             if c <= 0:
                 raise Error("basicauth: bad htpasswd line (want user:password)")
             var secret = sub(line, c + 1, line.byte_length())
-            if starts_with(secret, "$2y$") or starts_with(secret, "$2a$") or starts_with(secret, "$2b$") or starts_with(secret, "$2x$"):
-                raise Error("basicauth: bcrypt htpasswd entries are not supported (use $apr1$, {SHA} or plain)")
+            if starts_with(secret, "$2"):
+                var cost = bcrypt_cost(secret)
+                if cost < 0:
+                    raise Error("basicauth: malformed or unsupported bcrypt hash for user '" + sub(line, 0, c) + "' (want $2a$/$2b$/$2y$, cost 4..31, 60 characters)")
+                if cost > self.max_cost:
+                    raise Error("basicauth: bcrypt cost " + String(cost) + " of user '" + sub(line, 0, c) + "' exceeds max_bcrypt_cost " + String(self.max_cost))
             self.users.append(sub(line, 0, c))
             self.secrets.append(secret)
 
-    def _verify(self, secret: String, pw: String) -> Bool:
+    def _fail_index(self, user: String) -> Int:
+        for i in range(len(self.fail_users)):
+            if self.fail_users[i] == user:
+                return i
+        return -1
+
+    def _verify_bcrypt(mut self, user: String, secret: String, pw: String) -> Bool:
+        var now = mono_ms()
+        var key = sha256_hex(user + "\x00" + pw + "\x00" + secret)
+        for i in range(len(self.cache_keys)):
+            if self.cache_keys[i] == key:
+                if self.cache_exp[i] > now:
+                    return True
+                self.cache_exp[i] = 0
+                break
+        var fi = self._fail_index(user)
+        if fi >= 0 and self.fail_lock[fi] > now:
+            return False
+        if now - self.budget_start >= 1000:
+            self.budget_start = now
+            self.budget_spent = 0
+        if self.budget_spent >= self.budget_ms:
+            return False
+        var ok = _ct_eq(bcrypt_hash(pw, secret), secret)
+        self.hash_computations += 1
+        var spent = mono_ms() - now
+        self.budget_spent += spent if spent > 1 else 1
+        now += spent
+        if ok:
+            if fi >= 0:
+                self.fail_count[fi] = 0
+                self.fail_lock[fi] = 0
+            var slot = -1
+            for i in range(len(self.cache_keys)):
+                if self.cache_keys[i] == key or self.cache_exp[i] <= now:
+                    slot = i
+                    break
+            if slot < 0:
+                if len(self.cache_keys) < 256:
+                    self.cache_keys.append(key)
+                    self.cache_exp.append(now + self.cache_ttl_ms)
+                    return True
+                slot = self.cache_pos
+                self.cache_pos = (self.cache_pos + 1) % 256
+            self.cache_keys[slot] = key
+            self.cache_exp[slot] = now + self.cache_ttl_ms
+            return True
+        if fi < 0:
+            self.fail_users.append(user)
+            self.fail_count.append(0)
+            self.fail_start.append(now)
+            self.fail_lock.append(0)
+            fi = len(self.fail_users) - 1
+        if now - self.fail_start[fi] > self.fail_window_ms:
+            self.fail_start[fi] = now
+            self.fail_count[fi] = 0
+        self.fail_count[fi] += 1
+        if self.fail_count[fi] >= self.max_failures:
+            self.fail_lock[fi] = now + self.fail_window_ms
+        return False
+
+    def _verify(mut self, user: String, secret: String, pw: String) -> Bool:
+        if starts_with(secret, "$2"):
+            return self._verify_bcrypt(user, secret, pw)
         if starts_with(secret, "{SHA}"):
             return _ct_eq(sub(secret, 5, secret.byte_length()), b64_encode(sha1(Span(List[UInt8](pw.as_bytes())))))
         if starts_with(secret, "$apr1$"):
@@ -283,7 +390,7 @@ struct AuthSpec(Copyable, Movable):
             return _ct_eq(sub(rest, d + 1, rest.byte_length()), apr1_hash(pw, sub(rest, 0, d)))
         return _ct_eq(secret, pw)
 
-    def check(self, authorization: String) -> Bool:
+    def check(mut self, authorization: String) -> Bool:
         """Does this `Authorization` header value authenticate? (server mode)"""
         if self.kind == 1:
             var sp = find_at(authorization, " ")
@@ -300,8 +407,10 @@ struct AuthSpec(Copyable, Movable):
             var pw = sub(cred, c + 1, cred.byte_length())
             var ok = False
             for i in range(len(self.users)):
-                if self.users[i] == user and self._verify(self.secrets[i], pw):
+                var sec = self.secrets[i]
+                if self.users[i] == user and self._verify(user, sec, pw):
                     ok = True
+                    break
             return ok
         if self.kind == 2:
             var pre = self.scheme + " "
@@ -345,10 +454,19 @@ def build_auth(d: ComponentDef) raises -> AuthSpec:
         if ht.is_null() and ca.is_null():
             raise Error("basicauth: one of htpasswd or client_auth is required")
         if not ht.is_null():
+            a.max_cost = ht.int_("max_bcrypt_cost", 12)
+            if a.max_cost < 4 or a.max_cost > 16:
+                raise Error("basicauth: htpasswd.max_bcrypt_cost must be 4..16")
+            a.max_failures = ht.int_("max_failures", 10)
+            if a.max_failures < 1:
+                raise Error("basicauth: htpasswd.max_failures must be >= 1")
+            a.fail_window_ms = ht.dur_ms("failure_window", 60000)
+            a.cache_ttl_ms = ht.dur_ms("cache_ttl", 300000)
+            a.budget_ms = ht.dur_ms("bcrypt_budget", 500)
             if ht.str_("inline") != "":
-                a._add_htpasswd(ht.str_("inline"))
+                a.add_htpasswd(ht.str_("inline"))
             if ht.str_("file") != "":
-                a._add_htpasswd(_read_text(ht.str_("file")))
+                a.add_htpasswd(_read_text(ht.str_("file")))
             if len(a.users) == 0:
                 raise Error("basicauth: htpasswd has no users")
         if not ca.is_null():

@@ -149,6 +149,8 @@ struct Collector(Movable):
                 continue
             if workers > 1 and d.type_name == "health_check":
                 continue
+            if workers > 1 and worker_id != 0 and d.type_name == "http_forwarder":
+                continue  # one ingress listener: worker 0 serves it
             c.extensions.append(build_extension(d))
             _ = c.engine.metrics.register(Kind.EXTENSION, d.id)
         if cfg.tel_logs:

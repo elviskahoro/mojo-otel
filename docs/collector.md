@@ -78,6 +78,7 @@ Not supported: connectors, anchors, multi-document YAML.
 | any exporter | `sending_queue` (`enabled`, `queue_size`), `retry_on_failure` (`enabled`, `initial_interval`, `max_interval`, `max_elapsed_time`) |
 | extension `health_check` | `endpoint` (default 0.0.0.0:13133), `path`, `response_body` (`{healthy, unhealthy}` or one string), `check_collector_pipeline` (`enabled`, `interval` 5m, `exporter_failure_threshold` 5); GET answers 200 JSON, or 503 while the pipelines fail |
 | extension `zpages` | `endpoint` (default 127.0.0.1:55679): `/debug/servicez`, `/debug/pipelinez`, `/debug/extensionz`, `/debug/runtime` (HTML, or JSON with `?format=json`) |
+| extension `http_forwarder` | `ingress` (`endpoint` default localhost:6060, `tls.cert_file`/`key_file`, `max_request_body_size` 20 MiB), `egress` (`endpoint` http[s]://host:port required, `headers`, `timeout` 10s, `tls.ca_file`, `tls.insecure_skip_verify`); see "http_forwarder" |
 | extensions `basicauth`, `bearertokenauth`, `headers_setter` | authenticators, see "Authenticator extensions"; referenced by `auth: {authenticator: id}` |
 | extension `opamp` | OpAMP agent (client): `server.ws` or `server.http` with `endpoint` (`ws://`, `wss://`, `http://`, `https://`), `headers`, `tls.ca_file`, `tls.insecure_skip_verify`, `polling_interval` (http, 30s); `instance_uid`, `state_dir`, `capabilities`, `agent_description`, `heartbeat_interval`, `backoff`. See "OpAMP" below |
 
@@ -192,7 +193,7 @@ Will retry the request after interval.` / `Exporting failed. Dropping data.` (`e
 
 | Extension | Settings | Notes |
 | --- | --- | --- |
-| `basicauth` | server: `htpasswd: {file, inline}`; client: `client_auth: {username, password}` | htpasswd entries: plain text, `{SHA}` (base64 SHA-1), `$apr1$` (Apache MD5). bcrypt entries are rejected at startup |
+| `basicauth` | server: `htpasswd: {file, inline}`; client: `client_auth: {username, password}` | htpasswd entries: plain text, `{SHA}` (base64 SHA-1), `$apr1$` (Apache MD5), bcrypt (`$2a$`/`$2b$`/`$2y$`, `htpasswd -B`, Go bcrypt). See "bcrypt" below |
 | `bearertokenauth` | `scheme` (Bearer), `token`, `tokens`, `filename` | server accepts any listed token; client sends the first |
 | `headers_setter` | `headers: [{key, value or default_value, action}]` | static values only; `from_context` / `from_attribute` are rejected. Client side only |
 
@@ -202,8 +203,70 @@ HTTP 401 with `WWW-Authenticate`, gRPC UNAUTHENTICATED. Exporters (otlphttp, ote
 apr1, wrong, unknown user, missing header, wrong scheme, bad base64, empty password) is sent to the
 real collector and to ours: accept/reject and gRPC status are identical, and the client headers are
 byte-identical (tests/pyref/ext_check.py). The extension must be defined in `extensions`; listing it in
-`service.extensions` is customary. Not implemented: `http_forwarder`; `pprof` is Go specific, the
-substitute is `zpages` `/debug/runtime` (pid, RSS, CPU seconds, open fds, uptime).
+`service.extensions` is customary. `pprof` is Go specific, the substitute is `zpages` `/debug/runtime`
+(pid, RSS, CPU seconds, open fds, uptime).
+
+### bcrypt htpasswd entries (COL-1500..COL-1504)
+
+`src/collector/bcrypt.mojo` is a pure Mojo EksBlowfish (cost 4..31, the bcrypt base64 alphabet,
+`$2a$`/`$2b$`/`$2y$`; `$2x$` and malformed hashes are rejected at startup). As in Go and OpenBSD only the first
+72 bytes of a password count. It is checked against known vectors, against python `bcrypt` hashes (random
+costs, empty, unicode and 72-byte passwords; `tests/pyref/bcrypt_vectors.py`) and, through the real
+collector's basicauth (`ext_check.py`), on HTTP and gRPC with `$2y$`/`$2a$`/`$2b$` entries, wrong passwords,
+a 73-byte password and repeated logins: accept/reject is identical. Cost 10 takes about 40 ms of CPU on a
+sandbox core (cost 12 about 160 ms); the collector runs everything on one poll loop, so the verifier is bounded:
+
+| `htpasswd.` setting | Default | Meaning |
+| --- | --- | --- |
+| `max_bcrypt_cost` | 12 (4..16) | an entry above it is rejected at startup (a hostile or careless htpasswd file cannot make every login cost seconds). Raise it explicitly if you need to |
+| cache (`cache_ttl`) | 5m | a verified credential is remembered (256 entries, keyed by a SHA-256 of user, password and hash; no plain text kept) and repeated requests cost one hash of the credential, not a bcrypt run |
+| `max_failures` / `failure_window` | 10 / 60s | after that many failed bcrypt checks of one user inside the window, the user is locked out for the rest of the window: further attempts are answered 401 without computing. Cached credentials still pass |
+| `bcrypt_budget` | 500ms | at most this much bcrypt compute per second in total; uncached attempts beyond it are answered 401 without computing |
+| unknown users | | never computed (no entry), plain/`{SHA}`/`$apr1$` entries are not limited |
+
+Consequences, by design: a flood of wrong passwords makes at most `max_failures` + the budget of bcrypt
+runs per window, so unrelated traffic stalls for at most one bcrypt run (tens of ms) at a time
+(COL-1504 floods 36k bad logins in 4 s while cached requests and health checks keep being answered; worst
+observed 195 ms under a 6-thread flood on 2 busy CPUs). The limiter is keyed by user name, not client address
+(the HTTP/gRPC handler API does not carry the peer address): an attacker who knows a user name can lock that user
+out of *uncached* logins for up to `failure_window` (a user whose credential is cached keeps working, and the
+first successful login clears the count). Counters live in the process: with `--workers N` each worker has its own.
+
+## http_forwarder (COL-1600..COL-1606)
+
+```yaml
+extensions:
+  http_forwarder:
+    ingress: {endpoint: localhost:6060, max_request_body_size: 20971520}
+    egress: {endpoint: http://upstream:8080, headers: {X-Env: prod}, timeout: 10s, tls: {ca_file: ca.pem}}
+```
+
+Every ingress request is replayed to the egress origin with the same method, path (including percent
+escapes and `;params`), raw query, headers and body; the upstream status, headers and body are returned.
+`egress.headers` replace same-named request headers; `Via: HTTP/1.1 <request Host>` is set on both the request
+and the response; the upstream `Host` is the egress host; `egress.endpoint`'s own path is ignored. 3xx answers
+are followed (up to 10 hops, `Referer` added, method becomes GET for 301/302/303, credentials dropped across origins) as
+the Collector's Go client does. gzip responses are passed through untouched. Unreachable upstream or timeout:
+502 with `GET "<url>": <error>`. Compared with the real collector with the same config, a python upstream and the
+same requests (`tests/pyref/fwd_check.py`: 18 request shapes, status/headers/body and what the upstream saw are identical).
+
+Documented differences:
+
+- hop-by-hop request headers (`Connection` and the headers it lists, `Keep-Alive`, `TE`, `Trailer`,
+  `Transfer-Encoding`, `Upgrade`, `Proxy-Authorization`...) are stripped; the Collector forwards them;
+- a request body is buffered (up to `ingress.max_request_body_size`) and sent with `Content-Length`, an empty
+  PUT/POST sends `Content-Length: 0` (the Collector sends chunked); no streaming of request or response bodies;
+  responses are limited to 64 MiB;
+- a body over the cap is answered 413 and the connection closed (the client may see a reset); the Collector answers 502;
+- the answer to HEAD carries `Content-Length: 0` (the Collector echoes the upstream's);
+- the 502 text is ours (`recv failed or timed out`, `connect ... failed`), the Collector's is Go's error text;
+- `timeout` is per socket read, not a total deadline, and rounds up to whole seconds;
+- the forwarder runs on the shared poll loop and the egress call is blocking: a slow upstream delays the
+  receivers up to `timeout`. Keep `timeout` small, or run the forwarder in its own collector;
+- `ingress` supports `endpoint`, `tls.cert_file`/`key_file` and `max_request_body_size` only, `egress` client
+  certificates (`tls.cert_file`/`key_file`) are rejected at startup, other confighttp options (cors,
+  auth, compression, `read_timeout`...) are not read. With `--workers N` only worker 0 serves the ingress port;
+- `Accept-Encoding` is passed as the client sent it (no transparent decoding), proxies from the environment apply as for exporters.
 
 ## OTTL
 

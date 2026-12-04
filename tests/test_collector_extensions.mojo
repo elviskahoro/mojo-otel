@@ -1,7 +1,7 @@
 """COL-1200..COL-1219: extensions. COL-1200/1201 health_check path, response_body and
 check_collector_pipeline (503 while exporters fail, 200 after the window); COL-1210..1214 zpages
 pages (pipelinez, servicez, extensionz, runtime) as HTML and JSON; COL-1202..1209 basicauth
-(htpasswd inline: plain, {SHA}, $apr1$; bcrypt rejected) and bearertokenauth server mode on the
+(htpasswd inline: plain, {SHA}, $apr1$, bcrypt) and bearertokenauth server mode on the
 otlp HTTP and gRPC receivers, and client mode / headers_setter on the otlphttp exporter,
 each compared against the REAL collector's extensions (tests/pyref/ext_check.py).
 Unit checks: MD5 / apr1 vectors, base64. Needs the built binary (MOJO_OTELCOL_BIN)."""

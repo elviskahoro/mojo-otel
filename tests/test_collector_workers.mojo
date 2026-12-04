@@ -21,6 +21,11 @@ comptime BIN = "$MOJO_OTELCOL_BIN"
 comptime PY = "pixi run python3 tests/pyref/workers_load.py"
 
 
+def none_left(kids_file: String) -> String:
+    """Shell: every pid listed in `kids_file` is gone (strict; a bounded 30 s poll, not a sleep)."""
+    return "for i in $(seq 300); do left=0; for p in $(cat " + kids_file + "); do kill -0 $p 2>/dev/null && left=1; done; test $left -eq 0 && exit 0; sleep 0.1; done; exit 1"
+
+
 def write(path: String, text: String) raises:
     with open(path, "w") as f:
         f.write(text)
@@ -92,9 +97,12 @@ def main() raises:
     var sent = num(read_text("/tmp/colw_send.json"), "sent")
     check(sent == 992000, "COL-601 sent 992000, got " + String(sent))
     check(sh(PY + " send --port 14872 --procs 1 --reqs 8 --batch 1000 --prefix n > /tmp/colw_send2.json") == 0, "send tail")  # 1000000 total
+    # remember this run's own workers: a machine-wide `pgrep -x mojo-otelcol` also counts collectors of
+    # anything else running on the box (another shard, an earlier leaked test, a developer's run)
+    check(sh("pgrep -P $(cat /tmp/colw_main.pid) > /tmp/colw_main.kids; test $(wc -l < /tmp/colw_main.kids) -eq 4") == 0, "COL-602 four workers recorded")
     check(sh("kill -TERM $(cat /tmp/colw_main.pid)") == 0, "COL-602 SIGTERM")
     check(sh("for i in $(seq 300); do kill -0 $(cat /tmp/colw_main.pid) 2>/dev/null || exit 0; sleep 0.1; done; exit 1") == 0, "COL-602 supervisor exits after SIGTERM")
-    check(sh("test $(pgrep -x mojo-otelcol | wc -l) -eq 0") == 0, "COL-602 no worker left")
+    check(sh(none_left("/tmp/colw_main.kids")) == 0, "COL-602 no worker left (strict, polled up to 30 s for the kernel to finish tearing them down)")
     check(sh("ls /tmp/colw_main.jsonl.worker-* | wc -l | grep -q 4") == 0, "COL-608 one file per worker")
     check(sh(PY + " count /tmp/colw_main.jsonl.worker-0 /tmp/colw_main.jsonl.worker-1 /tmp/colw_main.jsonl.worker-2 /tmp/colw_main.jsonl.worker-3 > /tmp/colw_count.json") == 0, "count")
     var cnt = read_text("/tmp/colw_count.json")
@@ -132,7 +140,7 @@ def main() raises:
     check(rc != 0, "COL-606 non-zero exit on port in use: " + plog)
     check(sh("test $(grep -c 'failed to start' /tmp/colw_port.log) -eq 1") == 0, "COL-606 reported once: " + plog)
     check(find_at(plog, "14876") >= 0, "COL-606 names the port: " + plog)
-    check(sh("test $(pgrep -x mojo-otelcol | wc -l) -eq 0") == 0, "COL-606 no worker left")
+    check(sh("for i in $(seq 300); do pgrep -f colw_port[.]yaml > /dev/null || exit 0; sleep 0.1; done; exit 1") == 0, "COL-606 no worker left (this run's own processes only; strict, polled up to 30 s)")
 
     # COL-607: testdata only in worker 0, --exit-when-done ends the group with status 0
     var t = "receivers:\n  testdata:\n    logs: 7\n    records_per_batch: 7\nexporters:\n  file:\n    path: /tmp/colw_td.jsonl\nservice:\n  pipelines:\n    logs:\n      receivers: [testdata]\n      exporters: [file]\n"
