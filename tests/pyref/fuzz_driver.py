@@ -23,11 +23,27 @@ FAILS = []
 
 
 # ---------------------------------------------------------------- helpers
+import subprocess
+
+PROC = os.path.isdir("/proc/self")  # macOS has no /proc: fall back to lsof / ps
+
+
+def _ps(pid, field):
+    return subprocess.run(["ps", "-o", field + "=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()
+
+
 def fd_count(pid):
+    if not PROC:
+        out = subprocess.run(["lsof", "-n", "-p", str(pid), "-Ffd"], capture_output=True, text=True).stdout
+        return sum(1 for l in out.splitlines() if l.startswith("f") and l[1:].isdigit())
     return len(os.listdir("/proc/%d/fd" % pid))
 
 
 def rss_mb(pid, key="VmRSS"):
+    if not PROC:
+        f = {"VmRSS": "rss", "VmHWM": "rss", "VmSize": "vsz"}.get(key, "rss")
+        v = _ps(pid, f)
+        return int(v) / 1024.0 if v else 0.0
     for l in open("/proc/%d/status" % pid):
         if l.startswith(key):
             return int(l.split()[1]) / 1024.0
@@ -35,6 +51,9 @@ def rss_mb(pid, key="VmRSS"):
 
 
 def alive(pid):
+    if not PROC:
+        st = _ps(pid, "stat")
+        return st != "" and st[0] not in "ZX"
     try:
         st = open("/proc/%d/stat" % pid).read().rsplit(")", 1)[1].split()[0]
         return st not in ("Z", "X")

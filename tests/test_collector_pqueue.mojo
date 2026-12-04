@@ -12,6 +12,7 @@ COL-707 SIGTERM with an unreachable exporter persists instead of dropping;
 COL-709 gzip/zstd exporter paths replay from the queue; COL-708 config validation (storage must name a file_storage extension in
 service.extensions). Ports 14900-14909."""
 
+from std.sys import CompilationTarget
 from tests.pyref.colproc import collector_cmd, signal_collector, use_binary
 from tests.pyref.harness import check, read_text, sh, sleep_ms
 
@@ -109,7 +110,7 @@ def main() raises:
     _ = sh(PY + "pq_client.py 14900 0 20 > /dev/null")
     kill9("a")
     _ = sh("printf 'LQTO\\001\\002\\003' >> " + D + "/store/otlphttp.queue")  # torn record header
-    _ = sh("sz=$(stat -c %s " + D + "/store/otlphttp.queue); r=$(( (sz - 7) / 20 )); printf '\\377' | dd of=" + D + "/store/otlphttp.queue bs=1 seek=$((r * 5 + 25)) conv=notrunc 2>/dev/null")
+    _ = sh("sz=$(wc -c < " + D + "/store/otlphttp.queue | tr -d ' '); r=$(( (sz - 7) / 20 )); printf '\\377' | dd of=" + D + "/store/otlphttp.queue bs=1 seek=$((r * 5 + 25)) conv=notrunc 2>/dev/null")
     _ = sh("rm -f " + D + "/fail")
     start(c, "b")
     check(wait_lines(19, 30), "COL-702/703 replay")
@@ -124,7 +125,7 @@ def main() raises:
     sink(0)
     start(c, "a")
     check(sh("out=\"$(" + PY + "pq_client.py 14900 0 40)\"; echo $out; case \"$out\" in ok=0*|*fail=0) exit 1;; esac") == 0, "COL-704 some refused")
-    check(sh("test $(stat -c %s " + D + "/store/otlphttp.queue) -le 1000") == 0, "COL-704 disk bounded")
+    check(sh("test $(wc -c < " + D + "/store/otlphttp.queue | tr -d ' ') -le 1000") == 0, "COL-704 disk bounded")
     _ = signal_collector(c, D + "/a.pid", "TERM")
     reset()
     write(c, cfg(14900, 14901, "      queue_size: 5\n", "", 1))
@@ -149,20 +150,23 @@ def main() raises:
     check(wait_lines(10, 30), "COL-707 replayed after restart")
     _ = signal_collector(c, D + "/b.pid", "TERM")
 
-    # ---- COL-706 workers ----
-    reset()
-    write(c, cfg(14900, 14901, "", "", 2))
-    sink(0)
-    start(c, "a")
-    _ = sh(PY + "pq_client.py 14900 0 30 > /dev/null")
-    check(sh("test -d " + D + "/store/worker-0 && test -d " + D + "/store/worker-1") == 0, "COL-706 per-worker directories")
-    _ = signal_collector(c, D + "/a.pid", "TERM")
-    sleep_ms(1500)
-    _ = sh("rm -f " + D + "/fail")
-    start(c, "b")
-    check(wait_lines(30, 40), "COL-706 workers replay own queues")
-    check(sh(PY + "pq_check.py " + D + "/out.txt 30 0") == 0, "COL-706 no loss, no duplicates")
-    _ = signal_collector(c, D + "/b.pid", "TERM")
+    comptime if CompilationTarget.is_macos():
+        print("SKIP COL-706: --workers is Linux-only")
+    else:
+        # ---- COL-706 workers ----
+        reset()
+        write(c, cfg(14900, 14901, "", "", 2))
+        sink(0)
+        start(c, "a")
+        _ = sh(PY + "pq_client.py 14900 0 30 > /dev/null")
+        check(sh("test -d " + D + "/store/worker-0 && test -d " + D + "/store/worker-1") == 0, "COL-706 per-worker directories")
+        _ = signal_collector(c, D + "/a.pid", "TERM")
+        sleep_ms(1500)
+        _ = sh("rm -f " + D + "/fail")
+        start(c, "b")
+        check(wait_lines(30, 40), "COL-706 workers replay own queues")
+        check(sh(PY + "pq_check.py " + D + "/out.txt 30 0") == 0, "COL-706 no loss, no duplicates")
+        _ = signal_collector(c, D + "/b.pid", "TERM")
 
     # ---- COL-709 compressed export paths replay from the queue ----
     reset()  # gzip (otlphttp)

@@ -8,6 +8,7 @@ override true/false, COL-816 `attributes` filter, COL-817 detector order
 (earlier wins), COL-818 unknown detector rejected. env/system against the real
 collector: tests/pyref/rd_diff.sh (COL-801/802). Ports 14960-14962."""
 
+from std.sys import CompilationTarget
 from mojo_otel.collector.batch import Batch
 from mojo_otel.collector.resdetect import ResourceDetectionProcessor
 from mojo_otel.collector.yaml import parse_yaml
@@ -103,7 +104,8 @@ def main() raises:
     for i in range(len(out[0].logs[0].resource.attributes)):
         if out[0].logs[0].resource.attributes[i].key == "os.type":
             ot = out[0].logs[0].resource.attributes[i].value.s
-    check(ot == "linux", "COL-815 override true replaces")
+    comptime want_os = "darwin" if CompilationTarget.is_macos() else "linux"
+    check(ot == want_os, "COL-815 override true replaces")
     var p2 = mk("detectors: [system]\nsystem:\n  hostname_sources: [os]\noverride: false\n")
     var out2 = List[Batch]()
     p2.process(b.copy(), 0, out2)
@@ -116,7 +118,7 @@ def main() raises:
             has_host = True
     check(ot == "keep-me" and has_host, "COL-815 override false only adds")
     var f = mk("detectors: [system]\nattributes: [os.type]\nsystem:\n  hostname_sources: [os]\n")
-    check(len(f.attrs) == 1 and get(f, "os.type") == "linux", "COL-816 attributes filter")
+    check(len(f.attrs) == 1 and get(f, "os.type") == want_os, "COL-816 attributes filter")
     var bad = False
     try:
         _ = mk("detectors: [bogus]\n")

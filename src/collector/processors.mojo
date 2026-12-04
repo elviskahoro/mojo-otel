@@ -13,8 +13,10 @@ Every processor implements the `Processor` contract:
 """
 
 from std.ffi import external_call
+from std.sys import CompilationTarget
 from std.utils import Variant
 
+from mojo_otel.mem import Buf
 from mojo_otel.collector.batch import Batch
 from mojo_otel.collector.config import ComponentDef
 from mojo_otel.collector.ottl import (
@@ -265,6 +267,13 @@ struct BatchProcessor(Processor):
 
 def read_rss_bytes() -> Int:
     """Resident set size from /proc/self/statm (0 if unavailable)."""
+    comptime if CompilationTarget.is_macos():
+        # proc_pidinfo(pid, PROC_PIDTASKINFO=4): pti_virtual_size @0, pti_resident_size @8
+        var ti = Buf(96)
+        var pid = external_call["getpid", Int32]()
+        if Int(external_call["proc_pidinfo", Int32](pid, Int32(4), UInt64(0), ti.addr(), Int32(96))) <= 0:
+            return 0
+        return ti.get_int(8)
     try:
         with open("/proc/self/statm", "r") as f:
             var t = f.read()
@@ -279,6 +288,17 @@ def read_rss_bytes() -> Int:
 
 
 def read_total_memory_bytes() -> Int:
+    comptime if CompilationTarget.is_macos():
+        var v = Buf(8)
+        var ln = Buf(8)
+        ln.set_int(0, 8)
+        var name = String("hw.memsize")
+        var rc = Int(external_call["sysctlbyname", Int32](Int(name.as_c_string_span().ptr()), v.addr(), ln.addr(), Int(0), Int(0)))
+        _ = ln.get(0)  # keepalive: C writes through these pointers
+        _ = name.byte_length()
+        if rc != 0:
+            return 0
+        return v.get_int(0)
     try:
         with open("/proc/meminfo", "r") as f:
             var t = f.read()

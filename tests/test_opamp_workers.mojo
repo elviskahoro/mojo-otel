@@ -3,6 +3,7 @@ supervisor runs the agent and applies a new config by a rolling restart of the
 workers (one at a time), rolling back when a worker cannot start it. Needs the
 built binary (MOJO_OTELCOL_BIN). Ports 15046-15052."""
 
+from std.sys import CompilationTarget
 from tests.pyref.harness import check, file_exists, read_text, sh
 from tests.pyref.opamp_harness import (
     col_log,
@@ -133,6 +134,9 @@ def test_303_sighup() raises:
 
 
 def main() raises:
+    comptime if CompilationTarget.is_macos():
+        print("SKIP: --workers is Linux-only (SO_REUSEPORT does not load-balance on macOS)")
+        return
     if sh('test -n "$MOJO_OTELCOL_BIN"') != 0:
         print("test_opamp_workers: skipped (needs MOJO_OTELCOL_BIN: workers need the built binary)")
         return

@@ -10,6 +10,7 @@ each into the next), drain exporter queues, flush and shut exporters down, then
 extensions."""
 
 from std.ffi import external_call
+from std.sys import CompilationTarget
 
 from mojo_otel.collector.batch import Batch
 from mojo_otel.collector.config import CollectorConfig, Kind
@@ -38,7 +39,7 @@ from mojo_otel.collector.receivers import Inbound
 from mojo_otel.collector.util import mono_ms
 from mojo_otel.mem import Buf, peek_int
 from mojo_otel.opamp.agent import OpampSettings
-from mojo_otel.server.sock import PollFd, poll_fds, ready_events
+from mojo_otel.server.sock import PollFd, poll_fds, ready_events, set_nonblock
 
 
 def _attach_storage(cfg: CollectorConfig, mut slot: ExporterSlot, worker_id: Int, workers: Int) raises:
@@ -294,10 +295,14 @@ def open_stop_signalfd() -> Int:
     -1 if it cannot be set up. (`signalfd` is not usable: Mojo's runtime
     threads do not block the signals, so the default action would kill us.)"""
     var sv = Buf(8)
-    if external_call["socketpair", Int32](Int32(1), Int32(1 | 2048), Int32(0), sv.addr()) != 0:
+    comptime stype = 1 if CompilationTarget.is_macos() else 1 | 2048  # SOCK_NONBLOCK is Linux-only
+    if external_call["socketpair", Int32](Int32(1), Int32(stype), Int32(0), sv.addr()) != 0:
         return -1
     var r = sv.get_i32(0)
     var w = sv.get_i32(4)
+    comptime if CompilationTarget.is_macos():
+        set_nonblock(r)
+        set_nonblock(w)
     if external_call["dup2", Int32](Int32(w), Int32(250)) < 0:
         return -1
     _ = external_call["close", Int32](Int32(w))
@@ -318,10 +323,14 @@ def open_hup_fd() -> Int:
     """Install a SIGHUP handler and return a descriptor that becomes readable
     on each SIGHUP (socketpair whose write end is fd 249). -1 on failure."""
     var sv = Buf(8)
-    if external_call["socketpair", Int32](Int32(1), Int32(1 | 2048), Int32(0), sv.addr()) != 0:
+    comptime stype = 1 if CompilationTarget.is_macos() else 1 | 2048  # SOCK_NONBLOCK is Linux-only
+    if external_call["socketpair", Int32](Int32(1), Int32(stype), Int32(0), sv.addr()) != 0:
         return -1
     var r = sv.get_i32(0)
     var w = sv.get_i32(4)
+    comptime if CompilationTarget.is_macos():
+        set_nonblock(r)
+        set_nonblock(w)
     if external_call["dup2", Int32](Int32(w), Int32(249)) < 0:
         return -1
     _ = external_call["close", Int32](Int32(w))
