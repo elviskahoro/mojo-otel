@@ -15,10 +15,10 @@ from mojo_otel.sdk.types import KeyValue, Resource, Scope
 
 def encode_span(sp: TraceSpan) -> List[UInt8]:
     var o = List[UInt8]()
-    pb_bytes(o, 1, sp.trace_id)
-    pb_bytes(o, 2, sp.span_id)
+    pb_id(o, 1, sp.trace_id)
+    pb_id(o, 2, sp.span_id)
     pb_string(o, 3, sp.trace_state)
-    pb_bytes(o, 4, sp.parent_span_id)
+    pb_id(o, 4, sp.parent_span_id)
     pb_string(o, 5, sp.name)
     pb_int(o, 6, sp.kind)
     pb_fixed64(o, 7, sp.start_time_unix_nano)
@@ -37,8 +37,8 @@ def encode_span(sp: TraceSpan) -> List[UInt8]:
     for i in range(len(sp.links)):
         ref lk = sp.links[i]
         var lb = List[UInt8]()
-        pb_bytes(lb, 1, lk.trace_id)
-        pb_bytes(lb, 2, lk.span_id)
+        pb_id(lb, 1, lk.trace_id)
+        pb_id(lb, 2, lk.span_id)
         pb_string(lb, 3, lk.trace_state)
         pb_attrs(lb, 4, lk.attributes)
         pb_uint32(lb, 5, lk.dropped_attributes_count)
@@ -105,12 +105,12 @@ def _decode_link(data: Span[UInt8, _], s: Int, e: Int) raises -> SpanLink:
             var a = 0
             var b = 0
             rd_len(data, pos, e, a, b)
-            lk.trace_id = rd_bytes(data, a, b)
+            lk.trace_id = rd_id(data, a, b)
         elif f == 2 and wt == WT_LEN:
             var a = 0
             var b = 0
             rd_len(data, pos, e, a, b)
-            lk.span_id = rd_bytes(data, a, b)
+            lk.span_id = rd_id(data, a, b)
         elif f == 3 and wt == WT_LEN:
             var a = 0
             var b = 0
@@ -138,12 +138,12 @@ def decode_span(data: Span[UInt8, _], s: Int, e: Int) raises -> TraceSpan:
             var a = 0
             var b = 0
             rd_len(data, pos, e, a, b)
-            sp.trace_id = rd_bytes(data, a, b)
+            sp.trace_id = rd_id(data, a, b)
         elif f == 2 and wt == WT_LEN:
             var a = 0
             var b = 0
             rd_len(data, pos, e, a, b)
-            sp.span_id = rd_bytes(data, a, b)
+            sp.span_id = rd_id(data, a, b)
         elif f == 3 and wt == WT_LEN:
             var a = 0
             var b = 0
@@ -153,7 +153,7 @@ def decode_span(data: Span[UInt8, _], s: Int, e: Int) raises -> TraceSpan:
             var a = 0
             var b = 0
             rd_len(data, pos, e, a, b)
-            sp.parent_span_id = rd_bytes(data, a, b)
+            sp.parent_span_id = rd_id(data, a, b)
         elif f == 5 and wt == WT_LEN:
             var a = 0
             var b = 0

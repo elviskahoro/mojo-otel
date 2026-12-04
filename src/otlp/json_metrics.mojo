@@ -17,7 +17,7 @@ from mojo_otel.sdk.metrics import (
     MetricGroup,
     SummaryDataPoint,
 )
-from mojo_otel.sdk.types import Resource, Scope
+from mojo_otel.sdk.types import Resource, Scope, id_is_set
 
 
 def _dbl(d: Float64) -> String:
@@ -50,9 +50,9 @@ def _exemplars(l: List[Exemplar]) -> String:
                 o += ',"asInt":"' + String(e.int_value) + '"'
             else:
                 o += ',"asDouble":' + _dbl(e.double_value)
-        if len(e.span_id) == 8:
+        if id_is_set(e.span_id):
             o += ',"spanId":"' + _hex(e.span_id) + '"'
-        if len(e.trace_id) == 16:
+        if id_is_set(e.trace_id):
             o += ',"traceId":"' + _hex(e.trace_id) + '"'
         o += "}"
     return o + "]"
@@ -74,7 +74,9 @@ def _number_dp(p: NumberDataPoint) -> String:
 
 def _hist_dp(p: HistogramDataPoint) -> String:
     var o = String('{"attributes":') + _attrs(p.attributes) + _times(p.start_time_unix_nano, p.time_unix_nano)
-    o += ',"count":"' + String(p.count) + '","sum":' + _dbl(p.sum)
+    o += ',"count":"' + String(p.count) + '"'
+    if p.has_sum:
+        o += ',"sum":' + _dbl(p.sum)
     o += ',"bucketCounts":' + _u64s(p.bucket_counts) + ',"explicitBounds":['
     for i in range(len(p.explicit_bounds)):
         if i > 0:
@@ -95,7 +97,9 @@ def _buckets(b: ExpHistogramBuckets) -> String:
 
 def _exp_dp(p: ExpHistogramDataPoint) -> String:
     var o = String('{"attributes":') + _attrs(p.attributes) + _times(p.start_time_unix_nano, p.time_unix_nano)
-    o += ',"count":"' + String(p.count) + '","sum":' + _dbl(p.sum)
+    o += ',"count":"' + String(p.count) + '"'
+    if p.has_sum:
+        o += ',"sum":' + _dbl(p.sum)
     o += ',"scale":' + String(p.scale) + ',"zeroCount":"' + String(p.zero_count) + '"'
     o += ',"positive":' + _buckets(p.positive) + ',"negative":' + _buckets(p.negative)
     o += ',"zeroThreshold":' + _dbl(p.zero_threshold)

@@ -49,28 +49,6 @@ def _engine(addr: Int) -> Pointer[Engine, MutAnyOrigin]:
     return Pointer[Engine, MutAnyOrigin](unsafe_from_address=addr)
 
 
-def _all_zero(b: List[UInt8]) -> Bool:
-    for x in b:
-        if x != 0:
-            return False
-    return True
-
-
-def clean_otap_ids(mut b: Batch):
-    """The OTAP decoder materialises absent ids as zero bytes; OTLP means
-    "absent" (empty). Normalise log trace/span ids and span parent ids."""
-    for g in range(len(b.logs)):
-        for r in range(len(b.logs[g].records)):
-            if _all_zero(b.logs[g].records[r].trace_id):
-                b.logs[g].records[r].trace_id = List[UInt8]()
-            if _all_zero(b.logs[g].records[r].span_id):
-                b.logs[g].records[r].span_id = List[UInt8]()
-    for g in range(len(b.spans)):
-        for r in range(len(b.spans[g].spans)):
-            if _all_zero(b.spans[g].spans[r].parent_span_id):
-                b.spans[g].spans[r].parent_span_id = List[UInt8]()
-
-
 struct RxGrpcHandler(GrpcHandler):
     var engine_addr: Int
     var rx_index: Int
@@ -141,7 +119,6 @@ struct RxGrpcHandler(GrpcHandler):
             except e:
                 replies.append(status_invalid(bar, String(e)).encode())
                 return -1
-            clean_otap_ids(b)
             var r = _engine(self.engine_addr)[].dispatch(self.rx_index, b^, now)
             if r[0]:
                 replies.append(status_ok(bar).encode())

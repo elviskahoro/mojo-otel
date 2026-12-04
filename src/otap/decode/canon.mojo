@@ -1,10 +1,11 @@
 """Canonical text form of SDK telemetry for comparing decoded OTAP data with
 its source (OTAP-DEC-*).
 
-OTAP does not keep the order of attributes, span events, span links or
-exemplars, and the encoders drop some information (the span end time is
-`start + duration`, gauge / summary temporality and monotonicity are not
-sent). The canonical form sorts those sets and normalises the rest, and every
+OTAP does not keep the order of attributes, kvlist entries (the Collector's map
+does not either), span events, span links or
+exemplars, and the encoders drop some information (gauge / summary temporality
+and monotonicity are not sent). An all-zero trace / span id is the same as an
+absent one. The canonical form sorts those sets and normalises the rest, and every
 record, span or metric becomes one line that includes its resource and scope,
 so two telemetry sets are equal when `canon_*` returns equal sorted lists
 (regrouping into different groups does not matter).
@@ -100,13 +101,23 @@ def dump_any(v: AnyValue) -> String:
         return "y(" + hex(v.b) + ")"
     if k == AnyValue.EMPTY:
         return "e"
-    var out = String("[") if k == AnyValue.ARRAY else String("{")
+    if k == AnyValue.ARRAY:
+        var out = String("[")
+        for i in range(len(v.items)):
+            out += dump_any(v.items[i][]) + ","
+        return out + "]"
+    # kvlist: a set of entries (the Collector's map does not keep their order)
+    var entries = List[String]()
     for i in range(len(v.items)):
-        if k == AnyValue.MAP:
-            out += "(" + String(v.keys[i].byte_length()) + ":" + v.keys[i] + ")="
-        out += dump_any(v.items[i][]) + ","
-    out += "]" if k == AnyValue.ARRAY else "}"
-    return out^
+        entries.append(
+            "(" + String(v.keys[i].byte_length()) + ":" + v.keys[i] + ")="
+            + dump_any(v.items[i][]) + ","
+        )
+    sort_strings(entries)
+    var out = String("{")
+    for i in range(len(entries)):
+        out += entries[i]
+    return out + "}"
 
 
 def dump_attrs(kvs: List[KeyValue]) -> String:
@@ -147,7 +158,7 @@ def canon_logs(groups: List[LogGroup]) -> List[String]:
                 + " " + r.severity_text + " body" + dump_any(r.body_any()) + " "
                 + dump_attrs(r.attributes) + " tid" + idhex(r.trace_id) + " sid"
                 + idhex(r.span_id) + " f" + String(r.flags) + " dr"
-                + String(r.dropped_attributes_count)
+                + String(r.dropped_attributes_count) + " ev(" + r.event_name + ")"
             )
     sort_strings(out)
     return out^
@@ -161,20 +172,21 @@ def canon_spans(groups: List[SpanGroup]) -> List[String]:
         for i in range(len(grp.spans)):
             ref s = grp.spans[i]
             var end = s.end_time_unix_nano
-            if end < s.start_time_unix_nano:
-                end = s.start_time_unix_nano
             var evs = List[String]()
             for e in range(len(s.events)):
                 evs.append(
                     "E" + String(s.events[e].time_unix_nano) + " " + s.events[e].name
-                    + dump_attrs(s.events[e].attributes)
+                    + dump_attrs(s.events[e].attributes) + "d"
+                    + String(s.events[e].dropped_attributes_count)
                 )
             sort_strings(evs)
             var lks = List[String]()
             for e in range(len(s.links)):
                 lks.append(
-                    "K" + hex(s.links[e].trace_id) + "/" + hex(s.links[e].span_id)
+                    "K" + idhex(s.links[e].trace_id) + "/" + idhex(s.links[e].span_id)
                     + " " + s.links[e].trace_state + dump_attrs(s.links[e].attributes)
+                    + "d" + String(s.links[e].dropped_attributes_count) + "f"
+                    + String(s.links[e].flags)
                 )
             sort_strings(lks)
             var line = (
@@ -216,6 +228,10 @@ def _exemplars(l: List[Exemplar]) -> String:
     return out + "]"
 
 
+def _sum(has: Bool, v: Float64) -> String:
+    return dbl(v) if has else String("nosum")
+
+
 def _buckets(b: ExpHistogramBuckets) -> String:
     var out = "o" + String(b.offset) + "["
     for i in range(len(b.bucket_counts)):
@@ -237,7 +253,7 @@ def _points(m: Metric) -> List[String]:
         ref p = m.histogram_points[i]
         var s = (
             "H" + String(p.start_time_unix_nano) + " " + String(p.time_unix_nano)
-            + " c" + String(p.count) + " " + dbl(p.sum) + " b["
+            + " c" + String(p.count) + " " + _sum(p.has_sum, p.sum) + " b["
         )
         for k in range(len(p.bucket_counts)):
             s += String(p.bucket_counts[k]) + ","
@@ -253,7 +269,7 @@ def _points(m: Metric) -> List[String]:
         ref p = m.exp_histogram_points[i]
         var s = (
             "P" + String(p.start_time_unix_nano) + " " + String(p.time_unix_nano)
-            + " c" + String(p.count) + " " + dbl(p.sum) + " sc" + String(p.scale)
+            + " c" + String(p.count) + " " + _sum(p.has_sum, p.sum) + " sc" + String(p.scale)
             + " z" + String(p.zero_count) + " zt" + dbl(p.zero_threshold) + " +"
             + _buckets(p.positive) + " -" + _buckets(p.negative)
         )

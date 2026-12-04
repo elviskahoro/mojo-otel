@@ -498,6 +498,7 @@ def metrics_fixture() -> List[MetricGroup]:
     hp.exemplars.append(hx^)
     h.histogram_points.append(hp^)
     var hp2 = HistogramDataPoint(5)
+    hp2.has_sum = False  # the reference point carries no sum
     hp2.has_min = True
     hp2.has_max = True
     h.histogram_points.append(hp2^)
@@ -524,6 +525,7 @@ def metrics_fixture() -> List[MetricGroup]:
     ep.exemplars.append(Exemplar(9, 4))
     eh.exp_histogram_points.append(ep^)
     var ep2 = ExpHistogramDataPoint(6)
+    ep2.has_sum = False
     ep2.scale = 3
     eh.exp_histogram_points.append(ep2^)
     g.metrics.append(eh^)

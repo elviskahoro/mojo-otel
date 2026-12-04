@@ -76,6 +76,7 @@ def decode_events(
     var parent = top(batch, "parent_id", W_INT, True)
     var time = top(batch, "time_unix_nano", W_TS)
     var name = top(batch, "name", W_STR, True)
+    var dropped = top(batch, "dropped_attributes_count", W_INT)
     var plain = parent.is_plain()
     var m = parent.mask()
     var prev_name = String("")
@@ -89,6 +90,7 @@ def decode_events(
         prev_name = nm
         prev_pid = pid
         var ev = SpanEvent(nm, UInt64(time.ts(r)))
+        ev.dropped_attributes_count = dropped.int(r)
         ev.attributes = take_attrs(attrs, ids[r])
         if pid not in out:
             out[pid] = List[SpanEvent]()
@@ -105,9 +107,11 @@ def decode_links(
     var id = top(batch, "id", W_INT)
     var ids = delta_ids(id, n)
     var parent = top(batch, "parent_id", W_INT, True)
-    var tid = top(batch, "trace_id", W_FIXED, True)
-    var sid = top(batch, "span_id", W_FIXED, True)
+    var tid = top(batch, "trace_id", W_FIXED)
+    var sid = top(batch, "span_id", W_FIXED)
     var tstate = top(batch, "trace_state", W_STR)
+    var dropped = top(batch, "dropped_attributes_count", W_INT)
+    var lflags = top(batch, "flags", W_INT)
     var plain = parent.is_plain()
     var m = parent.mask()
     var prev_tid = List[UInt8]()
@@ -124,6 +128,8 @@ def decode_links(
         prev_pid = pid
         var lk = SpanLink(t^, fixed_bytes(sid, r, 8, "link span_id"))
         lk.trace_state = tstate.string(r)
+        lk.dropped_attributes_count = dropped.int(r)
+        lk.flags = u32(lflags.int(r))
         lk.attributes = take_attrs(attrs, ids[r])
         if pid not in out:
             out[pid] = List[SpanLink]()
@@ -146,8 +152,8 @@ def decode_spans_batch(
     var abs_ids = delta_ids(id, n)
     var start = top(batch, "start_time_unix_nano", W_TS)
     var dur = top(batch, "duration_time_unix_nano", W_DUR)
-    var tid = top(batch, "trace_id", W_FIXED, True)
-    var sid = top(batch, "span_id", W_FIXED, True)
+    var tid = top(batch, "trace_id", W_FIXED)
+    var sid = top(batch, "span_id", W_FIXED)
     var tstate = top(batch, "trace_state", W_STR)
     var psid = top(batch, "parent_span_id", W_FIXED)
     var name = top(batch, "name", W_STR, True)
@@ -164,8 +170,6 @@ def decode_spans_batch(
             out.append(SpanGroup(ids.resource(r), ids.scope(r)))
         var t = fixed_bytes(tid, r, 16, "trace_id")
         var s = fixed_bytes(sid, r, 8, "span_id")
-        if len(t) != 16 or len(s) != 8:
-            raise Error("span without a trace_id / span_id")
         var sp = Span(name.string(r), t^, s^, kind.int(r))
         sp.parent_span_id = fixed_bytes(psid, r, 8, "parent_span_id")
         sp.trace_state = tstate.string(r)

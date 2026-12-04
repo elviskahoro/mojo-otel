@@ -343,3 +343,58 @@ there is no global cap on memory held by in-flight messages (use
 `memory_limiter`; per message the cap is `max_recv_msg_size_mib`); the OTAP
 decoder bounds each message but a stream's dictionaries are bounded only by the
 per-message size and 65 536 entries per column.
+
+## SDK model gaps found by the decoders (#31)
+
+Verified against the real Collector (contrib v0.166.0,
+`tests/test_e2e_modelgaps.mojo`, `tests/pyref/otelcol_modelgaps.yaml`) and by
+the seeded round-trip property test (`tests/test_roundtrip_property.mojo`,
+generators in `tests/pyref/rand_models.mojo`).
+
+- **Absent ids.** The model has one representation of "no trace / span id":
+  the empty list. The real Collector (pdata `TraceID.IsEmpty`) treats an absent,
+  empty and all-zero id identically on every wire format (file exporter JSON
+  omits all three). So every decoder (OTAP, OTLP protobuf, OTLP/JSON in)
+  normalises an all-zero id to empty (`sdk.types.norm_id`), and the encoders
+  omit an id that is not set (`id_is_set`): protobuf and JSON write no field,
+  LOGS `trace_id` / `span_id`, SPANS `parent_span_id` and exemplar ids are null.
+  The Go receiver rejects a null or short SPANS / SPAN_LINKS `trace_id` /
+  `span_id` ("invalid trace id length"), so for those required columns an
+  absent id is sent as zero bytes (what the Go exporter sends) and read back as
+  absent. The `netrecv.mojo` `clean_otap_ids` workaround is gone. A span or link
+  without ids now decodes (it used to raise "span without a trace_id").
+- **Span end before start.** SPANS stores `start_time_unix_nano` and
+  `duration_time_unix_nano` (an Int64 Duration). A negative duration is
+  representable and the real otelarrow receiver (`end = start + duration`,
+  wrapping) restores the exact end, so nothing is clamped: the encoder writes
+  `end - start` as a signed (wrapping) difference and the decoder adds it back.
+  Verified through the real receiver (E2E-GAP-004) including times near 2^64.
+- **Logs.** `event_name`, `flags` and `dropped_attributes_count` are optional
+  LOGS columns that appear when first non-empty and then stay (null when
+  empty); the column set is part of the base schema id (`logs-v1+<letters>`,
+  n = event_name, f = flags, a = dropped attributes), so adding one starts a new
+  IPC stream like the SPANS optional columns. The real receiver and exporter
+  both carry them. ClickHouse rows get `EventName` (ClickStack seed schema).
+- **Resource / scope extras in LOGS and UNIVARIATE_METRICS.** `resource.schema_url`,
+  `resource.dropped_attributes_count`, `scope.dropped_attributes_count` and the
+  top-level `schema_url` (the scope's) were dropped by the logs and metrics
+  encoders; they are now optional columns with the same rules (`RootCols` in
+  `otap/common.mojo`, letters u r d s).
+- **Events and links.** SPAN_EVENTS `dropped_attributes_count`, SPAN_LINKS
+  `dropped_attributes_count` and `flags` are optional columns (base ids
+  `span-events-v1+d`, `span-links-v1+d|f|df`). Link ids are sorted and delta
+  encoded on the normalised id, so zero and absent ids are one group.
+- **Histogram sum presence.** `HistogramDataPoint.has_sum` /
+  `ExpHistogramDataPoint.has_sum` (default True). OTLP `sum` is optional:
+  protobuf, JSON and OTAP (null) keep an absent sum absent; the old heuristic
+  "write when non-zero or count > 0" is gone.
+- **JSON doubles.** `otlp_json_in` parsed decimals digit by digit and was an
+  ulp off for many values; it now uses a correctly rounded conversion. An absent
+  double (the Collector omits zeros, e.g. summary `quantile` 0) reads as 0.
+  A `body` of `{}` is an empty body value, not the empty string.
+- **kvlist order** is not significant when comparing against the Collector (its
+  map does not keep it); `canon` sorts kvlist entries.
+- **Go encoder limits** (real exporter -> our decoder, not our bugs): attributes
+  whose value is empty (`{}`) are dropped by the Go encoder, and empty bytes
+  nested in an array / map arrive as null (CBOR). Tests avoid them for that
+  direction only.

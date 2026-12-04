@@ -50,6 +50,9 @@ from mojo_otel.otap.common import (
     dspec,
     DictSpec,
     AttrRows,
+    RootCols,
+    RootBuilders,
+    base_id,
     Table,
     id_delta,
     T_EMPTY,
@@ -71,17 +74,20 @@ comptime MT_EXP_HISTOGRAM = 4
 comptime MT_SUMMARY = 5
 
 
-def metrics_schema() -> Schema:
+def metrics_schema(root: RootCols = RootCols()) -> Schema:
     var s = Schema()
     s.add_field(int_field("id", 16, False))
     var res = List[Field]()
     res.append(int_field("id", 16, False))
+    root.add_resource_fields(res)
     s.add_field(struct_field("resource", res^))
     var sc = List[Field]()
     sc.append(int_field("id", 16, False))
     sc.append(utf8_field("name"))
     sc.append(utf8_field("version"))
+    root.add_scope_fields(sc)
     s.add_field(struct_field("scope", sc^))
+    root.add_top_field(s)
     s.add_field(int_field("metric_type", 8, False, nullable=False))
     s.add_field(utf8_field("name", nullable=False))
     s.add_field(utf8_field("description"))
@@ -442,6 +448,7 @@ struct OtapMetricsEncoder(Movable):
     var metric_attrs: Table
     var res_attrs: Table
     var scope_attrs: Table
+    var root: RootCols
     var next_batch_id: Int64
     # Send Metric.metadata as METRIC_ATTRS (26). Off by default: the Go
     # otelarrow receiver fails the whole batch on that payload type.
@@ -466,6 +473,7 @@ struct OtapMetricsEncoder(Movable):
         self.metric_attrs = Table()
         self.res_attrs = Table()
         self.scope_attrs = Table()
+        self.root = RootCols()
         self.next_batch_id = 0
         self.emit_metric_attrs = False
 
@@ -519,6 +527,10 @@ struct OtapMetricsEncoder(Movable):
                 flat_g.append(g)
                 flat_k.append(k)
         var n = len(flat_g)
+        for g in range(len(groups)):
+            if len(groups[g].metrics) > 0:
+                self.root.absorb(groups[g].resource, groups[g].scope)
+        var rootb = RootBuilders()
         var bar = BatchArrowRecords()
         bar.batch_id = self.next_batch_id
         self.next_batch_id += 1
@@ -595,6 +607,7 @@ struct OtapMetricsEncoder(Movable):
             sc_id.append_int(id_delta(i, first))
             sc_name.append_str(grp.scope.name)
             sc_ver.append_str(grp.scope.version)
+            rootb.add(grp.resource, grp.scope)
             mname.append_str(m.name)
             if m.description.byte_length() > 0:
                 mdesc.append_str(m.description)
@@ -639,7 +652,10 @@ struct OtapMetricsEncoder(Movable):
                         p.exemplars,
                     )
                     hcount.append_int(Int(p.count))
-                    hsum.append_f64(p.sum)
+                    if p.has_sum:
+                        hsum.append_f64(p.sum)
+                    else:
+                        hsum.append_null()
                     for k in range(len(p.bucket_counts)):
                         bc_items.append_int(Int(p.bucket_counts[k]))
                     bc_offs.append(bc_items.__len__())
@@ -666,7 +682,10 @@ struct OtapMetricsEncoder(Movable):
                         p.exemplars,
                     )
                     ecount.append_int(Int(p.count))
-                    esum.append_f64(p.sum)
+                    if p.has_sum:
+                        esum.append_f64(p.sum)
+                    else:
+                        esum.append_null()
                     escale.append_int(p.scale)
                     ezero.append_int(Int(p.zero_count))
                     epoff.append_int(p.positive.offset)
@@ -725,12 +744,15 @@ struct OtapMetricsEncoder(Movable):
         rb.add_column(id.finish())
         var rc = List[Column]()
         rc.append(res_id.finish())
+        rootb.resource_cols(self.root, rc)
         rb.add_column(struct_column(n, rc^))
         var scc = List[Column]()
         scc.append(sc_id.finish())
         scc.append(sc_name.finish())
         scc.append(sc_ver.finish())
+        rootb.scope_cols(self.root, scc)
         rb.add_column(struct_column(n, scc^))
+        rootb.top_col(self.root, rb)
         rb.add_column(mtype.finish())
         rb.add_column(mname.finish())
         rb.add_column(mdesc.finish())
@@ -739,9 +761,9 @@ struct OtapMetricsEncoder(Movable):
         rb.add_column(mmono.finish())
         bar.arrow_payloads.append(
             self.metrics.payload(
-                "metrics-v1",
+                base_id("metrics-v1", self.root.suffix()),
                 PAYLOAD_UNIVARIATE_METRICS,
-                metrics_schema(),
+                metrics_schema(self.root),
                 rb,
                 metrics_specs(),
             )

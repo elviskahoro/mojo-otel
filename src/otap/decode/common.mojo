@@ -28,7 +28,7 @@ from mojo_otel.arrow.schema import (
     K_LIST,
 )
 from mojo_otel.otap.decode.cbor import decode_cbor
-from mojo_otel.sdk.types import AnyValue, KeyValue, Resource, Scope, any_equal
+from mojo_otel.sdk.types import AnyValue, KeyValue, Resource, Scope, any_equal, norm_id
 
 comptime W_INT = 1
 comptime W_FLOAT = 2
@@ -155,12 +155,14 @@ def sub(parent: Col, name: String, want: Int) raises -> Col:
 
 
 def fixed_bytes(c: Col, i: Int, width: Int, what: String) raises -> List[UInt8]:
-    """Row of a FixedSizeBinary(width) column (empty when null / absent)."""
+    """Row of a FixedSizeBinary(width) id column. Null, absent and all-zero ids
+    (the Go exporter writes absent ids as zero bytes) all decode as absent
+    (empty), the way the Collector treats them."""
     if c.is_null(i):
         return List[UInt8]()
     if c.a[].width != width:
         raise Error(what + " must be FixedSizeBinary(" + String(width) + ")")
-    return c.a[].bytes_at(i)
+    return norm_id(c.a[].bytes_at(i))
 
 
 # ---------------------------------------------------------------------------

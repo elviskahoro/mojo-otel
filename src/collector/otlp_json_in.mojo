@@ -26,7 +26,7 @@ from mojo_otel.sdk.metrics import (
     ValueAtQuantile,
 )
 from mojo_otel.sdk.trace import Span, SpanEvent, SpanGroup, SpanLink
-from mojo_otel.sdk.types import AnyValue, KeyValue, LogGroup, LogRecord, Resource, Scope
+from mojo_otel.sdk.types import AnyValue, KeyValue, LogGroup, LogRecord, Resource, Scope, norm_id
 
 
 def _u64(n: Node) raises -> UInt64:
@@ -58,16 +58,19 @@ def _i(n: Node) raises -> Int:
 
 
 def _f(n: Node) raises -> Float64:
+    if n.is_null():
+        return 0.0  # the Collector's JSON omits zero doubles (e.g. quantile 0)
     if n.text == "NaN":
         return nan[DType.float64]()
     if n.text == "Infinity":
         return inf[DType.float64]()
     if n.text == "-Infinity":
         return -inf[DType.float64]()
-    var f = parse_float(n.text)
-    if not f:
+    # `parse_float` accumulates digit by digit and is off by an ulp for many
+    # decimals; a correctly rounded conversion keeps doubles bit exact.
+    if not parse_float(n.text):
         raise Error("json: bad number '" + n.text + "'")
-    return f.value()
+    return Float64(n.text)
 
 
 def _hex(n: Node) raises -> List[UInt8]:
@@ -92,7 +95,7 @@ def _hex(n: Node) raises -> List[UInt8]:
                 raise Error("json: bad hex id")
         out.append(UInt8(v))
         i += 2
-    return out^
+    return norm_id(out)  # all-zero id == absent (as in the Collector)
 
 
 def _b64(s: String) raises -> List[UInt8]:
@@ -224,7 +227,7 @@ def decode_logs_json(text: String) raises -> List[LogGroup]:
                 var r = LogRecord("")
                 if body.kind == AnyValue.STR:
                     r.body = body.s
-                elif body.kind != AnyValue.EMPTY:
+                elif body.kind != AnyValue.EMPTY or ln.has("body"):
                     r.set_body(body)
                 r.time_unix_nano = _u64(ln.get("timeUnixNano"))
                 r.observed_time_unix_nano = _u64(ln.get("observedTimeUnixNano"))
@@ -374,7 +377,8 @@ def decode_metrics_json(text: String) raises -> List[MetricGroup]:
                         var p = HistogramDataPoint(_u64(d.get("timeUnixNano")))
                         p.start_time_unix_nano = _u64(d.get("startTimeUnixNano"))
                         p.count = _u64(d.get("count"))
-                        if d.has("sum"):
+                        p.has_sum = d.has("sum")
+                        if p.has_sum:
                             p.sum = _f(d.get("sum"))
                         p.bucket_counts = _u64_list(d.get("bucketCounts"))
                         var eb = d.get("explicitBounds")
@@ -400,7 +404,8 @@ def decode_metrics_json(text: String) raises -> List[MetricGroup]:
                         var p = ExpHistogramDataPoint(_u64(d.get("timeUnixNano")))
                         p.start_time_unix_nano = _u64(d.get("startTimeUnixNano"))
                         p.count = _u64(d.get("count"))
-                        if d.has("sum"):
+                        p.has_sum = d.has("sum")
+                        if p.has_sum:
                             p.sum = _f(d.get("sum"))
                         p.scale = _i(d.get("scale"))
                         p.zero_count = _u64(d.get("zeroCount"))
