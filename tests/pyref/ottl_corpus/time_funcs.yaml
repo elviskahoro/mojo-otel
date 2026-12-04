@@ -1,0 +1,163 @@
+# COL-1390: Time, FormatTime, TruncateTime (function README examples plus layout edge cases).
+
+- id: time_funcs_000
+  context: log
+  statement: set(log.attributes["r"], UnixNano(Time("02/04/2023", "%m/%d/%Y")))
+- id: time_funcs_001
+  context: log
+  statement: set(log.attributes["r"], UnixNano(Time("Feb 15, 2023", "%b %d, %Y")))
+- id: time_funcs_002
+  context: log
+  statement: set(log.attributes["r"], UnixNano(Time("2023-05-26 12:34:56 HST", "%Y-%m-%d %H:%M:%S %Z")))
+- id: time_funcs_003
+  context: log
+  statement: set(log.attributes["r"], UnixNano(Time("1986-10-01T00:17:33 MST", "%Y-%m-%dT%H:%M:%S %Z")))
+- id: time_funcs_004
+  context: log
+  statement: set(log.attributes["r"], UnixNano(Time("2012-11-01T22:08:41+0000 EST", "%Y-%m-%dT%H:%M:%S%z %Z")))
+- id: time_funcs_005
+  context: log
+  statement: set(log.attributes["r"], UnixNano(Time("2023-05-26 12:34:56", "%Y-%m-%d %H:%M:%S")))
+- id: time_funcs_006
+  context: log
+  statement: set(log.attributes["r"], UnixNano(Time("2023-05-26T12:34:56.123456Z", "%Y-%m-%dT%H:%M:%S.%f%z")))
+- id: time_funcs_007
+  context: log
+  statement: set(log.attributes["r"], UnixNano(Time("2023-02-30", "%F")))
+- id: time_funcs_008
+  context: log
+  statement: set(log.attributes["r"], UnixNano(Time("12:34:56 pm", "%I:%M:%S %p")))
+- id: time_funcs_009
+  context: log
+  statement: set(log.attributes["r"], UnixNano(Time("Tuesday, 14 November 2023", "%A, %d %B %Y")))
+- id: time_funcs_010
+  context: log
+  statement: set(log.attributes["r"], UnixNano(Time("23-11-14", "%y-%m-%d")))
+- id: time_funcs_011
+  context: log
+  statement: set(log.attributes["r"], UnixNano(Time("2023-11-14 22:13:20 +0530", "%F %T %z")))
+- id: time_funcs_012
+  context: log
+  statement: set(log.attributes["r"], UnixNano(Time("bogus", "%F")))
+- id: time_funcs_013
+  context: log
+  statement: set(log.attributes["r"], UnixNano(Time("2023-11-14 extra", "%F")))
+- id: time_funcs_014
+  context: log
+  statement: set(log.attributes["r"], UnixNano(Time("11/14/23", "%D")))
+- id: time_funcs_016
+  context: log
+  statement: set(log.attributes["r"], UnixNano(Time("2023-05-26 12:34:56", "%Y-%m-%d %H:%M:%S", "America/New_York")))
+  xfail: location (IANA time zone database) is not supported
+- id: time_funcs_017
+  context: log
+  statement: set(log.attributes["r"], UnixNano(Time("mercoledì set 4 2024", "%A %h %e %Y", "", "it")))
+  xfail: locale (CLDR) is not supported
+- id: time_funcs_018
+  context: log
+  statement: set(log.attributes["r"], FormatTime(log.time, "%Y-%m-%d"))
+- id: time_funcs_019
+  context: log
+  statement: set(log.attributes["r"], FormatTime(log.time, "%y %m %d %e %g %o %q"))
+- id: time_funcs_020
+  context: log
+  statement: set(log.attributes["r"], FormatTime(log.time, "%b %h %B %a %A"))
+- id: time_funcs_021
+  context: log
+  statement: set(log.attributes["r"], FormatTime(log.time, "%H %I %l %p %P %M %S"))
+- id: time_funcs_022
+  context: log
+  statement: set(log.attributes["r"], FormatTime(log.time, "%L %f %s"))
+- id: time_funcs_023
+  context: log
+  statement: set(log.attributes["r"], FormatTime(log.time, "%z %Z %i %j %k %w"))
+- id: time_funcs_024
+  context: log
+  statement: set(log.attributes["r"], FormatTime(log.time, "%D %x %F %T %X %r %R"))
+- id: time_funcs_025
+  context: log
+  statement: set(log.attributes["r"], FormatTime(log.time, "%c"))
+- id: time_funcs_026
+  context: log
+  statement: set(log.attributes["r"], FormatTime(log.time, "%%"))
+- id: time_funcs_027
+  context: log
+  statement: set(log.attributes["r"], FormatTime(log.time, "%n%t"))
+- id: time_funcs_028
+  context: log
+  statement: set(log.attributes["r"], FormatTime(log.time, "%Q"))
+- id: time_funcs_029
+  context: log
+  statement: set(log.attributes["r"], FormatTime(log.time, "%j-%Y"))
+- id: time_funcs_030
+  context: log
+  statement: set(log.attributes["r"], FormatTime(Time("02/04/2023", "%m/%d/%Y"), "%A %h %e %Y"))
+- id: time_funcs_031
+  context: log
+  statement: set(log.attributes["r"], FormatTime(UnixNano(1), "%F"))
+- id: time_funcs_032
+  context: log
+  statement: set(log.attributes["r"], FormatTime(log.attributes["s"], "%F"))
+- id: time_funcs_033
+  context: log
+  statement: set(log.attributes["r"], FormatTime(log.time, nil))
+- id: time_funcs_034
+  context: log
+  statement: set(log.attributes["r"], UnixNano(TruncateTime(log.time, Duration("1s"))))
+- id: time_funcs_035
+  context: log
+  statement: set(log.attributes["r"], UnixNano(TruncateTime(log.time, Duration("1m"))))
+- id: time_funcs_036
+  context: log
+  statement: set(log.attributes["r"], UnixNano(TruncateTime(log.time, Duration("1h"))))
+- id: time_funcs_037
+  context: log
+  statement: set(log.attributes["r"], UnixNano(TruncateTime(log.time, Duration("10h20m"))))
+- id: time_funcs_038
+  context: log
+  statement: set(log.attributes["r"], UnixNano(TruncateTime(log.time, Duration("1ms"))))
+- id: time_funcs_039
+  context: log
+  statement: set(log.attributes["r"], UnixNano(TruncateTime(log.time, Duration("333ms"))))
+- id: time_funcs_040
+  context: log
+  statement: set(log.attributes["r"], UnixNano(TruncateTime(log.time, Duration("24h"))))
+- id: time_funcs_041
+  context: log
+  statement: set(log.attributes["r"], UnixNano(TruncateTime(log.time, Duration("7ms"))))
+- id: time_funcs_042
+  context: log
+  statement: set(log.attributes["r"], FormatTime(TruncateTime(log.time, Duration("10h20m")), "%Y-%m-%d %H:%M:%S"))
+- id: time_funcs_043
+  context: log
+  statement: set(log.attributes["r"], TruncateTime(log.time, 5))
+- id: time_funcs_044
+  context: log
+  statement: set(log.attributes["r"], Year(Time("02/04/2023", "%m/%d/%Y")))
+- id: time_funcs_045
+  context: log
+  statement: set(log.attributes["r"], Weekday(Time("02/04/2023", "%m/%d/%Y")))
+- id: time_funcs_x00
+  context: log
+  statement: set(log.attributes["r"], FormatTime(log.time, "%L"))
+- id: time_funcs_x01
+  context: log
+  statement: set(log.attributes["r"], FormatTime(log.time, "%f"))
+- id: time_funcs_x02
+  context: log
+  statement: set(log.attributes["r"], FormatTime(log.time, "%s"))
+- id: time_funcs_x03
+  context: log
+  statement: set(log.attributes["r"], FormatTime(log.time, "%o"))
+- id: time_funcs_x04
+  context: log
+  statement: set(log.attributes["r"], FormatTime(log.time, "%e"))
+- id: time_funcs_x05
+  context: log
+  statement: set(log.attributes["r"], FormatTime(log.time, "%l"))
+- id: time_funcs_x06
+  context: log
+  statement: set(log.attributes["r"], FormatTime(log.time, "%P"))
+- id: time_funcs_x07
+  context: log
+  statement: set(log.attributes["r"], FormatTime(log.time, "%c %n"))

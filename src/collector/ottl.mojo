@@ -32,8 +32,12 @@ from mojo_otel.collector.ottlfuncs import (
     parse_go_duration,
     sha1,
     split_quoted,
+    check_layout,
     split_words,
+    strftime,
+    strptime,
     time_part,
+    truncate_time,
 )
 from mojo_otel.collector.regex import Regex
 from mojo_otel.collector.sha256 import sha256
@@ -666,6 +670,25 @@ struct _Parser(Movable):
             var ma = self.arena.kids[n][1]
             if self.arena.kind[ma] == _N_LIT and self.arena.lit[ma].kind == AnyValue.STR and self.arena.lit[ma].s != "key" and self.arena.lit[ma].s != "value":
                 raise self.err("replace_all_patterns: mode must be 'key' or 'value'")
+        if name == "Time" or name == "FormatTime":
+            var fa = self.arena.kids[n][1]
+            if self.arena.kind[fa] == _N_LIT:
+                if self.arena.lit[fa].kind != AnyValue.STR:
+                    raise self.err(name + ": format must be a string")
+                try:
+                    check_layout(self.arena.lit[fa].s)
+                except e:
+                    raise self.err(name + ": " + String(e))
+        if name == "FormatTime" or name == "TruncateTime":
+            var ta0 = self.arena.kids[n][0]
+            if self.arena.kind[ta0] == _N_LIT or self.arena.kind[ta0] == _N_LIST or self.arena.kind[ta0] == _N_MAP:
+                raise self.err(name + ": the first argument must be a time")
+            if self.arena.kind[ta0] == _N_CALL and self.arena.sval[ta0] != "Time" and self.arena.sval[ta0] != "Now" and self.arena.sval[ta0] != "TruncateTime":
+                raise self.err(name + ": the first argument must be a time")
+            if name == "TruncateTime":
+                var da0 = self.arena.kids[n][1]
+                if self.arena.kind[da0] == _N_LIT:
+                    raise self.err(name + ": the second argument must be a duration")
         if name == "convert_gauge_to_sum":
             var ta = self.arena.kids[n][0]
             if self.arena.kind[ta] == _N_LIT and self.arena.lit[ta].kind == AnyValue.STR and self.arena.lit[ta].s != "delta" and self.arena.lit[ta].s != "cumulative":
@@ -862,6 +885,12 @@ def _sig(name: String) -> String:
         return "target"
     if name == "ParseInt":
         return "target,base"
+    if name == "Time":
+        return "time,format,location?,locale?"
+    if name == "FormatTime":
+        return "time,format"
+    if name == "TruncateTime":
+        return "time,duration"
     if name == "Format":
         return "format,vals"
     if name == "HasPrefix":
@@ -2468,6 +2497,16 @@ def _call(mut a: Arena, n: Int, mut env: OttlEnv) raises -> AnyValue:
     if f == "UnixNano":
         return AnyValue(_want_int(v, f + " time"))
     var arg1 = _opt(a, n, 1, env)
+    if f == "Time":
+        var loc = _opt(a, n, 2, env)
+        var lcl = _opt(a, n, 3, env)
+        if (loc.kind == AnyValue.STR and loc.s != "" and loc.s != "UTC") or (lcl.kind == AnyValue.STR and lcl.s != "" and lcl.s != "en"):
+            raise Error("ottl: Time: location and locale are not supported")
+        return AnyValue(strptime(_want_str(v, "Time value"), _want_str(arg1, "Time format")))
+    if f == "FormatTime":
+        return AnyValue(strftime(_want_int(v, "FormatTime time"), _want_str(arg1, "FormatTime format")))
+    if f == "TruncateTime":
+        return AnyValue(truncate_time(_want_int(v, "TruncateTime time"), _want_int(arg1, "TruncateTime duration")))
     if f == "ParseInt":
         var ps = _want_str(v, "ParseInt target")
         var base = _want_int(arg1, "ParseInt base")

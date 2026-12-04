@@ -2,7 +2,8 @@
 civil time, case conversion, key=value splitting. No dependency on the OTTL
 evaluator, so each can be tested alone."""
 
-from mojo_otel.collector.util import from_bytes, hex_of, sub
+from mojo_otel.collector.util import from_bytes, hex_of, lower, split_on, sub
+from mojo_otel.sdk.logger import now_unix_nano
 
 
 # ---------------------------------------------------------------------------
@@ -502,3 +503,404 @@ def split_quoted(s: String, delim: String) raises -> List[String]:
     if len(cur) > 0:
         out.append(from_bytes(cur))
     return out^
+
+
+# ---------------------------------------------------------------------------
+# strptime / strftime (the ctime-like layouts of OTTL Time and FormatTime)
+
+def _month_names() -> List[String]:
+    return split_on("January,February,March,April,May,June,July,August,September,October,November,December", 44)
+
+
+def _day_names() -> List[String]:
+    return split_on("Sunday,Monday,Tuesday,Wednesday,Thursday,Friday,Saturday", 44)
+
+
+def _pad_int(v: Int, width: Int, fill: String) -> String:
+    var s = String(v)
+    while s.byte_length() < width:
+        s = fill + s
+    return s^
+
+
+def _days_in_month(y: Int, m: Int) -> Int:
+    if m == 2:
+        return 29 if (y % 4 == 0 and (y % 100 != 0 or y % 400 == 0)) else 28
+    if m == 4 or m == 6 or m == 9 or m == 11:
+        return 30
+    return 31
+
+
+def _tz_abbrev_offset(name: String) -> Int:
+    """Seconds east of UTC for a few abbreviations; unknown names are UTC, as Go does for zones it cannot place."""
+    if name == "EST":
+        return -18000
+    if name == "EDT":
+        return -14400
+    if name == "CST":
+        return -21600
+    if name == "CDT":
+        return -18000
+    if name == "MST":
+        return -25200
+    if name == "MDT":
+        return -21600
+    if name == "PST":
+        return -28800
+    if name == "PDT":
+        return -25200
+    if name == "HST":
+        return -36000
+    return 0
+
+
+def strftime(ns: Int, fmt: String) raises -> String:
+    var secs = ns // 1000000000
+    var nanos = ns - secs * 1000000000
+    var days = secs // 86400
+    var sod = secs - days * 86400
+    var c = civil_from_days(days)
+    var y = c[0]
+    var mo = c[1]
+    var d = c[2]
+    var hh = sod // 3600
+    var mi = (sod % 3600) // 60
+    var ss = sod % 60
+    var wd = time_part(ns, "weekday")
+    var months = _month_names()
+    var dnames = _day_names()
+    var b = fmt.as_bytes()
+    var out = String("")
+    var i = 0
+    while i < len(b):
+        if b[i] != 37:
+            var j = i
+            while j < len(b) and b[j] != 37:
+                j += 1
+            out += sub(fmt, i, j)
+            i = j
+            continue
+        i += 1
+        if i >= len(b):
+            raise Error("FormatTime: trailing %")
+        var ch = String(chr(Int(b[i])))
+        i += 1
+        if ch == "Y":
+            out += _pad_int(y, 4, "0")
+        elif ch == "y":
+            out += _pad_int(y % 100, 2, "0")
+        elif ch == "m":
+            out += _pad_int(mo, 2, "0")
+        elif ch == "o":
+            out += "_" + String(mo)
+        elif ch == "q":
+            out += String(mo)
+        elif ch == "b" or ch == "h":
+            out += sub(months[mo - 1], 0, 3)
+        elif ch == "B":
+            out += months[mo - 1]
+        elif ch == "d":
+            out += _pad_int(d, 2, "0")
+        elif ch == "e":
+            out += _pad_int(d, 2, " ")
+        elif ch == "g":
+            out += String(d)
+        elif ch == "a":
+            out += sub(dnames[wd], 0, 3)
+        elif ch == "A":
+            out += dnames[wd]
+        elif ch == "H":
+            out += _pad_int(hh, 2, "0")
+        elif ch == "I":
+            out += _pad_int(hh % 12 if hh % 12 != 0 else 12, 2, "0")
+        elif ch == "l":
+            out += String(hh % 12 if hh % 12 != 0 else 12)
+        elif ch == "p":
+            out += "AM" if hh < 12 else "PM"
+        elif ch == "P":
+            out += "am" if hh < 12 else "pm"
+        elif ch == "M":
+            out += _pad_int(mi, 2, "0")
+        elif ch == "S":
+            out += _pad_int(ss, 2, "0")
+        elif ch == "L":
+            out += "999"  # the real FormatTime prints nines here whatever the value
+        elif ch == "f":
+            out += "999999"
+        elif ch == "s":
+            out += "999999999"
+        elif ch == "z":
+            out += "Z"
+        elif ch == "Z":
+            out += "UTC"
+        elif ch == "i":
+            out += "+00"
+        elif ch == "j":
+            out += "+00:00"
+        elif ch == "k":
+            out += "+00:00:00"
+        elif ch == "w":
+            out += "+000000"
+        elif ch == "D" or ch == "x":
+            out += _pad_int(mo, 2, "0") + "/" + _pad_int(d, 2, "0") + "/" + _pad_int(y, 4, "0")
+        elif ch == "F":
+            out += _pad_int(y, 4, "0") + "-" + _pad_int(mo, 2, "0") + "-" + _pad_int(d, 2, "0")
+        elif ch == "T" or ch == "X":
+            out += _pad_int(hh, 2, "0") + ":" + _pad_int(mi, 2, "0") + ":" + _pad_int(ss, 2, "0")
+        elif ch == "r":
+            out += _pad_int(hh % 12 if hh % 12 != 0 else 12, 2, "0") + ":" + _pad_int(mi, 2, "0") + ":" + _pad_int(ss, 2, "0") + (" am" if hh < 12 else " pm")
+        elif ch == "R":
+            out += _pad_int(hh, 2, "0") + ":" + _pad_int(mi, 2, "0")
+        elif ch == "n":
+            out += "\n"
+        elif ch == "t":
+            out += "\t"
+        elif ch == "%":
+            out += "%"
+        elif ch == "c":
+            out += sub(dnames[wd], 0, 3) + " " + sub(months[mo - 1], 0, 3) + " " + _pad_int(d, 2, "0") + " " + _pad_int(hh, 2, "0") + ":" + _pad_int(mi, 2, "0") + ":" + _pad_int(ss, 2, "0") + " " + _pad_int(y, 4, "0")
+        else:
+            raise Error("FormatTime: unsupported directive %" + ch)
+    return out^
+
+
+def _read_num(b: Span[UInt8, _], mut p: Int, minw: Int, maxw: Int, what: String) raises -> Int:
+    var v = 0
+    var n = 0
+    while p < len(b) and n < maxw and b[p] >= 48 and b[p] <= 57:
+        v = v * 10 + Int(b[p] - 48)
+        p += 1
+        n += 1
+    if n < minw:
+        raise Error("Time: expected " + what)
+    return v
+
+
+def _read_name(text: String, mut p: Int, names: List[String], abbrev: Bool) raises -> Int:
+    for k in range(len(names)):
+        var nm = sub(names[k], 0, 3) if abbrev else names[k]
+        var n = nm.byte_length()
+        if p + n <= text.byte_length() and lower(sub(text, p, p + n)) == lower(nm):
+            p += n
+            return k
+    raise Error("Time: expected a name")
+
+
+def strptime(text: String, fmt: String) raises -> Int:
+    """Parse `text` with an OTTL ctime-like layout; returns Unix nanoseconds. Time zone names other than
+    a few common abbreviations are treated as UTC; a `location` is not supported."""
+    var tb = text.as_bytes()
+    var fb = fmt.as_bytes()
+    var p = 0
+    var y = 1970
+    var mo = 1
+    var d = 1
+    var hh = 0
+    var mi = 0
+    var ss = 0
+    var nanos = 0
+    var pm = -1
+    var h12 = False
+    var off = 0
+    var have_off = False
+    var have_y = False
+    var have_mo = False
+    var have_d = False
+    var months = _month_names()
+    var dnames = _day_names()
+    var i = 0
+    while i < len(fb):
+        if fb[i] != 37:
+            if p >= len(tb) or tb[p] != fb[i]:
+                raise Error("Time: the value does not match the format")
+            p += 1
+            i += 1
+            continue
+        i += 1
+        if i >= len(fb):
+            raise Error("Time: trailing %")
+        var ch = String(chr(Int(fb[i])))
+        i += 1
+        if ch == "Y":
+            y = _read_num(tb, p, 4, 4, "year")
+            have_y = True
+        elif ch == "y":
+            var yy = _read_num(tb, p, 2, 2, "year")
+            y = 1900 + yy if yy >= 69 else 2000 + yy
+            have_y = True
+        elif ch == "m":
+            mo = _read_num(tb, p, 2, 2, "month")
+            have_mo = True
+        elif ch == "o":
+            while p < len(tb) and tb[p] == 32:
+                p += 1
+            mo = _read_num(tb, p, 1, 2, "month")
+            have_mo = True
+        elif ch == "q":
+            mo = _read_num(tb, p, 1, 2, "month")
+            have_mo = True
+        elif ch == "b" or ch == "h":
+            mo = _read_name(text, p, months, True) + 1
+            have_mo = True
+        elif ch == "B":
+            mo = _read_name(text, p, months, False) + 1
+            have_mo = True
+        elif ch == "d":
+            d = _read_num(tb, p, 2, 2, "day")
+            have_d = True
+        elif ch == "e":
+            while p < len(tb) and tb[p] == 32:
+                p += 1
+            d = _read_num(tb, p, 1, 2, "day")
+            have_d = True
+        elif ch == "g":
+            d = _read_num(tb, p, 1, 2, "day")
+            have_d = True
+        elif ch == "a":
+            _ = _read_name(text, p, dnames, True)
+        elif ch == "A":
+            _ = _read_name(text, p, dnames, False)
+        elif ch == "H":
+            hh = _read_num(tb, p, 2, 2, "hour")
+        elif ch == "I":
+            hh = _read_num(tb, p, 2, 2, "hour")
+            h12 = True
+        elif ch == "l":
+            while p < len(tb) and tb[p] == 32:
+                p += 1
+            hh = _read_num(tb, p, 1, 2, "hour")
+            h12 = True
+        elif ch == "p" or ch == "P":
+            if p + 2 > len(tb):
+                raise Error("Time: expected AM or PM")
+            var ap = lower(sub(text, p, p + 2))
+            if ap == "am":
+                pm = 0
+            elif ap == "pm":
+                pm = 1
+            else:
+                raise Error("Time: expected AM or PM")
+            p += 2
+        elif ch == "M":
+            mi = _read_num(tb, p, 2, 2, "minute")
+        elif ch == "S":
+            ss = _read_num(tb, p, 2, 2, "second")
+        elif ch == "L":
+            nanos = _read_num(tb, p, 3, 3, "millisecond") * 1000000
+        elif ch == "f":
+            nanos = _read_num(tb, p, 6, 6, "microsecond") * 1000
+        elif ch == "s":
+            nanos = _read_num(tb, p, 9, 9, "nanosecond")
+        elif ch == "z" or ch == "i" or ch == "j" or ch == "k" or ch == "w":
+            if p < len(tb) and tb[p] == 90:
+                p += 1
+            else:
+                if p >= len(tb) or (tb[p] != 43 and tb[p] != 45):
+                    raise Error("Time: expected a UTC offset")
+                var sg = -1 if tb[p] == 45 else 1
+                p += 1
+                var oh = _read_num(tb, p, 2, 2, "offset hours")
+                if p < len(tb) and tb[p] == 58:
+                    p += 1
+                var om = 0
+                if p < len(tb) and tb[p] >= 48 and tb[p] <= 57:
+                    om = _read_num(tb, p, 2, 2, "offset minutes")
+                off = sg * (oh * 3600 + om * 60)
+            have_off = True
+        elif ch == "Z":
+            var st = p
+            while p < len(tb) and ((tb[p] >= 65 and tb[p] <= 90) or (tb[p] >= 97 and tb[p] <= 122)):
+                p += 1
+            if p > st and not have_off:
+                off = _tz_abbrev_offset(sub(text, st, p))
+        elif ch == "D" or ch == "x":
+            mo = _read_num(tb, p, 2, 2, "month")
+            p += 1
+            d = _read_num(tb, p, 2, 2, "day")
+            p += 1
+            var yy2 = _read_num(tb, p, 2, 2, "year")
+            y = 1900 + yy2 if yy2 >= 69 else 2000 + yy2
+            have_y = True
+            have_mo = True
+            have_d = True
+        elif ch == "F":
+            y = _read_num(tb, p, 4, 4, "year")
+            p += 1
+            mo = _read_num(tb, p, 2, 2, "month")
+            p += 1
+            d = _read_num(tb, p, 2, 2, "day")
+            have_y = True
+            have_mo = True
+            have_d = True
+        elif ch == "T" or ch == "X":
+            hh = _read_num(tb, p, 2, 2, "hour")
+            p += 1
+            mi = _read_num(tb, p, 2, 2, "minute")
+            p += 1
+            ss = _read_num(tb, p, 2, 2, "second")
+        elif ch == "R":
+            hh = _read_num(tb, p, 2, 2, "hour")
+            p += 1
+            mi = _read_num(tb, p, 2, 2, "minute")
+        elif ch == "n" or ch == "t":
+            p += 1
+        elif ch == "%":
+            if p >= len(tb) or tb[p] != 37:
+                raise Error("Time: expected %")
+            p += 1
+        else:
+            raise Error("Time: unsupported directive %" + ch)
+    if p != len(tb):
+        raise Error("Time: extra text after the layout")
+    if not have_mo or not have_d:
+        raise Error("Time: the layout has no month and day")
+    if not have_y:
+        y = time_part(Int(now_unix_nano()), "year")
+    if h12:
+        if hh < 1 or hh > 12:
+            raise Error("Time: hour out of range")
+        hh = hh % 12 + (12 if pm == 1 else 0)
+    if mo < 1 or mo > 12 or d < 1 or d > _days_in_month(y, mo) or hh > 24 or mi > 59 or ss > 59:
+        raise Error("Time: value out of range")
+    var secs = days_from_civil(y, mo, d) * 86400 + hh * 3600 + mi * 60 + ss - off
+    return secs * 1000000000 + nanos
+
+
+def truncate_time(ns: Int, dur: Int) raises -> Int:
+    """time.Truncate: round down to a multiple of `dur` counted from the zero time (year 1)."""
+    if dur <= 0:
+        return ns
+    var secs = ns // 1000000000
+    var nanos = ns - secs * 1000000000
+    var zs = secs + 62135596800
+    if dur >= 3000000000 and dur % 1000000000 != 0:
+        raise Error("TruncateTime: unsupported duration")
+    if dur % 1000000000 == 0:
+        var ds = dur // 1000000000
+        return (secs - zs % ds) * 1000000000
+    var r = (((zs % dur) * (1000000000 % dur)) % dur + nanos % dur) % dur
+    return ns - r
+
+
+def check_layout(fmt: String) raises:
+    """Parse-time check of a literal layout: only the documented directives, at most one fractional-second one."""
+    var b = fmt.as_bytes()
+    var frac = 0
+    var i = 0
+    while i < len(b):
+        if b[i] == 37:
+            i += 1
+            if i >= len(b):
+                raise Error("layout ends with %")
+            var c = Int(b[i])
+            var ok = False
+            for k in "YymoqbhBdegaAHIlpPMSLfszZijkwDxFTXrRntc%".as_bytes():
+                if Int(k) == c:
+                    ok = True
+            if not ok:
+                raise Error("unsupported layout directive %" + String(chr(c)))
+            if c == 76 or c == 102 or c == 115:
+                frac += 1
+        i += 1
+    if frac > 1:
+        raise Error("only one fractional second directive is allowed")

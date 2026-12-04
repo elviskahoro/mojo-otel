@@ -58,5 +58,10 @@
   "known_gaps": 3,
   "passed": 27,
   "total": 30
+ },
+ "time_funcs.yaml": {
+  "known_gaps": 2,
+  "passed": 51,
+  "total": 53
  }
 }
