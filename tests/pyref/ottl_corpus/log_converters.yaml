@@ -619,11 +619,9 @@
 - id: log_converters_202
   context: log
   statement: set(log.attributes["r"], Hex(255))
-  xfail: not implemented (see docs/ottl-coverage.md)
 - id: log_converters_203
   context: log
   statement: set(log.attributes["r"], Hex("abc"))
-  xfail: not implemented (see docs/ottl-coverage.md)
 - id: log_converters_204
   context: log
   statement: set(log.attributes["r"], Log(100))
@@ -711,11 +709,9 @@
 - id: log_converters_231
   context: log
   statement: set(log.attributes["r"], IsInCIDR("192.168.1.5", ["192.168.0.0/16"]))
-  xfail: not implemented (see docs/ottl-coverage.md)
 - id: log_converters_232
   context: log
   statement: set(log.attributes["r"], IsInCIDR("10.1.1.1", ["192.168.0.0/16", "10.0.0.0/8"]))
-  xfail: not implemented (see docs/ottl-coverage.md)
 - id: log_converters_233
   context: log
   statement: set(log.attributes["r"], URL("http://www.example.com"))
@@ -763,11 +759,9 @@
 - id: log_converters_244
   context: log
   statement: set(log.attributes["r"], UnixNano(Time("02/04/2023", "%m/%d/%Y")))
-  xfail: not implemented (see docs/ottl-coverage.md)
 - id: log_converters_245
   context: log
   statement: set(log.attributes["r"], FormatTime(Time("02/04/2023", "%m/%d/%Y"), "%Y-%m-%d"))
-  xfail: not implemented (see docs/ottl-coverage.md)
 - id: log_converters_246
   context: log
   statement: set(log.attributes["r"], TruncateTime(log.time, Duration("1h")))
@@ -775,7 +769,6 @@
 - id: log_converters_247
   context: log
   statement: set(log.attributes["r"], UnixNano(TruncateTime(log.time, Duration("1h"))))
-  xfail: not implemented (see docs/ottl-coverage.md)
 - id: log_converters_248
   context: log
   statement: set(log.attributes["r"], TraceID("a389023abaa839283293ed323892389d"))

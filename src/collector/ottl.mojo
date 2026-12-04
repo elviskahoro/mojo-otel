@@ -22,7 +22,7 @@ plain ints of nanoseconds.
 """
 
 from std.math import log
-from std.memory import ArcPointer
+from std.memory import ArcPointer, bitcast
 from mojo_otel.collector.anyjson import any_as_string, any_to_json, go_json_string, parse_any_json
 from mojo_otel.collector.ottlfuncs import (
     base64_decode,
@@ -33,6 +33,10 @@ from mojo_otel.collector.ottlfuncs import (
     sha1,
     split_quoted,
     check_layout,
+    cidr_contains,
+    format_uuid,
+    parse_ip,
+    splitmix64,
     split_words,
     strftime,
     strptime,
@@ -618,7 +622,7 @@ struct _Parser(Movable):
                     self.i += 2
                     named = True
                 if variadic and not named and slot >= fixed:
-                    extras.append(self.parse_or())
+                    extras.append(self.parse_add())
                     pos += 1
                     if self.is_punct(","):
                         self.i += 1
@@ -626,7 +630,7 @@ struct _Parser(Movable):
                     break
                 if slot >= fixed:
                     raise self.err("function " + name + " takes at most " + String(fixed) + " arguments")
-                var a = self.parse_or()
+                var a = self.parse_add()
                 slots[slot] = a
                 if not named:
                     pos += 1
@@ -670,6 +674,20 @@ struct _Parser(Movable):
             var ma = self.arena.kids[n][1]
             if self.arena.kind[ma] == _N_LIT and self.arena.lit[ma].kind == AnyValue.STR and self.arena.lit[ma].s != "key" and self.arena.lit[ma].s != "value":
                 raise self.err("replace_all_patterns: mode must be 'key' or 'value'")
+        if name == "Hex":
+            var ha = self.arena.kids[n][0]
+            if self.arena.kind[ha] == _N_LIST or self.arena.kind[ha] == _N_MAP:
+                raise self.err("Hex: the argument must not be a list or a map")
+        if name == "IsInCIDR":
+            var la = self.arena.kids[n][1]
+            if self.arena.kind[la] == _N_LIST:
+                for q in range(len(self.arena.kids[la])):
+                    var ea = self.arena.kids[la][q]
+                    if self.arena.kind[ea] == _N_LIT and self.arena.lit[ea].kind == AnyValue.STR:
+                        try:
+                            _ = cidr_contains(self.arena.lit[ea].s, List[UInt8]())
+                        except e:
+                            raise self.err(String(e))
         if name == "Time" or name == "FormatTime":
             var fa = self.arena.kids[n][1]
             if self.arena.kind[fa] == _N_LIT:
@@ -887,6 +905,12 @@ def _sig(name: String) -> String:
         return "target,base"
     if name == "Time":
         return "time,format,location?,locale?"
+    if name == "IsInCIDR":
+        return "target,networks"
+    if name == "Hex":
+        return "target"
+    if name == "UUID" or name == "UUIDv7":
+        return "ignored?"
     if name == "FormatTime":
         return "time,format"
     if name == "TruncateTime":
@@ -1213,8 +1237,10 @@ struct OttlEnv(Movable):
     var ev: SpanEvent
     var ev_idx: Int
     var extra_metrics: List[Metric]
+    var uuid_ctr: Int
 
     def __init__(out self, ctx: Int):
+        self.uuid_ctr = 0
         self.extra_metrics = List[Metric]()
         self.ev = SpanEvent("")
         self.ev_idx = 0
@@ -2298,6 +2324,16 @@ def _match_text(v: AnyValue) -> Optional[String]:
 def _call(mut a: Arena, n: Int, mut env: OttlEnv) raises -> AnyValue:
     var f = a.sval[n]
     var nk = len(a.kids[n])
+    if f == "UUID" or f == "UUIDv7":
+        env.uuid_ctr += 1
+        var seed = UInt64(now_unix_nano()) + UInt64(env.uuid_ctr) * UInt64(0x9E3779B97F4A7C15)
+        var hi = splitmix64(seed)
+        var lo = splitmix64(hi)
+        if f == "UUIDv7":
+            var ms = UInt64(now_unix_nano() // 1000000)
+            hi = (ms << 16) | (hi & 0xFFFF)
+            return AnyValue(format_uuid(hi, lo, 7))
+        return AnyValue(format_uuid(hi, lo, 4))
     if f == "Now":
         return AnyValue(Int(now_unix_nano()))
     if f == "IsRootSpan":
@@ -2497,6 +2533,34 @@ def _call(mut a: Arena, n: Int, mut env: OttlEnv) raises -> AnyValue:
     if f == "UnixNano":
         return AnyValue(_want_int(v, f + " time"))
     var arg1 = _opt(a, n, 1, env)
+    if f == "IsInCIDR":
+        var ipv = _want_str(v, "IsInCIDR target")
+        var nets = arg1.copy()
+        if nets.kind != AnyValue.ARRAY:
+            raise Error("ottl: IsInCIDR expects a list of networks")
+        var ipb = parse_ip(ipv)
+        if len(ipb) == 0:
+            return AnyValue(False)
+        for q in range(len(nets.items)):
+            if cidr_contains(_want_str(nets.items[q][], "network"), ipb):
+                return AnyValue(True)
+        return AnyValue(False)
+    if f == "Hex":
+        if v.kind == AnyValue.EMPTY:
+            return AnyValue(String(""))
+        if v.kind == AnyValue.BOOL:
+            return AnyValue(String("01") if v.i != 0 else String("00"))
+        if v.kind == AnyValue.INT:
+            return AnyValue(hex_of(_int_bytes(v.i)))
+        if v.kind == AnyValue.DOUBLE:
+            var bits = bitcast[DType.uint64](v.d)
+            var raw = List[UInt8]()
+            for k in range(8):
+                raw.append(UInt8((bits >> UInt64(56 - 8 * k)) & 0xFF))
+            return AnyValue(hex_of(raw))
+        if v.kind == AnyValue.STR or v.kind == AnyValue.BYTES:
+            return AnyValue(hex_of(_bytes_of(v, "Hex")))
+        raise Error("ottl: Hex: unsupported type")
     if f == "Time":
         var loc = _opt(a, n, 2, env)
         var lcl = _opt(a, n, 3, env)

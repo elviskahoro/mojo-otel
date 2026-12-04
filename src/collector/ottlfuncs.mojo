@@ -904,3 +904,140 @@ def check_layout(fmt: String) raises:
         i += 1
     if frac > 1:
         raise Error("only one fractional second directive is allowed")
+
+
+# ---------------------------------------------------------------------------
+# IP addresses, UUIDs
+
+def parse_ip(s: String) -> List[UInt8]:
+    """net.ParseIP for dotted IPv4 (4 bytes) and colon IPv6 with `::` (16 bytes); empty when invalid."""
+    var out = List[UInt8]()
+    var b = s.as_bytes()
+    if len(b) == 0:
+        return out^
+    var has_colon = False
+    for c in b:
+        if c == 58:
+            has_colon = True
+    if not has_colon:
+        var parts = split_on(s, 46)
+        if len(parts) != 4:
+            return out^
+        for i in range(4):
+            var p = parts[i].as_bytes()
+            if len(p) == 0 or len(p) > 3 or (len(p) > 1 and p[0] == 48):
+                return List[UInt8]()
+            var v = 0
+            for c in p:
+                if c < 48 or c > 57:
+                    return List[UInt8]()
+                v = v * 10 + Int(c - 48)
+            if v > 255:
+                return List[UInt8]()
+            out.append(UInt8(v))
+        return out^
+    var dbl = -1
+    var i = 0
+    var groups = List[Int]()
+    var n = len(b)
+    while i < n:
+        if b[i] == 58 and i + 1 < n and b[i + 1] == 58:
+            if dbl >= 0:
+                return List[UInt8]()
+            dbl = len(groups)
+            i += 2
+            if i >= n:
+                break
+            continue
+        if b[i] == 58:
+            if i == 0:
+                return List[UInt8]()
+            i += 1
+        var v = 0
+        var nd = 0
+        while i < n and b[i] != 58:
+            var c = Int(b[i])
+            var d = -1
+            if c >= 48 and c <= 57:
+                d = c - 48
+            elif c >= 97 and c <= 102:
+                d = c - 87
+            elif c >= 65 and c <= 70:
+                d = c - 55
+            if d < 0:
+                return List[UInt8]()
+            v = v * 16 + d
+            nd += 1
+            i += 1
+        if nd == 0 or nd > 4:
+            return List[UInt8]()
+        groups.append(v)
+    if dbl < 0 and len(groups) != 8:
+        return List[UInt8]()
+    if dbl >= 0 and len(groups) > 7:
+        return List[UInt8]()
+    var full = List[Int]()
+    for g in range(len(groups)):
+        if g == dbl:
+            for _ in range(8 - len(groups)):
+                full.append(0)
+        full.append(groups[g])
+    if dbl == len(groups):
+        for _ in range(8 - len(groups)):
+            full.append(0)
+    if len(full) != 8:
+        return List[UInt8]()
+    for g in full:
+        out.append(UInt8(g >> 8))
+        out.append(UInt8(g & 255))
+    return out^
+
+
+def cidr_contains(cidr: String, ip: List[UInt8]) raises -> Bool:
+    var at = -1
+    var b = cidr.as_bytes()
+    for k in range(len(b)):
+        if b[k] == 47:
+            at = k
+    if at < 0:
+        raise Error("invalid CIDR address: " + cidr)
+    var net = parse_ip(sub(cidr, 0, at))
+    var pl = sub(cidr, at + 1, cidr.byte_length()).as_bytes()
+    if len(net) == 0 or len(pl) == 0 or len(pl) > 3:
+        raise Error("invalid CIDR address: " + cidr)
+    var bits = 0
+    for c in pl:
+        if c < 48 or c > 57:
+            raise Error("invalid CIDR address: " + cidr)
+        bits = bits * 10 + Int(c - 48)
+    if bits > len(net) * 8:
+        raise Error("invalid CIDR address: " + cidr)
+    if len(net) != len(ip):
+        return False
+    for k in range(len(net)):
+        var take = bits - k * 8
+        if take <= 0:
+            break
+        var mask = 255 if take >= 8 else (255 << (8 - take)) & 255
+        if (Int(net[k]) & mask) != (Int(ip[k]) & mask):
+            return False
+    return True
+
+
+def splitmix64(x: UInt64) -> UInt64:
+    var z = x + UInt64(0x9E3779B97F4A7C15)
+    z = (z ^ (z >> 30)) * UInt64(0xBF58476D1CE4E5B9)
+    z = (z ^ (z >> 27)) * UInt64(0x94D049BB133111EB)
+    return z ^ (z >> 31)
+
+
+def format_uuid(hi: UInt64, lo: UInt64, version: Int) -> String:
+    var raw = List[UInt8]()
+    for k in range(8):
+        raw.append(UInt8((hi >> UInt64(56 - 8 * k)) & 0xFF))
+    for k in range(8):
+        raw.append(UInt8((lo >> UInt64(56 - 8 * k)) & 0xFF))
+    raw[6] = (raw[6] & 0x0F) | UInt8(version << 4)
+    raw[8] = (raw[8] & 0x3F) | 0x80
+    var h = hex_of(raw)
+    return sub(h, 0, 8) + "-" + sub(h, 8, 12) + "-" + sub(h, 12, 16) + "-" + sub(h, 16, 20) + "-" + sub(h, 20, 32)
