@@ -12,6 +12,7 @@ receivers (testdata) run in worker 0 only, COL-608 file exporter writes one
 file per worker. Needs the built binary (MOJO_OTELCOL_BIN), Linux, and python
 with grpc + opentelemetry-proto (pixi env). Ports 14870-14879."""
 
+from std.sys import CompilationTarget
 from mojo_otel.collector.util import find_at
 from tests.pyref.colproc import use_binary
 from tests.pyref.harness import check, read_text, sh, sleep_ms
@@ -56,6 +57,9 @@ def num(text: String, key: String) -> Int:
 
 
 def main() raises:
+    comptime if CompilationTarget.is_macos():
+        print("SKIP: --workers is Linux-only (SO_REUSEPORT does not load-balance on macOS)")
+        return
     check(use_binary(), "COL-600 needs MOJO_OTELCOL_BIN (the built binary)")
     _ = sh("rm -f /tmp/colw_*")
 
