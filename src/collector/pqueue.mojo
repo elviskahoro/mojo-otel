@@ -196,7 +196,9 @@ struct PersistentQueue(Movable):
         var z = _c(path)
         var fd = -1
         comptime if CompilationTarget.is_macos():
-            fd = Int(external_call["open", Int32](Int(z.unsafe_ptr()), Int32(flags), Int32(0o644)))
+            # open is variadic: `mode` must sit on the stack on Apple arm64
+            # (see server/sock.mojo `_fcntl`), hence the six dummy arguments.
+            fd = Int(external_call["open", Int32](Int(z.unsafe_ptr()), Int(flags), Int(0), Int(0), Int(0), Int(0), Int(0), Int(0), Int(0o644)))
         else:
             fd = Int(external_call["open64", Int32](Int(z.unsafe_ptr()), Int32(flags), Int32(0o644)))
         _ = z[0]
