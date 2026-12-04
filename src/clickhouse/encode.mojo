@@ -121,10 +121,19 @@ def go_json_string(s: String) -> String:
     """`encoding/json` string quoting without HTML escaping (as pdata/contrib do);
     U+2028/9 are escaped."""
     var digits = "0123456789abcdef"
-    var out = List[UInt8]()
-    out.append(34)
     var b = s.as_bytes()
     var n = len(b)
+    var out = List[UInt8](capacity=n + 2)
+    out.append(34)
+    var plain = True
+    for q in b:
+        if q < 32 or q == 34 or q == 92 or q == 0xE2:
+            plain = False
+            break
+    if plain:  # BENCH-056: nothing to escape: one bulk copy
+        out.extend(b)
+        out.append(34)
+        return String(unsafe_from_utf8=Span(out))
     var i = 0
     while i < n:
         var c = b[i]
@@ -153,7 +162,7 @@ def go_json_string(s: String) -> String:
             out.append(c)
         i += 1
     out.append(34)
-    return String(from_utf8_lossy=Span(out))
+    return String(unsafe_from_utf8=Span(out))  # input was valid UTF-8; escapes are ASCII
 
 
 def _go_json(v: AnyValue, mut out: String):

@@ -115,6 +115,11 @@ struct KeyValue(Copyable, Movable):
         self.key = key
         self.value = value.copy()
 
+    def __init__(out self, *, var key: String, var value: AnyValue):
+        """Move constructor for decoders (BENCH-053: no AnyValue deep copy)."""
+        self.key = key^
+        self.value = value^
+
 
 struct Severity:
     comptime TRACE = 1

@@ -47,6 +47,7 @@ from mojo_otel.server.sock import (
     now_ms,
     poll_fds,
     ready_events,
+    ready_map,
     tcp_listen,
 )
 from mojo_otel.server.tls import TlsCtx
@@ -59,6 +60,7 @@ from mojo_otel.zstd import (
 )
 
 comptime ACCEPT_ENCODING = "identity,gzip,zstd,zstdarrow1,zstdarrow2,zstdarrow3,zstdarrow4,zstdarrow5,zstdarrow6,zstdarrow7,zstdarrow8,zstdarrow9,zstdarrow10"
+comptime MAX_PENDING_WRITE = 16777216
 comptime GRPC_OK = 0
 comptime GRPC_CANCELLED = 1
 comptime GRPC_UNKNOWN = 2
@@ -591,9 +593,10 @@ struct GrpcServer[H: GrpcHandler](Movable):
                 self.next_serial += 1
                 self.conns.append(H2Conn(ConnIO(fd, self.tls), self.cfg.h2, serial))
         var now = now_ms()
+        var rmap = ready_map(ready)
         var i = 0
         while i < len(self.conns):
-            var rev = ready_events(ready, self.conns[i].io.fd)
+            var rev = rmap.get(self.conns[i].io.fd, 0)
             self._check_deadlines(i, now)
             if rev != 0 or self.conns[i].io.has_backlog():
                 self._service_conn(i, rev)
@@ -605,8 +608,22 @@ struct GrpcServer[H: GrpcHandler](Movable):
                     self.conns[i].io.pump_write()
                     self.conns[i].sweep()
             var c_done = self.conns[i].io.dead
-            if not c_done and self.conns[i].io.eof and self.conns[i].io.unread() == 0:
+            # FUZZ-122: control-frame replies (PING acks, SETTINGS acks, RST) are
+            # not covered by the DATA flow-control budget; a peer that floods
+            # them and never reads must not grow the write buffer without bound.
+            if self.conns[i].io.pending_write() > MAX_PENDING_WRITE:
                 c_done = True
+            # FUZZ-123: a connection that never sends the client preface is
+            # dropped after `handshake_timeout_ms` (TLS or not).
+            if not c_done and not self.conns[i].got_preface:
+                if now - self.conns[i].io.born > self.cfg.h2.handshake_timeout_ms:
+                    c_done = True
+            if not c_done and self.conns[i].io.eof and not self.conns[i].io.has_backlog() and len(self.conns[i].events) == 0:
+                # FUZZ-125: after EOF a leftover partial frame can never complete;
+                # waiting for the idle timeout (120 s) pinned the fd and a
+                # connection slot for every abandoned half-sent request.
+                if self.conns[i].io.unread() == 0 or self.conns[i].io.pending_write() == 0:
+                    c_done = True
             if not c_done and self.conns[i].io.close_after_flush and self.conns[i].io.pending_write() == 0:
                 c_done = True
             if not c_done and self.conns[i].io.handshaking:

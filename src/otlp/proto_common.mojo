@@ -404,9 +404,12 @@ def valid_utf8(data: Span[UInt8, _], s: Int, e: Int) -> Bool:
 
 
 def rd_string(data: Span[UInt8, _], s: Int, e: Int) raises -> String:
-    if not valid_utf8(data, s, e):
+    # BENCH-054: one validating construction (stdlib SIMD validator) instead of
+    # a byte loop here plus a second validation inside the String constructor.
+    try:
+        return String(from_utf8=data[s:e])
+    except:
         raise Error("otlp-pb: invalid UTF-8 in string field")
-    return String(unsafe_from_utf8=data[s:e])
 
 
 def rd_packed_fixed64(
@@ -549,7 +552,7 @@ def decode_key_value(
             val = decode_any_value(data, a, b, depth)
         else:
             rd_skip(data, pos, e, wt)
-    return KeyValue(key, val)
+    return KeyValue(key=key^, value=val^)
 
 
 def decode_attr(

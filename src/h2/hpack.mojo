@@ -211,6 +211,10 @@ def decode_int(
         pos += 1
         v += (b & 0x7F) << shift
         shift += 7
+        # FUZZ-120: a 9-byte continuation could wrap to a negative length that
+        # slipped past every bounds check; no HPACK integer needs more than 31 bits.
+        if v < 0 or v > 0x7FFFFFFF:
+            raise Error("hpack: integer too large")
         if (b & 0x80) == 0:
             return v
 
@@ -254,8 +258,10 @@ struct HpackDecoder(Movable):
     var static_t: List[Header]
     var huff: Huffman
     var max_table_setting: Int  # upper bound we advertised (SETTINGS_HEADER_TABLE_SIZE)
+    var max_list: Int  # cap on the decoded header list (name + value + 32 per field)
 
     def __init__(out self, max_table_size: Int = 4096):
+        self.max_list = 262144
         self.table = DynamicTable(max_table_size)
         self.static_t = _static_table()
         self.huff = Huffman()
@@ -289,11 +295,17 @@ struct HpackDecoder(Movable):
     def decode(mut self, data: Span[UInt8, _]) raises -> List[Header]:
         var out = List[Header]()
         var pos = 0
+        var total = 0
         while pos < len(data):
+            # FUZZ-121 (HPACK bomb): a 16 KiB block of 1-byte indexed references
+            # to a 4 KiB dynamic-table entry expands to 64 MiB; bound the list.
+            if total > self.max_list:
+                raise Error("hpack: decoded header list too large")
             var b = Int(data[pos])
             if (b & 0x80) != 0:
                 var idx = decode_int(data, pos, 7)
                 out.append(self._lookup(idx))
+                total += out[len(out) - 1].name.byte_length() + out[len(out) - 1].value.byte_length() + 32
             elif (b & 0x40) != 0:
                 var idx = decode_int(data, pos, 6)
                 var name: String
@@ -303,6 +315,7 @@ struct HpackDecoder(Movable):
                     name = self._lookup(idx).name
                 var value = self._read_string(data, pos)
                 self.table.add(name, value)
+                total += name.byte_length() + value.byte_length() + 32
                 out.append(Header(name, value))
             elif (b & 0x20) != 0:
                 var n = decode_int(data, pos, 5)
@@ -318,7 +331,10 @@ struct HpackDecoder(Movable):
                 else:
                     name = self._lookup(idx).name
                 var value = self._read_string(data, pos)
+                total += name.byte_length() + value.byte_length() + 32
                 out.append(Header(name, value))
+        if total > self.max_list:
+            raise Error("hpack: decoded header list too large")
         return out^
 
 

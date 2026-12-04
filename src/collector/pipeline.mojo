@@ -111,7 +111,9 @@ struct Collector(Movable):
     # ---- loop ----
     def _handle_inbox(mut self, rx: Int, mut inbox: List[Inbound], now: Int) raises:
         for i in range(len(inbox)):
-            var r = self.engine.dispatch(rx, inbox[i].batch, now)
+            var owned = Batch()
+            swap(owned, inbox[i].batch)
+            var r = self.engine.dispatch(rx, owned^, now)
             rx_complete(self.receivers[rx], inbox[i].token, r[0], r[1])
         inbox.clear()
 

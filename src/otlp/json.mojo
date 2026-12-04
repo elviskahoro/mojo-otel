@@ -34,8 +34,19 @@ def _b64(data: List[UInt8]) -> String:
 
 def json_string(s: String) -> String:
     var digits = "0123456789abcdef"
-    var out = List[UInt8]()
+    var sb = s.as_bytes()
+    var plain = True
+    for b in sb:
+        if b < 32 or b == 34 or b == 92:
+            plain = False
+            break
+    var out = List[UInt8](capacity=len(sb) + 2)
     out.append(34)
+    if plain:
+        # BENCH-056: nothing to escape (the common case): one bulk copy.
+        out.extend(sb)
+        out.append(34)
+        return String(unsafe_from_utf8=Span(out))
     for b in s.as_bytes():
         if b == 34 or b == 92:
             out.append(92)
@@ -57,7 +68,7 @@ def json_string(s: String) -> String:
         else:
             out.append(b)  # bytes >= 0x80 pass through: UTF-8 stays intact
     out.append(34)
-    return String(from_utf8_lossy=Span(out))
+    return String(unsafe_from_utf8=Span(out))  # input was valid UTF-8; escapes are ASCII
 
 
 def _any_value(v: AnyValue) -> String:

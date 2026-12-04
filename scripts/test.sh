@@ -25,7 +25,7 @@ done
 # memory_limiter. Build it once if this shard has such a test.
 need_bin=0
 for f in "${mine[@]}"; do
-    case "$f" in tests/test_collector_serve.mojo|tests/test_collector_interop.mojo|tests/test_collector_clickstack.mojo|tests/test_collector_cli.mojo|tests/test_collector_ottl.mojo|tests/test_collector_otlphttp.mojo) need_bin=1 ;; esac
+    case "$f" in tests/test_collector_serve.mojo|tests/test_collector_interop.mojo|tests/test_collector_clickstack.mojo|tests/test_collector_cli.mojo|tests/test_collector_ottl.mojo|tests/test_collector_otlphttp.mojo|tests/test_fuzz_collector.mojo) need_bin=1 ;; esac
 done
 if [ "$need_bin" = 1 ] && [ -z "${MOJO_OTELCOL_BIN:-}" ]; then
     echo "== building build/mojo-otelcol"

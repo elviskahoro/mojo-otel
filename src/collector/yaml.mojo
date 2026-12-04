@@ -475,6 +475,29 @@ def _unescape_double(s: String, line: Int) raises -> String:
                     raise Error("line " + String(line) + ": bad hex digit in escape")
                 cp = cp * 16 + d
             i += cnt
+            # FUZZ-130: `chr` aborts the process on a surrogate or a value above
+            # U+10FFFF, so a JSON body with "\ud83d\ude00" (a valid surrogate
+            # pair) or a lone "\ud800" killed the collector. Join pairs; replace
+            # anything that is not a scalar value with U+FFFD.
+            if e == 117 and cp >= 0xD800 and cp < 0xDC00:
+                if i + 6 <= n and b[i] == 92 and b[i + 1] == 117:
+                    var lo = 0
+                    var okh = True
+                    for k in range(4):
+                        var h = b[i + 2 + k]
+                        if h >= 48 and h <= 57:
+                            lo = lo * 16 + Int(h) - 48
+                        elif h >= 97 and h <= 102:
+                            lo = lo * 16 + Int(h) - 87
+                        elif h >= 65 and h <= 70:
+                            lo = lo * 16 + Int(h) - 55
+                        else:
+                            okh = False
+                    if okh and lo >= 0xDC00 and lo < 0xE000:
+                        cp = 0x10000 + ((cp - 0xD800) << 10) + (lo - 0xDC00)
+                        i += 6
+            if (cp >= 0xD800 and cp < 0xE000) or cp > 0x10FFFF:
+                cp = 0xFFFD
             for c2 in String(chr(cp)).as_bytes():
                 out.append(c2)
         else:
@@ -741,6 +764,7 @@ struct _Flow(Movable):
     var s: List[UInt8]
     var i: Int
     var no: Int
+    var depth: Int  # nesting of [ and {; bounded so hostile input cannot overflow the stack
 
     def __init__(out self, text: String, no: Int):
         self.s = List[UInt8]()
@@ -748,6 +772,7 @@ struct _Flow(Movable):
             self.s.append(c)
         self.i = 0
         self.no = no
+        self.depth = 0
 
     def skip_ws(mut self):
         while self.i < len(self.s) and is_space(self.s[self.i]):
@@ -760,6 +785,9 @@ struct _Flow(Movable):
         var c = self.s[self.i]
         if c == 91:
             self.i += 1
+            self.depth += 1
+            if self.depth > 1000:
+                raise Error("line " + String(self.no) + ": nesting too deep")
             var seq = Node(Node.SEQ, line=self.no)
             while True:
                 self.skip_ws()
@@ -768,13 +796,21 @@ struct _Flow(Movable):
                 if self.s[self.i] == 93:
                     self.i += 1
                     break
+                var before = self.i
                 seq.push(self.parse())
+                if self.i == before:
+                    # `[1}`: no progress would loop (and grow `seq`) forever
+                    raise Error("line " + String(self.no) + ": unexpected '" + String(chr(Int(self.s[self.i]))) + "' in a list")
                 self.skip_ws()
                 if self.i < len(self.s) and self.s[self.i] == 44:
                     self.i += 1
+            self.depth -= 1
             return seq^
         if c == 123:
             self.i += 1
+            self.depth += 1
+            if self.depth > 1000:
+                raise Error("line " + String(self.no) + ": nesting too deep")
             var m = Node(Node.MAP, line=self.no)
             while True:
                 self.skip_ws()
@@ -797,6 +833,7 @@ struct _Flow(Movable):
                 self.skip_ws()
                 if self.i < len(self.s) and self.s[self.i] == 44:
                     self.i += 1
+            self.depth -= 1
             return m^
         return self.parse_scalar(False)
 

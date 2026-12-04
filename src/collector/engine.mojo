@@ -81,14 +81,15 @@ struct ExporterSlot(Movable):
                 break
         return d if d < self.max_interval_ms else self.max_interval_ms
 
-    def offer(mut self, batch: Batch, now: Int, mut metrics: SelfMetrics) -> Bool:
-        """Hand a batch to the exporter. False = refused (queue full)."""
+    def offer(mut self, var batch: Batch, now: Int, mut metrics: SelfMetrics) -> Bool:
+        """Hand a batch to the exporter (it takes ownership). False = refused
+        (queue full)."""
         var items = batch.item_count()
         if self.queue_enabled:
             if len(self.queue) >= self.queue_size:
                 metrics.stats[self.stat].refused += items
                 return False
-            self.queue.append(QueueItem(batch.copy(), items, now))
+            self.queue.append(QueueItem(batch^, items, now))
             metrics.stats[self.stat].accepted += items
             self.drain_queue(now, metrics, False)
             return True
@@ -158,6 +159,18 @@ struct Pipeline(Movable):
         self.exporters = List[Int]()
 
 
+def _take_signal(mut b: Batch, signal: Int) -> Batch:
+    """Move the `signal` part of `b` out (BENCH-052: no deep copy)."""
+    var out = Batch()
+    if signal == Signal.LOGS:
+        swap(out.logs, b.logs)
+    elif signal == Signal.TRACES:
+        swap(out.spans, b.spans)
+    else:
+        swap(out.metrics, b.metrics)
+    return out^
+
+
 def _only_signal(b: Batch, signal: Int) -> Batch:
     var out = Batch()
     if signal == Signal.LOGS:
@@ -181,12 +194,16 @@ struct Engine(Movable):
         self.exporters = List[ExporterSlot]()
         self.metrics = SelfMetrics()
 
-    def _fanout(mut self, pi: Int, b: Batch, now: Int) raises:
+    def _fanout(mut self, pi: Int, var b: Batch, now: Int) raises:
         var accepted = 0
         var n = len(self.pipelines[pi].exporters)
-        for k in range(n):
+        for k in range(n - 1):
             var ei = self.pipelines[pi].exporters[k]
-            if self.exporters[ei].offer(b, now, self.metrics):
+            if self.exporters[ei].offer(b.copy(), now, self.metrics):
+                accepted += 1
+        if n > 0:
+            var ei = self.pipelines[pi].exporters[n - 1]
+            if self.exporters[ei].offer(b^, now, self.metrics):
                 accepted += 1
         if accepted == 0 and n > 0:
             raise Error("all exporters refused the data (sending queues full)")
@@ -201,7 +218,9 @@ struct Engine(Movable):
                 var items = cur[i].item_count()
                 var st = self.pipelines[pi].proc_stats[s]
                 try:
-                    proc_process(self.pipelines[pi].processors[s], cur[i].copy(), now, next)
+                    var owned = Batch()
+                    swap(owned, cur[i])
+                    proc_process(self.pipelines[pi].processors[s], owned^, now, next)
                     self.metrics.stats[st].accepted += items
                 except e:
                     self.metrics.stats[st].refused += items
@@ -209,24 +228,38 @@ struct Engine(Movable):
             cur = next^
         for i in range(len(cur)):
             if not cur[i].is_empty():
-                self._fanout(pi, cur[i], now)
+                var owned = Batch()
+                swap(owned, cur[i])
+                self._fanout(pi, owned^, now)
 
 
-    def dispatch(mut self, rx: Int, b: Batch, now: Int) -> Tuple[Bool, String]:
-        """Run a received batch through every pipeline listing receiver `rx`.
+    def dispatch(mut self, rx: Int, var b: Batch, now: Int) -> Tuple[Bool, String]:
+        """Run a received batch through every pipeline listing receiver `rx`
+        (the batch is consumed; only a second matching pipeline pays a copy).
         Returns (accepted, message)."""
         var items = b.item_count()
         var st = self.rx_stats[rx]
         var ok = True
         var msg = String("")
+        var targets = List[Int]()
         for pi in range(len(self.pipelines)):
-            var listed = False
             for k in range(len(self.pipelines[pi].receivers)):
                 if self.pipelines[pi].receivers[k] == rx:
-                    listed = True
-            if not listed:
-                continue
-            var part = _only_signal(b, self.pipelines[pi].signal)
+                    targets.append(pi)
+                    break
+        for t in range(len(targets)):
+            var pi = targets[t]
+            var sig = self.pipelines[pi].signal
+            # the last pipeline of a signal may take the data; others copy
+            var last = True
+            for u in range(t + 1, len(targets)):
+                if self.pipelines[targets[u]].signal == sig:
+                    last = False
+            var part: Batch
+            if last:
+                part = _take_signal(b, sig)
+            else:
+                part = _only_signal(b, sig)
             if part.is_empty():
                 continue
             var l = List[Batch]()

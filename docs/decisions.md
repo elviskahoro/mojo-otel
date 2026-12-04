@@ -285,3 +285,58 @@ key is nil, `log.body.string` is JSON for map bodies (no HTML escaping, unlike
 the `String` converter), `merge_maps` strategy is validated at config time.
 Our `otlphttp` exporter defaults to protobuf like the real one (it used to
 send JSON); `encoding: json` keeps the old behaviour.
+
+## Benchmarks, fuzzing and soak (BENCH-nnn, FUZZ-nnn, SOAK-nnn)
+
+`bench/` measures `mojo-otelcol` against the real contrib Collector on the same
+pipeline shapes (see `bench/README.md` for the method, numbers and limits).
+`tests/test_fuzz_decode.mojo` (in-process mutation fuzzing of every decoder) and
+`tests/test_fuzz_collector.mojo` + `tests/pyref/fuzz_driver.py` (chaos against the
+running process) found the bugs below; `tests/soak_collector.mojo` is the opt-in
+10-minute soak (`SOAK=1`, `scripts/soak.sh`; not part of `pixi run test`).
+
+### Performance changes (behaviour preserving)
+
+- BENCH-050 `otap/common.sort_rows`: a binary-insertion sort that shifted whole
+  `Row`s (strings and lists) was 97 % of the CPU of an OTAP -> OTAP pipeline
+  with 1000-record batches (O(n^2) copies of 10 000 attribute rows). Now a
+  stable merge sort over an index permutation; equal rows keep input order, so
+  the output is byte-identical (the OTAP encoder tests compare against pyarrow).
+- BENCH-051 dictionary keys (`arrow/dictionary._key`, `otap/common.dkey`) were built
+  with `s += chr(byte)` per byte; now one bulk `String(unsafe_from_utf8=...)`
+  (keys are only hashed and compared bytewise).
+- BENCH-052 ownership instead of deep copies on the receive path: `Engine.dispatch`
+  consumes the batch, `_run_from`/`_fanout`/`ExporterSlot.offer` move it,
+  `BatchProcessor.absorb` moves records and `_emit` swaps instead of copying the
+  buffer. Before, every received record was deep-copied five times.
+- BENCH-053 `KeyValue(key=, value=)` move constructor used by the protobuf decoder.
+- BENCH-054 `rd_string` validates UTF-8 once (stdlib `String(from_utf8=)`), not twice.
+- BENCH-055 `zlib`: per-byte `append` loops replaced by `memcpy`; HTTP client request
+  bodies compress at level 1 (`gzip_compress(body, 1)`; the receiver side is
+  unaffected, only the sender's CPU/size trade-off).
+- BENCH-056 `json_string` / `go_json_string`: bulk copy when nothing needs escaping.
+- BENCH-057 `ready_map`: the servers looked up each connection's `revents` with a
+  linear scan of the shared poll list (quadratic in the number of connections).
+
+### Bugs found by fuzzing (each has a regression test)
+
+| ID | Bug | Fix | Regression |
+| --- | --- | --- | --- |
+| FUZZ-105 | OTLP/JSON `[1}`: the flow parser made no progress and grew a list forever (OOM kill); unbounded nesting overflowed the stack | no-progress check; depth limit 1000 (`yaml._Flow`) | `test_fuzz_decode` regressions + `fuzz_driver` nested-depth |
+| FUZZ-110 | Arrow IPC node length near 2^63 made `length * width` wrap, so the "buffer too small" checks passed and column reads ran off the end (assert abort under `mojo run`, OOB read in a build) | lengths and null counts must be in `[0, 2^31-1]` (`arrow/reader._read_array`, `_load_cursor`) | `test_fuzz_decode` (seed 1, metrics kind found it in < 200 iterations) |
+| FUZZ-120 | HPACK integer with a 9-byte continuation wrapped negative and passed the length checks | reject values above 31 bits (`hpack.decode_int`) | `test_fuzz_decode` regressions |
+| FUZZ-121 | HPACK bomb: a 16 KiB header block of 1-byte references to a 4 KiB dynamic-table entry expanded to 64 MiB of headers | decoded header list capped at `max_header_bytes` (`HpackDecoder.max_list`) | `test_fuzz_decode` regressions, `fuzz_driver` h2-attacks |
+| FUZZ-122 | control-frame replies (PING/SETTINGS acks, RST) are outside DATA flow control: a peer that floods them and never reads grew the write buffer without bound | connection dropped above 16 MiB pending (`MAX_PENDING_WRITE`) | `fuzz_driver` h2-attacks (asserts the server closes the connection) |
+| FUZZ-123 | an HTTP/2 connection that never sent the client preface was only reaped by the 120 s idle timeout | closed after `handshake_timeout_ms` (10 s) | `fuzz_driver` half-open |
+| FUZZ-124 | soft `RLIMIT_NOFILE` 1024 < `max_conns` + other fds: `accept` failed with EMFILE forever while the listener stayed readable (busy loop) | soft limit raised to the hard limit at listen time (`raise_nofile_limit`) | `fuzz_driver` many-conns (needs `ulimit -n 1024` to show the old failure) |
+| FUZZ-125 | after the peer closed, a connection holding a partial HTTP/2 frame was kept until the 120 s idle timeout (fd and slot pinned per abandoned request) | closed at EOF once nothing complete is left to process | `fuzz_driver` random-bytes / truncated (fd count back at baseline) |
+| FUZZ-130 | OTLP/JSON string escape `😀` (a valid surrogate pair) or a lone `\ud800` called `chr()` on a surrogate: the collector process aborted | pairs joined, lone surrogates and `\U` values above U+10FFFF become U+FFFD (`yaml._unescape_double`) | `test_fuzz_decode` regressions, `fuzz_driver` invalid-utf8 |
+| SOAK-001 | `debug` exporter kept every line it printed (every batch's JSON with `detailed`) | keeps the last 256 | by inspection (soak uses `debug basic`) |
+
+Known limits (not fixed): HTTP/2 connections with an open stream that never
+progresses are only bounded by `max_conns` (idle streams are not timed out, so a
+slow-loris of 1024 half-open gRPC calls blocks new connections until they close);
+there is no global cap on memory held by in-flight messages (use
+`memory_limiter`; per message the cap is `max_recv_msg_size_mib`); the OTAP
+decoder bounds each message but a stream's dictionaries are bounded only by the
+per-message size and 65 536 entries per column.

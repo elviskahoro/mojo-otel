@@ -124,22 +124,49 @@ def less(a: Row, b: Row) -> Bool:
 
 
 def sort_rows(mut rows: List[Row]):
-    """Stable insertion/merge hybrid: binary-insertion sort, fine for batches."""
-    for i in range(1, len(rows)):
-        var cur = rows[i].copy()
+    """Stable merge sort (BENCH-050: was a binary-insertion sort that shifted
+    whole Rows, O(n^2) copies; 97% of the collector's CPU on 1000-record OTAP
+    batches). Sorts an index permutation, then moves each row once. Equal rows
+    keep their input order, exactly like the insertion sort it replaces."""
+    var n = len(rows)
+    if n < 2:
+        return
+    var idx = List[Int](capacity=n)
+    for i in range(n):
+        idx.append(i)
+    var tmp = List[Int](length=n, fill=0)
+    var width = 1
+    while width < n:
         var lo = 0
-        var hi = i
-        while lo < hi:
-            var mid = (lo + hi) // 2
-            if less(cur, rows[mid]):
-                hi = mid
-            else:
-                lo = mid + 1
-        var j = i
-        while j > lo:
-            rows[j] = rows[j - 1].copy()
-            j -= 1
-        rows[lo] = cur^
+        while lo < n:
+            var mid = min(lo + width, n)
+            var hi = min(lo + 2 * width, n)
+            var a = lo
+            var b = mid
+            var o = lo
+            while a < mid and b < hi:
+                if less(rows[idx[b]], rows[idx[a]]):
+                    tmp[o] = idx[b]
+                    b += 1
+                else:
+                    tmp[o] = idx[a]
+                    a += 1
+                o += 1
+            while a < mid:
+                tmp[o] = idx[a]
+                a += 1
+                o += 1
+            while b < hi:
+                tmp[o] = idx[b]
+                b += 1
+                o += 1
+            lo += 2 * width
+        swap(idx, tmp)
+        width *= 2
+    var out = List[Row](capacity=n)
+    for i in range(n):
+        out.append(rows[idx[i]].copy())
+    rows = out^
 
 
 struct AttrRows(Movable):
@@ -245,10 +272,10 @@ comptime PLAIN = 99  # width marker: column is not dictionary encoded
 
 
 def dkey(b: List[UInt8]) -> String:
-    var s = String()
-    for i in range(len(b)):
-        s += chr(Int(b[i]))
-    return s^
+    """Dictionary lookup key: the value's bytes as a String (only hashed and
+    compared bytewise, never validated or printed). BENCH-051: one memcpy
+    instead of a `chr` + append per byte."""
+    return String(unsafe_from_utf8=Span(b))
 
 
 struct _Raw(Movable):
@@ -330,8 +357,7 @@ def _fill_raw(f: Field, c: Column, mut raw: _Raw):
             else:
                 var a = _le32(c.buffers[0], r * 4)
                 var e = _le32(c.buffers[0], r * 4 + 4)
-                for j in range(a, e):
-                    v.append(c.buffers[1][j])
+                v.extend(Span(c.buffers[1])[a:e])
         raw.rows.append(v^)
 
 

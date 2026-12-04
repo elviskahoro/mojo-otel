@@ -78,6 +78,11 @@ struct DebugExporter(Exporter):
         return DebugExporter(v)
 
     def _emit(mut self, s: String):
+        # SOAK-001: `lines` kept every line ever printed (with `detailed`, every
+        # batch's JSON): unbounded growth in a long-running collector. Keep the
+        # most recent 256.
+        if len(self.lines) >= 256:
+            _ = self.lines.pop(0)
         self.lines.append(s)
         if not self.quiet:
             print(s)

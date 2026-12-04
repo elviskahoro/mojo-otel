@@ -3,9 +3,9 @@
 Holds the three SDK group lists. A receiver fills one signal; processors and
 exporters work on whatever is present."""
 
-from mojo_otel.sdk.metrics import MetricGroup
-from mojo_otel.sdk.trace import SpanGroup
-from mojo_otel.sdk.types import KeyValue, LogGroup, Resource, any_equal
+from mojo_otel.sdk.metrics import Metric, MetricGroup
+from mojo_otel.sdk.trace import Span, SpanGroup
+from mojo_otel.sdk.types import KeyValue, LogGroup, LogRecord, Resource, Scope, any_equal
 
 
 def attrs_same(a: List[KeyValue], b: List[KeyValue]) -> Bool:
@@ -90,39 +90,55 @@ struct Batch(Copyable, Movable):
                 m.append(self.metrics[g].copy())
         self.metrics = m^
 
-    def absorb(mut self, other: Batch):
-        """Append `other`'s data, merging into the last group when the resource
-        and scope are equal."""
-        for g in range(len(other.logs)):
+    def absorb(mut self, var other: Batch):
+        """Append `other`'s data (consumed), merging into the last group when the
+        resource and scope are equal. BENCH-052: moves records instead of deep
+        copying every record (was ~30% of the receive path)."""
+        var ologs = List[LogGroup]()
+        swap(ologs, other.logs)
+        for g in range(len(ologs)):
             var n = len(self.logs)
             if (
                 n > 0
-                and resource_same(self.logs[n - 1].resource, other.logs[g].resource)
-                and self.logs[n - 1].scope.same_as(other.logs[g].scope)
+                and resource_same(self.logs[n - 1].resource, ologs[g].resource)
+                and self.logs[n - 1].scope.same_as(ologs[g].scope)
             ):
-                for r in range(len(other.logs[g].records)):
-                    self.logs[n - 1].records.append(other.logs[g].records[r].copy())
+                var recs = List[LogRecord]()
+                swap(recs, ologs[g].records)
+                self.logs[n - 1].records.extend(recs^)
             else:
-                self.logs.append(other.logs[g].copy())
-        for g in range(len(other.spans)):
+                var tmp = LogGroup(Resource(), Scope())
+                swap(tmp, ologs[g])
+                self.logs.append(tmp^)
+        var ospans = List[SpanGroup]()
+        swap(ospans, other.spans)
+        for g in range(len(ospans)):
             var n = len(self.spans)
             if (
                 n > 0
-                and resource_same(self.spans[n - 1].resource, other.spans[g].resource)
-                and self.spans[n - 1].scope.same_as(other.spans[g].scope)
+                and resource_same(self.spans[n - 1].resource, ospans[g].resource)
+                and self.spans[n - 1].scope.same_as(ospans[g].scope)
             ):
-                for r in range(len(other.spans[g].spans)):
-                    self.spans[n - 1].spans.append(other.spans[g].spans[r].copy())
+                var recs = List[Span]()
+                swap(recs, ospans[g].spans)
+                self.spans[n - 1].spans.extend(recs^)
             else:
-                self.spans.append(other.spans[g].copy())
-        for g in range(len(other.metrics)):
+                var tmp = SpanGroup(Resource(), Scope())
+                swap(tmp, ospans[g])
+                self.spans.append(tmp^)
+        var omet = List[MetricGroup]()
+        swap(omet, other.metrics)
+        for g in range(len(omet)):
             var n = len(self.metrics)
             if (
                 n > 0
-                and resource_same(self.metrics[n - 1].resource, other.metrics[g].resource)
-                and self.metrics[n - 1].scope.same_as(other.metrics[g].scope)
+                and resource_same(self.metrics[n - 1].resource, omet[g].resource)
+                and self.metrics[n - 1].scope.same_as(omet[g].scope)
             ):
-                for r in range(len(other.metrics[g].metrics)):
-                    self.metrics[n - 1].metrics.append(other.metrics[g].metrics[r].copy())
+                var recs = List[Metric]()
+                swap(recs, omet[g].metrics)
+                self.metrics[n - 1].metrics.extend(recs^)
             else:
-                self.metrics.append(other.metrics[g].copy())
+                var tmp = MetricGroup(Resource(), Scope())
+                swap(tmp, omet[g])
+                self.metrics.append(tmp^)

@@ -30,6 +30,7 @@ from mojo_otel.server.sock import (
     now_ms,
     poll_fds,
     ready_events,
+    ready_map,
     tcp_listen,
 )
 from mojo_otel.server.tls import ALPN_HTTP1, TlsCtx
@@ -734,9 +735,10 @@ struct HttpServer[H: HttpHandler](Movable):
         ):
             self._accept_all()
         var now = now_ms()
+        var rmap = ready_map(ready)
         var i = 0
         while i < len(self.conns):
-            var rev = ready_events(ready, self.conns[i].io.fd)
+            var rev = rmap.get(self.conns[i].io.fd, 0)
             self._expire(i, now)
             if rev != 0 or self.conns[i].io.has_backlog() or self.conns[i].io.close_after_flush:
                 self._service_conn(i, rev)

@@ -46,10 +46,10 @@ def int_key_bytes(v: Int, width: Int) -> List[UInt8]:
 
 
 def _key(b: List[UInt8]) -> String:
-    var s = String()
-    for i in range(len(b)):
-        s += chr(Int(b[i]))
-    return s^
+    """Dictionary lookup key: the value's bytes as a String (only hashed and
+    compared bytewise, never validated or printed). BENCH-051: one memcpy
+    instead of a `chr` + append per byte."""
+    return String(unsafe_from_utf8=Span(b))
 
 
 struct DictBuilder(Movable):

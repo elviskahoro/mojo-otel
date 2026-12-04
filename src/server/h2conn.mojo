@@ -167,6 +167,7 @@ struct H2Conn(Movable):
         self.got_preface = False
         self.streams = List[SrvStream]()
         self.dec = HpackDecoder(4096)
+        self.dec.max_list = cfg.max_header_bytes
         self.enc = HpackEncoder(4096, True)
         self.conn_send_window = 65535
         self.conn_recv_window = cfg.initial_window

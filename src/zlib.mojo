@@ -5,7 +5,7 @@ next_in@0 avail_in@8 total_in@16 next_out@24 avail_out@32 total_out@40 msg@48
 state@56 zalloc@64 zfree@72 opaque@80 data_type@88 adler@96 reserved@104.
 """
 
-from std.ffi import OwnedDLHandle
+from std.ffi import OwnedDLHandle, external_call
 from std.os import getenv
 from std.sys import CompilationTarget
 
@@ -18,6 +18,16 @@ comptime _Z_BUF_ERROR = -5
 comptime _Z_FINISH = 4
 comptime _Z_NO_FLUSH = 0
 comptime _CHUNK = 65536
+
+
+def _append_mem(mut dst: List[UInt8], src: Int, n: Int):
+    """Append `n` bytes at address `src` (one memcpy; BENCH-055: was a
+    per-byte `append` loop, ~6% of the receive path with gzip bodies)."""
+    if n <= 0:
+        return
+    var old = len(dst)
+    dst.resize(old + n, 0)
+    _ = external_call["memcpy", Int](Int(dst.unsafe_ptr()) + old, src, n)
 
 
 def _open_zlib() raises -> OwnedDLHandle:
@@ -74,8 +84,7 @@ def gzip_compress(data: Span[UInt8, _], level: Int = 6) raises -> List[UInt8]:
         var r = Int(z.call["deflate", Int32](strm.addr(), Int32(_Z_FINISH)))
         _ = data.unsafe_ptr()  # keepalive: zlib reads the input during the call
         var produced = _CHUNK - strm.get_i32(32)
-        for i in range(produced):
-            body.append(chunk.get(i))
+        _append_mem(body, chunk.addr(), produced)
         if r == _Z_STREAM_END:
             break
         if r != _Z_OK and r != _Z_BUF_ERROR:
@@ -93,8 +102,8 @@ def gzip_compress(data: Span[UInt8, _], level: Int = 6) raises -> List[UInt8]:
         out.append(0)  # flags, mtime
     out.append(UInt8(2 if level == 9 else (4 if level == 1 else 0)))  # xfl
     out.append(3)  # OS = Unix
-    for i in range(2, len(body) - 4):
-        out.append(body[i])
+    _append_mem(out, Int(body.unsafe_ptr()) + 2, len(body) - 6)
+    _ = body[0]  # keepalive: `body` must outlive the memcpy that reads it
     for k in range(4):
         out.append(UInt8((crc >> (8 * k)) & 0xFF))
     for k in range(4):
@@ -126,8 +135,7 @@ def gzip_decompress(data: Span[UInt8, _], max_out: Int) raises -> List[UInt8]:
         if len(out) + produced > max_out:
             _ = z.call["inflateEnd", Int32](strm.addr())
             raise Error("zlib: decompressed size exceeds limit")
-        for i in range(produced):
-            out.append(chunk.get(i))
+        _append_mem(out, chunk.addr(), produced)
         if r == _Z_STREAM_END:
             break
         if r == _Z_BUF_ERROR and produced == 0:

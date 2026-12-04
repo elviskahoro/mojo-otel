@@ -114,7 +114,7 @@ struct RxGrpcHandler(GrpcHandler):
                     b.metrics = decode_metrics_request(msg)
             except e:
                 raise Error("grpc:3:cannot decode request: " + String(e))
-            var r = _engine(self.engine_addr)[].dispatch(self.rx_index, b, now)
+            var r = _engine(self.engine_addr)[].dispatch(self.rx_index, b^, now)
             if not r[0]:
                 raise Error("grpc:14:" + r[1])
             if path == LOGS_EXPORT:
@@ -142,7 +142,7 @@ struct RxGrpcHandler(GrpcHandler):
                 replies.append(status_invalid(bar, String(e)).encode())
                 return -1
             clean_otap_ids(b)
-            var r = _engine(self.engine_addr)[].dispatch(self.rx_index, b, now)
+            var r = _engine(self.engine_addr)[].dispatch(self.rx_index, b^, now)
             if r[0]:
                 replies.append(status_ok(bar).encode())
             else:
@@ -221,7 +221,7 @@ struct RxHttpHandler(HttpHandler):
             resp.status = 400
             resp.set_text("cannot decode request: " + String(e))
             return
-        var r = _engine(self.engine_addr)[].dispatch(self.rx_index, b, mono_ms())
+        var r = _engine(self.engine_addr)[].dispatch(self.rx_index, b^, mono_ms())
         if not r[0]:
             resp.status = 503
             resp.set_header("retry-after", "1")

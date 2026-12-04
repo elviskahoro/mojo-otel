@@ -6,6 +6,7 @@ descriptors it wants watched, the loop calls `poll_fds`, then each server's
 `service(ready)` handles the ones that fired.
 """
 
+from std.collections import Dict
 from std.ffi import external_call, get_errno
 from std.sys import CompilationTarget
 from std.time import monotonic
@@ -83,6 +84,17 @@ def poll_fds(mut fds: List[PollFd], timeout_ms: Int) raises -> Int:
     return rc
 
 
+def ready_map(ready: List[PollFd]) -> Dict[Int, Int]:
+    """fd -> revents for the entries that fired. BENCH-057: `ready_events` is a
+    linear scan; per connection that made `service` quadratic in the number of
+    connections (thousands of connections stalled the loop)."""
+    var m = Dict[Int, Int]()
+    for i in range(len(ready)):
+        if ready[i].revents != 0:
+            m[ready[i].fd] = ready[i].revents
+    return m^
+
+
 def ready_events(ready: List[PollFd], fd: Int) -> Int:
     """revents reported for `fd` in a shared poll list (0 if absent)."""
     for i in range(len(ready)):
@@ -115,9 +127,32 @@ def ignore_sigpipe():
     _ = external_call["signal", Int](Int(13), Int(1))
 
 
+def raise_nofile_limit():
+    """FUZZ-124: lift the soft RLIMIT_NOFILE to the hard limit. With the usual
+    soft limit of 1024 the server hit EMFILE before `max_conns` (1024), after
+    which `accept` failed forever while the listener stayed readable (a busy
+    loop). Best effort."""
+    comptime resource = 8 if CompilationTarget.is_macos() else 7  # RLIMIT_NOFILE
+    var b = Buf(16)
+    if Int(external_call["getrlimit", Int32](Int32(resource), b.addr())) != 0:
+        return
+    var hard = b.get_int(8)
+    var want = hard
+    comptime if CompilationTarget.is_macos():
+        if want > 10240:
+            want = 10240  # RLIM_INFINITY / OPEN_MAX handling on macOS
+    if want > 65536:
+        want = 65536
+    if b.get_int(0) < want:
+        b.set_int(0, want)
+        _ = external_call["setrlimit", Int32](Int32(resource), b.addr())
+    _ = b.get(0)  # keepalive
+
+
 def tcp_listen(host: String, port: Int, backlog: Int = 256) raises -> Int:
     """Non-blocking IPv4 listening socket (SO_REUSEADDR). port 0 = ephemeral."""
     ignore_sigpipe()
+    raise_nofile_limit()
     var fd = Int(external_call["socket", Int32](Int32(2), Int32(1), Int32(0)))
     if fd < 0:
         raise Error("server: socket() failed")

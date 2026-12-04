@@ -82,6 +82,9 @@ Processors: `batch`, `memory_limiter`, `resource`, `attributes`, `filter`,
 both directions against the real OpenTelemetry Collector and against a real
 ClickHouse.
 
+Benchmarks against the real Collector, fuzz/chaos tests and an opt-in soak are described in
+[bench/README.md](bench/README.md), `tests/test_fuzz_*.mojo` and `scripts/soak.sh` (`SOAK=1`).
+
 ## Develop
 
 Targets the newest Mojo, the **1.3 nightly line** (stable 1.2.0 is no longer

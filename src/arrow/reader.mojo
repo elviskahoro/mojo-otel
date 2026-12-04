@@ -522,7 +522,7 @@ struct _Cursor(Movable):
         length = self.node_len[self.ni]
         nulls = self.node_nulls[self.ni]
         self.ni += 1
-        if length < 0 or nulls < 0 or nulls > length:
+        if length < 0 or nulls < -1 or nulls > length:
             raise Error("record batch: bad node length / null count")
 
     def buf(mut self, body: List[UInt8]) raises -> List[UInt8]:
@@ -670,6 +670,10 @@ def _read_array(
     var length = 0
     var nulls = 0
     cur.node(length, nulls)
+    # FUZZ-110: a node length near 2**63 made `length * width` wrap around, so
+    # the "buffer too small" checks passed and column reads ran off the end.
+    if length < 0 or length > 0x7FFFFFFF or nulls < -1 or nulls > length:
+        raise Error("array " + f.name + ": implausible length or null count")
     var validity = cur.buf(body)
     var has_validity = len(validity) > 0
     if has_validity and len(validity) < (length + 7) // 8:
@@ -748,8 +752,8 @@ def _load_cursor(fb: FbBuf, rb: Int, mut cur: _Cursor) raises -> Int:
         if fb.get_int(comp, 1, 1) != 0:
             raise Error("record batch: unknown compression method")
     var length = fb.get_int(rb, 0, 8)
-    if length < 0:
-        raise Error("record batch: negative length")
+    if length < 0 or length > 0x7FFFFFFF:
+        raise Error("record batch: implausible length")
     var nn = fb.vec_count(rb, 1, 16)
     var ns = fb.vec_start(rb, 1)
     for i in range(nn):

@@ -227,8 +227,8 @@ struct BatchProcessor(Processor):
             self.count = 0
             self.deadline = -1
             return
-        var b = self.buf.copy()
-        self.buf.clear()
+        var b = Batch()
+        swap(b, self.buf)
         self.count = 0
         self.deadline = -1
         if self.send_batch_max_size > 0:
@@ -240,7 +240,7 @@ struct BatchProcessor(Processor):
 
     def process(mut self, var batch: Batch, now_ms: Int, mut out: List[Batch]) raises:
         var n = batch.item_count()
-        self.buf.absorb(batch)
+        self.buf.absorb(batch^)
         self.count += n
         if self.deadline < 0 and self.timeout_ms > 0:
             self.deadline = now_ms + self.timeout_ms

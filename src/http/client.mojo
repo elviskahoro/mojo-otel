@@ -420,7 +420,7 @@ struct HttpClient(Movable):
         else:
             key = "tunnel://" + prx.host + ":" + String(prx.port) + "/" + authority
 
-        var packed = gzip_compress(body) if compression == "gzip" else List[UInt8]()
+        var packed = gzip_compress(body, 1) if compression == "gzip" else List[UInt8]()
         var payload = Span(packed) if compression == "gzip" else body
         var target = u.path
         if plain_proxy:
