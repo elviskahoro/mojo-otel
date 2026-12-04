@@ -47,8 +47,8 @@ from mojo_otel.otlp.proto_logs import decode_logs_request
 from mojo_otel.otlp.proto_traces import decode_traces_request
 from mojo_otel.proto.arrow import BatchArrowRecords
 from mojo_otel.sdk.metrics import MetricGroup
-from mojo_otel.sdk.trace import SpanGroup
-from mojo_otel.sdk.types import KeyValue, LogGroup
+from mojo_otel.sdk.trace import Span as TraceSpan, SpanGroup
+from mojo_otel.sdk.types import KeyValue, LogGroup, Resource, Scope
 from tests.pyref.harness import check, read_text, sh, sleep_ms
 from tests.pyref.rand_models import (
     Rng,
@@ -448,6 +448,45 @@ def test_real_exporter(mut c: HttpClient) raises:
     print("E2E-GAP-003 ok:", nbatch, "batches per signal from the real otelarrow exporter")
 
 
+def test_negative_duration() raises:
+    """E2E-GAP-004: a span ending before it starts. The SPANS table stores
+    start_time and duration_time (an Int64 Duration); the real receiver computes
+    end = start + duration with wrapping, so a negative duration restores the
+    exact end. Nothing is clamped (docs/decisions.md)."""
+    var before = len(lines_of("/tmp/mg_traces_arrow.jsonl"))
+    var sp = TraceSpan("backwards", List[UInt8](), List[UInt8](), 1)
+    sp.start_time_unix_nano = 2_000_000_000_000_000_100
+    sp.end_time_unix_nano = 1_000_000_000_000_000_005
+    var sp2 = TraceSpan("zero-length", List[UInt8](), List[UInt8](), 1)
+    sp2.start_time_unix_nano = 7
+    sp2.end_time_unix_nano = 7
+    var g = SpanGroup(Resource(), Scope())
+    g.spans.append(sp^)
+    g.spans.append(sp2^)
+    var gs = List[SpanGroup]()
+    gs.append(g^)
+    var src = _SpanSrc()
+    src.batches.append(gs.copy())
+    var sizes = List[Int]()
+    sizes.append(2)
+    var st = OtapStream("127.0.0.1", 15100, TRACES_PATH)
+    st.send_all(src, sizes)
+    st.shutdown()
+    var ls = wait_lines("/tmp/mg_traces_arrow.jsonl", before + 1)
+    var got = decode_traces_json(ls[len(ls) - 1])
+    diff("negative duration", canon_spans(gs), canon_spans(got))
+    var found = False
+    for i in range(len(got[0].spans)):
+        if got[0].spans[i].name == "backwards":
+            found = True
+            check(
+                got[0].spans[i].end_time_unix_nano == 1_000_000_000_000_000_005,
+                "end before start not preserved by the real receiver",
+            )
+    check(found, "span missing")
+    print("E2E-GAP-004 ok: end before start survives the real otelarrow receiver")
+
+
 def main() raises:
     check(sh("bash scripts/fetch_otelcol.sh") == 0, "fetch collector")
     _ = sh("rm -f /tmp/mg_*.jsonl; rm -rf " + CAP + " && mkdir -p " + CAP)
@@ -470,6 +509,7 @@ def main() raises:
         test_ids(c)
         send_ours(c)
         test_real_exporter(c)
+        test_negative_duration()
     finally:
         c.close()
         _ = sh("kill $(cat /tmp/mg_col.pid) 2>/dev/null")

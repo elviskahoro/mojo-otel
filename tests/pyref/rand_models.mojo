@@ -36,7 +36,8 @@ struct Rng(Copyable, Movable):
 
     var s: UInt64
     # False: no empty (`{}`) AnyValues in attributes (the Go OTAP encoder drops
-    # such attributes, see tests/test_e2e_modelgaps.mojo).
+    # such attributes) and no empty bytes (Go's CBOR writes them as null); see
+    # tests/test_e2e_modelgaps.mojo.
     var allow_empty: Bool
 
     def __init__(out self, seed: Int):
@@ -117,7 +118,8 @@ def rand_value(mut r: Rng, depth: Int = 0) -> AnyValue:
     if k == 3:
         return AnyValue(r.f64())
     if k == 4:
-        return AnyValue(rand_bytes(r, r.below(5)))
+        # Go's CBOR writes empty bytes as null: no empty bytes when !allow_empty
+        return AnyValue(rand_bytes(r, r.below(5) + (0 if r.allow_empty else 1)))
     if k == 5:
         if r.allow_empty:
             return AnyValue.empty()
