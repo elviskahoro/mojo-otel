@@ -18,7 +18,7 @@ through the real collector and mojo-otelcol and compares the exported JSON and t
 | paths implemented | 159 |
 | paths accepted but not modelled (partial) | 0 |
 | paths missing / not planned | 1 / 7 |
-| differential corpus entries passing (same output / same accept-reject as the real collector) | 1256 / 1294 (97.1%) |
+| differential corpus entries passing (same output / same accept-reject as the real collector) | 1279 / 1317 (97.1%) |
 | of the failures, documented known gaps (`xfail`) | 38 |
 
 ### Corpus by file
@@ -30,6 +30,7 @@ through the real collector and mojo-otelcol and compares the exported JSON and t
 | datapoint.yaml | 51 | 49 | 2 |
 | dp_summary.yaml | 18 | 18 | 0 |
 | filter.yaml | 48 | 48 | 0 |
+| fn_args.yaml | 23 | 23 | 0 |
 | hash_misc.yaml | 55 | 55 | 0 |
 | log_basic.yaml | 7 | 7 | 0 |
 | log_converters.yaml | 318 | 293 | 25 |
@@ -57,12 +58,12 @@ Priority applies to what is missing: P1 common in real configs, P2 useful, P3 ra
 | `Bool` | converter | done |  |  |
 | `clear` | editor | done |  |  |
 | `Coalesce` | converter | done |  |  |
-| `CommunityID` | converter | missing | P3 |  |
+| `CommunityID` | converter | missing | P3 | deferred: protocol table and flow normalisation not ported |
 | `Concat` | converter | done |  | nil elements print as `<nil>` |
 | `ContainsValue` | converter | done |  |  |
-| `ConvertAttributesToElementsXML` | converter | missing | P3 |  |
+| `ConvertAttributesToElementsXML` | converter | missing | P3 | deferred: needs an XML writer and XPath |
 | `ConvertCase` | converter | done |  |  |
-| `ConvertTextToElementsXML` | converter | missing | P3 |  |
+| `ConvertTextToElementsXML` | converter | missing | P3 | deferred: needs an XML writer and XPath |
 | `Day` | converter | done |  |  |
 | `Decode` | converter | done |  |  |
 | `delete_index` | editor | done |  |  |
@@ -76,14 +77,14 @@ Priority applies to what is missing: P1 common in real configs, P2 useful, P3 ra
 | `FNV` | converter | done |  |  |
 | `Format` | converter | done |  | Go fmt verbs `%s %v %d %f %t %x %q %%` with flags `- 0 +`, width and precision; bad verbs print `%!d(type=value)` |
 | `FormatTime` | converter | done |  | always UTC; the real `%L %f %s` print nines whatever the value and are copied; a layout may hold one fractional-second directive |
-| `GetXML` | converter | missing | P3 |  |
+| `GetXML` | converter | missing | P3 | deferred: needs XPath |
 | `HasPrefix` | converter | done |  |  |
 | `HasSuffix` | converter | done |  |  |
 | `Hex` | converter | done |  |  |
 | `Hour` | converter | done |  |  |
 | `Hours` | converter | done |  |  |
 | `Index` | converter | done |  |  |
-| `InsertXML` | converter | missing | P3 |  |
+| `InsertXML` | converter | missing | P3 | deferred: needs XPath |
 | `Int` | converter | done |  |  |
 | `IsBool` | converter | done |  |  |
 | `IsDouble` | converter | done |  |  |
@@ -109,8 +110,8 @@ Priority applies to what is missing: P1 common in real configs, P2 useful, P3 ra
 | `Minute` | converter | done |  |  |
 | `Minutes` | converter | done |  |  |
 | `Month` | converter | done |  |  |
-| `Murmur3Hash` | converter | done |  |  |
-| `Murmur3Hash128` | converter | done |  |  |
+| `Murmur3Hash` | converter | done |  | hex of the little-endian 32-bit hash (seed 0), checked against the real collector |
+| `Murmur3Hash128` | converter | done |  | hex of the little-endian 128-bit x64 hash (seed 0), checked against the real collector |
 | `Nanosecond` | converter | done |  |  |
 | `Nanoseconds` | converter | done |  |  |
 | `Now` | converter | done |  | returns Unix nanoseconds as an int (real: time.Time) |
@@ -119,20 +120,20 @@ Priority applies to what is missing: P1 common in real configs, P2 useful, P3 ra
 | `ParseJSON` | converter | done |  | map key order is insertion order here, random in the real collector |
 | `ParseKeyValue` | converter | done |  | quotes and escapes as parseutils.SplitString |
 | `ParseSeverity` | converter | missing | P2 |  |
-| `ParseSimplifiedXML` | converter | missing | P3 |  |
-| `ParseXML` | converter | missing | P3 |  |
-| `RemoveXML` | converter | missing | P3 |  |
+| `ParseSimplifiedXML` | converter | missing | P3 | deferred: needs an XML parser |
+| `ParseXML` | converter | missing | P3 | deferred: needs an XML parser with the real library's output shape |
+| `RemoveXML` | converter | missing | P3 | deferred: needs XPath |
 | `replace_all_matches` | editor | done |  |  |
 | `replace_all_patterns` | editor | done |  |  |
 | `replace_match` | editor | done |  |  |
-| `replace_pattern` | editor | done |  |  |
+| `replace_pattern` | editor | done |  | `function=` takes the name of a one-argument converter (hashes, case converters); `replacement_format` is a Go format applied to its result |
 | `Second` | converter | done |  |  |
 | `Seconds` | converter | done |  |  |
 | `set` | editor | done |  | all contexts; `nil` rules as the real processor |
 | `SHA1` | converter | done |  |  |
 | `SHA256` | converter | done |  |  |
 | `SHA512` | converter | done |  |  |
-| `SliceToMap` | converter | done |  |  |
+| `SliceToMap` | converter | done |  | the target must come from a path or converter; a literal list is a startup error, as in the real parser |
 | `Sort` | converter | done |  | numbers sort before strings before bools; `order` must be asc or desc |
 | `SpanID` | converter | done |  | returns bytes |
 | `Split` | converter | done |  |  |
@@ -157,34 +158,34 @@ Priority applies to what is missing: P1 common in real configs, P2 useful, P3 ra
 | `UnixNano` | converter | done |  |  |
 | `UnixSeconds` | converter | done |  |  |
 | `URL` | converter | done |  |  |
-| `UserAgent` | converter | missing | P3 |  |
+| `UserAgent` | converter | missing | P3 | deferred: needs a user-agent database to match the real parser |
 | `UUID` | converter | done |  |  |
 | `UUIDv7` | converter | done |  |  |
 | `Values` | converter | done |  |  |
 | `Weekday` | converter | done |  |  |
-| `XXH128` | converter | missing | P3 |  |
-| `XXH3` | converter | missing | P3 |  |
+| `XXH128` | converter | missing | P3 | deferred: as XXH3 |
+| `XXH3` | converter | missing | P3 | deferred: XXH3 is a large algorithm; no test vectors cross-checked yet |
 | `Year` | converter | done |  |  |
 | `convert_sum_to_gauge` | editor (processor) | done |  |  |
 | `convert_gauge_to_sum` | editor (processor) | done |  | metric context |
 | `extract_avg_metric` | editor (processor) | done |  |  |
 | `extract_count_metric` | editor (processor) | done |  | unit of the new metric is `1` |
-| `extract_percentile_metric` | editor (processor) | missing | P3 |  |
+| `extract_percentile_metric` | editor (processor) | missing | P3 | deferred: percentile estimation to be matched against the real output |
 | `extract_sum_metric` | editor (processor) | done |  | histogram, exponential histogram and summary inputs; the new metric is visited by later statements |
 | `convert_summary_count_val_to_sum` | editor (processor) | done |  |  |
 | `convert_summary_quantile_val_to_gauge` | editor (processor) | done |  |  |
 | `convert_summary_sum_val_to_sum` | editor (processor) | done |  |  |
 | `copy_metric` | editor (processor) | done |  | the copy is appended after the group's metrics and is visited by later statements, as in the real processor |
-| `convert_exponential_histogram_to_histogram` | editor (processor) | missing | P2 |  |
+| `convert_exponential_histogram_to_histogram` | editor (processor) | missing | P2 | deferred: distribution math to be matched against the real output |
 | `scale_metric` | editor (processor) | done |  | gauge and sum only (the real function also scales histograms) |
 | `aggregate_on_attributes` | editor (processor) | done |  |  |
 | `aggregate_on_attribute_value` | editor (processor) | done |  |  |
-| `merge_histogram_buckets` | editor (processor) | missing | P3 |  |
-| `ParseCEF` | converter (processor) | missing | P3 |  |
-| `ParseCLF` | converter (processor) | missing | P3 |  |
-| `ParseELF` | converter (processor) | missing | P3 |  |
-| `ParseLEEF` | converter (processor) | missing | P3 |  |
-| `set_semconv_span_name` | editor (processor) | missing | P3 |  |
+| `merge_histogram_buckets` | editor (processor) | missing | P3 | deferred: runs per datapoint with a target value; to be probed |
+| `ParseCEF` | converter (processor) | missing | P3 | deferred: format parsers not ported |
+| `ParseCLF` | converter (processor) | missing | P3 | deferred: format parsers not ported |
+| `ParseELF` | converter (processor) | missing | P3 | deferred: format parsers not ported |
+| `ParseLEEF` | converter (processor) | missing | P3 | deferred: format parsers not ported |
+| `set_semconv_span_name` | editor (processor) | missing | P3 | deferred: needs the semantic-convention span name rules |
 
 ## Context paths
 

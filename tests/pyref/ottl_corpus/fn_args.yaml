@@ -1,0 +1,71 @@
+# COL-1390: function= and replacement_format= of the replace_* editors (function README examples). `function=Len` is left out: it makes the real collector panic.
+
+- id: fn_args_000
+  context: log
+  statement: replace_pattern(log.attributes["s"], "l+", "<$$0>", SHA256, "k8s.%s")
+- id: fn_args_001
+  context: log
+  statement: replace_pattern(log.attributes["s"], "(l+)", "$$1", SHA256)
+- id: fn_args_002
+  context: log
+  statement: replace_pattern(log.attributes["s"], "(l+)", "$$1", MD5, "x-%s")
+- id: fn_args_003
+  context: log
+  statement: replace_pattern(log.attributes["s"], "(l+)", "$$1", ToUpperCase)
+- id: fn_args_004
+  context: log
+  statement: replace_pattern(log.attributes["s"], "(l+)", "$$1", function=SHA1, replacement_format="%.8s")
+- id: fn_args_005
+  context: log
+  statement: replace_pattern(log.attributes["s"], "zzz", "$$1", SHA256)
+- id: fn_args_006
+  context: log
+  statement: replace_pattern(log.attributes["s"], "l", "$$0", Bogus)
+- id: fn_args_008
+  context: log
+  statement: replace_pattern(log.attributes["s"], "l", "$$0", FNV)
+- id: fn_args_009
+  context: log
+  statement: replace_pattern(log.attributes["s"], "l", "$$0", log.attributes["s"])
+- id: fn_args_010
+  context: log
+  statement: replace_pattern(log.attributes["s"], "l", "$$0", SHA256, "%d")
+- id: fn_args_011
+  context: log
+  statement: replace_all_patterns(log.attributes, "value", "[a-z]+", "$$0", SHA256, "v:%s")
+- id: fn_args_012
+  context: log
+  statement: replace_all_patterns(log.attributes, "key", "^(.)", "$$1", MD5, "k:%s")
+- id: fn_args_013
+  context: log
+  statement: replace_all_patterns(log.attributes, "key", "^(.)", "$$1", ToUpperCase)
+- id: fn_args_014
+  context: log
+  statement: replace_match(log.attributes["s"], "H*", "secret", SHA256, "/user/%s")
+- id: fn_args_015
+  context: log
+  statement: replace_match(log.attributes["s"], "H*", "secret", ToUpperCase)
+- id: fn_args_016
+  context: log
+  statement: replace_match(log.attributes["s"], "x*", "secret", SHA256)
+- id: fn_args_017
+  context: log
+  statement: replace_all_matches(log.attributes, "H*", "secret", SHA256, "p-%s")
+- id: fn_args_018
+  context: log
+  statement: replace_all_matches(log.attributes, "*", "ab", Murmur3Hash)
+- id: fn_args_019
+  context: log
+  statement: replace_all_matches(log.attributes, "*", "ab", Base64Encode)
+- id: fn_args_100
+  context: log
+  statement: replace_pattern(log.attributes["s"], "(l+)", "$$1", SHA1)
+- id: fn_args_101
+  context: log
+  statement: replace_pattern(log.attributes["s"], "(l+)", "$$1", function=SHA256, replacement_format="%.8s")
+- id: fn_args_102
+  context: log
+  statement: replace_pattern(log.attributes["s"], "(l+)", "$$1", SHA256, "%.8s")
+- id: fn_args_103
+  context: log
+  statement: replace_pattern(log.attributes["s"], "(l+)", "$$1", SHA512)

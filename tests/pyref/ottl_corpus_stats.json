@@ -24,6 +24,11 @@
   "passed": 48,
   "total": 48
  },
+ "fn_args.yaml": {
+  "known_gaps": 0,
+  "passed": 23,
+  "total": 23
+ },
  "hash_misc.yaml": {
   "known_gaps": 0,
   "passed": 55,

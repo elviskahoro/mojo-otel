@@ -701,11 +701,9 @@
 - id: log_converters_229
   context: log
   statement: set(log.attributes["r"], IsValidLuhn("17893729974"))
-  xfail: not implemented (see docs/ottl-coverage.md)
 - id: log_converters_230
   context: log
   statement: set(log.attributes["r"], IsValidLuhn("1234"))
-  xfail: not implemented (see docs/ottl-coverage.md)
 - id: log_converters_231
   context: log
   statement: set(log.attributes["r"], IsInCIDR("192.168.1.5", ["192.168.0.0/16"]))
@@ -725,7 +723,6 @@
 - id: log_converters_236
   context: log
   statement: set(log.attributes["r"], Murmur3Hash("name"))
-  xfail: not implemented (see docs/ottl-coverage.md)
 - id: log_converters_237
   context: log
   statement: set(log.attributes["r"], XXH3("name"))
@@ -781,7 +778,6 @@
 - id: log_converters_251
   context: log
   statement: set(log.attributes["r"], Murmur3Hash128("name"))
-  xfail: not implemented (see docs/ottl-coverage.md)
 - id: log_converters_252
   context: log
   statement: set(log.attributes["r"], XXH128("name"))

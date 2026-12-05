@@ -633,6 +633,20 @@ struct _Parser(Movable):
                     break
                 if slot >= fixed:
                     raise self.err("function " + name + " takes at most " + String(fixed) + " arguments")
+                if slot < fixed and _pname(params[slot]) == "function" and self.cur().kind == _T_IDENT and not (self.toks[self.i + 1].kind == _T_PUNCT and (self.toks[self.i + 1].text == "(" or self.toks[self.i + 1].text == ".")):
+                    var fname = self.cur().text
+                    if _sig(fname).byte_length() == 0 or _is_editor(fname):
+                        raise self.err("function= argument '" + fname + "' is not a usable string function")
+                    self.i += 1
+                    slots[slot] = self.lit(AnyValue("fn:" + fname))
+                    if not named:
+                        pos += 1
+                    if self.is_punct(","):
+                        self.i += 1
+                        continue
+                    break
+                if slot < fixed and _pname(params[slot]) == "function":
+                    raise self.err(name + ": function must be the name of a converter")
                 var a = self.parse_add()
                 slots[slot] = a
                 if not named:
@@ -783,8 +797,6 @@ struct _Parser(Movable):
                 var e1 = self.arena.lit[l1].s
                 if (name == "ConvertCase" and not (e1 == "lower" or e1 == "upper" or e1 == "snake" or e1 == "camel")) or (name == "Sort" and not (e1 == "asc" or e1 == "desc")) or (name == "Decode" and not (e1 == "base64" or e1 == "base64-raw" or e1 == "base64-url" or e1 == "base64-raw-url")):
                     raise self.err(name + ": invalid literal argument '" + e1 + "'")
-        if (name == "replace_pattern" and len(self.arena.kids[n]) > 3 and self.arena.kind[self.arena.kids[n][3]] != _N_LIT) or (name == "replace_all_patterns" and len(self.arena.kids[n]) > 4 and self.arena.kind[self.arena.kids[n][4]] != _N_LIT):
-            raise self.err(name + ": function= arguments are not supported")
         return n
 
     def parse_path(mut self) raises -> Int:
@@ -927,7 +939,7 @@ def _sig(name: String) -> String:
     if name == "replace_all_patterns":
         return "target,mode,regex,replacement,function?,replacement_format?"
     if name == "replace_match" or name == "replace_all_matches":
-        return "target,pattern,replacement"
+        return "target,pattern,replacement,function?,replacement_format?"
     if (
         name == "IsString" or name == "IsMap" or name == "IsList" or name == "IsBool"
         or name == "IsInt" or name == "IsDouble" or name == "Len" or name == "String"
@@ -3298,7 +3310,74 @@ def _go_expand(tpl: String, mut rx: Regex, s: String) -> String:
     return out^
 
 
-def _replace_all(mut rx: Regex, s: String, tpl: String) -> String:
+def _is_str_fn(name: String) -> Bool:
+    return (
+        name == "SHA1" or name == "SHA256" or name == "SHA512" or name == "MD5" or name == "ToLowerCase"
+        or name == "ToUpperCase" or name == "ToSnakeCase" or name == "ToCamelCase" or name == "Base64Encode"
+        or name == "Murmur3Hash" or name == "Murmur3Hash128"
+    )
+
+
+def _apply_str_fn(fname: String, fmt: String, input: String) raises -> String:
+    """function= / replacement_format= of the replace_* editors: fname(input), then Sprintf(fmt, result)."""
+    var r = String("")
+    var raw = input.as_bytes()
+    if fname == "SHA1":
+        r = hex_of(sha1(raw))
+    elif fname == "SHA256":
+        r = hex_of(sha256(raw))
+    elif fname == "SHA512":
+        r = hex_of(sha512(raw))
+    elif fname == "MD5":
+        r = hex_of(md5(raw))
+    elif fname == "ToLowerCase":
+        r = _case_map(input, False)
+    elif fname == "ToUpperCase":
+        r = _case_map(input, True)
+    elif fname == "ToSnakeCase":
+        r = _snake(input)
+    elif fname == "ToCamelCase":
+        r = _camel(input)
+    elif fname == "Murmur3Hash":
+        var h32 = murmur3_32(raw)
+        var bs = List[UInt8]()
+        for k in range(4):
+            bs.append(UInt8((UInt32(h32) >> UInt32(8 * k)) & 0xFF))
+        r = hex_of(bs)
+    elif fname == "Murmur3Hash128":
+        var hh = murmur3_128(raw)
+        var bs = List[UInt8]()
+        for q in range(2):
+            for k in range(8):
+                bs.append(UInt8((hh[q] >> UInt64(8 * k)) & 0xFF))
+        r = hex_of(bs)
+    else:
+        raise Error("ottl: unsupported function " + fname)
+    if fmt.byte_length() > 0:
+        if find_at(fmt, "%s", 0) < 0:
+            raise Error("ottl: replacement_format must contain %s")
+        var vals = AnyValue.array()
+        vals.append(AnyValue(r))
+        r = _sprintf(fmt, vals)
+        if find_at(r, "%!", 0) >= 0:
+            raise Error("ottl: replacement_format does not fit the value")
+    return r^
+
+
+def _fn_args(mut a: Arena, call: Int, fi: Int, mut env: OttlEnv) raises -> List[String]:
+    """[function name or "", replacement_format or ""] from argument slots fi, fi + 1."""
+    var out = List[String]()
+    var fv = _opt(a, call, fi, env)
+    var fm = _opt(a, call, fi + 1, env)
+    if fv.kind == AnyValue.STR and starts_with(fv.s, "fn:"):
+        out.append(sub(fv.s, 3, fv.s.byte_length()))
+    else:
+        out.append(String(""))
+    out.append(_want_str(fm, "replacement_format") if fm.kind == AnyValue.STR else String(""))
+    return out^
+
+
+def _replace_all(mut rx: Regex, s: String, tpl: String, fname: String = "", fmt: String = "") raises -> String:
     var n = s.byte_length()
     var b = s.as_bytes()
     var out = String("")
@@ -3316,7 +3395,8 @@ def _replace_all(mut rx: Regex, s: String, tpl: String) -> String:
                 pos += 1
             continue
         out += _bslice(s, last, ms)
-        out += _go_expand(tpl, rx, s)
+        var expanded = _go_expand(tpl, rx, s)
+        out += _apply_str_fn(fname, fmt, expanded) if fname.byte_length() > 0 else expanded
         last = me
         prev_end = me
         if me > ms:
@@ -3377,10 +3457,16 @@ def _exec_editor(mut blk: OttlBlock, idx: Int, mut env: OttlEnv) raises:
         if ed == "replace_pattern":
             var ri = _regex_for(blk.arena, call, env)
             var tpl = _want_str(eval_node(blk.arena, blk.arena.kids[call][2], env), "replacement")
-            res = _replace_all(blk.arena.regexes[ri], cur.s, tpl)
+            var fa = _fn_args(blk.arena, call, 3, env)
+            res = _replace_all(blk.arena.regexes[ri], cur.s, tpl, fa[0], fa[1])
         else:
             var pat = _want_str(eval_node(blk.arena, blk.arena.kids[call][1], env), "pattern")
-            res = _want_str(eval_node(blk.arena, blk.arena.kids[call][2], env), "replacement") if _glob_match(pat, cur.s) else cur.s
+            res = cur.s
+            if _glob_match(pat, cur.s):
+                res = _want_str(eval_node(blk.arena, blk.arena.kids[call][2], env), "replacement")
+                var fa2 = _fn_args(blk.arena, call, 3, env)
+                if fa2[0].byte_length() > 0:
+                    res = _apply_str_fn(fa2[0], fa2[1], res)
         _set_path(blk.arena, target, env, AnyValue(res))
         return
     if ed == "append":
@@ -3542,13 +3628,14 @@ def _exec_editor(mut blk: OttlBlock, idx: Int, mut env: OttlEnv) raises:
             raise Error("ottl: replace_all_patterns mode must be key or value")
         var ri = _regex_for(blk.arena, call, env)
         var tpl = _want_str(eval_node(blk.arena, blk.arena.kids[call][3], env), "replacement")
+        var fa3 = _fn_args(blk.arena, call, 4, env)
         for i in range(len(cur.keys)):
             var key = cur.keys[i]
             var val = cur.items[i][].copy()
             if mode == "key":
-                key = _replace_all(blk.arena.regexes[ri], key, tpl)
+                key = _replace_all(blk.arena.regexes[ri], key, tpl, fa3[0], fa3[1])
             elif val.kind == AnyValue.STR:
-                val = AnyValue(_replace_all(blk.arena.regexes[ri], val.s, tpl))
+                val = AnyValue(_replace_all(blk.arena.regexes[ri], val.s, tpl, fa3[0], fa3[1]))
             _put_replace(out, key, val)
     elif ed == "replace_all_matches":
         var pat = _want_str(eval_node(blk.arena, blk.arena.kids[call][1], env), "pattern")
@@ -3556,7 +3643,8 @@ def _exec_editor(mut blk: OttlBlock, idx: Int, mut env: OttlEnv) raises:
         for i in range(len(cur.keys)):
             var val = cur.items[i][].copy()
             if val.kind == AnyValue.STR and _glob_match(pat, val.s):
-                val = AnyValue(repl)
+                var fa4 = _fn_args(blk.arena, call, 3, env)
+                val = AnyValue(_apply_str_fn(fa4[0], fa4[1], repl) if fa4[0].byte_length() > 0 else repl)
             out.put(cur.keys[i], val)
     else:
         raise Error("ottl: unknown editor " + ed)
