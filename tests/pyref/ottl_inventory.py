@@ -145,6 +145,9 @@ NOTES = {
     "extract_sum_metric": "histogram, exponential histogram and summary inputs; the new metric is visited by later statements",
     "extract_count_metric": "unit of the new metric is `1`",
     "scale_metric": "gauge and sum only (the real function also scales histograms)",
+    "Time": "ctime-like layouts as the README; `location` and `locale` arguments are not supported; unknown zone abbreviations are UTC; a layout without month and day is an error, a missing year is the current year",
+    "FormatTime": "always UTC; the real `%L %f %s` print nines whatever the value and are copied; a layout may hold one fractional-second directive",
+    "TruncateTime": "durations that are not a whole number of seconds must be under 3s",
     "TraceID": "returns bytes (real: a TraceID value that cannot be stored in an attribute)",
     "SpanID": "returns bytes",
 }

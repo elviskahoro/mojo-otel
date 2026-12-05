@@ -44,7 +44,6 @@
 - id: log_converters_013
   context: log
   statement: set(log.attributes["r"], ConvertCase(log.attributes["s"], "bogus"))
-  xfail: real checks literal argument values/types when the statement is parsed; we check at run time
 - id: log_converters_014
   context: log
   statement: set(log.attributes["r"], ConvertCase(log.attributes["n"], "lower"))
@@ -211,7 +210,6 @@
 - id: log_converters_068
   context: log
   statement: set(log.attributes["r"], Sort(["a"], "bogus"))
-  xfail: real checks literal argument values/types when the statement is parsed; we check at run time
 - id: log_converters_069
   context: log
   statement: set(log.attributes["r"], ContainsValue([1, 2, 3, 4, 5], 3))
@@ -278,7 +276,6 @@
 - id: log_converters_090
   context: log
   statement: set(log.attributes["r"], IsBool(42))
-  xfail: real checks literal argument values/types when the statement is parsed; we check at run time
 - id: log_converters_091
   context: log
   statement: set(log.attributes["r"], IsMap(log.attributes["m"]))
@@ -312,7 +309,6 @@
 - id: log_converters_101
   context: log
   statement: set(log.attributes["r"], Int("2.0"))
-  xfail: real checks literal argument values/types when the statement is parsed; we check at run time
 - id: log_converters_102
   context: log
   statement: set(log.attributes["r"], Int("17"))
@@ -331,7 +327,6 @@
 - id: log_converters_107
   context: log
   statement: set(log.attributes["r"], Int("-9223372036854775808"))
-  xfail: int64 minimum is not parsed by our Int()
 - id: log_converters_108
   context: log
   statement: set(log.attributes["r"], Int(log.attributes["m"]))
@@ -350,7 +345,6 @@
 - id: log_converters_113
   context: log
   statement: set(log.attributes["r"], Double("x"))
-  xfail: real checks literal argument values/types when the statement is parsed; we check at run time
 - id: log_converters_114
   context: log
   statement: set(log.attributes["r"], Double(log.attributes["s"]))
@@ -372,7 +366,6 @@
 - id: log_converters_120
   context: log
   statement: set(log.attributes["r"], Bool("yes"))
-  xfail: real checks literal argument values/types when the statement is parsed; we check at run time
 - id: log_converters_121
   context: log
   statement: set(log.attributes["r"], Bool(log.attributes["missing"]))
@@ -593,7 +586,6 @@
 - id: log_converters_191
   context: log
   statement: set(log.attributes["r"], Decode("xx", "bogus"))
-  xfail: real checks literal argument values/types when the statement is parsed; we check at run time
 - id: log_converters_192
   context: log
   statement: set(log.attributes["r"], SHA1("name"))
@@ -624,15 +616,12 @@
 - id: log_converters_201
   context: log
   statement: set(log.attributes["r"], SHA512("name"))
-  xfail: not implemented (see docs/ottl-coverage.md)
 - id: log_converters_202
   context: log
   statement: set(log.attributes["r"], Hex(255))
-  xfail: not implemented (see docs/ottl-coverage.md)
 - id: log_converters_203
   context: log
   statement: set(log.attributes["r"], Hex("abc"))
-  xfail: not implemented (see docs/ottl-coverage.md)
 - id: log_converters_204
   context: log
   statement: set(log.attributes["r"], Log(100))
@@ -645,7 +634,6 @@
 - id: log_converters_207
   context: log
   statement: set(log.attributes["r"], Log("x"))
-  xfail: real checks literal argument values/types when the statement is parsed; we check at run time
 - id: log_converters_208
   context: log
   statement: set(log.attributes["r"], ParseJSON("{\"attr\":true}"))
@@ -694,7 +682,7 @@
 - id: log_converters_223
   context: log
   statement: set(log.attributes["r"], ExtractPatterns("GIT_SHA=abc123 other", "GIT_SHA=(?P<git.sha>\\w+)"))
-  xfail: real checks literal argument values/types when the statement is parsed; we check at run time
+  xfail: real rejects the dotted group name (Go regexp names are word characters only); not checked at startup
 - id: log_converters_224
   context: log
   statement: set(log.attributes["r"], ExtractPatterns("abc", "(?P<x>z)"))
@@ -721,19 +709,15 @@
 - id: log_converters_231
   context: log
   statement: set(log.attributes["r"], IsInCIDR("192.168.1.5", ["192.168.0.0/16"]))
-  xfail: not implemented (see docs/ottl-coverage.md)
 - id: log_converters_232
   context: log
   statement: set(log.attributes["r"], IsInCIDR("10.1.1.1", ["192.168.0.0/16", "10.0.0.0/8"]))
-  xfail: not implemented (see docs/ottl-coverage.md)
 - id: log_converters_233
   context: log
   statement: set(log.attributes["r"], URL("http://www.example.com"))
-  xfail: not implemented: URL()
 - id: log_converters_234
   context: log
   statement: set(log.attributes["r"], URL("http://myusername:mypassword@www.example.com:80/foo.gif?key1=val1&key2=val2#fragment"))
-  xfail: not implemented: URL()
 - id: log_converters_235
   context: log
   statement: set(log.attributes["r"], UserAgent("curl/7.81.0"))
@@ -753,7 +737,6 @@
 - id: log_converters_239
   context: log
   statement: set(log.attributes["r"], ParseCSV("999-999-9999,Joe Smith,joe.smith@example.com", "phone,name,email"))
-  xfail: not implemented (see docs/ottl-coverage.md)
 - id: log_converters_240
   context: log
   statement: set(log.attributes["r"], ParseXML("<a b=\"c\">text</a>"))
@@ -773,11 +756,9 @@
 - id: log_converters_244
   context: log
   statement: set(log.attributes["r"], UnixNano(Time("02/04/2023", "%m/%d/%Y")))
-  xfail: not implemented (see docs/ottl-coverage.md)
 - id: log_converters_245
   context: log
   statement: set(log.attributes["r"], FormatTime(Time("02/04/2023", "%m/%d/%Y"), "%Y-%m-%d"))
-  xfail: not implemented (see docs/ottl-coverage.md)
 - id: log_converters_246
   context: log
   statement: set(log.attributes["r"], TruncateTime(log.time, Duration("1h")))
@@ -785,7 +766,6 @@
 - id: log_converters_247
   context: log
   statement: set(log.attributes["r"], UnixNano(TruncateTime(log.time, Duration("1h"))))
-  xfail: not implemented (see docs/ottl-coverage.md)
 - id: log_converters_248
   context: log
   statement: set(log.attributes["r"], TraceID("a389023abaa839283293ed323892389d"))

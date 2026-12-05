@@ -1,0 +1,113 @@
+# COL-1390: Hex, IsInCIDR, UUID, UUIDv7 (README examples plus edge cases; UUIDs are checked by format).
+
+- id: parsers_misc_000
+  context: log
+  statement: set(log.attributes["r"], Hex(255))
+- id: parsers_misc_001
+  context: log
+  statement: set(log.attributes["r"], Hex(12))
+- id: parsers_misc_002
+  context: log
+  statement: set(log.attributes["r"], Hex(-1))
+- id: parsers_misc_003
+  context: log
+  statement: set(log.attributes["r"], Hex(2.0))
+- id: parsers_misc_004
+  context: log
+  statement: set(log.attributes["r"], Hex(1.1))
+- id: parsers_misc_005
+  context: log
+  statement: set(log.attributes["r"], Hex("1"))
+- id: parsers_misc_006
+  context: log
+  statement: set(log.attributes["r"], Hex("héllo"))
+- id: parsers_misc_007
+  context: log
+  statement: set(log.attributes["r"], Hex(true))
+- id: parsers_misc_008
+  context: log
+  statement: set(log.attributes["r"], Hex(false))
+- id: parsers_misc_009
+  context: log
+  statement: set(log.attributes["r"], Hex(0x02))
+- id: parsers_misc_010
+  context: log
+  statement: set(log.attributes["r"], Hex(nil))
+- id: parsers_misc_011
+  context: log
+  statement: set(log.attributes["r"], Hex([1]))
+- id: parsers_misc_012
+  context: log
+  statement: set(log.attributes["r"], Hex({}))
+- id: parsers_misc_013
+  context: log
+  statement: set(log.attributes["r"], Hex(log.attributes["n"]))
+- id: parsers_misc_014
+  context: log
+  statement: set(log.attributes["r"], Hex(log.attributes["missing"]))
+- id: parsers_misc_015
+  context: log
+  statement: set(log.attributes["r"], IsInCIDR("192.168.1.5", ["192.168.0.0/16"]))
+- id: parsers_misc_016
+  context: log
+  statement: set(log.attributes["r"], IsInCIDR("10.1.1.1", ["192.168.0.0/16", "10.0.0.0/8"]))
+- id: parsers_misc_017
+  context: log
+  statement: set(log.attributes["r"], IsInCIDR("11.1.1.1", ["10.0.0.0/8"]))
+- id: parsers_misc_018
+  context: log
+  statement: set(log.attributes["r"], IsInCIDR("bogus", ["10.0.0.0/8"]))
+- id: parsers_misc_019
+  context: log
+  statement: set(log.attributes["r"], IsInCIDR("10.1.1.1", []))
+- id: parsers_misc_020
+  context: log
+  statement: set(log.attributes["r"], IsInCIDR("2001:db8::1", ["2001:db8::/32"]))
+- id: parsers_misc_021
+  context: log
+  statement: set(log.attributes["r"], IsInCIDR("2001:db9::1", ["2001:db8::/32"]))
+- id: parsers_misc_022
+  context: log
+  statement: set(log.attributes["r"], IsInCIDR("10.1.1.1", ["2001:db8::/32"]))
+- id: parsers_misc_023
+  context: log
+  statement: set(log.attributes["r"], IsInCIDR("10.1.1.1", ["10.0.0.0/33"]))
+- id: parsers_misc_024
+  context: log
+  statement: set(log.attributes["r"], IsInCIDR("10.1.1.1", ["nonsense"]))
+- id: parsers_misc_025
+  context: log
+  statement: set(log.attributes["r"], IsInCIDR("10.1.1.1", ["10.1.1.1/32"]))
+- id: parsers_misc_026
+  context: log
+  statement: set(log.attributes["r"], IsInCIDR("10.1.1.1", ["0.0.0.0/0"]))
+- id: parsers_misc_027
+  context: log
+  statement: set(log.attributes["r"], IsInCIDR(log.attributes["s"], ["10.0.0.0/8"]))
+- id: parsers_misc_028
+  context: log
+  statement: set(log.attributes["r"], IsInCIDR("::1", ["::/0"]))
+- id: parsers_misc_029
+  context: log
+  statement: set(log.attributes["r"], IsInCIDR("10.1.1.1", [log.attributes["s"]]))
+- id: parsers_misc_030
+  context: log
+  statement: set(log.attributes["r"], IsInCIDR(log.attributes["n"], ["10.0.0.0/8"]))
+- id: parsers_misc_031
+  context: log
+  statement: set(log.attributes["r"], Len(UUID()))
+- id: parsers_misc_032
+  context: log
+  statement: set(log.attributes["r"], IsMatch(UUID(), "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"))
+- id: parsers_misc_033
+  context: log
+  statement: set(log.attributes["r"], UUID() != UUID())
+- id: parsers_misc_034
+  context: log
+  statement: set(log.attributes["r"], Len(UUIDv7()))
+- id: parsers_misc_035
+  context: log
+  statement: set(log.attributes["r"], IsMatch(UUIDv7(), "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"))
+- id: parsers_misc_036
+  context: log
+  statement: set(log.attributes["r"], UUIDv7() != UUIDv7())

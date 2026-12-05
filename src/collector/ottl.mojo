@@ -22,7 +22,7 @@ plain ints of nanoseconds.
 """
 
 from std.math import log
-from std.memory import ArcPointer
+from std.memory import ArcPointer, bitcast
 from mojo_otel.collector.anyjson import any_as_string, any_to_json, go_json_string, parse_any_json
 from mojo_otel.collector.ottlfuncs import (
     base64_decode,
@@ -32,11 +32,21 @@ from mojo_otel.collector.ottlfuncs import (
     parse_go_duration,
     sha1,
     split_quoted,
+    check_layout,
+    cidr_contains,
+    format_uuid,
+    parse_ip,
+    read_csv_row,
+    splitmix64,
     split_words,
+    strftime,
+    strptime,
     time_part,
+    truncate_time,
 )
 from mojo_otel.collector.regex import Regex
 from mojo_otel.collector.sha256 import sha256
+from mojo_otel.collector.sha512 import sha512
 from mojo_otel.sdk.logger import now_unix_nano
 from mojo_otel.collector.util import find_at, from_bytes, hex_of, lower, split_on, starts_with, sub, upper
 from mojo_otel.collector.yaml import parse_float
@@ -613,7 +623,7 @@ struct _Parser(Movable):
                     self.i += 2
                     named = True
                 if variadic and not named and slot >= fixed:
-                    extras.append(self.parse_or())
+                    extras.append(self.parse_add())
                     pos += 1
                     if self.is_punct(","):
                         self.i += 1
@@ -621,7 +631,7 @@ struct _Parser(Movable):
                     break
                 if slot >= fixed:
                     raise self.err("function " + name + " takes at most " + String(fixed) + " arguments")
-                var a = self.parse_or()
+                var a = self.parse_add()
                 slots[slot] = a
                 if not named:
                     pos += 1
@@ -665,6 +675,48 @@ struct _Parser(Movable):
             var ma = self.arena.kids[n][1]
             if self.arena.kind[ma] == _N_LIT and self.arena.lit[ma].kind == AnyValue.STR and self.arena.lit[ma].s != "key" and self.arena.lit[ma].s != "value":
                 raise self.err("replace_all_patterns: mode must be 'key' or 'value'")
+        if name == "Hex":
+            var ha = self.arena.kids[n][0]
+            if self.arena.kind[ha] == _N_LIST or self.arena.kind[ha] == _N_MAP:
+                raise self.err("Hex: the argument must not be a list or a map")
+        if name == "ParseCSV":
+            if len(self.arena.kids[n]) > 2:
+                var da = self.arena.kids[n][2]
+                if self.arena.kind[da] == _N_LIT and self.arena.lit[da].kind == AnyValue.STR and self.arena.lit[da].s.byte_length() != 1 and self.arena.lit[da].s.byte_length() != 0:
+                    raise self.err("ParseCSV: delimiter must be a single character")
+            if len(self.arena.kids[n]) > 4:
+                var ma2 = self.arena.kids[n][4]
+                if self.arena.kind[ma2] == _N_LIT and self.arena.lit[ma2].kind == AnyValue.STR and self.arena.lit[ma2].s != "strict" and self.arena.lit[ma2].s != "lazyQuotes" and self.arena.lit[ma2].s != "ignoreQuotes":
+                    raise self.err("ParseCSV: unknown mode")
+        if name == "IsInCIDR":
+            var la = self.arena.kids[n][1]
+            if self.arena.kind[la] == _N_LIST:
+                for q in range(len(self.arena.kids[la])):
+                    var ea = self.arena.kids[la][q]
+                    if self.arena.kind[ea] == _N_LIT and self.arena.lit[ea].kind == AnyValue.STR:
+                        try:
+                            _ = cidr_contains(self.arena.lit[ea].s, List[UInt8]())
+                        except e:
+                            raise self.err(String(e))
+        if name == "Time" or name == "FormatTime":
+            var fa = self.arena.kids[n][1]
+            if self.arena.kind[fa] == _N_LIT:
+                if self.arena.lit[fa].kind != AnyValue.STR:
+                    raise self.err(name + ": format must be a string")
+                try:
+                    check_layout(self.arena.lit[fa].s)
+                except e:
+                    raise self.err(name + ": " + String(e))
+        if name == "FormatTime" or name == "TruncateTime":
+            var ta0 = self.arena.kids[n][0]
+            if self.arena.kind[ta0] == _N_LIT or self.arena.kind[ta0] == _N_LIST or self.arena.kind[ta0] == _N_MAP:
+                raise self.err(name + ": the first argument must be a time")
+            if self.arena.kind[ta0] == _N_CALL and self.arena.sval[ta0] != "Time" and self.arena.sval[ta0] != "Now" and self.arena.sval[ta0] != "TruncateTime":
+                raise self.err(name + ": the first argument must be a time")
+            if name == "TruncateTime":
+                var da0 = self.arena.kids[n][1]
+                if self.arena.kind[da0] == _N_LIT:
+                    raise self.err(name + ": the second argument must be a duration")
         if name == "convert_gauge_to_sum":
             var ta = self.arena.kids[n][0]
             if self.arena.kind[ta] == _N_LIT and self.arena.lit[ta].kind == AnyValue.STR and self.arena.lit[ta].s != "delta" and self.arena.lit[ta].s != "cumulative":
@@ -683,6 +735,18 @@ struct _Parser(Movable):
                 var sv = self.arena.lit[sa].s
                 if not (sv == "insert" or sv == "update" or sv == "upsert"):
                     raise self.err("merge_maps strategy must be insert, update or upsert, got '" + sv + "'")
+        if nkid > 0:
+            var l0 = self.arena.kids[n][0]
+            if self.arena.kind[l0] == _N_LIT:
+                var msg0 = _literal_error(name, self.arena.lit[l0].copy())
+                if msg0.byte_length() > 0:
+                    raise self.err(msg0)
+        if nkid > 1:
+            var l1 = self.arena.kids[n][1]
+            if self.arena.kind[l1] == _N_LIT and self.arena.lit[l1].kind == AnyValue.STR:
+                var e1 = self.arena.lit[l1].s
+                if (name == "ConvertCase" and not (e1 == "lower" or e1 == "upper" or e1 == "snake" or e1 == "camel")) or (name == "Sort" and not (e1 == "asc" or e1 == "desc")) or (name == "Decode" and not (e1 == "base64" or e1 == "base64-raw" or e1 == "base64-url" or e1 == "base64-raw-url")):
+                    raise self.err(name + ": invalid literal argument '" + e1 + "'")
         if (name == "replace_pattern" and len(self.arena.kids[n]) > 3 and self.arena.kind[self.arena.kids[n][3]] != _N_LIT) or (name == "replace_all_patterns" and len(self.arena.kids[n]) > 4 and self.arena.kind[self.arena.kids[n][4]] != _N_LIT):
             raise self.err(name + ": function= arguments are not supported")
         return n
@@ -832,7 +896,7 @@ def _sig(name: String) -> String:
     if (
         name == "Bool" or name == "Keys" or name == "Values" or name == "IsEmpty"
         or name == "ToCamelCase" or name == "ToSnakeCase" or name == "SHA1"
-        or name == "SHA256" or name == "MD5" or name == "FNV" or name == "Log"
+        or name == "SHA256" or name == "SHA512" or name == "MD5" or name == "FNV" or name == "Log"
         or name == "URL"
     ):
         return "target"
@@ -849,6 +913,22 @@ def _sig(name: String) -> String:
         return "target"
     if name == "ParseInt":
         return "target,base"
+    if name == "Time":
+        return "time,format,location?,locale?"
+    if name == "IsInCIDR":
+        return "target,networks"
+    if name == "ParseCSV":
+        return "target,header,delimiter?,header_delimiter?,mode?"
+    if name == "URL":
+        return "target"
+    if name == "Hex":
+        return "target"
+    if name == "UUID" or name == "UUIDv7":
+        return "ignored?"
+    if name == "FormatTime":
+        return "time,format"
+    if name == "TruncateTime":
+        return "time,duration"
     if name == "Format":
         return "format,vals"
     if name == "HasPrefix":
@@ -878,6 +958,30 @@ def _sig(name: String) -> String:
     if name == "TrimSuffix":
         return "target,suffix"
     return ""
+
+
+def _literal_error(name: String, v: AnyValue) -> String:
+    """Startup check of a literal first argument (the real parser rejects these)."""
+    if name == "IsBool" and v.kind != AnyValue.BOOL and v.kind != AnyValue.EMPTY:
+        return "IsBool: argument must be a bool"
+    if name == "Log" and v.kind != AnyValue.INT and v.kind != AnyValue.DOUBLE and v.kind != AnyValue.EMPTY:
+        return "Log: argument must be a number"
+    if v.kind == AnyValue.STR:
+        if name == "Int":
+            var b = v.s.as_bytes()
+            var st = 1 if len(b) > 0 and (b[0] == 45 or b[0] == 43) else 0
+            if len(b) <= st:
+                return "Int: cannot convert '" + v.s + "'"
+            for k in range(st, len(b)):
+                if b[k] < 48 or b[k] > 57:
+                    return "Int: cannot convert '" + v.s + "'"
+        if name == "Double" and not parse_float(v.s):
+            return "Double: cannot convert '" + v.s + "'"
+        if name == "Bool":
+            var t = v.s
+            if not (t == "1" or t == "t" or t == "T" or t == "TRUE" or t == "true" or t == "True" or t == "0" or t == "f" or t == "F" or t == "FALSE" or t == "false" or t == "False"):
+                return "Bool: cannot convert '" + t + "'"
+    return String("")
 
 
 def _rx_arg(name: String) -> Int:
@@ -1147,8 +1251,10 @@ struct OttlEnv(Movable):
     var ev: SpanEvent
     var ev_idx: Int
     var extra_metrics: List[Metric]
+    var uuid_ctr: Int
 
     def __init__(out self, ctx: Int):
+        self.uuid_ctr = 0
         self.extra_metrics = List[Metric]()
         self.ev = SpanEvent("")
         self.ev_idx = 0
@@ -2048,6 +2154,118 @@ def _less(x: AnyValue, y: AnyValue) -> Bool:
     return False
 
 
+def _parse_url(u: String) raises -> AnyValue:
+    if u.byte_length() == 0:
+        raise Error("ottl: URL: url cannot be empty")
+    var m = AnyValue.map()
+    if starts_with(u, "?"):
+        var qm = AnyValue.map()
+        var pairs = split_on(sub(u, 1, u.byte_length()), 38)
+        for pi2 in range(len(pairs)):
+            if pairs[pi2].byte_length() == 0:
+                continue
+            var eq = find_at(pairs[pi2], "=", 0)
+            var key = sub(pairs[pi2], 0, eq) if eq >= 0 else pairs[pi2]
+            var val = sub(pairs[pi2], eq + 1, pairs[pi2].byte_length()) if eq >= 0 else String("")
+            var existing = -1
+            for q in range(len(qm.keys)):
+                if qm.keys[q] == key:
+                    existing = q
+            if existing < 0:
+                var arr = AnyValue.array()
+                arr.append(AnyValue(val))
+                qm.put(key, arr)
+            else:
+                var arr2 = qm.items[existing][].copy()
+                arr2.append(AnyValue(val))
+                qm.items[existing] = ArcPointerAnyValue(arr2^)
+        if len(qm.keys) > 0:
+            m.put("query", qm)
+        return m^
+    var rest = u
+    var frag = String("")
+    var fi = find_at(rest, "#", 0)
+    if fi >= 0:
+        frag = sub(rest, fi + 1, rest.byte_length())
+        rest = sub(rest, 0, fi)
+    m.put("url.original", AnyValue(u))
+    var scheme = String("")
+    var si = find_at(rest, ":", 0)
+    if si > 0:
+        var ok = True
+        var sb = sub(rest, 0, si).as_bytes()
+        for k in range(len(sb)):
+            var c = sb[k]
+            var alpha = (c >= 65 and c <= 90) or (c >= 97 and c <= 122)
+            if not (alpha or (k > 0 and ((c >= 48 and c <= 57) or c == 43 or c == 45 or c == 46))):
+                ok = False
+        if ok:
+            scheme = sub(rest, 0, si)
+            rest = sub(rest, si + 1, rest.byte_length())
+    var host = String("")
+    var userinfo = String("")
+    var has_user = False
+    var query = String("")
+    var qi = find_at(rest, "?", 0)
+    if qi >= 0:
+        query = sub(rest, qi + 1, rest.byte_length())
+        rest = sub(rest, 0, qi)
+    if starts_with(rest, "//"):
+        var auth_end = find_at(rest, "/", 2)
+        var auth = sub(rest, 2, auth_end if auth_end >= 0 else rest.byte_length())
+        rest = sub(rest, auth_end, rest.byte_length()) if auth_end >= 0 else String("")
+        var ai = auth.byte_length() - 1
+        var ab = auth.as_bytes()
+        while ai >= 0 and ab[ai] != 64:
+            ai -= 1
+        if ai >= 0:
+            userinfo = sub(auth, 0, ai)
+            has_user = True
+            auth = sub(auth, ai + 1, auth.byte_length())
+        var pi = -1
+        var abb = auth.as_bytes()
+        var k2 = len(abb) - 1
+        while k2 >= 0 and abb[k2] != 93:
+            if abb[k2] == 58:
+                pi = k2
+                break
+            k2 -= 1
+        if pi >= 0:
+            var ps = sub(auth, pi + 1, auth.byte_length())
+            host = sub(auth, 0, pi)
+            if ps.byte_length() > 0:
+                m.put("url.port", AnyValue(Int(atol(ps))))
+        else:
+            host = auth
+    if starts_with(host, "[") and host.byte_length() > 1:
+        host = sub(host, 1, host.byte_length() - 1)
+    if scheme != "" and not starts_with(rest, "/") and host == "" and not has_user:
+        rest = String("")  # opaque URL such as mailto:
+    m.put("url.domain", AnyValue(host))
+    m.put("url.scheme", AnyValue(scheme))
+    m.put("url.path", AnyValue(rest))
+    if frag.byte_length() > 0:
+        m.put("url.fragment", AnyValue(frag))
+    if has_user:
+        m.put("url.user_info", AnyValue(userinfo))
+        var ci = find_at(userinfo, ":", 0)
+        var un = sub(userinfo, 0, ci) if ci >= 0 else userinfo
+        if un.byte_length() > 0:
+            m.put("url.username", AnyValue(un))
+        if ci >= 0:
+            m.put("url.password", AnyValue(sub(userinfo, ci + 1, userinfo.byte_length())))
+    if query.byte_length() > 0:
+        m.put("url.query", AnyValue(query))
+    var dot = -1
+    var rb = rest.as_bytes()
+    for k in range(len(rb)):
+        if rb[k] == 46:
+            dot = k
+    if dot >= 0 and dot < len(rb) - 1:
+        m.put("url.extension", AnyValue(sub(rest, dot + 1, rest.byte_length())))
+    return m^
+
+
 def _kv_quote(s0: String, kd: String, pd: String) -> String:
     var bs = s0.as_bytes()
     var s = String("")
@@ -2232,6 +2450,16 @@ def _match_text(v: AnyValue) -> Optional[String]:
 def _call(mut a: Arena, n: Int, mut env: OttlEnv) raises -> AnyValue:
     var f = a.sval[n]
     var nk = len(a.kids[n])
+    if f == "UUID" or f == "UUIDv7":
+        env.uuid_ctr += 1
+        var seed = UInt64(now_unix_nano()) + UInt64(env.uuid_ctr) * UInt64(0x9E3779B97F4A7C15)
+        var hi = splitmix64(seed)
+        var lo = splitmix64(hi)
+        if f == "UUIDv7":
+            var ms = UInt64(now_unix_nano() // 1000000)
+            hi = (ms << 16) | (hi & 0xFFFF)
+            return AnyValue(format_uuid(hi, lo, 7))
+        return AnyValue(format_uuid(hi, lo, 4))
     if f == "Now":
         return AnyValue(Int(now_unix_nano()))
     if f == "IsRootSpan":
@@ -2280,16 +2508,20 @@ def _call(mut a: Arena, n: Int, mut env: OttlEnv) raises -> AnyValue:
             var b = v.s.as_bytes()
             var neg = len(b) > 0 and b[0] == 45
             var st = 1 if len(b) > 0 and (b[0] == 45 or b[0] == 43) else 0
-            if len(b) > st and len(b) - st < 19:
+            if len(b) > st and len(b) - st < 20:
                 var acc = 0
                 var good = True
                 for k in range(st, len(b)):
                     if b[k] < 48 or b[k] > 57:
                         good = False
                         break
-                    acc = acc * 10 + Int(b[k] - 48)
-                if good:
-                    return AnyValue(-acc if neg else acc)
+                    var dg = Int(b[k] - 48)
+                    if acc < -922337203685477580 or (acc == -922337203685477580 and dg > 8):
+                        good = False
+                        break
+                    acc = acc * 10 - dg
+                if good and (neg or acc != -9223372036854775807 - 1):
+                    return AnyValue(acc if neg else -acc)
         raise Error("ottl: Int cannot convert this value")
     if f == "Double":
         if v.kind == AnyValue.DOUBLE:
@@ -2388,6 +2620,8 @@ def _call(mut a: Arena, n: Int, mut env: OttlEnv) raises -> AnyValue:
         return AnyValue(hex_of(sha1(_bytes_of(v, "SHA1"))))
     if f == "SHA256":
         return AnyValue(hex_of(sha256(_bytes_of(v, "SHA256"))))
+    if f == "SHA512":
+        return AnyValue(hex_of(sha512(_bytes_of(v, "SHA512"))))
     if f == "MD5":
         return AnyValue(hex_of(md5(_bytes_of(v, "MD5"))))
     if f == "FNV":
@@ -2425,6 +2659,74 @@ def _call(mut a: Arena, n: Int, mut env: OttlEnv) raises -> AnyValue:
     if f == "UnixNano":
         return AnyValue(_want_int(v, f + " time"))
     var arg1 = _opt(a, n, 1, env)
+    if f == "ParseCSV":
+        var delim = String(",")
+        var dv = _opt(a, n, 2, env)
+        if dv.kind != AnyValue.EMPTY:
+            delim = _want_str(dv, "ParseCSV delimiter")
+        var hd = delim
+        var hv = _opt(a, n, 3, env)
+        if hv.kind != AnyValue.EMPTY:
+            hd = _want_str(hv, "ParseCSV header_delimiter")
+        var mode = String("strict")
+        var mv = _opt(a, n, 4, env)
+        if mv.kind != AnyValue.EMPTY:
+            mode = _want_str(mv, "ParseCSV mode")
+        if delim.byte_length() != 1 or hd.byte_length() == 0:
+            raise Error("ottl: ParseCSV: delimiter must be a single character")
+        if mode != "strict" and mode != "lazyQuotes" and mode != "ignoreQuotes":
+            raise Error("ottl: ParseCSV: unknown mode: " + mode)
+        var header = _want_str(arg1, "ParseCSV header")
+        if header.byte_length() == 0:
+            raise Error("ottl: ParseCSV: headers must not be an empty string")
+        var heads = _split_str(header, hd)
+        var fields = read_csv_row(_want_str(v, "ParseCSV target"), delim.as_bytes()[0], mode == "lazyQuotes", mode == "ignoreQuotes")
+        if len(fields) != len(heads):
+            raise Error("ottl: ParseCSV: wrong number of fields")
+        var cm = AnyValue.map()
+        for q in range(len(heads)):
+            cm.put(heads[q], AnyValue(fields[q]))
+        return cm^
+    if f == "URL":
+        return _parse_url(_want_str(v, "URL target"))
+    if f == "IsInCIDR":
+        var ipv = _want_str(v, "IsInCIDR target")
+        var nets = arg1.copy()
+        if nets.kind != AnyValue.ARRAY:
+            raise Error("ottl: IsInCIDR expects a list of networks")
+        var ipb = parse_ip(ipv)
+        if len(ipb) == 0:
+            return AnyValue(False)
+        for q in range(len(nets.items)):
+            if cidr_contains(_want_str(nets.items[q][], "network"), ipb):
+                return AnyValue(True)
+        return AnyValue(False)
+    if f == "Hex":
+        if v.kind == AnyValue.EMPTY:
+            return AnyValue(String(""))
+        if v.kind == AnyValue.BOOL:
+            return AnyValue(String("01") if v.i != 0 else String("00"))
+        if v.kind == AnyValue.INT:
+            return AnyValue(hex_of(_int_bytes(v.i)))
+        if v.kind == AnyValue.DOUBLE:
+            var bits = bitcast[DType.uint64](v.d)
+            var raw = List[UInt8]()
+            for k in range(8):
+                raw.append(UInt8((bits >> UInt64(56 - 8 * k)) & 0xFF))
+            return AnyValue(hex_of(raw))
+        if v.kind == AnyValue.STR or v.kind == AnyValue.BYTES:
+            return AnyValue(hex_of(_bytes_of(v, "Hex")))
+        raise Error("ottl: Hex: unsupported type")
+    if f == "Time":
+        var loc = _opt(a, n, 2, env)
+        var lcl = _opt(a, n, 3, env)
+        if (loc.kind == AnyValue.STR and loc.s != "" and loc.s != "UTC") or (lcl.kind == AnyValue.STR and lcl.s != "" and lcl.s != "en"):
+            raise Error("ottl: Time: location and locale are not supported")
+        return AnyValue(strptime(_want_str(v, "Time value"), _want_str(arg1, "Time format")))
+    if f == "FormatTime":
+        return AnyValue(strftime(_want_int(v, "FormatTime time"), _want_str(arg1, "FormatTime format")))
+    if f == "TruncateTime":
+        return AnyValue(truncate_time(_want_int(v, "TruncateTime time"), _want_int(arg1, "TruncateTime duration")))
     if f == "ParseInt":
         var ps = _want_str(v, "ParseInt target")
         var base = _want_int(arg1, "ParseInt base")

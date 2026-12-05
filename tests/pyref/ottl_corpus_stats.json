@@ -4,6 +4,11 @@
   "passed": 26,
   "total": 26
  },
+ "csv_url.yaml": {
+  "known_gaps": 0,
+  "passed": 33,
+  "total": 33
+ },
  "datapoint.yaml": {
   "known_gaps": 6,
   "passed": 45,
@@ -20,8 +25,8 @@
   "total": 7
  },
  "log_converters.yaml": {
-  "known_gaps": 49,
-  "passed": 269,
+  "known_gaps": 29,
+  "passed": 289,
   "total": 318
  },
  "log_editors.yaml": {
@@ -33,6 +38,11 @@
   "known_gaps": 3,
   "passed": 47,
   "total": 50
+ },
+ "parsers_misc.yaml": {
+  "known_gaps": 0,
+  "passed": 37,
+  "total": 37
  },
  "readme_examples.yaml": {
   "known_gaps": 0,
@@ -58,5 +68,10 @@
   "known_gaps": 3,
   "passed": 27,
   "total": 30
+ },
+ "time_funcs.yaml": {
+  "known_gaps": 2,
+  "passed": 51,
+  "total": 53
  }
 }
