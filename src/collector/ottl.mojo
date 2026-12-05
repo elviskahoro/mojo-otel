@@ -690,6 +690,11 @@ struct _Parser(Movable):
                 var lk = self.arena.kids[n][li]
                 if self.arena.kind[lk] == _N_LIT and self.arena.lit[lk].kind != AnyValue.EMPTY:
                     raise self.err(name + ": expected a list of strings")
+        if name == "convert_summary_quantile_val_to_gauge":
+            for q in range(len(self.arena.kids[n])):
+                var qa = self.arena.kids[n][q]
+                if self.arena.kind[qa] == _N_LIT and self.arena.lit[qa].kind != AnyValue.STR and self.arena.lit[qa].kind != AnyValue.EMPTY:
+                    raise self.err(name + ": arguments must be strings")
         if name == "extract_avg_metric" and len(self.arena.kids[n]) > 0:
             var xa = self.arena.kids[n][0]
             if self.arena.kind[xa] == _N_LIT and self.arena.lit[xa].kind != AnyValue.STR and self.arena.lit[xa].kind != AnyValue.EMPTY:
@@ -820,6 +825,8 @@ struct _Parser(Movable):
             self.arena.kids[n].append(key)
         if len(self.arena.fields[n]) == 0:
             raise self.err("path '" + first + "' needs a field")
+        if root == _R_ITEM and len(self.arena.kids[n]) > 0 and _is_opaque(_join(self.arena.fields[n])):
+            raise self.err("path '" + _join(segs) + "' cannot be indexed")
         # validate the field against the context
         var ok = _valid_path(root, self.ctx, self.arena.fields[n])
         if not ok:
@@ -843,7 +850,7 @@ def _is_metric_editor(name: String) -> Bool:
     return (
         name == "convert_gauge_to_sum" or name == "convert_sum_to_gauge"
         or name == "extract_sum_metric" or name == "extract_count_metric"
-        or name == "copy_metric" or name == "scale_metric" or name == "extract_avg_metric"
+        or name == "copy_metric" or name == "scale_metric" or name == "extract_avg_metric" or name == "convert_summary_quantile_val_to_gauge"
         or name == "aggregate_on_attributes" or name == "aggregate_on_attribute_value"
         or _is_datapoint_editor(name)
     )
@@ -883,6 +890,8 @@ def _sig(name: String) -> String:
         return "-"
     if name == "extract_avg_metric":
         return "suffix?"
+    if name == "convert_summary_quantile_val_to_gauge":
+        return "attribute_key?,suffix?"
     if _is_datapoint_editor(name):
         return "aggregation_temporality,monotonic,suffix?"
     if name == "aggregate_on_attributes":
@@ -1113,6 +1122,109 @@ def _is_opaque_dp(j: String) -> Bool:
     )
 
 
+def _nil_on_store(j: String) -> Bool:
+    """Paths whose real value is a pdata slice that cannot be stored in an attribute: `set` stores nil."""
+    return (
+        j == "events" or j == "links" or j == "status" or j == "data_points" or j == "exemplars"
+        or j == "quantile_values" or j == "bucket_counts" or j == "positive.bucket_counts"
+        or j == "negative.bucket_counts"
+    )
+
+
+def _empties(n: Int) -> AnyValue:
+    var arr = AnyValue.array()
+    for _ in range(n):
+        arr.append(AnyValue.empty())
+    return arr^
+
+
+def _get_opaque(j: String, env: OttlEnv) -> AnyValue:
+    if j == "events":
+        return _empties(len(env.span.events))
+    if j == "links":
+        return _empties(len(env.span.links))
+    if j == "status":
+        return AnyValue.empty()
+    if j == "data_points":
+        var m = env.metric.copy()
+        return _empties(len(m.number_points) + len(m.histogram_points) + len(m.exp_histogram_points) + len(m.summary_points))
+    if j == "exemplars":
+        return _empties(env.dp_nex)
+    if j == "quantile_values":
+        return _empties(env.dp_nq)
+    if env.dp_kind == 1:
+        if j == "bucket_counts":
+            var arr = AnyValue.array()
+            for i in range(len(env.cur_hist.bucket_counts)):
+                arr.append(AnyValue(Int(env.cur_hist.bucket_counts[i])))
+            return arr^
+        if j == "explicit_bounds":
+            var arr = AnyValue.array()
+            for i in range(len(env.cur_hist.explicit_bounds)):
+                arr.append(AnyValue(env.cur_hist.explicit_bounds[i]))
+            return arr^
+    if env.dp_kind == 2:
+        if j == "scale":
+            return AnyValue(env.cur_exp.scale)
+        if j == "zero_count":
+            return AnyValue(Int(env.cur_exp.zero_count))
+        if j == "positive.offset":
+            return AnyValue(env.cur_exp.positive.offset)
+        if j == "negative.offset":
+            return AnyValue(env.cur_exp.negative.offset)
+        if j == "positive.bucket_counts" or j == "negative.bucket_counts":
+            var arr = AnyValue.array()
+            ref bk = env.cur_exp.positive if j == "positive.bucket_counts" else env.cur_exp.negative
+            for i in range(len(bk.bucket_counts)):
+                arr.append(AnyValue(Int(bk.bucket_counts[i])))
+            return arr^
+    return AnyValue.empty()
+
+
+def _set_opaque(j: String, v: AnyValue, mut env: OttlEnv) raises:
+    if env.dp_kind == 1 and (j == "bucket_counts" or j == "explicit_bounds"):
+        if v.kind != AnyValue.ARRAY:
+            raise Error("ottl: " + j + " expects a list")
+        if j == "bucket_counts":
+            var out = List[UInt64]()
+            for i in range(len(v.items)):
+                out.append(UInt64(_want_int(v.items[i][], j)))
+            env.cur_hist.bucket_counts = out^
+        else:
+            var out = List[Float64]()
+            for i in range(len(v.items)):
+                if not _is_num(v.items[i][]):
+                    raise Error("ottl: explicit_bounds expects numbers")
+                out.append(_num(v.items[i][]))
+            env.cur_hist.explicit_bounds = out^
+        return
+    if env.dp_kind == 2:
+        if j == "scale":
+            env.cur_exp.scale = _want_int(v, j)
+            return
+        if j == "zero_count":
+            env.cur_exp.zero_count = UInt64(_want_int(v, j))
+            return
+        if j == "positive.offset":
+            env.cur_exp.positive.offset = _want_int(v, j)
+            return
+        if j == "negative.offset":
+            env.cur_exp.negative.offset = _want_int(v, j)
+            return
+        if j == "positive.bucket_counts" or j == "negative.bucket_counts":
+            if v.kind != AnyValue.ARRAY:
+                raise Error("ottl: " + j + " expects a list")
+            var out = List[UInt64]()
+            for i in range(len(v.items)):
+                out.append(UInt64(_want_int(v.items[i][], j)))
+            if j == "positive.bucket_counts":
+                env.cur_exp.positive.bucket_counts = out^
+            else:
+                env.cur_exp.negative.bucket_counts = out^
+            return
+    raise Error("ottl: path '" + j + "' is not supported")
+
+
 def _is_opaque(j: String) -> Bool:
     """Real paths that are accepted at startup but whose value we cannot model:
     reading or writing them is an OTTL runtime error (see docs/ottl-coverage.md)."""
@@ -1289,8 +1401,18 @@ struct OttlEnv(Movable):
     var ev_idx: Int
     var extra_metrics: List[Metric]
     var uuid_ctr: Int
+    var cur_hist: HistogramDataPoint
+    var cur_exp: ExpHistogramDataPoint
+    var dp_kind: Int  # 0 number, 1 histogram, 2 exponential histogram, 3 summary
+    var dp_nex: Int
+    var dp_nq: Int
 
     def __init__(out self, ctx: Int):
+        self.cur_hist = HistogramDataPoint()
+        self.cur_exp = ExpHistogramDataPoint()
+        self.dp_kind = 0
+        self.dp_nex = 0
+        self.dp_nq = 0
         self.uuid_ctr = 0
         self.extra_metrics = List[Metric]()
         self.ev = SpanEvent("")
@@ -1435,8 +1557,8 @@ def _get_path(mut a: Arena, n: Int, mut env: OttlEnv) raises -> AnyValue:
     var j = _join(a.fields[n])
     if j == "metadata":
         j = "attributes"
-    if _is_opaque(j) and root == _R_ITEM:
-        return AnyValue.empty()  # accepted by the real processor, value not modelled here
+    if _is_opaque(j) and (root == _R_ITEM or (root == _R_SPAN and (j == "events" or j == "links" or j == "status"))):
+        return _get_opaque(j, env)
     var keys = _eval_keys(a, n, env)
     if j == "attributes":
         var l = _get_attr_list(env, root)
@@ -1651,7 +1773,8 @@ def _set_path(mut a: Arena, n: Int, mut env: OttlEnv, v: AnyValue) raises:
     if j == "metadata":
         j = "attributes"
     if _is_opaque(j) and root == _R_ITEM:
-        raise Error("ottl: path '" + j + "' is not supported")
+        _set_opaque(j, v, env)
+        return
     var keys = _eval_keys(a, n, env)
     if v.kind == AnyValue.EMPTY and not ((j == "attributes" or j == "cache") and len(keys) > 0):
         raise Error("ottl: setting a value to nil is not supported for " + j)
@@ -2515,6 +2638,11 @@ def _call(mut a: Arena, n: Int, mut env: OttlEnv) raises -> AnyValue:
     if f == "IsMap":
         return AnyValue(v.kind == AnyValue.MAP)
     if f == "IsList":
+        var k0 = a.kids[n][0]
+        if a.kind[k0] == _N_PATH:
+            var pj = _join(a.fields[k0])
+            if pj == "bucket_counts" or pj == "positive.bucket_counts" or pj == "negative.bucket_counts":
+                return AnyValue(False)  # pcommon.UInt64Slice is not a pcommon.Slice
         return AnyValue(v.kind == AnyValue.ARRAY)
     if f == "IsBool":
         return AnyValue(v.kind == AnyValue.BOOL)
@@ -2531,6 +2659,11 @@ def _call(mut a: Arena, n: Int, mut env: OttlEnv) raises -> AnyValue:
             return AnyValue(len(v.b))
         raise Error("ottl: Len expects a string, list, map or bytes")
     if f == "String":
+        var k0 = a.kids[n][0]
+        if a.kind[k0] == _N_PATH:
+            var pj = _join(a.fields[k0])
+            if pj == "status" or ((pj == "events" or pj == "links") and v.kind == AnyValue.ARRAY and len(v.items) > 0):
+                return AnyValue(String("{}"))  # pdata structures that have no JSON form here
         if v.kind == AnyValue.EMPTY:
             return AnyValue.empty()
         return AnyValue(_to_string(v))
@@ -3160,6 +3293,9 @@ def _exec_editor(mut blk: OttlBlock, idx: Int, mut env: OttlEnv) raises:
     var target = blk.arena.kids[call][0]
     if ed == "set":
         var v = eval_node(blk.arena, blk.arena.kids[call][1], env)
+        var src = blk.arena.kids[call][1]
+        if blk.arena.kind[src] == _N_PATH and (blk.arena.root[src] == _R_ITEM or blk.arena.root[src] == _R_SPAN) and _nil_on_store(_join(blk.arena.fields[src])) and v.kind != AnyValue.EMPTY:
+            v = AnyValue.empty()
         _set_path(blk.arena, target, env, v)
         return
     var cur = _get_path(blk.arena, target, env)
@@ -3649,6 +3785,36 @@ def _exec_metric_editor(mut blk: OttlBlock, call: Int, ed: String, mut env: Ottl
             np.attributes = sp.attributes.copy()
             sm.number_points.append(np^)
         env.extra_metrics.append(sm^)
+        return
+    if ed == "convert_summary_quantile_val_to_gauge":
+        if m.kind != MetricKind.SUMMARY:
+            return
+        var akey = String("quantile")
+        var qs = String(".quantiles")
+        var av0 = _opt(blk.arena, call, 0, env)
+        if av0.kind != AnyValue.EMPTY:
+            akey = _want_str(av0, "attribute_key")
+        var sv0 = _opt(blk.arena, call, 1, env)
+        if sv0.kind != AnyValue.EMPTY:
+            qs = _want_str(sv0, "suffix")
+        var gm = Metric(m.name + qs, MetricKind.GAUGE)
+        gm.description = m.description
+        gm.unit = m.unit
+        for i in range(len(m.summary_points)):
+            ref sp = m.summary_points[i]
+            for j in range(len(sp.quantiles)):
+                var np = NumberDataPoint(Float64(sp.quantiles[j].value), sp.time_unix_nano)
+                np.start_time_unix_nano = sp.start_time_unix_nano
+                np.attributes = sp.attributes.copy()
+                var replaced = False
+                for ai in range(len(np.attributes)):
+                    if np.attributes[ai].key == akey:
+                        np.attributes[ai] = KeyValue(akey, AnyValue(Float64(sp.quantiles[j].quantile)))
+                        replaced = True
+                if not replaced:
+                    np.attributes.append(KeyValue(akey, AnyValue(Float64(sp.quantiles[j].quantile))))
+                gm.number_points.append(np^)
+        env.extra_metrics.append(gm^)
         return
     if ed == "extract_avg_metric":
         var suffix = String("_avg")

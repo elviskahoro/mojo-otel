@@ -97,7 +97,6 @@
   context: datapoint
   statement: set(datapoint.attributes["r"], datapoint.explicit_bounds)
   metric_type: histogram
-  xfail: histogram bucket paths are accepted but read as nil (not modelled)
 - id: datapoint_029
   context: datapoint
   statement: set(datapoint.attributes["r"], datapoint.count)
@@ -114,17 +113,14 @@
   context: datapoint
   statement: set(datapoint.attributes["r"], datapoint.scale)
   metric_type: exphist
-  xfail: histogram bucket paths are accepted but read as nil (not modelled)
 - id: datapoint_033
   context: datapoint
   statement: set(datapoint.attributes["r"], datapoint.zero_count)
   metric_type: exphist
-  xfail: histogram bucket paths are accepted but read as nil (not modelled)
 - id: datapoint_034
   context: datapoint
   statement: set(datapoint.attributes["r"], datapoint.positive.offset)
   metric_type: exphist
-  xfail: histogram bucket paths are accepted but read as nil (not modelled)
 - id: datapoint_035
   context: datapoint
   statement: set(datapoint.attributes["r"], datapoint.positive.bucket_counts)

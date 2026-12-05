@@ -11,15 +11,15 @@ through the real collector and mojo-otelcol and compares the exported JSON and t
 | | count |
 |---|---|
 | functions in the real processor (editors and converters, incl. metric functions) | 133 |
-| implemented here | 107 |
-| missing | 25 |
+| implemented here | 108 |
+| missing | 24 |
 | not planned | 1 |
 | context paths (all contexts, as listed in the context READMEs) | 167 |
-| paths implemented | 147 |
-| paths accepted but not modelled (partial) | 12 |
+| paths implemented | 159 |
+| paths accepted but not modelled (partial) | 0 |
 | paths missing / not planned | 1 / 7 |
-| differential corpus entries passing (same output / same accept-reject as the real collector) | 1095 / 1142 (95.9%) |
-| of the failures, documented known gaps (`xfail`) | 47 |
+| differential corpus entries passing (same output / same accept-reject as the real collector) | 1197 / 1239 (96.6%) |
+| of the failures, documented known gaps (`xfail`) | 42 |
 
 ### Corpus by file
 
@@ -27,15 +27,17 @@ through the real collector and mojo-otelcol and compares the exported JSON and t
 |---|---|---|---|
 | clickstack.yaml | 26 | 26 | 0 |
 | csv_url.yaml | 33 | 33 | 0 |
-| datapoint.yaml | 51 | 45 | 6 |
+| datapoint.yaml | 51 | 49 | 2 |
 | dp_summary.yaml | 18 | 18 | 0 |
 | filter.yaml | 48 | 48 | 0 |
 | log_basic.yaml | 7 | 7 | 0 |
 | log_converters.yaml | 318 | 289 | 29 |
 | log_editors.yaml | 169 | 169 | 0 |
-| metric.yaml | 50 | 49 | 1 |
+| metric.yaml | 50 | 50 | 0 |
 | metric_agg.yaml | 51 | 51 | 0 |
 | parsers_misc.yaml | 37 | 37 | 0 |
+| paths_real.yaml | 87 | 87 | 0 |
+| quantile.yaml | 10 | 10 | 0 |
 | readme_examples.yaml | 19 | 19 | 0 |
 | regex_re2.yaml | 119 | 119 | 0 |
 | resource_scope.yaml | 38 | 37 | 1 |
@@ -169,7 +171,7 @@ Priority applies to what is missing: P1 common in real configs, P2 useful, P3 ra
 | `extract_percentile_metric` | editor (processor) | missing | P3 |  |
 | `extract_sum_metric` | editor (processor) | done |  | histogram, exponential histogram and summary inputs; the new metric is visited by later statements |
 | `convert_summary_count_val_to_sum` | editor (processor) | done |  |  |
-| `convert_summary_quantile_val_to_gauge` | editor (processor) | missing | P2 |  |
+| `convert_summary_quantile_val_to_gauge` | editor (processor) | done |  |  |
 | `convert_summary_sum_val_to_sum` | editor (processor) | done |  |  |
 | `copy_metric` | editor (processor) | done |  | the copy is appended after the group's metrics and is visited by later statements, as in the real processor |
 | `convert_exponential_histogram_to_histogram` | editor (processor) | missing | P2 |  |
@@ -302,7 +304,7 @@ Paths are listed as in the context READMEs; `[""]` index forms fold into their b
 | `metric.data_points` | done |  |
 | `otelcol.*` | not-planned | collector-internal context (ottlotelcol) |
 
-### datapoint context (21 of 34 paths done)
+### datapoint context (33 of 34 paths done)
 
 | path | status | notes |
 |---|---|---|
@@ -318,27 +320,27 @@ Paths are listed as in the context READMEs; `[""]` index forms fold into their b
 | `datapoint.attributes` | done |  |
 | `metric` | done | whole-object path; use its fields |
 | `metric.*` | done | all fields of that context (listed under it) |
-| `datapoint.positive` | partial | accepted; reads as nil, writes are an error (not modelled) |
-| `datapoint.positive.offset` | partial | accepted; reads as nil, writes are an error (not modelled) |
-| `datapoint.positive.bucket_counts` | partial | accepted; reads as nil, writes are an error (not modelled) |
-| `datapoint.negative` | partial | accepted; reads as nil, writes are an error (not modelled) |
-| `datapoint.negative.offset` | partial | accepted; reads as nil, writes are an error (not modelled) |
-| `datapoint.negative.bucket_counts` | partial | accepted; reads as nil, writes are an error (not modelled) |
+| `datapoint.positive` | done | slice-valued: Len, IsEmpty, IsList work; storing it in an attribute stores nil; no element access (as the real one); bucket and bound lists are writable |
+| `datapoint.positive.offset` | done | slice-valued: Len, IsEmpty, IsList work; storing it in an attribute stores nil; no element access (as the real one); bucket and bound lists are writable |
+| `datapoint.positive.bucket_counts` | done | slice-valued: Len, IsEmpty, IsList work; storing it in an attribute stores nil; no element access (as the real one); bucket and bound lists are writable |
+| `datapoint.negative` | done | slice-valued: Len, IsEmpty, IsList work; storing it in an attribute stores nil; no element access (as the real one); bucket and bound lists are writable |
+| `datapoint.negative.offset` | done | slice-valued: Len, IsEmpty, IsList work; storing it in an attribute stores nil; no element access (as the real one); bucket and bound lists are writable |
+| `datapoint.negative.bucket_counts` | done | slice-valued: Len, IsEmpty, IsList work; storing it in an attribute stores nil; no element access (as the real one); bucket and bound lists are writable |
 | `datapoint.start_time_unix_nano` | done |  |
 | `datapoint.time` | done |  |
 | `datapoint.start_time` | done |  |
 | `datapoint.time_unix_nano` | done |  |
 | `datapoint.value_double` | done |  |
 | `datapoint.value_int` | done |  |
-| `datapoint.exemplars` | partial | accepted; reads as nil, writes are an error (not modelled) |
+| `datapoint.exemplars` | done | slice-valued: Len, IsEmpty, IsList work; storing it in an attribute stores nil; no element access (as the real one); bucket and bound lists are writable |
 | `datapoint.flags` | done |  |
 | `datapoint.count` | done |  |
 | `datapoint.sum` | done |  |
-| `datapoint.bucket_counts` | partial | accepted; reads as nil, writes are an error (not modelled) |
-| `datapoint.explicit_bounds` | partial | accepted; reads as nil, writes are an error (not modelled) |
-| `datapoint.scale` | partial | accepted; reads as nil, writes are an error (not modelled) |
-| `datapoint.zero_count` | partial | accepted; reads as nil, writes are an error (not modelled) |
-| `datapoint.quantile_values` | partial | accepted; reads as nil, writes are an error (not modelled) |
+| `datapoint.bucket_counts` | done | slice-valued: Len, IsEmpty, IsList work; storing it in an attribute stores nil; no element access (as the real one); bucket and bound lists are writable |
+| `datapoint.explicit_bounds` | done | slice-valued: Len, IsEmpty, IsList work; storing it in an attribute stores nil; no element access (as the real one); bucket and bound lists are writable |
+| `datapoint.scale` | done | slice-valued: Len, IsEmpty, IsList work; storing it in an attribute stores nil; no element access (as the real one); bucket and bound lists are writable |
+| `datapoint.zero_count` | done | slice-valued: Len, IsEmpty, IsList work; storing it in an attribute stores nil; no element access (as the real one); bucket and bound lists are writable |
+| `datapoint.quantile_values` | done | slice-valued: Len, IsEmpty, IsList work; storing it in an attribute stores nil; no element access (as the real one); bucket and bound lists are writable |
 | `otelcol.*` | not-planned | collector-internal context (ottlotelcol) |
 
 ### resource context (3 of 4 paths done)
@@ -379,8 +381,11 @@ Paths are listed as in the context READMEs; `[""]` index forms fold into their b
 - **Startup checks.** Statements are checked when the processor is built (unknown functions and paths, argument counts, literal
   `limit`, `flatten` depth, `replace_all_patterns` mode, `append` arguments, boolean conditions, math operands). The real parser also
   type-checks literal arguments (for example `Int("2.0")`, `IsBool(42)`); those entries are listed as known gaps.
-- **Opaque paths.** `span.events`, `span.links`, `span.status`, `datapoint.exemplars`, `datapoint.quantile_values`,
-  `datapoint.bucket_counts` and the exponential-histogram bucket paths are accepted at startup and read as nil.
+- **Slice-valued paths.** `span.events`, `span.links`, `datapoint.exemplars`, `datapoint.quantile_values`, `metric.data_points`
+  read as lists of empty values (so `Len`, `IsEmpty`, `IsList` agree with the real processor) and cannot be indexed; `span.status`
+  reads as nil. Histogram `bucket_counts` and `explicit_bounds` and the exponential-histogram `scale`, `zero_count` and bucket paths
+  read and write real values; storing a bucket list in an attribute stores nil, as the real one does. Writing `span.events`,
+  `span.links` or `span.status` is an error in both.
 - **Metric editors** run in the metric context only. `copy_metric` and `extract_*` append to the group and are visited by
   later statements, as in the real processor (guard them with `where metric.name == ...`).
 - **Time zones and layouts.** `Time()`/`FormatTime()` (strptime and Go layouts) are not implemented.

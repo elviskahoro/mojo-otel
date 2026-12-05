@@ -10,8 +10,8 @@
   "total": 33
  },
  "datapoint.yaml": {
-  "known_gaps": 6,
-  "passed": 45,
+  "known_gaps": 2,
+  "passed": 49,
   "total": 51
  },
  "dp_summary.yaml": {
@@ -40,8 +40,8 @@
   "total": 169
  },
  "metric.yaml": {
-  "known_gaps": 1,
-  "passed": 49,
+  "known_gaps": 0,
+  "passed": 50,
   "total": 50
  },
  "metric_agg.yaml": {
@@ -53,6 +53,16 @@
   "known_gaps": 0,
   "passed": 37,
   "total": 37
+ },
+ "paths_real.yaml": {
+  "known_gaps": 0,
+  "passed": 87,
+  "total": 87
+ },
+ "quantile.yaml": {
+  "known_gaps": 0,
+  "passed": 10,
+  "total": 10
  },
  "readme_examples.yaml": {
   "known_gaps": 0,

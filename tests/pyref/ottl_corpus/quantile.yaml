@@ -1,0 +1,42 @@
+# COL-1390: convert_summary_quantile_val_to_gauge (function README examples).
+
+- id: quantile_000
+  context: metric
+  statement: convert_summary_quantile_val_to_gauge() where metric.name == "m.case"
+  metric_type: summary
+- id: quantile_001
+  context: metric
+  statement: convert_summary_quantile_val_to_gauge() where metric.name == "m.case"
+  metric_type: gauge
+- id: quantile_002
+  context: metric
+  statement: convert_summary_quantile_val_to_gauge() where metric.name == "m.case"
+  metric_type: histogram
+- id: quantile_003
+  context: metric
+  statement: convert_summary_quantile_val_to_gauge("pct", ".p") where metric.name == "m.case"
+  metric_type: summary
+- id: quantile_004
+  context: metric
+  statement: convert_summary_quantile_val_to_gauge("pct", ".p") where metric.name == "m.case"
+  metric_type: gauge
+- id: quantile_005
+  context: metric
+  statement: convert_summary_quantile_val_to_gauge("pct", ".p") where metric.name == "m.case"
+  metric_type: histogram
+- id: quantile_006
+  context: metric
+  statement: convert_summary_quantile_val_to_gauge("s") where metric.name == "m.case"
+  metric_type: summary
+- id: quantile_007
+  context: metric
+  statement: convert_summary_quantile_val_to_gauge("s") where metric.name == "m.case"
+  metric_type: gauge
+- id: quantile_008
+  context: metric
+  statement: convert_summary_quantile_val_to_gauge("s") where metric.name == "m.case"
+  metric_type: histogram
+- id: quantile_009
+  context: metric
+  statement: convert_summary_quantile_val_to_gauge(1) where metric.name == "m.case"
+  metric_type: summary

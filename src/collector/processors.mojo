@@ -772,6 +772,8 @@ struct TransformProcessor(Processor):
                     env.extra_metrics = List[Metric]()
                     for p in range(len(env.metric.number_points)):
                         var src0 = env.metric.number_points[p].copy()
+                        env.dp_kind = 0
+                        env.dp_nex = len(src0.exemplars)
                         _load_dp_number(env, src0)
                         env.reset_cache()
                         _ = run_block(self.metric_blocks[b], env)
@@ -780,6 +782,9 @@ struct TransformProcessor(Processor):
                         env.metric.number_points[p] = pt^
                     for p in range(len(env.metric.histogram_points)):
                         ref src = env.metric.histogram_points[p]
+                        env.dp_kind = 1
+                        env.cur_hist = src.copy()
+                        env.dp_nex = len(src.exemplars)
                         env.dp_attrs = src.attributes.copy()
                         env.dp_time = src.time_unix_nano
                         env.dp_start = src.start_time_unix_nano
@@ -795,9 +800,14 @@ struct TransformProcessor(Processor):
                         pt.count = env.dp_count
                         pt.sum = env.dp_sum
                         pt.flags = env.dp_flags
+                        pt.bucket_counts = env.cur_hist.bucket_counts.copy()
+                        pt.explicit_bounds = env.cur_hist.explicit_bounds.copy()
                         env.metric.histogram_points[p] = pt^
                     for p in range(len(env.metric.exp_histogram_points)):
                         ref src = env.metric.exp_histogram_points[p]
+                        env.dp_kind = 2
+                        env.cur_exp = src.copy()
+                        env.dp_nex = len(src.exemplars)
                         env.dp_attrs = src.attributes.copy()
                         env.dp_time = src.time_unix_nano
                         env.dp_start = src.start_time_unix_nano
@@ -813,9 +823,15 @@ struct TransformProcessor(Processor):
                         pt.count = env.dp_count
                         pt.sum = env.dp_sum
                         pt.flags = env.dp_flags
+                        pt.scale = env.cur_exp.scale
+                        pt.zero_count = env.cur_exp.zero_count
+                        pt.positive = env.cur_exp.positive.copy()
+                        pt.negative = env.cur_exp.negative.copy()
                         env.metric.exp_histogram_points[p] = pt^
                     for p in range(len(env.metric.summary_points)):
                         ref src = env.metric.summary_points[p]
+                        env.dp_kind = 3
+                        env.dp_nq = len(src.quantiles)
                         env.dp_attrs = src.attributes.copy()
                         env.dp_time = src.time_unix_nano
                         env.dp_start = src.start_time_unix_nano

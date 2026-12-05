@@ -1,0 +1,325 @@
+# COL-1390: slice-valued paths (span.events/links/status, histogram buckets, exemplars, quantile values).
+
+- id: paths_real_000
+  context: span
+  statement: set(span.attributes["r"], Len(span.events))
+- id: paths_real_001
+  context: span
+  statement: set(span.attributes["r"], IsEmpty(span.events))
+- id: paths_real_002
+  context: span
+  statement: set(span.attributes["r"], IsList(span.events))
+- id: paths_real_003
+  context: span
+  statement: set(span.attributes["r"], span.events)
+- id: paths_real_004
+  context: span
+  statement: set(span.attributes["r"], span.events[0])
+- id: paths_real_005
+  context: span
+  statement: set(span.attributes["r"], String(span.events))
+- id: paths_real_006
+  context: span
+  statement: set(span.attributes["r"], Len(span.links))
+- id: paths_real_007
+  context: span
+  statement: set(span.attributes["r"], IsEmpty(span.links))
+- id: paths_real_008
+  context: span
+  statement: set(span.attributes["r"], IsList(span.links))
+- id: paths_real_009
+  context: span
+  statement: set(span.attributes["r"], span.links)
+- id: paths_real_010
+  context: span
+  statement: set(span.attributes["r"], span.links[0])
+- id: paths_real_011
+  context: span
+  statement: set(span.attributes["r"], String(span.links))
+- id: paths_real_012
+  context: span
+  statement: set(span.attributes["r"], span.status)
+- id: paths_real_013
+  context: span
+  statement: set(span.attributes["r"], String(span.status))
+- id: paths_real_014
+  context: span
+  statement: set(span.attributes["r"], span.status["code"])
+- id: paths_real_015
+  context: span
+  statement: set(span.attributes["r"], Len(span.status))
+- id: paths_real_016
+  context: span
+  statement: set(span.attributes["r"], IsMap(span.status))
+- id: paths_real_017
+  context: span
+  statement: set(span.events, [])
+- id: paths_real_018
+  context: span
+  statement: set(span.events, span.events)
+- id: paths_real_019
+  context: span
+  statement: set(span.links, span.links)
+- id: paths_real_020
+  context: span
+  statement: set(span.status, span.status)
+- id: paths_real_021
+  context: spanevent
+  statement: set(spanevent.attributes["r"], Len(span.events))
+- id: paths_real_022
+  context: spanevent
+  statement: set(spanevent.attributes["r"], span.events)
+- id: paths_real_023
+  context: datapoint
+  statement: set(datapoint.attributes["r"], Len(datapoint.bucket_counts))
+  metric_type: histogram
+- id: paths_real_024
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.bucket_counts)
+  metric_type: histogram
+- id: paths_real_025
+  context: datapoint
+  statement: set(datapoint.attributes["r"], IsList(datapoint.bucket_counts))
+  metric_type: histogram
+- id: paths_real_026
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.bucket_counts[0])
+  metric_type: histogram
+- id: paths_real_027
+  context: datapoint
+  statement: set(datapoint.attributes["r"], Len(datapoint.explicit_bounds))
+  metric_type: histogram
+- id: paths_real_028
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.explicit_bounds)
+  metric_type: histogram
+- id: paths_real_029
+  context: datapoint
+  statement: set(datapoint.attributes["r"], IsList(datapoint.explicit_bounds))
+  metric_type: histogram
+- id: paths_real_030
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.explicit_bounds[0])
+  metric_type: histogram
+- id: paths_real_031
+  context: datapoint
+  statement: set(datapoint.attributes["r"], Len(datapoint.exemplars))
+  metric_type: histogram
+- id: paths_real_032
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.exemplars)
+  metric_type: histogram
+- id: paths_real_033
+  context: datapoint
+  statement: set(datapoint.attributes["r"], IsList(datapoint.exemplars))
+  metric_type: histogram
+- id: paths_real_034
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.exemplars[0])
+  metric_type: histogram
+- id: paths_real_035
+  context: datapoint
+  statement: set(datapoint.attributes["r"], Len(datapoint.scale))
+  metric_type: exphist
+- id: paths_real_036
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.scale)
+  metric_type: exphist
+- id: paths_real_037
+  context: datapoint
+  statement: set(datapoint.attributes["r"], IsList(datapoint.scale))
+  metric_type: exphist
+- id: paths_real_038
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.scale[0])
+  metric_type: exphist
+- id: paths_real_039
+  context: datapoint
+  statement: set(datapoint.attributes["r"], Len(datapoint.zero_count))
+  metric_type: exphist
+- id: paths_real_040
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.zero_count)
+  metric_type: exphist
+- id: paths_real_041
+  context: datapoint
+  statement: set(datapoint.attributes["r"], IsList(datapoint.zero_count))
+  metric_type: exphist
+- id: paths_real_042
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.zero_count[0])
+  metric_type: exphist
+- id: paths_real_043
+  context: datapoint
+  statement: set(datapoint.attributes["r"], Len(datapoint.positive.offset))
+  metric_type: exphist
+- id: paths_real_044
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.positive.offset)
+  metric_type: exphist
+- id: paths_real_045
+  context: datapoint
+  statement: set(datapoint.attributes["r"], IsList(datapoint.positive.offset))
+  metric_type: exphist
+- id: paths_real_046
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.positive.offset[0])
+  metric_type: exphist
+- id: paths_real_047
+  context: datapoint
+  statement: set(datapoint.attributes["r"], Len(datapoint.negative.offset))
+  metric_type: exphist
+- id: paths_real_048
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.negative.offset)
+  metric_type: exphist
+- id: paths_real_049
+  context: datapoint
+  statement: set(datapoint.attributes["r"], IsList(datapoint.negative.offset))
+  metric_type: exphist
+- id: paths_real_050
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.negative.offset[0])
+  metric_type: exphist
+- id: paths_real_051
+  context: datapoint
+  statement: set(datapoint.attributes["r"], Len(datapoint.positive.bucket_counts))
+  metric_type: exphist
+- id: paths_real_052
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.positive.bucket_counts)
+  metric_type: exphist
+- id: paths_real_053
+  context: datapoint
+  statement: set(datapoint.attributes["r"], IsList(datapoint.positive.bucket_counts))
+  metric_type: exphist
+- id: paths_real_054
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.positive.bucket_counts[0])
+  metric_type: exphist
+- id: paths_real_055
+  context: datapoint
+  statement: set(datapoint.attributes["r"], Len(datapoint.negative.bucket_counts))
+  metric_type: exphist
+- id: paths_real_056
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.negative.bucket_counts)
+  metric_type: exphist
+- id: paths_real_057
+  context: datapoint
+  statement: set(datapoint.attributes["r"], IsList(datapoint.negative.bucket_counts))
+  metric_type: exphist
+- id: paths_real_058
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.negative.bucket_counts[0])
+  metric_type: exphist
+- id: paths_real_059
+  context: datapoint
+  statement: set(datapoint.attributes["r"], Len(datapoint.exemplars))
+  metric_type: exphist
+- id: paths_real_060
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.exemplars)
+  metric_type: exphist
+- id: paths_real_061
+  context: datapoint
+  statement: set(datapoint.attributes["r"], IsList(datapoint.exemplars))
+  metric_type: exphist
+- id: paths_real_062
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.exemplars[0])
+  metric_type: exphist
+- id: paths_real_063
+  context: datapoint
+  statement: set(datapoint.attributes["r"], Len(datapoint.quantile_values))
+  metric_type: summary
+- id: paths_real_064
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.quantile_values)
+  metric_type: summary
+- id: paths_real_065
+  context: datapoint
+  statement: set(datapoint.attributes["r"], IsList(datapoint.quantile_values))
+  metric_type: summary
+- id: paths_real_066
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.quantile_values[0])
+  metric_type: summary
+- id: paths_real_067
+  context: datapoint
+  statement: set(datapoint.attributes["r"], Len(datapoint.exemplars))
+  metric_type: gauge
+- id: paths_real_068
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.exemplars)
+  metric_type: gauge
+- id: paths_real_069
+  context: datapoint
+  statement: set(datapoint.attributes["r"], IsList(datapoint.exemplars))
+  metric_type: gauge
+- id: paths_real_070
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.exemplars[0])
+  metric_type: gauge
+- id: paths_real_071
+  context: datapoint
+  statement: set(datapoint.explicit_bounds, [1.0, 2.0])
+  metric_type: histogram
+- id: paths_real_072
+  context: datapoint
+  statement: set(datapoint.bucket_counts, [1, 2, 3])
+  metric_type: histogram
+- id: paths_real_073
+  context: datapoint
+  statement: set(datapoint.bucket_counts, [1.5])
+  metric_type: histogram
+- id: paths_real_074
+  context: datapoint
+  statement: set(datapoint.explicit_bounds, ["a"])
+  metric_type: histogram
+- id: paths_real_075
+  context: datapoint
+  statement: set(datapoint.explicit_bounds, 5)
+  metric_type: histogram
+- id: paths_real_076
+  context: datapoint
+  statement: set(datapoint.scale, 3)
+  metric_type: exphist
+- id: paths_real_077
+  context: datapoint
+  statement: set(datapoint.zero_count, 7)
+  metric_type: exphist
+- id: paths_real_078
+  context: datapoint
+  statement: set(datapoint.positive.offset, -2)
+  metric_type: exphist
+- id: paths_real_079
+  context: datapoint
+  statement: set(datapoint.negative.offset, 4)
+  metric_type: exphist
+- id: paths_real_080
+  context: datapoint
+  statement: set(datapoint.positive.bucket_counts, [5, 6])
+  metric_type: exphist
+- id: paths_real_081
+  context: datapoint
+  statement: set(datapoint.negative.bucket_counts, [1])
+  metric_type: exphist
+- id: paths_real_082
+  context: datapoint
+  statement: set(datapoint.scale, "x")
+  metric_type: exphist
+- id: paths_real_083
+  context: datapoint
+  statement: set(datapoint.explicit_bounds, [1.0])
+  metric_type: gauge
+- id: paths_real_084
+  context: metric
+  statement: set(metric.description, String(Len(metric.data_points)))
+- id: paths_real_085
+  context: metric
+  statement: set(metric.description, String(Len(metric.data_points)))
+  metric_type: histogram
+- id: paths_real_086
+  context: metric
+  statement: set(metric.metadata["r"], metric.data_points)

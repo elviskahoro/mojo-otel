@@ -141,7 +141,6 @@
   context: metric
   statement: convert_summary_quantile_val_to_gauge("quantile", ".q")
   metric_type: summary
-  xfail: not implemented (see docs/ottl-coverage.md)
 - id: metric_041
   context: metric
   statement: extract_sum_metric(true) where metric.name == "m.case"

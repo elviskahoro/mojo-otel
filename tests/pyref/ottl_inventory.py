@@ -151,7 +151,7 @@ NOTES = {
     "TraceID": "returns bytes (real: a TraceID value that cannot be stored in an attribute)",
     "SpanID": "returns bytes",
 }
-PATH_PARTIAL = "accepted; reads as nil, writes are an error (not modelled)"
+PATH_SLICE = "slice-valued: Len, IsEmpty, IsList work; storing it in an attribute stores nil; no element access (as the real one); bucket and bound lists are writable"
 
 def norm_path(p):
     p = re.sub(r'\[""\]$|\[\]$', "", p)
@@ -184,7 +184,7 @@ def path_status(ctx, path, sections, opaque):
         if f in sections.get(sec, set()):
             return "done", ""
         if f in opaque or f in ("events", "links", "status", "data_points"):
-            return "partial", PATH_PARTIAL
+            return "done", PATH_SLICE
         return "missing", ""
     return "missing", ""
 
@@ -301,8 +301,11 @@ def build():
     L.append("- **Startup checks.** Statements are checked when the processor is built (unknown functions and paths, argument counts, literal")
     L.append("  `limit`, `flatten` depth, `replace_all_patterns` mode, `append` arguments, boolean conditions, math operands). The real parser also")
     L.append("  type-checks literal arguments (for example `Int(\"2.0\")`, `IsBool(42)`); those entries are listed as known gaps.")
-    L.append("- **Opaque paths.** `span.events`, `span.links`, `span.status`, `datapoint.exemplars`, `datapoint.quantile_values`,")
-    L.append("  `datapoint.bucket_counts` and the exponential-histogram bucket paths are accepted at startup and read as nil.")
+    L.append("- **Slice-valued paths.** `span.events`, `span.links`, `datapoint.exemplars`, `datapoint.quantile_values`, `metric.data_points`")
+    L.append("  read as lists of empty values (so `Len`, `IsEmpty`, `IsList` agree with the real processor) and cannot be indexed; `span.status`")
+    L.append("  reads as nil. Histogram `bucket_counts` and `explicit_bounds` and the exponential-histogram `scale`, `zero_count` and bucket paths")
+    L.append("  read and write real values; storing a bucket list in an attribute stores nil, as the real one does. Writing `span.events`,")
+    L.append("  `span.links` or `span.status` is an error in both.")
     L.append("- **Metric editors** run in the metric context only. `copy_metric` and `extract_*` append to the group and are visited by")
     L.append("  later statements, as in the real processor (guard them with `where metric.name == ...`).")
     L.append("- **Time zones and layouts.** `Time()`/`FormatTime()` (strptime and Go layouts) are not implemented.")
