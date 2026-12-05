@@ -1041,3 +1041,87 @@ def format_uuid(hi: UInt64, lo: UInt64, version: Int) -> String:
     raw[8] = (raw[8] & 0x3F) | 0x80
     var h = hex_of(raw)
     return sub(h, 0, 8) + "-" + sub(h, 8, 12) + "-" + sub(h, 12, 16) + "-" + sub(h, 16, 20) + "-" + sub(h, 20, 32)
+
+
+# ---------------------------------------------------------------------------
+# CSV row (parseutils.ReadCSVRow)
+
+def _csv_line(line: String, delim: UInt8, lazy: Bool, ignore_quotes: Bool) raises -> List[String]:
+    var out = List[String]()
+    var b = line.as_bytes()
+    var n = len(b)
+    var i = 0
+    while True:
+        var cur = List[UInt8]()
+        if not ignore_quotes and i < n and b[i] == 34:
+            i += 1
+            var closed = False
+            while i < n:
+                if b[i] == 34:
+                    if i + 1 < n and b[i + 1] == 34:
+                        cur.append(34)
+                        i += 2
+                        continue
+                    if i + 1 >= n or b[i + 1] == delim:
+                        closed = True
+                        i += 1
+                        break
+                    if lazy:
+                        cur.append(34)
+                        i += 1
+                        continue
+                    raise Error("parse error: extraneous or missing \" in quoted-field")
+                cur.append(b[i])
+                i += 1
+            if not closed:
+                if lazy:
+                    out.append(from_bytes(cur))
+                    return out^
+                raise Error("parse error: extraneous or missing \" in quoted-field")
+        else:
+            while i < n and b[i] != delim:
+                if b[i] == 34 and not lazy and not ignore_quotes:
+                    raise Error("parse error: bare \" in non-quoted field")
+                cur.append(b[i])
+                i += 1
+        out.append(from_bytes(cur))
+        if i >= n:
+            return out^
+        i += 1  # the delimiter
+        if i >= n:
+            out.append(String(""))
+            return out^
+
+
+def read_csv_row(row: String, delim: UInt8, lazy: Bool, ignore_quotes: Bool) raises -> List[String]:
+    """One logical row; extra physical lines continue the last field (joined with a newline)."""
+    var lines = List[List[String]]()
+    var parts = split_on(row, 10)
+    var k = 0
+    while k < len(parts):
+        var ln = parts[k]
+        # a quoted field may span lines: keep appending while the quotes are unbalanced
+        if not ignore_quotes:
+            var q = 0
+            for c in ln.as_bytes():
+                if c == 34:
+                    q += 1
+            while q % 2 == 1 and k + 1 < len(parts):
+                k += 1
+                ln += "\n" + parts[k]
+                for c in parts[k].as_bytes():
+                    if c == 34:
+                        q += 1
+        if ln.byte_length() > 0 and ln.as_bytes()[ln.byte_length() - 1] == 13:
+            ln = sub(ln, 0, ln.byte_length() - 1)
+        if ln.byte_length() > 0:
+            lines.append(_csv_line(ln, delim, lazy, ignore_quotes))
+        k += 1
+    if len(lines) == 0:
+        raise Error("no csv lines found")
+    var joined = lines[0].copy()
+    for li in range(1, len(lines)):
+        joined[len(joined) - 1] = joined[len(joined) - 1] + "\n" + lines[li][0]
+        for f in range(1, len(lines[li])):
+            joined.append(lines[li][f])
+    return joined^

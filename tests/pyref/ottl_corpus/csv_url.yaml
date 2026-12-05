@@ -1,0 +1,101 @@
+# COL-1390: ParseCSV and URL (function README examples plus edge cases).
+
+- id: csv_url_000
+  context: log
+  statement: set(log.attributes["r"], ParseCSV("999-999-9999,Joe Smith,joe.smith@example.com", "phone,name,email"))
+- id: csv_url_001
+  context: log
+  statement: set(log.attributes["r"], ParseCSV("999-999-9999|Joe Smith|joe@x.com", "phone|name|email", delimiter="|"))
+- id: csv_url_002
+  context: log
+  statement: set(log.attributes["r"], ParseCSV("a;b", "x,y", delimiter=";", header_delimiter=","))
+- id: csv_url_003
+  context: log
+  statement: set(log.attributes["r"], ParseCSV("\"555-555-5556,Joe Smith\",joe.smith@example.com", "phone,name,email", mode="ignoreQuotes"))
+- id: csv_url_004
+  context: log
+  statement: set(log.attributes["r"], ParseCSV("\"a,b\",c", "x,y"))
+- id: csv_url_005
+  context: log
+  statement: set(log.attributes["r"], ParseCSV("\"a\"\"b\",c", "x,y"))
+- id: csv_url_006
+  context: log
+  statement: set(log.attributes["r"], ParseCSV("a\"b,c", "x,y"))
+- id: csv_url_007
+  context: log
+  statement: set(log.attributes["r"], ParseCSV("a\"b,c", "x,y", mode="lazyQuotes"))
+- id: csv_url_008
+  context: log
+  statement: set(log.attributes["r"], ParseCSV("a,b,c", "x,y"))
+- id: csv_url_009
+  context: log
+  statement: set(log.attributes["r"], ParseCSV("a", "x,y"))
+- id: csv_url_010
+  context: log
+  statement: set(log.attributes["r"], ParseCSV("", "x"))
+- id: csv_url_011
+  context: log
+  statement: set(log.attributes["r"], ParseCSV("a,b", ""))
+- id: csv_url_012
+  context: log
+  statement: set(log.attributes["r"], ParseCSV("a,b", "x,y", delimiter=",,"))
+- id: csv_url_013
+  context: log
+  statement: set(log.attributes["r"], ParseCSV("a,b", "x,y", mode="bogus"))
+- id: csv_url_014
+  context: log
+  statement: set(log.attributes["r"], ParseCSV("a,,c", "x,y,z"))
+- id: csv_url_015
+  context: log
+  statement: set(log.attributes["r"], ParseCSV("a,b\nc,d", "x,y,z"))
+- id: csv_url_016
+  context: log
+  statement: set(log.attributes["r"], ParseCSV(log.attributes["csv"], "p,q,r"))
+- id: csv_url_017
+  context: log
+  statement: set(log.attributes["r"], ParseCSV(log.attributes["n"], "p"))
+- id: csv_url_018
+  context: log
+  statement: set(log.attributes["r"], ParseCSV(" a , b ", "x,y"))
+- id: csv_url_019
+  context: log
+  statement: set(log.attributes["r"], URL("http://www.example.com"))
+- id: csv_url_020
+  context: log
+  statement: set(log.attributes["r"], URL("http://myusername:mypassword@www.example.com:80/foo.gif?key1=val1&key2=val2#fragment"))
+- id: csv_url_021
+  context: log
+  statement: set(log.attributes["r"], URL("https://example.com/a/b.tar.gz"))
+- id: csv_url_022
+  context: log
+  statement: set(log.attributes["r"], URL("example.com/path"))
+- id: csv_url_023
+  context: log
+  statement: set(log.attributes["r"], URL("/just/a/path?x=1"))
+- id: csv_url_024
+  context: log
+  statement: set(log.attributes["r"], URL("?a=b&c=d"))
+- id: csv_url_025
+  context: log
+  statement: set(log.attributes["r"], URL(""))
+- id: csv_url_026
+  context: log
+  statement: set(log.attributes["r"], URL("ftp://user@host"))
+- id: csv_url_027
+  context: log
+  statement: set(log.attributes["r"], URL("http://host:8080"))
+- id: csv_url_028
+  context: log
+  statement: set(log.attributes["r"], URL("http://[::1]:80/x"))
+- id: csv_url_029
+  context: log
+  statement: set(log.attributes["r"], URL("mailto:a@b.c"))
+- id: csv_url_030
+  context: log
+  statement: set(log.attributes["r"], URL("http://h/p#f"))
+- id: csv_url_031
+  context: log
+  statement: set(log.attributes["r"], URL(log.attributes["s"]))
+- id: csv_url_032
+  context: log
+  statement: set(log.attributes["r"], URL(log.attributes["n"]))

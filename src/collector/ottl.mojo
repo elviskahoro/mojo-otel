@@ -36,6 +36,7 @@ from mojo_otel.collector.ottlfuncs import (
     cidr_contains,
     format_uuid,
     parse_ip,
+    read_csv_row,
     splitmix64,
     split_words,
     strftime,
@@ -678,6 +679,15 @@ struct _Parser(Movable):
             var ha = self.arena.kids[n][0]
             if self.arena.kind[ha] == _N_LIST or self.arena.kind[ha] == _N_MAP:
                 raise self.err("Hex: the argument must not be a list or a map")
+        if name == "ParseCSV":
+            if len(self.arena.kids[n]) > 2:
+                var da = self.arena.kids[n][2]
+                if self.arena.kind[da] == _N_LIT and self.arena.lit[da].kind == AnyValue.STR and self.arena.lit[da].s.byte_length() != 1 and self.arena.lit[da].s.byte_length() != 0:
+                    raise self.err("ParseCSV: delimiter must be a single character")
+            if len(self.arena.kids[n]) > 4:
+                var ma2 = self.arena.kids[n][4]
+                if self.arena.kind[ma2] == _N_LIT and self.arena.lit[ma2].kind == AnyValue.STR and self.arena.lit[ma2].s != "strict" and self.arena.lit[ma2].s != "lazyQuotes" and self.arena.lit[ma2].s != "ignoreQuotes":
+                    raise self.err("ParseCSV: unknown mode")
         if name == "IsInCIDR":
             var la = self.arena.kids[n][1]
             if self.arena.kind[la] == _N_LIST:
@@ -907,6 +917,10 @@ def _sig(name: String) -> String:
         return "time,format,location?,locale?"
     if name == "IsInCIDR":
         return "target,networks"
+    if name == "ParseCSV":
+        return "target,header,delimiter?,header_delimiter?,mode?"
+    if name == "URL":
+        return "target"
     if name == "Hex":
         return "target"
     if name == "UUID" or name == "UUIDv7":
@@ -2140,6 +2154,118 @@ def _less(x: AnyValue, y: AnyValue) -> Bool:
     return False
 
 
+def _parse_url(u: String) raises -> AnyValue:
+    if u.byte_length() == 0:
+        raise Error("ottl: URL: url cannot be empty")
+    var m = AnyValue.map()
+    if starts_with(u, "?"):
+        var qm = AnyValue.map()
+        var pairs = split_on(sub(u, 1, u.byte_length()), 38)
+        for pi2 in range(len(pairs)):
+            if pairs[pi2].byte_length() == 0:
+                continue
+            var eq = find_at(pairs[pi2], "=", 0)
+            var key = sub(pairs[pi2], 0, eq) if eq >= 0 else pairs[pi2]
+            var val = sub(pairs[pi2], eq + 1, pairs[pi2].byte_length()) if eq >= 0 else String("")
+            var existing = -1
+            for q in range(len(qm.keys)):
+                if qm.keys[q] == key:
+                    existing = q
+            if existing < 0:
+                var arr = AnyValue.array()
+                arr.append(AnyValue(val))
+                qm.put(key, arr)
+            else:
+                var arr2 = qm.items[existing][].copy()
+                arr2.append(AnyValue(val))
+                qm.items[existing] = ArcPointerAnyValue(arr2^)
+        if len(qm.keys) > 0:
+            m.put("query", qm)
+        return m^
+    var rest = u
+    var frag = String("")
+    var fi = find_at(rest, "#", 0)
+    if fi >= 0:
+        frag = sub(rest, fi + 1, rest.byte_length())
+        rest = sub(rest, 0, fi)
+    m.put("url.original", AnyValue(u))
+    var scheme = String("")
+    var si = find_at(rest, ":", 0)
+    if si > 0:
+        var ok = True
+        var sb = sub(rest, 0, si).as_bytes()
+        for k in range(len(sb)):
+            var c = sb[k]
+            var alpha = (c >= 65 and c <= 90) or (c >= 97 and c <= 122)
+            if not (alpha or (k > 0 and ((c >= 48 and c <= 57) or c == 43 or c == 45 or c == 46))):
+                ok = False
+        if ok:
+            scheme = sub(rest, 0, si)
+            rest = sub(rest, si + 1, rest.byte_length())
+    var host = String("")
+    var userinfo = String("")
+    var has_user = False
+    var query = String("")
+    var qi = find_at(rest, "?", 0)
+    if qi >= 0:
+        query = sub(rest, qi + 1, rest.byte_length())
+        rest = sub(rest, 0, qi)
+    if starts_with(rest, "//"):
+        var auth_end = find_at(rest, "/", 2)
+        var auth = sub(rest, 2, auth_end if auth_end >= 0 else rest.byte_length())
+        rest = sub(rest, auth_end, rest.byte_length()) if auth_end >= 0 else String("")
+        var ai = auth.byte_length() - 1
+        var ab = auth.as_bytes()
+        while ai >= 0 and ab[ai] != 64:
+            ai -= 1
+        if ai >= 0:
+            userinfo = sub(auth, 0, ai)
+            has_user = True
+            auth = sub(auth, ai + 1, auth.byte_length())
+        var pi = -1
+        var abb = auth.as_bytes()
+        var k2 = len(abb) - 1
+        while k2 >= 0 and abb[k2] != 93:
+            if abb[k2] == 58:
+                pi = k2
+                break
+            k2 -= 1
+        if pi >= 0:
+            var ps = sub(auth, pi + 1, auth.byte_length())
+            host = sub(auth, 0, pi)
+            if ps.byte_length() > 0:
+                m.put("url.port", AnyValue(Int(atol(ps))))
+        else:
+            host = auth
+    if starts_with(host, "[") and host.byte_length() > 1:
+        host = sub(host, 1, host.byte_length() - 1)
+    if scheme != "" and not starts_with(rest, "/") and host == "" and not has_user:
+        rest = String("")  # opaque URL such as mailto:
+    m.put("url.domain", AnyValue(host))
+    m.put("url.scheme", AnyValue(scheme))
+    m.put("url.path", AnyValue(rest))
+    if frag.byte_length() > 0:
+        m.put("url.fragment", AnyValue(frag))
+    if has_user:
+        m.put("url.user_info", AnyValue(userinfo))
+        var ci = find_at(userinfo, ":", 0)
+        var un = sub(userinfo, 0, ci) if ci >= 0 else userinfo
+        if un.byte_length() > 0:
+            m.put("url.username", AnyValue(un))
+        if ci >= 0:
+            m.put("url.password", AnyValue(sub(userinfo, ci + 1, userinfo.byte_length())))
+    if query.byte_length() > 0:
+        m.put("url.query", AnyValue(query))
+    var dot = -1
+    var rb = rest.as_bytes()
+    for k in range(len(rb)):
+        if rb[k] == 46:
+            dot = k
+    if dot >= 0 and dot < len(rb) - 1:
+        m.put("url.extension", AnyValue(sub(rest, dot + 1, rest.byte_length())))
+    return m^
+
+
 def _kv_quote(s0: String, kd: String, pd: String) -> String:
     var bs = s0.as_bytes()
     var s = String("")
@@ -2533,6 +2659,36 @@ def _call(mut a: Arena, n: Int, mut env: OttlEnv) raises -> AnyValue:
     if f == "UnixNano":
         return AnyValue(_want_int(v, f + " time"))
     var arg1 = _opt(a, n, 1, env)
+    if f == "ParseCSV":
+        var delim = String(",")
+        var dv = _opt(a, n, 2, env)
+        if dv.kind != AnyValue.EMPTY:
+            delim = _want_str(dv, "ParseCSV delimiter")
+        var hd = delim
+        var hv = _opt(a, n, 3, env)
+        if hv.kind != AnyValue.EMPTY:
+            hd = _want_str(hv, "ParseCSV header_delimiter")
+        var mode = String("strict")
+        var mv = _opt(a, n, 4, env)
+        if mv.kind != AnyValue.EMPTY:
+            mode = _want_str(mv, "ParseCSV mode")
+        if delim.byte_length() != 1 or hd.byte_length() == 0:
+            raise Error("ottl: ParseCSV: delimiter must be a single character")
+        if mode != "strict" and mode != "lazyQuotes" and mode != "ignoreQuotes":
+            raise Error("ottl: ParseCSV: unknown mode: " + mode)
+        var header = _want_str(arg1, "ParseCSV header")
+        if header.byte_length() == 0:
+            raise Error("ottl: ParseCSV: headers must not be an empty string")
+        var heads = _split_str(header, hd)
+        var fields = read_csv_row(_want_str(v, "ParseCSV target"), delim.as_bytes()[0], mode == "lazyQuotes", mode == "ignoreQuotes")
+        if len(fields) != len(heads):
+            raise Error("ottl: ParseCSV: wrong number of fields")
+        var cm = AnyValue.map()
+        for q in range(len(heads)):
+            cm.put(heads[q], AnyValue(fields[q]))
+        return cm^
+    if f == "URL":
+        return _parse_url(_want_str(v, "URL target"))
     if f == "IsInCIDR":
         var ipv = _want_str(v, "IsInCIDR target")
         var nets = arg1.copy()

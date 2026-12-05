@@ -715,11 +715,9 @@
 - id: log_converters_233
   context: log
   statement: set(log.attributes["r"], URL("http://www.example.com"))
-  xfail: not implemented: URL()
 - id: log_converters_234
   context: log
   statement: set(log.attributes["r"], URL("http://myusername:mypassword@www.example.com:80/foo.gif?key1=val1&key2=val2#fragment"))
-  xfail: not implemented: URL()
 - id: log_converters_235
   context: log
   statement: set(log.attributes["r"], UserAgent("curl/7.81.0"))
@@ -739,7 +737,6 @@
 - id: log_converters_239
   context: log
   statement: set(log.attributes["r"], ParseCSV("999-999-9999,Joe Smith,joe.smith@example.com", "phone,name,email"))
-  xfail: not implemented (see docs/ottl-coverage.md)
 - id: log_converters_240
   context: log
   statement: set(log.attributes["r"], ParseXML("<a b=\"c\">text</a>"))
