@@ -36,7 +36,7 @@ def basic():
         wait_first_scan(d)
         w(d, "a.log", "hello world\nsecond line\n  padded  \r\n\n\nlast without newline")
         w(d, "b.log", "other file 1\nother file 2\n")
-        wait_text(d, "second line")
+        wait_text(d, "last without newline")  # the unterminated line is flushed after the force-flush period
         w(d, "a.log", "\nappended later\n", "a")
     return {"config": cfg("    include_file_path: true\n    include_file_name_resolved: true\n    include_file_record_number: true\n"), "run": run, "warmup": 1}
 
