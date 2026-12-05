@@ -23,7 +23,7 @@ def plain(v):
 
 def brief(g):
     r = find(g, "r")
-    return json.dumps(plain(r), sort_keys=True)[:1500] if r is not None else json.dumps(g, sort_keys=True)[:600]
+    return json.dumps(plain(r), sort_keys=True)[:1500] if r is not None else json.dumps(g, sort_keys=True)[:int(os.environ.get("PROBE_MAX", "600"))]
 
 def main(argv):
     args, only, real, files = argv[1:], set(), "build/otelcol/otelcol-contrib", []

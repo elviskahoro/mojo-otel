@@ -1,0 +1,780 @@
+- id: pct_000
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(50.0) where metric.name == "m.case"
+  metric_type: histogram
+- id: pct_001
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(95.0) where metric.name == "m.case"
+  metric_type: histogram
+- id: pct_002
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(99.0) where metric.name == "m.case"
+  metric_type: histogram
+- id: pct_003
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(99.9) where metric.name == "m.case"
+  metric_type: histogram
+- id: pct_004
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(0.5) where metric.name == "m.case"
+  metric_type: histogram
+- id: pct_005
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(1.0) where metric.name == "m.case"
+  metric_type: histogram
+- id: pct_006
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(99.99) where metric.name == "m.case"
+  metric_type: histogram
+- id: pct_007
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(25.0) where metric.name == "m.case"
+  metric_type: histogram
+- id: pct_008
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(0.00001) where metric.name == "m.case"
+  metric_type: histogram
+- id: pct_009
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(75.5) where metric.name == "m.case"
+  metric_type: histogram
+- id: pct_010
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(95.0, ".p95") where metric.name == "m.case"
+  metric_type: histogram
+- id: pct_011
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(95.0, "") where metric.name == "m.case"
+  metric_type: histogram
+- id: pct_012
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(percentile=90.0, suffix="_q") where metric.name == "m.case"
+  metric_type: histogram
+- id: pct_013
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(0.0) where metric.name == "m.case"
+  metric_type: histogram
+- id: pct_014
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(100.0) where metric.name == "m.case"
+  metric_type: histogram
+- id: pct_015
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(-5.0) where metric.name == "m.case"
+  metric_type: histogram
+- id: pct_016
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(150.0) where metric.name == "m.case"
+  metric_type: histogram
+- id: pct_017
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(95) where metric.name == "m.case"
+  metric_type: histogram
+- id: pct_018
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric("95") where metric.name == "m.case"
+  metric_type: histogram
+- id: pct_019
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric() where metric.name == "m.case"
+  metric_type: histogram
+- id: pct_020
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(95.0, 5) where metric.name == "m.case"
+  metric_type: histogram
+- id: pct_021
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(95.0) where metric.name == "m.case"
+  metric_type: gauge
+- id: pct_022
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(95.0) where metric.name == "m.case"
+  metric_type: sum
+- id: pct_023
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(95.0) where metric.name == "m.case"
+  metric_type: summary
+- id: pct_024
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(95.0) where metric.name == "m.case"
+  metric_type: exphist
+- id: pct_025
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(50.0) where metric.name == "m.case"
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "10", "bucketCounts": ["2", "5", "3"], "explicitBounds": [1.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "sum": 10.0, "min": 0.5, "max": 9.0}]}}
+- id: pct_026
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(95.0) where metric.name == "m.case"
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "10", "bucketCounts": ["2", "5", "3"], "explicitBounds": [1.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "sum": 10.0, "min": 0.5, "max": 9.0}]}}
+- id: pct_027
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(99.0) where metric.name == "m.case"
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "10", "bucketCounts": ["2", "5", "3"], "explicitBounds": [1.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "sum": 10.0, "min": 0.5, "max": 9.0}]}}
+- id: pct_028
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(95.0) where metric.name == "m.case"
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "10", "bucketCounts": ["2", "5", "3"], "explicitBounds": [1.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "sum": 10.0}]}}
+- id: pct_029
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(5.0) where metric.name == "m.case"
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "10", "bucketCounts": ["2", "5", "3"], "explicitBounds": [1.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "sum": 10.0}]}}
+- id: pct_030
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(5.0) where metric.name == "m.case"
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "10", "bucketCounts": ["2", "5", "3"], "explicitBounds": [-1.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "sum": 10.0}]}}
+- id: pct_031
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(5.0) where metric.name == "m.case"
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "10", "bucketCounts": ["2", "5", "3"], "explicitBounds": [-5.0, -1.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "sum": 10.0}]}}
+- id: pct_032
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(5.0) where metric.name == "m.case"
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "10", "bucketCounts": ["2", "5", "3"], "explicitBounds": [-5.0, -1.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "sum": 10.0, "min": -7.0}]}}
+- id: pct_033
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(5.0) where metric.name == "m.case"
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "10", "bucketCounts": ["2", "5", "3"], "explicitBounds": [-5.0, -1.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "sum": 10.0, "min": -3.0}]}}
+- id: pct_034
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(95.0) where metric.name == "m.case"
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "10", "bucketCounts": ["2", "5", "3"], "explicitBounds": [1.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "sum": 10.0, "max": 4.0}]}}
+- id: pct_035
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(50.0) where metric.name == "m.case"
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "10", "bucketCounts": ["10"], "explicitBounds": [], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "sum": 10.0, "min": 1.0, "max": 9.0}]}}
+- id: pct_036
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(50.0) where metric.name == "m.case"
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "10", "bucketCounts": ["10"], "explicitBounds": [], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "sum": 10.0}]}}
+- id: pct_037
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(50.0) where metric.name == "m.case"
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "0", "bucketCounts": ["0", "0", "0"], "explicitBounds": [1.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "sum": 10.0}]}}
+- id: pct_038
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(50.0) where metric.name == "m.case"
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "10", "bucketCounts": [], "explicitBounds": [], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "sum": 10.0}]}}
+- id: pct_039
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(50.0) where metric.name == "m.case"
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "10", "bucketCounts": ["5", "5"], "explicitBounds": [1.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "sum": 10.0}]}}
+- id: pct_040
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(50.0) where metric.name == "m.case"
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "20", "bucketCounts": ["2", "5", "3"], "explicitBounds": [1.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "sum": 10.0}]}}
+- id: pct_041
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(50.0) where metric.name == "m.case"
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "3", "bucketCounts": ["0", "0", "3"], "explicitBounds": [1.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "sum": 10.0, "min": 6.0, "max": 8.0}]}}
+- id: pct_042
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(50.0) where metric.name == "m.case"
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "3", "bucketCounts": ["0", "3", "0"], "explicitBounds": [1.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "sum": 10.0}]}}
+- id: pct_043
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(50.0) where metric.name == "m.case"
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "4", "bucketCounts": ["1", "1", "2"], "explicitBounds": [1.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "sum": 10.0}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "6", "bucketCounts": ["3", "2", "1"], "explicitBounds": [1.0, 5.0], "attributes": [{"key": "b", "value": {"intValue": "2"}}], "sum": 10.0}]}}
+- id: pct_044
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(50.0) where metric.name == "m.case"
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "0", "bucketCounts": ["0", "0", "0"], "explicitBounds": [1.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "sum": 10.0}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "6", "bucketCounts": ["3", "2", "1"], "explicitBounds": [1.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "sum": 10.0}]}}
+- id: pct_045
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(50.0) where metric.name == "m.case"
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "4", "bucketCounts": ["1", "1", "2"], "explicitBounds": [1.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "sum": 10.0}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "5", "bucketCounts": ["1", "1"], "explicitBounds": [1.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "sum": 10.0}]}}
+- id: pct_046
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(50.0) where metric.name == "m.case"
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "4", "bucketCounts": ["1", "1", "2"], "explicitBounds": [1.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "sum": 10.0}]}}
+- id: pct_047
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(33.3) where metric.name == "m.case"
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "1000", "bucketCounts": ["100", "300", "400", "200"], "explicitBounds": [10.0, 20.0, 30.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "sum": 10.0}]}}
+- id: pct_048
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(66.6) where metric.name == "m.case"
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "1000", "bucketCounts": ["100", "300", "400", "200"], "explicitBounds": [10.0, 20.0, 30.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "sum": 10.0, "min": 1.0, "max": 55.5}]}}
+- id: pct_049
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(99.9) where metric.name == "m.case"
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "100000", "bucketCounts": ["1", "99999", "0"], "explicitBounds": [0.1, 0.2], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "sum": 10.0}]}}
+- id: pct_050
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(50.0) where metric.name == "m.case"
+  record: {"name": "m.case", "unit": "s", "histogram": {"aggregationTemporality": 1, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "4", "bucketCounts": ["1", "1", "2"], "explicitBounds": [1.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "sum": 10.0}]}}
+- id: pct_051
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(50.0) where metric.name == "m.case"
+  record: {"name": "m.case", "description": "", "unit": "", "histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "4", "bucketCounts": ["1", "1", "2"], "explicitBounds": [1.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "sum": 10.0}]}}
+- id: pct_052
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(50.0) where metric.name == "m.case"
+  metric_type: exphist
+- id: pct_053
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(95.0) where metric.name == "m.case"
+  metric_type: exphist
+- id: pct_054
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(25.0) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "10", "scale": 0, "zeroCount": "0", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "positive": {"offset": 0, "bucketCounts": ["2", "3", "5"]}, "sum": 10.0}]}}
+- id: pct_055
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(75.0) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "10", "scale": 1, "zeroCount": "0", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "positive": {"offset": 2, "bucketCounts": ["2", "3", "5"]}, "sum": 10.0}]}}
+- id: pct_056
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(75.0) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "10", "scale": 3, "zeroCount": "0", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "positive": {"offset": -4, "bucketCounts": ["2", "3", "5"]}, "sum": 10.0}]}}
+- id: pct_057
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(75.0) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "10", "scale": -2, "zeroCount": "0", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "positive": {"offset": 1, "bucketCounts": ["2", "3", "5"]}, "sum": 10.0}]}}
+- id: pct_058
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(75.0) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "10", "scale": 10, "zeroCount": "0", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "positive": {"offset": 1000, "bucketCounts": ["2", "3", "5"]}, "sum": 10.0}]}}
+- id: pct_059
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(10.0) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "10", "scale": 2, "zeroCount": "0", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "negative": {"offset": 0, "bucketCounts": ["2", "3", "5"]}, "sum": 10.0}]}}
+- id: pct_060
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(60.0) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "10", "scale": 2, "zeroCount": "0", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "negative": {"offset": 0, "bucketCounts": ["2", "3", "5"]}, "sum": 10.0}]}}
+- id: pct_061
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(90.0) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "10", "scale": 2, "zeroCount": "0", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "negative": {"offset": -3, "bucketCounts": ["2", "3", "5"]}, "sum": 10.0}]}}
+- id: pct_062
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(50.0) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "10", "scale": 0, "zeroCount": "10", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "zeroThreshold": 0.5, "sum": 10.0}]}}
+- id: pct_063
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(50.0) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "10", "scale": 0, "zeroCount": "10", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "sum": 10.0}]}}
+- id: pct_064
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(50.0) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "10", "scale": 0, "zeroCount": "5", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "positive": {"offset": 0, "bucketCounts": ["5"]}, "zeroThreshold": 0.25, "sum": 10.0}]}}
+- id: pct_065
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(50.0) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "10", "scale": 0, "zeroCount": "5", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "negative": {"offset": 0, "bucketCounts": ["5"]}, "zeroThreshold": 0.25, "sum": 10.0}]}}
+- id: pct_066
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(50.0) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "15", "scale": 0, "zeroCount": "5", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "positive": {"offset": 0, "bucketCounts": ["5"]}, "negative": {"offset": 0, "bucketCounts": ["5"]}, "zeroThreshold": 0.25, "sum": 10.0}]}}
+- id: pct_067
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(30.0) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "15", "scale": 0, "zeroCount": "5", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "positive": {"offset": 0, "bucketCounts": ["5"]}, "negative": {"offset": 0, "bucketCounts": ["5"]}, "zeroThreshold": 0.25, "sum": 10.0}]}}
+- id: pct_068
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(99.0) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "15", "scale": 0, "zeroCount": "5", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "positive": {"offset": 0, "bucketCounts": ["5"]}, "negative": {"offset": 0, "bucketCounts": ["5"]}, "zeroThreshold": 0.25, "sum": 10.0}]}}
+- id: pct_069
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(50.0) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "0", "scale": 0, "zeroCount": "0", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "sum": 10.0}]}}
+- id: pct_070
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(50.0) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "10", "scale": 0, "zeroCount": "0", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "positive": {"offset": 0, "bucketCounts": ["2", "3"]}, "sum": 10.0}]}}
+- id: pct_071
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(50.0) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "4", "scale": 5, "zeroCount": "0", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "positive": {"offset": 0, "bucketCounts": ["1", "1", "1", "1"]}, "sum": 10.0}]}}
+- id: pct_072
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(50.0) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "4", "scale": -3, "zeroCount": "0", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "positive": {"offset": 0, "bucketCounts": ["1", "1", "1", "1"]}, "sum": 10.0}]}}
+- id: pct_073
+  tolerance: 1e-9
+  context: metric
+  statement: extract_percentile_metric(50.0) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "4", "scale": 2, "zeroCount": "0", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "positive": {"offset": -1, "bucketCounts": ["1", "1", "1", "1"]}, "sum": 10.0}]}}
+- id: conv_000
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("upper", [1.0, 5.0]) where metric.name == "m.case"
+  metric_type: exphist
+- id: conv_001
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("midpoint", [1.0, 5.0]) where metric.name == "m.case"
+  metric_type: exphist
+- id: conv_002
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("uniform", [1.0, 5.0]) where metric.name == "m.case"
+  metric_type: exphist
+- id: conv_004
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram(distribution_fn="upper", explicit_bounds=[1.0, 5.0]) where metric.name == "m.case"
+  metric_type: exphist
+- id: conv_005
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("upper", [0.0]) where metric.name == "m.case"
+  metric_type: exphist
+- id: conv_006
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("upper", [-5.0, 0.0, 5.0]) where metric.name == "m.case"
+  metric_type: exphist
+- id: conv_007
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("upper", []) where metric.name == "m.case"
+  metric_type: exphist
+- id: conv_008
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("upper", [5.0, 1.0]) where metric.name == "m.case"
+  metric_type: exphist
+- id: conv_009
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("upper", [1.0, 1.0]) where metric.name == "m.case"
+  metric_type: exphist
+- id: conv_010
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("bogus", [1.0, 5.0]) where metric.name == "m.case"
+  metric_type: exphist
+- id: conv_012
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("upper", [1, 5]) where metric.name == "m.case"
+  metric_type: exphist
+- id: conv_013
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("upper") where metric.name == "m.case"
+  metric_type: exphist
+- id: conv_014
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram(upper, [1.0]) where metric.name == "m.case"
+  metric_type: exphist
+- id: conv_015
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("upper", "x") where metric.name == "m.case"
+  metric_type: exphist
+- id: conv_016
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("upper", [1.0, 5.0], 3) where metric.name == "m.case"
+  metric_type: exphist
+- id: conv_017
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("upper", [1.0, 5.0]) where metric.name == "m.case"
+  metric_type: gauge
+- id: conv_018
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("upper", [1.0, 5.0]) where metric.name == "m.case"
+  metric_type: sum
+- id: conv_019
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("upper", [1.0, 5.0]) where metric.name == "m.case"
+  metric_type: histogram
+- id: conv_020
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("upper", [1.0, 5.0]) where metric.name == "m.case"
+  metric_type: summary
+- id: conv_021
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("upper", [0.5, 1.5, 4.0, 10.0, 100.0]) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "20", "scale": -3, "zeroCount": "0", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "positive": {"offset": -2, "bucketCounts": ["1", "2", "3", "4", "5", "5"]}, "sum": 10.0}]}}
+- id: conv_022
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("upper", [0.5, 1.5, 4.0, 10.0, 100.0]) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "20", "scale": -1, "zeroCount": "0", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "positive": {"offset": -2, "bucketCounts": ["1", "2", "3", "4", "5", "5"]}, "sum": 10.0}]}}
+- id: conv_023
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("upper", [0.5, 1.5, 4.0, 10.0, 100.0]) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "20", "scale": 0, "zeroCount": "0", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "positive": {"offset": -2, "bucketCounts": ["1", "2", "3", "4", "5", "5"]}, "sum": 10.0}]}}
+- id: conv_024
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("upper", [0.5, 1.5, 4.0, 10.0, 100.0]) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "20", "scale": 1, "zeroCount": "0", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "positive": {"offset": -2, "bucketCounts": ["1", "2", "3", "4", "5", "5"]}, "sum": 10.0}]}}
+- id: conv_025
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("upper", [0.5, 1.5, 4.0, 10.0, 100.0]) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "20", "scale": 2, "zeroCount": "0", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "positive": {"offset": -2, "bucketCounts": ["1", "2", "3", "4", "5", "5"]}, "sum": 10.0}]}}
+- id: conv_026
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("upper", [0.5, 1.5, 4.0, 10.0, 100.0]) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "20", "scale": 5, "zeroCount": "0", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "positive": {"offset": -2, "bucketCounts": ["1", "2", "3", "4", "5", "5"]}, "sum": 10.0}]}}
+- id: conv_027
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("upper", [0.5, 1.5, 4.0, 10.0, 100.0]) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "20", "scale": 10, "zeroCount": "0", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "positive": {"offset": -2, "bucketCounts": ["1", "2", "3", "4", "5", "5"]}, "sum": 10.0}]}}
+- id: conv_028
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("upper", [-10.0, -1.0, 0.0, 1.0, 10.0]) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "24", "scale": 0, "zeroCount": "5", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "positive": {"offset": 0, "bucketCounts": ["1", "2", "3", "4"]}, "negative": {"offset": 0, "bucketCounts": ["2", "3", "4", "5"]}, "zeroThreshold": 0.5, "sum": 10.0}]}}
+- id: conv_029
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("upper", [-2.0, 0.0, 2.0]) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "14", "scale": 1, "zeroCount": "2", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "positive": {"offset": -1, "bucketCounts": ["1", "2", "3"]}, "negative": {"offset": -1, "bucketCounts": ["2", "3", "1"]}, "zeroThreshold": 0.1, "sum": 10.0}]}}
+- id: conv_030
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("upper", [0.25, 0.75]) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "9", "scale": 0, "zeroCount": "9", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "zeroThreshold": 1.0, "sum": 10.0}]}}
+- id: conv_031
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("upper", [0.25, 0.75]) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "9", "scale": 0, "zeroCount": "9", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "sum": 10.0}]}}
+- id: conv_032
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("upper", [3.0]) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "1000", "scale": 4, "zeroCount": "0", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "positive": {"offset": -20, "bucketCounts": ["100", "100", "100", "100", "100", "100", "100", "100", "100", "100"]}, "sum": 10.0}]}}
+- id: conv_033
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("upper", [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0]) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "56", "scale": 2, "zeroCount": "0", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "positive": {"offset": 0, "bucketCounts": ["7", "7", "7", "7", "7", "7", "7", "7"]}, "sum": 10.0}]}}
+- id: conv_034
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("upper", [1.0, 5.0]) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "10", "scale": 0, "zeroCount": "0", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "positive": {"offset": 0, "bucketCounts": ["1", "2", "3"]}}]}}
+- id: conv_035
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("upper", [1.0, 5.0]) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "10", "scale": 0, "zeroCount": "0", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "positive": {"offset": 0, "bucketCounts": ["1", "2", "3", "4"]}, "sum": 7.5, "min": 0.5, "max": 9.0}]}}
+- id: conv_036
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("upper", [1.0, 5.0]) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 1, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "10", "scale": 0, "zeroCount": "0", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "positive": {"offset": 0, "bucketCounts": ["1", "2", "3", "4"]}, "sum": 10.0}]}}
+- id: conv_037
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("upper", [1.0, 5.0]) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "10", "scale": 0, "zeroCount": "0", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "positive": {"offset": 0, "bucketCounts": ["1", "2", "3", "4"]}, "sum": 10.0}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "4", "scale": 1, "zeroCount": "0", "attributes": [{"key": "b", "value": {"intValue": "2"}}], "positive": {"offset": 0, "bucketCounts": ["1", "3"]}, "sum": 10.0}]}}
+- id: conv_038
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("midpoint", [0.5, 1.5, 4.0, 10.0, 100.0]) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "20", "scale": -3, "zeroCount": "0", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "positive": {"offset": -2, "bucketCounts": ["1", "2", "3", "4", "5", "5"]}, "sum": 10.0}]}}
+- id: conv_039
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("midpoint", [0.5, 1.5, 4.0, 10.0, 100.0]) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "20", "scale": -1, "zeroCount": "0", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "positive": {"offset": -2, "bucketCounts": ["1", "2", "3", "4", "5", "5"]}, "sum": 10.0}]}}
+- id: conv_040
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("midpoint", [0.5, 1.5, 4.0, 10.0, 100.0]) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "20", "scale": 0, "zeroCount": "0", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "positive": {"offset": -2, "bucketCounts": ["1", "2", "3", "4", "5", "5"]}, "sum": 10.0}]}}
+- id: conv_041
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("midpoint", [0.5, 1.5, 4.0, 10.0, 100.0]) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "20", "scale": 1, "zeroCount": "0", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "positive": {"offset": -2, "bucketCounts": ["1", "2", "3", "4", "5", "5"]}, "sum": 10.0}]}}
+- id: conv_042
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("midpoint", [0.5, 1.5, 4.0, 10.0, 100.0]) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "20", "scale": 2, "zeroCount": "0", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "positive": {"offset": -2, "bucketCounts": ["1", "2", "3", "4", "5", "5"]}, "sum": 10.0}]}}
+- id: conv_043
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("midpoint", [0.5, 1.5, 4.0, 10.0, 100.0]) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "20", "scale": 5, "zeroCount": "0", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "positive": {"offset": -2, "bucketCounts": ["1", "2", "3", "4", "5", "5"]}, "sum": 10.0}]}}
+- id: conv_044
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("midpoint", [0.5, 1.5, 4.0, 10.0, 100.0]) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "20", "scale": 10, "zeroCount": "0", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "positive": {"offset": -2, "bucketCounts": ["1", "2", "3", "4", "5", "5"]}, "sum": 10.0}]}}
+- id: conv_045
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("midpoint", [-10.0, -1.0, 0.0, 1.0, 10.0]) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "24", "scale": 0, "zeroCount": "5", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "positive": {"offset": 0, "bucketCounts": ["1", "2", "3", "4"]}, "negative": {"offset": 0, "bucketCounts": ["2", "3", "4", "5"]}, "zeroThreshold": 0.5, "sum": 10.0}]}}
+- id: conv_046
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("midpoint", [-2.0, 0.0, 2.0]) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "14", "scale": 1, "zeroCount": "2", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "positive": {"offset": -1, "bucketCounts": ["1", "2", "3"]}, "negative": {"offset": -1, "bucketCounts": ["2", "3", "1"]}, "zeroThreshold": 0.1, "sum": 10.0}]}}
+- id: conv_047
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("midpoint", [0.25, 0.75]) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "9", "scale": 0, "zeroCount": "9", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "zeroThreshold": 1.0, "sum": 10.0}]}}
+- id: conv_048
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("midpoint", [0.25, 0.75]) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "9", "scale": 0, "zeroCount": "9", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "sum": 10.0}]}}
+- id: conv_049
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("midpoint", [3.0]) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "1000", "scale": 4, "zeroCount": "0", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "positive": {"offset": -20, "bucketCounts": ["100", "100", "100", "100", "100", "100", "100", "100", "100", "100"]}, "sum": 10.0}]}}
+- id: conv_050
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("midpoint", [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0]) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "56", "scale": 2, "zeroCount": "0", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "positive": {"offset": 0, "bucketCounts": ["7", "7", "7", "7", "7", "7", "7", "7"]}, "sum": 10.0}]}}
+- id: conv_051
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("midpoint", [1.0, 5.0]) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "10", "scale": 0, "zeroCount": "0", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "positive": {"offset": 0, "bucketCounts": ["1", "2", "3"]}}]}}
+- id: conv_052
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("midpoint", [1.0, 5.0]) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "10", "scale": 0, "zeroCount": "0", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "positive": {"offset": 0, "bucketCounts": ["1", "2", "3", "4"]}, "sum": 7.5, "min": 0.5, "max": 9.0}]}}
+- id: conv_053
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("midpoint", [1.0, 5.0]) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 1, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "10", "scale": 0, "zeroCount": "0", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "positive": {"offset": 0, "bucketCounts": ["1", "2", "3", "4"]}, "sum": 10.0}]}}
+- id: conv_054
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("midpoint", [1.0, 5.0]) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "10", "scale": 0, "zeroCount": "0", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "positive": {"offset": 0, "bucketCounts": ["1", "2", "3", "4"]}, "sum": 10.0}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "4", "scale": 1, "zeroCount": "0", "attributes": [{"key": "b", "value": {"intValue": "2"}}], "positive": {"offset": 0, "bucketCounts": ["1", "3"]}, "sum": 10.0}]}}
+- id: conv_055
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("uniform", [0.5, 1.5, 4.0, 10.0, 100.0]) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "20", "scale": -3, "zeroCount": "0", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "positive": {"offset": -2, "bucketCounts": ["1", "2", "3", "4", "5", "5"]}, "sum": 10.0}]}}
+- id: conv_056
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("uniform", [0.5, 1.5, 4.0, 10.0, 100.0]) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "20", "scale": -1, "zeroCount": "0", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "positive": {"offset": -2, "bucketCounts": ["1", "2", "3", "4", "5", "5"]}, "sum": 10.0}]}}
+- id: conv_057
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("uniform", [0.5, 1.5, 4.0, 10.0, 100.0]) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "20", "scale": 0, "zeroCount": "0", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "positive": {"offset": -2, "bucketCounts": ["1", "2", "3", "4", "5", "5"]}, "sum": 10.0}]}}
+- id: conv_058
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("uniform", [0.5, 1.5, 4.0, 10.0, 100.0]) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "20", "scale": 1, "zeroCount": "0", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "positive": {"offset": -2, "bucketCounts": ["1", "2", "3", "4", "5", "5"]}, "sum": 10.0}]}}
+- id: conv_059
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("uniform", [0.5, 1.5, 4.0, 10.0, 100.0]) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "20", "scale": 2, "zeroCount": "0", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "positive": {"offset": -2, "bucketCounts": ["1", "2", "3", "4", "5", "5"]}, "sum": 10.0}]}}
+- id: conv_060
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("uniform", [0.5, 1.5, 4.0, 10.0, 100.0]) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "20", "scale": 5, "zeroCount": "0", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "positive": {"offset": -2, "bucketCounts": ["1", "2", "3", "4", "5", "5"]}, "sum": 10.0}]}}
+- id: conv_061
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("uniform", [0.5, 1.5, 4.0, 10.0, 100.0]) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "20", "scale": 10, "zeroCount": "0", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "positive": {"offset": -2, "bucketCounts": ["1", "2", "3", "4", "5", "5"]}, "sum": 10.0}]}}
+- id: conv_062
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("uniform", [-10.0, -1.0, 0.0, 1.0, 10.0]) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "24", "scale": 0, "zeroCount": "5", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "positive": {"offset": 0, "bucketCounts": ["1", "2", "3", "4"]}, "negative": {"offset": 0, "bucketCounts": ["2", "3", "4", "5"]}, "zeroThreshold": 0.5, "sum": 10.0}]}}
+- id: conv_063
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("uniform", [-2.0, 0.0, 2.0]) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "14", "scale": 1, "zeroCount": "2", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "positive": {"offset": -1, "bucketCounts": ["1", "2", "3"]}, "negative": {"offset": -1, "bucketCounts": ["2", "3", "1"]}, "zeroThreshold": 0.1, "sum": 10.0}]}}
+- id: conv_064
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("uniform", [0.25, 0.75]) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "9", "scale": 0, "zeroCount": "9", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "zeroThreshold": 1.0, "sum": 10.0}]}}
+- id: conv_065
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("uniform", [0.25, 0.75]) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "9", "scale": 0, "zeroCount": "9", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "sum": 10.0}]}}
+- id: conv_066
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("uniform", [3.0]) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "1000", "scale": 4, "zeroCount": "0", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "positive": {"offset": -20, "bucketCounts": ["100", "100", "100", "100", "100", "100", "100", "100", "100", "100"]}, "sum": 10.0}]}}
+- id: conv_067
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("uniform", [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0]) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "56", "scale": 2, "zeroCount": "0", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "positive": {"offset": 0, "bucketCounts": ["7", "7", "7", "7", "7", "7", "7", "7"]}, "sum": 10.0}]}}
+- id: conv_068
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("uniform", [1.0, 5.0]) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "10", "scale": 0, "zeroCount": "0", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "positive": {"offset": 0, "bucketCounts": ["1", "2", "3"]}}]}}
+- id: conv_069
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("uniform", [1.0, 5.0]) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "10", "scale": 0, "zeroCount": "0", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "positive": {"offset": 0, "bucketCounts": ["1", "2", "3", "4"]}, "sum": 7.5, "min": 0.5, "max": 9.0}]}}
+- id: conv_070
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("uniform", [1.0, 5.0]) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 1, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "10", "scale": 0, "zeroCount": "0", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "positive": {"offset": 0, "bucketCounts": ["1", "2", "3", "4"]}, "sum": 10.0}]}}
+- id: conv_071
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("uniform", [1.0, 5.0]) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "10", "scale": 0, "zeroCount": "0", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "positive": {"offset": 0, "bucketCounts": ["1", "2", "3", "4"]}, "sum": 10.0}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "4", "scale": 1, "zeroCount": "0", "attributes": [{"key": "b", "value": {"intValue": "2"}}], "positive": {"offset": 0, "bucketCounts": ["1", "3"]}, "sum": 10.0}]}}
+- id: conv_072
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("upper", [1.0, 5.0]) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "11", "scale": 0, "zeroCount": "0", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "positive": {"offset": 0, "bucketCounts": ["1", "2", "3", "4"]}, "sum": 10.0}]}}
+- id: conv_073
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("upper", [1.0, 5.0]) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "10", "scale": 0, "zeroCount": "0", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "positive": {"offset": 0, "bucketCounts": ["1", "2", "3", "4"]}, "zeroThreshold": -1.0, "sum": 10.0}]}}
+- id: conv_074
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("upper", [1.0, 5.0]) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "10", "scale": 25, "zeroCount": "0", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "positive": {"offset": 0, "bucketCounts": ["1", "2", "3", "4"]}, "sum": 10.0}]}}
+- id: conv_075
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("upper", [1.0, 5.0]) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "10", "scale": -11, "zeroCount": "0", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "positive": {"offset": 0, "bucketCounts": ["1", "2", "3", "4"]}, "sum": 10.0}]}}
+- id: conv_076
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("upper", [1.0, 5.0]) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "10", "scale": 0, "zeroCount": "0", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "positive": {"offset": 0, "bucketCounts": ["1", "2", "3", "4"]}, "sum": 10.0}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "5", "scale": 0, "zeroCount": "0", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "positive": {"offset": 0, "bucketCounts": ["1", "2"]}, "sum": 10.0}]}}
+- id: conv_077
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("upper", [1.0, 5.0]) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "5", "scale": -10, "zeroCount": "0", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "positive": {"offset": 0, "bucketCounts": ["5"]}, "sum": 10.0}]}}
+- id: conv_078
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("upper", [1.0, 5.0]) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "5", "scale": -10, "zeroCount": "0", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "positive": {"offset": -1, "bucketCounts": ["5"]}, "sum": 10.0}]}}
+- id: conv_079
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("upper", [1.0, 5.0]) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "5", "scale": 0, "zeroCount": "0", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "positive": {"offset": 1100, "bucketCounts": ["5"]}, "sum": 10.0}]}}
+- id: conv_080
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("upper", [1.0, 5.0]) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "5", "scale": 0, "zeroCount": "0", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "negative": {"offset": 1100, "bucketCounts": ["5"]}, "sum": 10.0}]}}
+- id: conv_081
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("uniform", [1.0, 5.0]) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "5", "scale": 0, "zeroCount": "0", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "positive": {"offset": -1100, "bucketCounts": ["5"]}, "sum": 10.0}]}}
+- id: conv_082
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("random", [8.0]) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "5", "scale": 0, "zeroCount": "0", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "positive": {"offset": 0, "bucketCounts": ["1", "1", "1", "1"]}, "sum": 10.0}]}}
+- id: conv_083
+  tolerance: 1e-9
+  context: metric
+  statement: convert_exponential_histogram_to_histogram("random", [1000.0]) where metric.name == "m.case"
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "5", "scale": 0, "zeroCount": "0", "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "positive": {"offset": 0, "bucketCounts": ["1", "1", "1", "1"]}, "sum": 10.0}]}}

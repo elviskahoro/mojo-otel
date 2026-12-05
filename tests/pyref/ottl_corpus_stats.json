@@ -19,6 +19,11 @@
   "passed": 49,
   "total": 51
  },
+ "datapoint_types.yaml": {
+  "known_gaps": 4,
+  "passed": 86,
+  "total": 90
+ },
  "dp_summary.yaml": {
   "known_gaps": 0,
   "passed": 18,
@@ -38,6 +43,16 @@
   "known_gaps": 0,
   "passed": 55,
   "total": 55
+ },
+ "hist_funcs.yaml": {
+  "known_gaps": 0,
+  "passed": 156,
+  "total": 156
+ },
+ "hist_merge.yaml": {
+  "known_gaps": 0,
+  "passed": 50,
+  "total": 50
  },
  "log_basic.yaml": {
   "known_gaps": 0,
@@ -99,10 +114,20 @@
   "passed": 37,
   "total": 38
  },
+ "semconv.yaml": {
+  "known_gaps": 0,
+  "passed": 308,
+  "total": 308
+ },
  "span.yaml": {
   "known_gaps": 5,
   "passed": 70,
   "total": 75
+ },
+ "span_kind.yaml": {
+  "known_gaps": 0,
+  "passed": 44,
+  "total": 44
  },
  "spanevent.yaml": {
   "known_gaps": 3,

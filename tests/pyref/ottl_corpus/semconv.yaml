@@ -1,0 +1,1228 @@
+- id: semconv_000
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 0, "attributes": [{"key": "http.request.method", "value": {"stringValue": "GET"}}, {"key": "http.route", "value": {"stringValue": "/users/{id}"}}, {"key": "url.template", "value": {"stringValue": "/tmpl/{x}"}}]}
+- id: semconv_001
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 0, "attributes": [{"key": "http.method", "value": {"stringValue": "POST"}}]}
+- id: semconv_002
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 0, "attributes": [{"key": "http.request.method", "value": {"stringValue": "_OTHER"}}, {"key": "http.route", "value": {"stringValue": "/r"}}]}
+- id: semconv_003
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 0, "attributes": [{"key": "http.request.method", "value": {"stringValue": "GET"}}, {"key": "url.template", "value": {"stringValue": "/t"}}]}
+- id: semconv_004
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 0, "attributes": [{"key": "rpc.system.name", "value": {"stringValue": "grpc"}}, {"key": "rpc.method", "value": {"stringValue": "pkg.Svc/Method"}}]}
+- id: semconv_005
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 0, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.grpc.method", "value": {"stringValue": "Method"}}, {"key": "rpc.grpc.service", "value": {"stringValue": "pkg.Svc"}}]}
+- id: semconv_006
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 0, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.service", "value": {"stringValue": "pkg.Svc"}}]}
+- id: semconv_007
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 0, "attributes": [{"key": "rpc.system.name", "value": {"stringValue": "grpc"}}, {"key": "rpc.method", "value": {"stringValue": "_OTHER"}}]}
+- id: semconv_008
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 0, "attributes": [{"key": "rpc.system.name", "value": {"stringValue": "grpc"}}, {"key": "rpc.method", "value": {"stringValue": "Short"}}, {"key": "rpc.service", "value": {"stringValue": "pkg.Svc"}}]}
+- id: semconv_009
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 0, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}]}
+- id: semconv_010
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 0, "attributes": [{"key": "db.system.name", "value": {"stringValue": "postgresql"}}, {"key": "db.operation.name", "value": {"stringValue": "SELECT"}}, {"key": "db.collection.name", "value": {"stringValue": "users"}}, {"key": "db.namespace", "value": {"stringValue": "app"}}]}
+- id: semconv_011
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 0, "attributes": [{"key": "db.system", "value": {"stringValue": "mysql"}}, {"key": "db.operation", "value": {"stringValue": "INSERT"}}, {"key": "db.name", "value": {"stringValue": "shop"}}]}
+- id: semconv_012
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 0, "attributes": [{"key": "db.system.name", "value": {"stringValue": "redis"}}]}
+- id: semconv_013
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 0, "attributes": [{"key": "db.system.name", "value": {"stringValue": "pg"}}, {"key": "db.query.summary", "value": {"stringValue": "SELECT users"}}, {"key": "db.operation.name", "value": {"stringValue": "SELECT"}}]}
+- id: semconv_014
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 0, "attributes": [{"key": "db.system.name", "value": {"stringValue": "pg"}}, {"key": "db.stored_procedure.name", "value": {"stringValue": "proc1"}}, {"key": "db.namespace", "value": {"stringValue": "d"}}]}
+- id: semconv_015
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 0, "attributes": [{"key": "db.system.name", "value": {"stringValue": "pg"}}, {"key": "server.address", "value": {"stringValue": "db.local"}}, {"key": "server.port", "value": {"intValue": "5432"}}]}
+- id: semconv_016
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 0, "attributes": [{"key": "db.system.name", "value": {"stringValue": "pg"}}, {"key": "server.address", "value": {"stringValue": "db.local"}}]}
+- id: semconv_017
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 0, "attributes": [{"key": "db.system.name", "value": {"stringValue": "pg"}}, {"key": "db.namespace", "value": {"stringValue": "onlyns"}}]}
+- id: semconv_018
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 0, "attributes": [{"key": "messaging.system", "value": {"stringValue": "kafka"}}, {"key": "messaging.operation.name", "value": {"stringValue": "publish"}}, {"key": "messaging.destination.name", "value": {"stringValue": "orders"}}]}
+- id: semconv_019
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 0, "attributes": [{"key": "messaging.system", "value": {"stringValue": "kafka"}}, {"key": "messaging.operation", "value": {"stringValue": "receive"}}, {"key": "messaging.destination", "value": {"stringValue": "orders"}}]}
+- id: semconv_020
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 0, "attributes": [{"key": "messaging.system", "value": {"stringValue": "kafka"}}]}
+- id: semconv_021
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 0, "attributes": [{"key": "messaging.system", "value": {"stringValue": "rabbit"}}, {"key": "messaging.destination.temporary", "value": {"boolValue": true}}, {"key": "messaging.operation.name", "value": {"stringValue": "send"}}]}
+- id: semconv_022
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 0, "attributes": [{"key": "messaging.system", "value": {"stringValue": "rabbit"}}, {"key": "messaging.destination.anonymous", "value": {"boolValue": true}}]}
+- id: semconv_023
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 0, "attributes": [{"key": "messaging.system", "value": {"stringValue": "rabbit"}}, {"key": "messaging.destination.template", "value": {"stringValue": "tpl/{x}"}}, {"key": "messaging.destination.name", "value": {"stringValue": "n"}}]}
+- id: semconv_024
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 0, "attributes": [{"key": "messaging.system", "value": {"stringValue": "rabbit"}}, {"key": "server.address", "value": {"stringValue": "mq"}}, {"key": "server.port", "value": {"intValue": "5672"}}]}
+- id: semconv_025
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 0, "attributes": [{"key": "messaging.system", "value": {"stringValue": "rabbit"}}, {"key": "messaging.destination.temporary", "value": {"stringValue": "yes"}}, {"key": "messaging.destination.name", "value": {"stringValue": "n2"}}]}
+- id: semconv_026
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 0, "attributes": [{"key": "http.request.method", "value": {"stringValue": "GET"}}, {"key": "rpc.system.name", "value": {"stringValue": "grpc"}}, {"key": "db.system.name", "value": {"stringValue": "pg"}}, {"key": "messaging.system", "value": {"stringValue": "k"}}]}
+- id: semconv_027
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 0, "attributes": [{"key": "rpc.system.name", "value": {"stringValue": "grpc"}}, {"key": "db.system.name", "value": {"stringValue": "pg"}}, {"key": "messaging.system", "value": {"stringValue": "k"}}]}
+- id: semconv_028
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 0, "attributes": [{"key": "db.system.name", "value": {"stringValue": "pg"}}, {"key": "messaging.system", "value": {"stringValue": "k"}}]}
+- id: semconv_029
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 0, "attributes": [{"key": "http.request.method", "value": {"intValue": "5"}}, {"key": "http.route", "value": {"doubleValue": 1.5}}]}
+- id: semconv_030
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 0, "attributes": []}
+- id: semconv_031
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 1, "attributes": [{"key": "http.request.method", "value": {"stringValue": "GET"}}, {"key": "http.route", "value": {"stringValue": "/users/{id}"}}, {"key": "url.template", "value": {"stringValue": "/tmpl/{x}"}}]}
+- id: semconv_032
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 1, "attributes": [{"key": "http.method", "value": {"stringValue": "POST"}}]}
+- id: semconv_033
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 1, "attributes": [{"key": "http.request.method", "value": {"stringValue": "_OTHER"}}, {"key": "http.route", "value": {"stringValue": "/r"}}]}
+- id: semconv_034
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 1, "attributes": [{"key": "http.request.method", "value": {"stringValue": "GET"}}, {"key": "url.template", "value": {"stringValue": "/t"}}]}
+- id: semconv_035
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 1, "attributes": [{"key": "rpc.system.name", "value": {"stringValue": "grpc"}}, {"key": "rpc.method", "value": {"stringValue": "pkg.Svc/Method"}}]}
+- id: semconv_036
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 1, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.grpc.method", "value": {"stringValue": "Method"}}, {"key": "rpc.grpc.service", "value": {"stringValue": "pkg.Svc"}}]}
+- id: semconv_037
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 1, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.service", "value": {"stringValue": "pkg.Svc"}}]}
+- id: semconv_038
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 1, "attributes": [{"key": "rpc.system.name", "value": {"stringValue": "grpc"}}, {"key": "rpc.method", "value": {"stringValue": "_OTHER"}}]}
+- id: semconv_039
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 1, "attributes": [{"key": "rpc.system.name", "value": {"stringValue": "grpc"}}, {"key": "rpc.method", "value": {"stringValue": "Short"}}, {"key": "rpc.service", "value": {"stringValue": "pkg.Svc"}}]}
+- id: semconv_040
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 1, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}]}
+- id: semconv_041
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 1, "attributes": [{"key": "db.system.name", "value": {"stringValue": "postgresql"}}, {"key": "db.operation.name", "value": {"stringValue": "SELECT"}}, {"key": "db.collection.name", "value": {"stringValue": "users"}}, {"key": "db.namespace", "value": {"stringValue": "app"}}]}
+- id: semconv_042
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 1, "attributes": [{"key": "db.system", "value": {"stringValue": "mysql"}}, {"key": "db.operation", "value": {"stringValue": "INSERT"}}, {"key": "db.name", "value": {"stringValue": "shop"}}]}
+- id: semconv_043
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 1, "attributes": [{"key": "db.system.name", "value": {"stringValue": "redis"}}]}
+- id: semconv_044
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 1, "attributes": [{"key": "db.system.name", "value": {"stringValue": "pg"}}, {"key": "db.query.summary", "value": {"stringValue": "SELECT users"}}, {"key": "db.operation.name", "value": {"stringValue": "SELECT"}}]}
+- id: semconv_045
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 1, "attributes": [{"key": "db.system.name", "value": {"stringValue": "pg"}}, {"key": "db.stored_procedure.name", "value": {"stringValue": "proc1"}}, {"key": "db.namespace", "value": {"stringValue": "d"}}]}
+- id: semconv_046
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 1, "attributes": [{"key": "db.system.name", "value": {"stringValue": "pg"}}, {"key": "server.address", "value": {"stringValue": "db.local"}}, {"key": "server.port", "value": {"intValue": "5432"}}]}
+- id: semconv_047
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 1, "attributes": [{"key": "db.system.name", "value": {"stringValue": "pg"}}, {"key": "server.address", "value": {"stringValue": "db.local"}}]}
+- id: semconv_048
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 1, "attributes": [{"key": "db.system.name", "value": {"stringValue": "pg"}}, {"key": "db.namespace", "value": {"stringValue": "onlyns"}}]}
+- id: semconv_049
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 1, "attributes": [{"key": "messaging.system", "value": {"stringValue": "kafka"}}, {"key": "messaging.operation.name", "value": {"stringValue": "publish"}}, {"key": "messaging.destination.name", "value": {"stringValue": "orders"}}]}
+- id: semconv_050
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 1, "attributes": [{"key": "messaging.system", "value": {"stringValue": "kafka"}}, {"key": "messaging.operation", "value": {"stringValue": "receive"}}, {"key": "messaging.destination", "value": {"stringValue": "orders"}}]}
+- id: semconv_051
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 1, "attributes": [{"key": "messaging.system", "value": {"stringValue": "kafka"}}]}
+- id: semconv_052
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 1, "attributes": [{"key": "messaging.system", "value": {"stringValue": "rabbit"}}, {"key": "messaging.destination.temporary", "value": {"boolValue": true}}, {"key": "messaging.operation.name", "value": {"stringValue": "send"}}]}
+- id: semconv_053
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 1, "attributes": [{"key": "messaging.system", "value": {"stringValue": "rabbit"}}, {"key": "messaging.destination.anonymous", "value": {"boolValue": true}}]}
+- id: semconv_054
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 1, "attributes": [{"key": "messaging.system", "value": {"stringValue": "rabbit"}}, {"key": "messaging.destination.template", "value": {"stringValue": "tpl/{x}"}}, {"key": "messaging.destination.name", "value": {"stringValue": "n"}}]}
+- id: semconv_055
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 1, "attributes": [{"key": "messaging.system", "value": {"stringValue": "rabbit"}}, {"key": "server.address", "value": {"stringValue": "mq"}}, {"key": "server.port", "value": {"intValue": "5672"}}]}
+- id: semconv_056
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 1, "attributes": [{"key": "messaging.system", "value": {"stringValue": "rabbit"}}, {"key": "messaging.destination.temporary", "value": {"stringValue": "yes"}}, {"key": "messaging.destination.name", "value": {"stringValue": "n2"}}]}
+- id: semconv_057
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 1, "attributes": [{"key": "http.request.method", "value": {"stringValue": "GET"}}, {"key": "rpc.system.name", "value": {"stringValue": "grpc"}}, {"key": "db.system.name", "value": {"stringValue": "pg"}}, {"key": "messaging.system", "value": {"stringValue": "k"}}]}
+- id: semconv_058
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 1, "attributes": [{"key": "rpc.system.name", "value": {"stringValue": "grpc"}}, {"key": "db.system.name", "value": {"stringValue": "pg"}}, {"key": "messaging.system", "value": {"stringValue": "k"}}]}
+- id: semconv_059
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 1, "attributes": [{"key": "db.system.name", "value": {"stringValue": "pg"}}, {"key": "messaging.system", "value": {"stringValue": "k"}}]}
+- id: semconv_060
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 1, "attributes": [{"key": "http.request.method", "value": {"intValue": "5"}}, {"key": "http.route", "value": {"doubleValue": 1.5}}]}
+- id: semconv_061
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 1, "attributes": []}
+- id: semconv_062
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 2, "attributes": [{"key": "http.request.method", "value": {"stringValue": "GET"}}, {"key": "http.route", "value": {"stringValue": "/users/{id}"}}, {"key": "url.template", "value": {"stringValue": "/tmpl/{x}"}}]}
+- id: semconv_063
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 2, "attributes": [{"key": "http.method", "value": {"stringValue": "POST"}}]}
+- id: semconv_064
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 2, "attributes": [{"key": "http.request.method", "value": {"stringValue": "_OTHER"}}, {"key": "http.route", "value": {"stringValue": "/r"}}]}
+- id: semconv_065
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 2, "attributes": [{"key": "http.request.method", "value": {"stringValue": "GET"}}, {"key": "url.template", "value": {"stringValue": "/t"}}]}
+- id: semconv_066
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 2, "attributes": [{"key": "rpc.system.name", "value": {"stringValue": "grpc"}}, {"key": "rpc.method", "value": {"stringValue": "pkg.Svc/Method"}}]}
+- id: semconv_067
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 2, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.grpc.method", "value": {"stringValue": "Method"}}, {"key": "rpc.grpc.service", "value": {"stringValue": "pkg.Svc"}}]}
+- id: semconv_068
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 2, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.service", "value": {"stringValue": "pkg.Svc"}}]}
+- id: semconv_069
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 2, "attributes": [{"key": "rpc.system.name", "value": {"stringValue": "grpc"}}, {"key": "rpc.method", "value": {"stringValue": "_OTHER"}}]}
+- id: semconv_070
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 2, "attributes": [{"key": "rpc.system.name", "value": {"stringValue": "grpc"}}, {"key": "rpc.method", "value": {"stringValue": "Short"}}, {"key": "rpc.service", "value": {"stringValue": "pkg.Svc"}}]}
+- id: semconv_071
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 2, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}]}
+- id: semconv_072
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 2, "attributes": [{"key": "db.system.name", "value": {"stringValue": "postgresql"}}, {"key": "db.operation.name", "value": {"stringValue": "SELECT"}}, {"key": "db.collection.name", "value": {"stringValue": "users"}}, {"key": "db.namespace", "value": {"stringValue": "app"}}]}
+- id: semconv_073
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 2, "attributes": [{"key": "db.system", "value": {"stringValue": "mysql"}}, {"key": "db.operation", "value": {"stringValue": "INSERT"}}, {"key": "db.name", "value": {"stringValue": "shop"}}]}
+- id: semconv_074
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 2, "attributes": [{"key": "db.system.name", "value": {"stringValue": "redis"}}]}
+- id: semconv_075
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 2, "attributes": [{"key": "db.system.name", "value": {"stringValue": "pg"}}, {"key": "db.query.summary", "value": {"stringValue": "SELECT users"}}, {"key": "db.operation.name", "value": {"stringValue": "SELECT"}}]}
+- id: semconv_076
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 2, "attributes": [{"key": "db.system.name", "value": {"stringValue": "pg"}}, {"key": "db.stored_procedure.name", "value": {"stringValue": "proc1"}}, {"key": "db.namespace", "value": {"stringValue": "d"}}]}
+- id: semconv_077
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 2, "attributes": [{"key": "db.system.name", "value": {"stringValue": "pg"}}, {"key": "server.address", "value": {"stringValue": "db.local"}}, {"key": "server.port", "value": {"intValue": "5432"}}]}
+- id: semconv_078
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 2, "attributes": [{"key": "db.system.name", "value": {"stringValue": "pg"}}, {"key": "server.address", "value": {"stringValue": "db.local"}}]}
+- id: semconv_079
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 2, "attributes": [{"key": "db.system.name", "value": {"stringValue": "pg"}}, {"key": "db.namespace", "value": {"stringValue": "onlyns"}}]}
+- id: semconv_080
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 2, "attributes": [{"key": "messaging.system", "value": {"stringValue": "kafka"}}, {"key": "messaging.operation.name", "value": {"stringValue": "publish"}}, {"key": "messaging.destination.name", "value": {"stringValue": "orders"}}]}
+- id: semconv_081
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 2, "attributes": [{"key": "messaging.system", "value": {"stringValue": "kafka"}}, {"key": "messaging.operation", "value": {"stringValue": "receive"}}, {"key": "messaging.destination", "value": {"stringValue": "orders"}}]}
+- id: semconv_082
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 2, "attributes": [{"key": "messaging.system", "value": {"stringValue": "kafka"}}]}
+- id: semconv_083
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 2, "attributes": [{"key": "messaging.system", "value": {"stringValue": "rabbit"}}, {"key": "messaging.destination.temporary", "value": {"boolValue": true}}, {"key": "messaging.operation.name", "value": {"stringValue": "send"}}]}
+- id: semconv_084
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 2, "attributes": [{"key": "messaging.system", "value": {"stringValue": "rabbit"}}, {"key": "messaging.destination.anonymous", "value": {"boolValue": true}}]}
+- id: semconv_085
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 2, "attributes": [{"key": "messaging.system", "value": {"stringValue": "rabbit"}}, {"key": "messaging.destination.template", "value": {"stringValue": "tpl/{x}"}}, {"key": "messaging.destination.name", "value": {"stringValue": "n"}}]}
+- id: semconv_086
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 2, "attributes": [{"key": "messaging.system", "value": {"stringValue": "rabbit"}}, {"key": "server.address", "value": {"stringValue": "mq"}}, {"key": "server.port", "value": {"intValue": "5672"}}]}
+- id: semconv_087
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 2, "attributes": [{"key": "messaging.system", "value": {"stringValue": "rabbit"}}, {"key": "messaging.destination.temporary", "value": {"stringValue": "yes"}}, {"key": "messaging.destination.name", "value": {"stringValue": "n2"}}]}
+- id: semconv_088
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 2, "attributes": [{"key": "http.request.method", "value": {"stringValue": "GET"}}, {"key": "rpc.system.name", "value": {"stringValue": "grpc"}}, {"key": "db.system.name", "value": {"stringValue": "pg"}}, {"key": "messaging.system", "value": {"stringValue": "k"}}]}
+- id: semconv_089
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 2, "attributes": [{"key": "rpc.system.name", "value": {"stringValue": "grpc"}}, {"key": "db.system.name", "value": {"stringValue": "pg"}}, {"key": "messaging.system", "value": {"stringValue": "k"}}]}
+- id: semconv_090
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 2, "attributes": [{"key": "db.system.name", "value": {"stringValue": "pg"}}, {"key": "messaging.system", "value": {"stringValue": "k"}}]}
+- id: semconv_091
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 2, "attributes": [{"key": "http.request.method", "value": {"intValue": "5"}}, {"key": "http.route", "value": {"doubleValue": 1.5}}]}
+- id: semconv_092
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 2, "attributes": []}
+- id: semconv_093
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 3, "attributes": [{"key": "http.request.method", "value": {"stringValue": "GET"}}, {"key": "http.route", "value": {"stringValue": "/users/{id}"}}, {"key": "url.template", "value": {"stringValue": "/tmpl/{x}"}}]}
+- id: semconv_094
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 3, "attributes": [{"key": "http.method", "value": {"stringValue": "POST"}}]}
+- id: semconv_095
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 3, "attributes": [{"key": "http.request.method", "value": {"stringValue": "_OTHER"}}, {"key": "http.route", "value": {"stringValue": "/r"}}]}
+- id: semconv_096
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 3, "attributes": [{"key": "http.request.method", "value": {"stringValue": "GET"}}, {"key": "url.template", "value": {"stringValue": "/t"}}]}
+- id: semconv_097
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 3, "attributes": [{"key": "rpc.system.name", "value": {"stringValue": "grpc"}}, {"key": "rpc.method", "value": {"stringValue": "pkg.Svc/Method"}}]}
+- id: semconv_098
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 3, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.grpc.method", "value": {"stringValue": "Method"}}, {"key": "rpc.grpc.service", "value": {"stringValue": "pkg.Svc"}}]}
+- id: semconv_099
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 3, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.service", "value": {"stringValue": "pkg.Svc"}}]}
+- id: semconv_100
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 3, "attributes": [{"key": "rpc.system.name", "value": {"stringValue": "grpc"}}, {"key": "rpc.method", "value": {"stringValue": "_OTHER"}}]}
+- id: semconv_101
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 3, "attributes": [{"key": "rpc.system.name", "value": {"stringValue": "grpc"}}, {"key": "rpc.method", "value": {"stringValue": "Short"}}, {"key": "rpc.service", "value": {"stringValue": "pkg.Svc"}}]}
+- id: semconv_102
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 3, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}]}
+- id: semconv_103
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 3, "attributes": [{"key": "db.system.name", "value": {"stringValue": "postgresql"}}, {"key": "db.operation.name", "value": {"stringValue": "SELECT"}}, {"key": "db.collection.name", "value": {"stringValue": "users"}}, {"key": "db.namespace", "value": {"stringValue": "app"}}]}
+- id: semconv_104
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 3, "attributes": [{"key": "db.system", "value": {"stringValue": "mysql"}}, {"key": "db.operation", "value": {"stringValue": "INSERT"}}, {"key": "db.name", "value": {"stringValue": "shop"}}]}
+- id: semconv_105
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 3, "attributes": [{"key": "db.system.name", "value": {"stringValue": "redis"}}]}
+- id: semconv_106
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 3, "attributes": [{"key": "db.system.name", "value": {"stringValue": "pg"}}, {"key": "db.query.summary", "value": {"stringValue": "SELECT users"}}, {"key": "db.operation.name", "value": {"stringValue": "SELECT"}}]}
+- id: semconv_107
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 3, "attributes": [{"key": "db.system.name", "value": {"stringValue": "pg"}}, {"key": "db.stored_procedure.name", "value": {"stringValue": "proc1"}}, {"key": "db.namespace", "value": {"stringValue": "d"}}]}
+- id: semconv_108
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 3, "attributes": [{"key": "db.system.name", "value": {"stringValue": "pg"}}, {"key": "server.address", "value": {"stringValue": "db.local"}}, {"key": "server.port", "value": {"intValue": "5432"}}]}
+- id: semconv_109
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 3, "attributes": [{"key": "db.system.name", "value": {"stringValue": "pg"}}, {"key": "server.address", "value": {"stringValue": "db.local"}}]}
+- id: semconv_110
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 3, "attributes": [{"key": "db.system.name", "value": {"stringValue": "pg"}}, {"key": "db.namespace", "value": {"stringValue": "onlyns"}}]}
+- id: semconv_111
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 3, "attributes": [{"key": "messaging.system", "value": {"stringValue": "kafka"}}, {"key": "messaging.operation.name", "value": {"stringValue": "publish"}}, {"key": "messaging.destination.name", "value": {"stringValue": "orders"}}]}
+- id: semconv_112
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 3, "attributes": [{"key": "messaging.system", "value": {"stringValue": "kafka"}}, {"key": "messaging.operation", "value": {"stringValue": "receive"}}, {"key": "messaging.destination", "value": {"stringValue": "orders"}}]}
+- id: semconv_113
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 3, "attributes": [{"key": "messaging.system", "value": {"stringValue": "kafka"}}]}
+- id: semconv_114
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 3, "attributes": [{"key": "messaging.system", "value": {"stringValue": "rabbit"}}, {"key": "messaging.destination.temporary", "value": {"boolValue": true}}, {"key": "messaging.operation.name", "value": {"stringValue": "send"}}]}
+- id: semconv_115
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 3, "attributes": [{"key": "messaging.system", "value": {"stringValue": "rabbit"}}, {"key": "messaging.destination.anonymous", "value": {"boolValue": true}}]}
+- id: semconv_116
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 3, "attributes": [{"key": "messaging.system", "value": {"stringValue": "rabbit"}}, {"key": "messaging.destination.template", "value": {"stringValue": "tpl/{x}"}}, {"key": "messaging.destination.name", "value": {"stringValue": "n"}}]}
+- id: semconv_117
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 3, "attributes": [{"key": "messaging.system", "value": {"stringValue": "rabbit"}}, {"key": "server.address", "value": {"stringValue": "mq"}}, {"key": "server.port", "value": {"intValue": "5672"}}]}
+- id: semconv_118
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 3, "attributes": [{"key": "messaging.system", "value": {"stringValue": "rabbit"}}, {"key": "messaging.destination.temporary", "value": {"stringValue": "yes"}}, {"key": "messaging.destination.name", "value": {"stringValue": "n2"}}]}
+- id: semconv_119
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 3, "attributes": [{"key": "http.request.method", "value": {"stringValue": "GET"}}, {"key": "rpc.system.name", "value": {"stringValue": "grpc"}}, {"key": "db.system.name", "value": {"stringValue": "pg"}}, {"key": "messaging.system", "value": {"stringValue": "k"}}]}
+- id: semconv_120
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 3, "attributes": [{"key": "rpc.system.name", "value": {"stringValue": "grpc"}}, {"key": "db.system.name", "value": {"stringValue": "pg"}}, {"key": "messaging.system", "value": {"stringValue": "k"}}]}
+- id: semconv_121
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 3, "attributes": [{"key": "db.system.name", "value": {"stringValue": "pg"}}, {"key": "messaging.system", "value": {"stringValue": "k"}}]}
+- id: semconv_122
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 3, "attributes": [{"key": "http.request.method", "value": {"intValue": "5"}}, {"key": "http.route", "value": {"doubleValue": 1.5}}]}
+- id: semconv_123
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 3, "attributes": []}
+- id: semconv_124
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 4, "attributes": [{"key": "http.request.method", "value": {"stringValue": "GET"}}, {"key": "http.route", "value": {"stringValue": "/users/{id}"}}, {"key": "url.template", "value": {"stringValue": "/tmpl/{x}"}}]}
+- id: semconv_125
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 4, "attributes": [{"key": "http.method", "value": {"stringValue": "POST"}}]}
+- id: semconv_126
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 4, "attributes": [{"key": "http.request.method", "value": {"stringValue": "_OTHER"}}, {"key": "http.route", "value": {"stringValue": "/r"}}]}
+- id: semconv_127
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 4, "attributes": [{"key": "http.request.method", "value": {"stringValue": "GET"}}, {"key": "url.template", "value": {"stringValue": "/t"}}]}
+- id: semconv_128
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 4, "attributes": [{"key": "rpc.system.name", "value": {"stringValue": "grpc"}}, {"key": "rpc.method", "value": {"stringValue": "pkg.Svc/Method"}}]}
+- id: semconv_129
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 4, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.grpc.method", "value": {"stringValue": "Method"}}, {"key": "rpc.grpc.service", "value": {"stringValue": "pkg.Svc"}}]}
+- id: semconv_130
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 4, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.service", "value": {"stringValue": "pkg.Svc"}}]}
+- id: semconv_131
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 4, "attributes": [{"key": "rpc.system.name", "value": {"stringValue": "grpc"}}, {"key": "rpc.method", "value": {"stringValue": "_OTHER"}}]}
+- id: semconv_132
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 4, "attributes": [{"key": "rpc.system.name", "value": {"stringValue": "grpc"}}, {"key": "rpc.method", "value": {"stringValue": "Short"}}, {"key": "rpc.service", "value": {"stringValue": "pkg.Svc"}}]}
+- id: semconv_133
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 4, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}]}
+- id: semconv_134
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 4, "attributes": [{"key": "db.system.name", "value": {"stringValue": "postgresql"}}, {"key": "db.operation.name", "value": {"stringValue": "SELECT"}}, {"key": "db.collection.name", "value": {"stringValue": "users"}}, {"key": "db.namespace", "value": {"stringValue": "app"}}]}
+- id: semconv_135
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 4, "attributes": [{"key": "db.system", "value": {"stringValue": "mysql"}}, {"key": "db.operation", "value": {"stringValue": "INSERT"}}, {"key": "db.name", "value": {"stringValue": "shop"}}]}
+- id: semconv_136
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 4, "attributes": [{"key": "db.system.name", "value": {"stringValue": "redis"}}]}
+- id: semconv_137
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 4, "attributes": [{"key": "db.system.name", "value": {"stringValue": "pg"}}, {"key": "db.query.summary", "value": {"stringValue": "SELECT users"}}, {"key": "db.operation.name", "value": {"stringValue": "SELECT"}}]}
+- id: semconv_138
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 4, "attributes": [{"key": "db.system.name", "value": {"stringValue": "pg"}}, {"key": "db.stored_procedure.name", "value": {"stringValue": "proc1"}}, {"key": "db.namespace", "value": {"stringValue": "d"}}]}
+- id: semconv_139
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 4, "attributes": [{"key": "db.system.name", "value": {"stringValue": "pg"}}, {"key": "server.address", "value": {"stringValue": "db.local"}}, {"key": "server.port", "value": {"intValue": "5432"}}]}
+- id: semconv_140
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 4, "attributes": [{"key": "db.system.name", "value": {"stringValue": "pg"}}, {"key": "server.address", "value": {"stringValue": "db.local"}}]}
+- id: semconv_141
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 4, "attributes": [{"key": "db.system.name", "value": {"stringValue": "pg"}}, {"key": "db.namespace", "value": {"stringValue": "onlyns"}}]}
+- id: semconv_142
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 4, "attributes": [{"key": "messaging.system", "value": {"stringValue": "kafka"}}, {"key": "messaging.operation.name", "value": {"stringValue": "publish"}}, {"key": "messaging.destination.name", "value": {"stringValue": "orders"}}]}
+- id: semconv_143
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 4, "attributes": [{"key": "messaging.system", "value": {"stringValue": "kafka"}}, {"key": "messaging.operation", "value": {"stringValue": "receive"}}, {"key": "messaging.destination", "value": {"stringValue": "orders"}}]}
+- id: semconv_144
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 4, "attributes": [{"key": "messaging.system", "value": {"stringValue": "kafka"}}]}
+- id: semconv_145
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 4, "attributes": [{"key": "messaging.system", "value": {"stringValue": "rabbit"}}, {"key": "messaging.destination.temporary", "value": {"boolValue": true}}, {"key": "messaging.operation.name", "value": {"stringValue": "send"}}]}
+- id: semconv_146
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 4, "attributes": [{"key": "messaging.system", "value": {"stringValue": "rabbit"}}, {"key": "messaging.destination.anonymous", "value": {"boolValue": true}}]}
+- id: semconv_147
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 4, "attributes": [{"key": "messaging.system", "value": {"stringValue": "rabbit"}}, {"key": "messaging.destination.template", "value": {"stringValue": "tpl/{x}"}}, {"key": "messaging.destination.name", "value": {"stringValue": "n"}}]}
+- id: semconv_148
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 4, "attributes": [{"key": "messaging.system", "value": {"stringValue": "rabbit"}}, {"key": "server.address", "value": {"stringValue": "mq"}}, {"key": "server.port", "value": {"intValue": "5672"}}]}
+- id: semconv_149
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 4, "attributes": [{"key": "messaging.system", "value": {"stringValue": "rabbit"}}, {"key": "messaging.destination.temporary", "value": {"stringValue": "yes"}}, {"key": "messaging.destination.name", "value": {"stringValue": "n2"}}]}
+- id: semconv_150
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 4, "attributes": [{"key": "http.request.method", "value": {"stringValue": "GET"}}, {"key": "rpc.system.name", "value": {"stringValue": "grpc"}}, {"key": "db.system.name", "value": {"stringValue": "pg"}}, {"key": "messaging.system", "value": {"stringValue": "k"}}]}
+- id: semconv_151
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 4, "attributes": [{"key": "rpc.system.name", "value": {"stringValue": "grpc"}}, {"key": "db.system.name", "value": {"stringValue": "pg"}}, {"key": "messaging.system", "value": {"stringValue": "k"}}]}
+- id: semconv_152
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 4, "attributes": [{"key": "db.system.name", "value": {"stringValue": "pg"}}, {"key": "messaging.system", "value": {"stringValue": "k"}}]}
+- id: semconv_153
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 4, "attributes": [{"key": "http.request.method", "value": {"intValue": "5"}}, {"key": "http.route", "value": {"doubleValue": 1.5}}]}
+- id: semconv_154
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 4, "attributes": []}
+- id: semconv_155
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 5, "attributes": [{"key": "http.request.method", "value": {"stringValue": "GET"}}, {"key": "http.route", "value": {"stringValue": "/users/{id}"}}, {"key": "url.template", "value": {"stringValue": "/tmpl/{x}"}}]}
+- id: semconv_156
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 5, "attributes": [{"key": "http.method", "value": {"stringValue": "POST"}}]}
+- id: semconv_157
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 5, "attributes": [{"key": "http.request.method", "value": {"stringValue": "_OTHER"}}, {"key": "http.route", "value": {"stringValue": "/r"}}]}
+- id: semconv_158
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 5, "attributes": [{"key": "http.request.method", "value": {"stringValue": "GET"}}, {"key": "url.template", "value": {"stringValue": "/t"}}]}
+- id: semconv_159
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 5, "attributes": [{"key": "rpc.system.name", "value": {"stringValue": "grpc"}}, {"key": "rpc.method", "value": {"stringValue": "pkg.Svc/Method"}}]}
+- id: semconv_160
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 5, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.grpc.method", "value": {"stringValue": "Method"}}, {"key": "rpc.grpc.service", "value": {"stringValue": "pkg.Svc"}}]}
+- id: semconv_161
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 5, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.service", "value": {"stringValue": "pkg.Svc"}}]}
+- id: semconv_162
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 5, "attributes": [{"key": "rpc.system.name", "value": {"stringValue": "grpc"}}, {"key": "rpc.method", "value": {"stringValue": "_OTHER"}}]}
+- id: semconv_163
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 5, "attributes": [{"key": "rpc.system.name", "value": {"stringValue": "grpc"}}, {"key": "rpc.method", "value": {"stringValue": "Short"}}, {"key": "rpc.service", "value": {"stringValue": "pkg.Svc"}}]}
+- id: semconv_164
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 5, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}]}
+- id: semconv_165
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 5, "attributes": [{"key": "db.system.name", "value": {"stringValue": "postgresql"}}, {"key": "db.operation.name", "value": {"stringValue": "SELECT"}}, {"key": "db.collection.name", "value": {"stringValue": "users"}}, {"key": "db.namespace", "value": {"stringValue": "app"}}]}
+- id: semconv_166
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 5, "attributes": [{"key": "db.system", "value": {"stringValue": "mysql"}}, {"key": "db.operation", "value": {"stringValue": "INSERT"}}, {"key": "db.name", "value": {"stringValue": "shop"}}]}
+- id: semconv_167
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 5, "attributes": [{"key": "db.system.name", "value": {"stringValue": "redis"}}]}
+- id: semconv_168
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 5, "attributes": [{"key": "db.system.name", "value": {"stringValue": "pg"}}, {"key": "db.query.summary", "value": {"stringValue": "SELECT users"}}, {"key": "db.operation.name", "value": {"stringValue": "SELECT"}}]}
+- id: semconv_169
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 5, "attributes": [{"key": "db.system.name", "value": {"stringValue": "pg"}}, {"key": "db.stored_procedure.name", "value": {"stringValue": "proc1"}}, {"key": "db.namespace", "value": {"stringValue": "d"}}]}
+- id: semconv_170
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 5, "attributes": [{"key": "db.system.name", "value": {"stringValue": "pg"}}, {"key": "server.address", "value": {"stringValue": "db.local"}}, {"key": "server.port", "value": {"intValue": "5432"}}]}
+- id: semconv_171
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 5, "attributes": [{"key": "db.system.name", "value": {"stringValue": "pg"}}, {"key": "server.address", "value": {"stringValue": "db.local"}}]}
+- id: semconv_172
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 5, "attributes": [{"key": "db.system.name", "value": {"stringValue": "pg"}}, {"key": "db.namespace", "value": {"stringValue": "onlyns"}}]}
+- id: semconv_173
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 5, "attributes": [{"key": "messaging.system", "value": {"stringValue": "kafka"}}, {"key": "messaging.operation.name", "value": {"stringValue": "publish"}}, {"key": "messaging.destination.name", "value": {"stringValue": "orders"}}]}
+- id: semconv_174
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 5, "attributes": [{"key": "messaging.system", "value": {"stringValue": "kafka"}}, {"key": "messaging.operation", "value": {"stringValue": "receive"}}, {"key": "messaging.destination", "value": {"stringValue": "orders"}}]}
+- id: semconv_175
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 5, "attributes": [{"key": "messaging.system", "value": {"stringValue": "kafka"}}]}
+- id: semconv_176
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 5, "attributes": [{"key": "messaging.system", "value": {"stringValue": "rabbit"}}, {"key": "messaging.destination.temporary", "value": {"boolValue": true}}, {"key": "messaging.operation.name", "value": {"stringValue": "send"}}]}
+- id: semconv_177
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 5, "attributes": [{"key": "messaging.system", "value": {"stringValue": "rabbit"}}, {"key": "messaging.destination.anonymous", "value": {"boolValue": true}}]}
+- id: semconv_178
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 5, "attributes": [{"key": "messaging.system", "value": {"stringValue": "rabbit"}}, {"key": "messaging.destination.template", "value": {"stringValue": "tpl/{x}"}}, {"key": "messaging.destination.name", "value": {"stringValue": "n"}}]}
+- id: semconv_179
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 5, "attributes": [{"key": "messaging.system", "value": {"stringValue": "rabbit"}}, {"key": "server.address", "value": {"stringValue": "mq"}}, {"key": "server.port", "value": {"intValue": "5672"}}]}
+- id: semconv_180
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 5, "attributes": [{"key": "messaging.system", "value": {"stringValue": "rabbit"}}, {"key": "messaging.destination.temporary", "value": {"stringValue": "yes"}}, {"key": "messaging.destination.name", "value": {"stringValue": "n2"}}]}
+- id: semconv_181
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 5, "attributes": [{"key": "http.request.method", "value": {"stringValue": "GET"}}, {"key": "rpc.system.name", "value": {"stringValue": "grpc"}}, {"key": "db.system.name", "value": {"stringValue": "pg"}}, {"key": "messaging.system", "value": {"stringValue": "k"}}]}
+- id: semconv_182
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 5, "attributes": [{"key": "rpc.system.name", "value": {"stringValue": "grpc"}}, {"key": "db.system.name", "value": {"stringValue": "pg"}}, {"key": "messaging.system", "value": {"stringValue": "k"}}]}
+- id: semconv_183
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 5, "attributes": [{"key": "db.system.name", "value": {"stringValue": "pg"}}, {"key": "messaging.system", "value": {"stringValue": "k"}}]}
+- id: semconv_184
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 5, "attributes": [{"key": "http.request.method", "value": {"intValue": "5"}}, {"key": "http.route", "value": {"doubleValue": 1.5}}]}
+- id: semconv_185
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 5, "attributes": []}
+- id: semconv_186
+  context: span
+  statement: set_semconv_span_name("1.37.0")
+  record: {"kind": 2, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.grpc.method", "value": {"stringValue": "Method"}}, {"key": "rpc.grpc.service", "value": {"stringValue": "pkg.Svc"}}]}
+- id: semconv_187
+  context: span
+  statement: set_semconv_span_name("1.37.0")
+  record: {"kind": 2, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.service", "value": {"stringValue": "pkg.Svc"}}]}
+- id: semconv_188
+  context: span
+  statement: set_semconv_span_name("1.37.0")
+  record: {"kind": 2, "attributes": [{"key": "rpc.system.name", "value": {"stringValue": "grpc"}}, {"key": "rpc.method", "value": {"stringValue": "a/b"}}]}
+- id: semconv_189
+  context: span
+  statement: set_semconv_span_name("1.37.0")
+  record: {"kind": 2, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.method", "value": {"stringValue": "a/b"}}, {"key": "rpc.service", "value": {"stringValue": "pkg.Svc"}}]}
+- id: semconv_190
+  context: span
+  statement: set_semconv_span_name("1.37.0")
+  record: {"kind": 2, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.method", "value": {"stringValue": "b"}}, {"key": "rpc.service", "value": {"stringValue": "pkg.Svc"}}]}
+- id: semconv_191
+  context: span
+  statement: set_semconv_span_name("1.37.0")
+  record: {"kind": 2, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}]}
+- id: semconv_192
+  context: span
+  statement: set_semconv_span_name("1.37.0")
+  record: {"kind": 2, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.method", "value": {"stringValue": "_OTHER"}}, {"key": "rpc.service", "value": {"stringValue": "s"}}]}
+- id: semconv_193
+  context: span
+  statement: set_semconv_span_name("1.37.0")
+  record: {"kind": 3, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.grpc.method", "value": {"stringValue": "Method"}}, {"key": "rpc.grpc.service", "value": {"stringValue": "pkg.Svc"}}]}
+- id: semconv_194
+  context: span
+  statement: set_semconv_span_name("1.37.0")
+  record: {"kind": 3, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.service", "value": {"stringValue": "pkg.Svc"}}]}
+- id: semconv_195
+  context: span
+  statement: set_semconv_span_name("1.37.0")
+  record: {"kind": 3, "attributes": [{"key": "rpc.system.name", "value": {"stringValue": "grpc"}}, {"key": "rpc.method", "value": {"stringValue": "a/b"}}]}
+- id: semconv_196
+  context: span
+  statement: set_semconv_span_name("1.37.0")
+  record: {"kind": 3, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.method", "value": {"stringValue": "a/b"}}, {"key": "rpc.service", "value": {"stringValue": "pkg.Svc"}}]}
+- id: semconv_197
+  context: span
+  statement: set_semconv_span_name("1.37.0")
+  record: {"kind": 3, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.method", "value": {"stringValue": "b"}}, {"key": "rpc.service", "value": {"stringValue": "pkg.Svc"}}]}
+- id: semconv_198
+  context: span
+  statement: set_semconv_span_name("1.37.0")
+  record: {"kind": 3, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}]}
+- id: semconv_199
+  context: span
+  statement: set_semconv_span_name("1.37.0")
+  record: {"kind": 3, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.method", "value": {"stringValue": "_OTHER"}}, {"key": "rpc.service", "value": {"stringValue": "s"}}]}
+- id: semconv_200
+  context: span
+  statement: set_semconv_span_name("1.38.0")
+  record: {"kind": 2, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.grpc.method", "value": {"stringValue": "Method"}}, {"key": "rpc.grpc.service", "value": {"stringValue": "pkg.Svc"}}]}
+- id: semconv_201
+  context: span
+  statement: set_semconv_span_name("1.38.0")
+  record: {"kind": 2, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.service", "value": {"stringValue": "pkg.Svc"}}]}
+- id: semconv_202
+  context: span
+  statement: set_semconv_span_name("1.38.0")
+  record: {"kind": 2, "attributes": [{"key": "rpc.system.name", "value": {"stringValue": "grpc"}}, {"key": "rpc.method", "value": {"stringValue": "a/b"}}]}
+- id: semconv_203
+  context: span
+  statement: set_semconv_span_name("1.38.0")
+  record: {"kind": 2, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.method", "value": {"stringValue": "a/b"}}, {"key": "rpc.service", "value": {"stringValue": "pkg.Svc"}}]}
+- id: semconv_204
+  context: span
+  statement: set_semconv_span_name("1.38.0")
+  record: {"kind": 2, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.method", "value": {"stringValue": "b"}}, {"key": "rpc.service", "value": {"stringValue": "pkg.Svc"}}]}
+- id: semconv_205
+  context: span
+  statement: set_semconv_span_name("1.38.0")
+  record: {"kind": 2, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}]}
+- id: semconv_206
+  context: span
+  statement: set_semconv_span_name("1.38.0")
+  record: {"kind": 2, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.method", "value": {"stringValue": "_OTHER"}}, {"key": "rpc.service", "value": {"stringValue": "s"}}]}
+- id: semconv_207
+  context: span
+  statement: set_semconv_span_name("1.38.0")
+  record: {"kind": 3, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.grpc.method", "value": {"stringValue": "Method"}}, {"key": "rpc.grpc.service", "value": {"stringValue": "pkg.Svc"}}]}
+- id: semconv_208
+  context: span
+  statement: set_semconv_span_name("1.38.0")
+  record: {"kind": 3, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.service", "value": {"stringValue": "pkg.Svc"}}]}
+- id: semconv_209
+  context: span
+  statement: set_semconv_span_name("1.38.0")
+  record: {"kind": 3, "attributes": [{"key": "rpc.system.name", "value": {"stringValue": "grpc"}}, {"key": "rpc.method", "value": {"stringValue": "a/b"}}]}
+- id: semconv_210
+  context: span
+  statement: set_semconv_span_name("1.38.0")
+  record: {"kind": 3, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.method", "value": {"stringValue": "a/b"}}, {"key": "rpc.service", "value": {"stringValue": "pkg.Svc"}}]}
+- id: semconv_211
+  context: span
+  statement: set_semconv_span_name("1.38.0")
+  record: {"kind": 3, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.method", "value": {"stringValue": "b"}}, {"key": "rpc.service", "value": {"stringValue": "pkg.Svc"}}]}
+- id: semconv_212
+  context: span
+  statement: set_semconv_span_name("1.38.0")
+  record: {"kind": 3, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}]}
+- id: semconv_213
+  context: span
+  statement: set_semconv_span_name("1.38.0")
+  record: {"kind": 3, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.method", "value": {"stringValue": "_OTHER"}}, {"key": "rpc.service", "value": {"stringValue": "s"}}]}
+- id: semconv_214
+  context: span
+  statement: set_semconv_span_name("1.38.9")
+  record: {"kind": 2, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.grpc.method", "value": {"stringValue": "Method"}}, {"key": "rpc.grpc.service", "value": {"stringValue": "pkg.Svc"}}]}
+- id: semconv_215
+  context: span
+  statement: set_semconv_span_name("1.38.9")
+  record: {"kind": 2, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.service", "value": {"stringValue": "pkg.Svc"}}]}
+- id: semconv_216
+  context: span
+  statement: set_semconv_span_name("1.38.9")
+  record: {"kind": 2, "attributes": [{"key": "rpc.system.name", "value": {"stringValue": "grpc"}}, {"key": "rpc.method", "value": {"stringValue": "a/b"}}]}
+- id: semconv_217
+  context: span
+  statement: set_semconv_span_name("1.38.9")
+  record: {"kind": 2, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.method", "value": {"stringValue": "a/b"}}, {"key": "rpc.service", "value": {"stringValue": "pkg.Svc"}}]}
+- id: semconv_218
+  context: span
+  statement: set_semconv_span_name("1.38.9")
+  record: {"kind": 2, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.method", "value": {"stringValue": "b"}}, {"key": "rpc.service", "value": {"stringValue": "pkg.Svc"}}]}
+- id: semconv_219
+  context: span
+  statement: set_semconv_span_name("1.38.9")
+  record: {"kind": 2, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}]}
+- id: semconv_220
+  context: span
+  statement: set_semconv_span_name("1.38.9")
+  record: {"kind": 2, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.method", "value": {"stringValue": "_OTHER"}}, {"key": "rpc.service", "value": {"stringValue": "s"}}]}
+- id: semconv_221
+  context: span
+  statement: set_semconv_span_name("1.38.9")
+  record: {"kind": 3, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.grpc.method", "value": {"stringValue": "Method"}}, {"key": "rpc.grpc.service", "value": {"stringValue": "pkg.Svc"}}]}
+- id: semconv_222
+  context: span
+  statement: set_semconv_span_name("1.38.9")
+  record: {"kind": 3, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.service", "value": {"stringValue": "pkg.Svc"}}]}
+- id: semconv_223
+  context: span
+  statement: set_semconv_span_name("1.38.9")
+  record: {"kind": 3, "attributes": [{"key": "rpc.system.name", "value": {"stringValue": "grpc"}}, {"key": "rpc.method", "value": {"stringValue": "a/b"}}]}
+- id: semconv_224
+  context: span
+  statement: set_semconv_span_name("1.38.9")
+  record: {"kind": 3, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.method", "value": {"stringValue": "a/b"}}, {"key": "rpc.service", "value": {"stringValue": "pkg.Svc"}}]}
+- id: semconv_225
+  context: span
+  statement: set_semconv_span_name("1.38.9")
+  record: {"kind": 3, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.method", "value": {"stringValue": "b"}}, {"key": "rpc.service", "value": {"stringValue": "pkg.Svc"}}]}
+- id: semconv_226
+  context: span
+  statement: set_semconv_span_name("1.38.9")
+  record: {"kind": 3, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}]}
+- id: semconv_227
+  context: span
+  statement: set_semconv_span_name("1.38.9")
+  record: {"kind": 3, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.method", "value": {"stringValue": "_OTHER"}}, {"key": "rpc.service", "value": {"stringValue": "s"}}]}
+- id: semconv_228
+  context: span
+  statement: set_semconv_span_name("1.39.0")
+  record: {"kind": 2, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.grpc.method", "value": {"stringValue": "Method"}}, {"key": "rpc.grpc.service", "value": {"stringValue": "pkg.Svc"}}]}
+- id: semconv_229
+  context: span
+  statement: set_semconv_span_name("1.39.0")
+  record: {"kind": 2, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.service", "value": {"stringValue": "pkg.Svc"}}]}
+- id: semconv_230
+  context: span
+  statement: set_semconv_span_name("1.39.0")
+  record: {"kind": 2, "attributes": [{"key": "rpc.system.name", "value": {"stringValue": "grpc"}}, {"key": "rpc.method", "value": {"stringValue": "a/b"}}]}
+- id: semconv_231
+  context: span
+  statement: set_semconv_span_name("1.39.0")
+  record: {"kind": 2, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.method", "value": {"stringValue": "a/b"}}, {"key": "rpc.service", "value": {"stringValue": "pkg.Svc"}}]}
+- id: semconv_232
+  context: span
+  statement: set_semconv_span_name("1.39.0")
+  record: {"kind": 2, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.method", "value": {"stringValue": "b"}}, {"key": "rpc.service", "value": {"stringValue": "pkg.Svc"}}]}
+- id: semconv_233
+  context: span
+  statement: set_semconv_span_name("1.39.0")
+  record: {"kind": 2, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}]}
+- id: semconv_234
+  context: span
+  statement: set_semconv_span_name("1.39.0")
+  record: {"kind": 2, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.method", "value": {"stringValue": "_OTHER"}}, {"key": "rpc.service", "value": {"stringValue": "s"}}]}
+- id: semconv_235
+  context: span
+  statement: set_semconv_span_name("1.39.0")
+  record: {"kind": 3, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.grpc.method", "value": {"stringValue": "Method"}}, {"key": "rpc.grpc.service", "value": {"stringValue": "pkg.Svc"}}]}
+- id: semconv_236
+  context: span
+  statement: set_semconv_span_name("1.39.0")
+  record: {"kind": 3, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.service", "value": {"stringValue": "pkg.Svc"}}]}
+- id: semconv_237
+  context: span
+  statement: set_semconv_span_name("1.39.0")
+  record: {"kind": 3, "attributes": [{"key": "rpc.system.name", "value": {"stringValue": "grpc"}}, {"key": "rpc.method", "value": {"stringValue": "a/b"}}]}
+- id: semconv_238
+  context: span
+  statement: set_semconv_span_name("1.39.0")
+  record: {"kind": 3, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.method", "value": {"stringValue": "a/b"}}, {"key": "rpc.service", "value": {"stringValue": "pkg.Svc"}}]}
+- id: semconv_239
+  context: span
+  statement: set_semconv_span_name("1.39.0")
+  record: {"kind": 3, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.method", "value": {"stringValue": "b"}}, {"key": "rpc.service", "value": {"stringValue": "pkg.Svc"}}]}
+- id: semconv_240
+  context: span
+  statement: set_semconv_span_name("1.39.0")
+  record: {"kind": 3, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}]}
+- id: semconv_241
+  context: span
+  statement: set_semconv_span_name("1.39.0")
+  record: {"kind": 3, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.method", "value": {"stringValue": "_OTHER"}}, {"key": "rpc.service", "value": {"stringValue": "s"}}]}
+- id: semconv_242
+  context: span
+  statement: set_semconv_span_name("1.40.0")
+  record: {"kind": 2, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.grpc.method", "value": {"stringValue": "Method"}}, {"key": "rpc.grpc.service", "value": {"stringValue": "pkg.Svc"}}]}
+- id: semconv_243
+  context: span
+  statement: set_semconv_span_name("1.40.0")
+  record: {"kind": 2, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.service", "value": {"stringValue": "pkg.Svc"}}]}
+- id: semconv_244
+  context: span
+  statement: set_semconv_span_name("1.40.0")
+  record: {"kind": 2, "attributes": [{"key": "rpc.system.name", "value": {"stringValue": "grpc"}}, {"key": "rpc.method", "value": {"stringValue": "a/b"}}]}
+- id: semconv_245
+  context: span
+  statement: set_semconv_span_name("1.40.0")
+  record: {"kind": 2, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.method", "value": {"stringValue": "a/b"}}, {"key": "rpc.service", "value": {"stringValue": "pkg.Svc"}}]}
+- id: semconv_246
+  context: span
+  statement: set_semconv_span_name("1.40.0")
+  record: {"kind": 2, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.method", "value": {"stringValue": "b"}}, {"key": "rpc.service", "value": {"stringValue": "pkg.Svc"}}]}
+- id: semconv_247
+  context: span
+  statement: set_semconv_span_name("1.40.0")
+  record: {"kind": 2, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}]}
+- id: semconv_248
+  context: span
+  statement: set_semconv_span_name("1.40.0")
+  record: {"kind": 2, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.method", "value": {"stringValue": "_OTHER"}}, {"key": "rpc.service", "value": {"stringValue": "s"}}]}
+- id: semconv_249
+  context: span
+  statement: set_semconv_span_name("1.40.0")
+  record: {"kind": 3, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.grpc.method", "value": {"stringValue": "Method"}}, {"key": "rpc.grpc.service", "value": {"stringValue": "pkg.Svc"}}]}
+- id: semconv_250
+  context: span
+  statement: set_semconv_span_name("1.40.0")
+  record: {"kind": 3, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.service", "value": {"stringValue": "pkg.Svc"}}]}
+- id: semconv_251
+  context: span
+  statement: set_semconv_span_name("1.40.0")
+  record: {"kind": 3, "attributes": [{"key": "rpc.system.name", "value": {"stringValue": "grpc"}}, {"key": "rpc.method", "value": {"stringValue": "a/b"}}]}
+- id: semconv_252
+  context: span
+  statement: set_semconv_span_name("1.40.0")
+  record: {"kind": 3, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.method", "value": {"stringValue": "a/b"}}, {"key": "rpc.service", "value": {"stringValue": "pkg.Svc"}}]}
+- id: semconv_253
+  context: span
+  statement: set_semconv_span_name("1.40.0")
+  record: {"kind": 3, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.method", "value": {"stringValue": "b"}}, {"key": "rpc.service", "value": {"stringValue": "pkg.Svc"}}]}
+- id: semconv_254
+  context: span
+  statement: set_semconv_span_name("1.40.0")
+  record: {"kind": 3, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}]}
+- id: semconv_255
+  context: span
+  statement: set_semconv_span_name("1.40.0")
+  record: {"kind": 3, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.method", "value": {"stringValue": "_OTHER"}}, {"key": "rpc.service", "value": {"stringValue": "s"}}]}
+- id: semconv_256
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 2, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.grpc.method", "value": {"stringValue": "Method"}}, {"key": "rpc.grpc.service", "value": {"stringValue": "pkg.Svc"}}]}
+- id: semconv_257
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 2, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.service", "value": {"stringValue": "pkg.Svc"}}]}
+- id: semconv_258
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 2, "attributes": [{"key": "rpc.system.name", "value": {"stringValue": "grpc"}}, {"key": "rpc.method", "value": {"stringValue": "a/b"}}]}
+- id: semconv_259
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 2, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.method", "value": {"stringValue": "a/b"}}, {"key": "rpc.service", "value": {"stringValue": "pkg.Svc"}}]}
+- id: semconv_260
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 2, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.method", "value": {"stringValue": "b"}}, {"key": "rpc.service", "value": {"stringValue": "pkg.Svc"}}]}
+- id: semconv_261
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 2, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}]}
+- id: semconv_262
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 2, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.method", "value": {"stringValue": "_OTHER"}}, {"key": "rpc.service", "value": {"stringValue": "s"}}]}
+- id: semconv_263
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 3, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.grpc.method", "value": {"stringValue": "Method"}}, {"key": "rpc.grpc.service", "value": {"stringValue": "pkg.Svc"}}]}
+- id: semconv_264
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 3, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.service", "value": {"stringValue": "pkg.Svc"}}]}
+- id: semconv_265
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 3, "attributes": [{"key": "rpc.system.name", "value": {"stringValue": "grpc"}}, {"key": "rpc.method", "value": {"stringValue": "a/b"}}]}
+- id: semconv_266
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 3, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.method", "value": {"stringValue": "a/b"}}, {"key": "rpc.service", "value": {"stringValue": "pkg.Svc"}}]}
+- id: semconv_267
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 3, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.method", "value": {"stringValue": "b"}}, {"key": "rpc.service", "value": {"stringValue": "pkg.Svc"}}]}
+- id: semconv_268
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 3, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}]}
+- id: semconv_269
+  context: span
+  statement: set_semconv_span_name("1.43.0")
+  record: {"kind": 3, "attributes": [{"key": "rpc.system", "value": {"stringValue": "grpc"}}, {"key": "rpc.method", "value": {"stringValue": "_OTHER"}}, {"key": "rpc.service", "value": {"stringValue": "s"}}]}
+- id: semconv_270
+  context: span
+  statement: set_semconv_span_name("1.36.0")
+  record: {"kind": 2, "attributes": [{"key": "http.request.method", "value": {"stringValue": "GET"}}, {"key": "http.route", "value": {"stringValue": "/r"}}]}
+- id: semconv_271
+  context: span
+  statement: set_semconv_span_name("1.36.9")
+  record: {"kind": 2, "attributes": [{"key": "http.request.method", "value": {"stringValue": "GET"}}, {"key": "http.route", "value": {"stringValue": "/r"}}]}
+- id: semconv_272
+  context: span
+  statement: set_semconv_span_name("1.44.0")
+  record: {"kind": 2, "attributes": [{"key": "http.request.method", "value": {"stringValue": "GET"}}, {"key": "http.route", "value": {"stringValue": "/r"}}]}
+- id: semconv_273
+  context: span
+  statement: set_semconv_span_name("1.43.1")
+  record: {"kind": 2, "attributes": [{"key": "http.request.method", "value": {"stringValue": "GET"}}, {"key": "http.route", "value": {"stringValue": "/r"}}]}
+- id: semconv_274
+  context: span
+  statement: set_semconv_span_name("1.43.0-rc.1")
+  record: {"kind": 2, "attributes": [{"key": "http.request.method", "value": {"stringValue": "GET"}}, {"key": "http.route", "value": {"stringValue": "/r"}}]}
+- id: semconv_275
+  context: span
+  statement: set_semconv_span_name("1.37.0-rc1")
+  record: {"kind": 2, "attributes": [{"key": "http.request.method", "value": {"stringValue": "GET"}}, {"key": "http.route", "value": {"stringValue": "/r"}}]}
+- id: semconv_276
+  context: span
+  statement: set_semconv_span_name("1.40")
+  record: {"kind": 2, "attributes": [{"key": "http.request.method", "value": {"stringValue": "GET"}}, {"key": "http.route", "value": {"stringValue": "/r"}}]}
+- id: semconv_277
+  context: span
+  statement: set_semconv_span_name("v1.40.0")
+  record: {"kind": 2, "attributes": [{"key": "http.request.method", "value": {"stringValue": "GET"}}, {"key": "http.route", "value": {"stringValue": "/r"}}]}
+- id: semconv_278
+  context: span
+  statement: set_semconv_span_name("1.4")
+  record: {"kind": 2, "attributes": [{"key": "http.request.method", "value": {"stringValue": "GET"}}, {"key": "http.route", "value": {"stringValue": "/r"}}]}
+- id: semconv_279
+  context: span
+  statement: set_semconv_span_name("1")
+  record: {"kind": 2, "attributes": [{"key": "http.request.method", "value": {"stringValue": "GET"}}, {"key": "http.route", "value": {"stringValue": "/r"}}]}
+- id: semconv_280
+  context: span
+  statement: set_semconv_span_name("2")
+  record: {"kind": 2, "attributes": [{"key": "http.request.method", "value": {"stringValue": "GET"}}, {"key": "http.route", "value": {"stringValue": "/r"}}]}
+- id: semconv_281
+  context: span
+  statement: set_semconv_span_name("0.1")
+  record: {"kind": 2, "attributes": [{"key": "http.request.method", "value": {"stringValue": "GET"}}, {"key": "http.route", "value": {"stringValue": "/r"}}]}
+- id: semconv_282
+  context: span
+  statement: set_semconv_span_name("abc")
+  record: {"kind": 2, "attributes": [{"key": "http.request.method", "value": {"stringValue": "GET"}}, {"key": "http.route", "value": {"stringValue": "/r"}}]}
+- id: semconv_283
+  context: span
+  statement: set_semconv_span_name("")
+  record: {"kind": 2, "attributes": [{"key": "http.request.method", "value": {"stringValue": "GET"}}, {"key": "http.route", "value": {"stringValue": "/r"}}]}
+- id: semconv_284
+  context: span
+  statement: set_semconv_span_name("1.40.0.1")
+  record: {"kind": 2, "attributes": [{"key": "http.request.method", "value": {"stringValue": "GET"}}, {"key": "http.route", "value": {"stringValue": "/r"}}]}
+- id: semconv_285
+  context: span
+  statement: set_semconv_span_name("1.040.0")
+  record: {"kind": 2, "attributes": [{"key": "http.request.method", "value": {"stringValue": "GET"}}, {"key": "http.route", "value": {"stringValue": "/r"}}]}
+- id: semconv_286
+  context: span
+  statement: set_semconv_span_name("1.40.0+meta")
+  record: {"kind": 2, "attributes": [{"key": "http.request.method", "value": {"stringValue": "GET"}}, {"key": "http.route", "value": {"stringValue": "/r"}}]}
+- id: semconv_287
+  context: span
+  statement: set_semconv_span_name("1.40.0-")
+  record: {"kind": 2, "attributes": [{"key": "http.request.method", "value": {"stringValue": "GET"}}, {"key": "http.route", "value": {"stringValue": "/r"}}]}
+- id: semconv_288
+  context: span
+  statement: set_semconv_span_name("01.40.0")
+  record: {"kind": 2, "attributes": [{"key": "http.request.method", "value": {"stringValue": "GET"}}, {"key": "http.route", "value": {"stringValue": "/r"}}]}
+- id: semconv_289
+  context: span
+  statement: set_semconv_span_name("1.40.0", "orig")
+  record: {"kind": 2, "attributes": [{"key": "http.request.method", "value": {"stringValue": "GET"}}, {"key": "http.route", "value": {"stringValue": "/r"}}]}
+- id: semconv_290
+  context: span
+  statement: set_semconv_span_name("1.40.0", "orig")
+  record: {"kind": 2, "attributes": [{"key": "http.request.method", "value": {"stringValue": "GET"}}, {"key": "http.route", "value": {"stringValue": "/r"}}], "name": "GET /r"}
+- id: semconv_291
+  context: span
+  statement: set_semconv_span_name("1.40.0", "orig")
+  record: {"kind": 2, "attributes": [{"key": "foo", "value": {"stringValue": "bar"}}]}
+- id: semconv_292
+  context: span
+  statement: set_semconv_span_name("1.40.0", "orig")
+  record: {"kind": 2, "attributes": [{"key": "orig", "value": {"stringValue": "old"}}, {"key": "http.request.method", "value": {"stringValue": "GET"}}]}
+- id: semconv_293
+  context: span
+  statement: set_semconv_span_name("1.40.0")
+  record: {"kind": 2, "attributes": [{"key": "http.request.method", "value": {"stringValue": "GET"}}]}
+- id: semconv_294
+  context: span
+  statement: set_semconv_span_name("1.40.0", original_span_name_attribute="o2")
+  record: {"kind": 2, "attributes": [{"key": "http.request.method", "value": {"stringValue": "GET"}}]}
+- id: semconv_295
+  context: span
+  statement: set_semconv_span_name(semconv_version="1.40.0")
+  record: {"kind": 2, "attributes": [{"key": "http.request.method", "value": {"stringValue": "GET"}}]}
+- id: semconv_296
+  context: span
+  statement: set_semconv_span_name()
+  record: {"kind": 2, "attributes": [{"key": "http.request.method", "value": {"stringValue": "GET"}}]}
+- id: semconv_297
+  context: span
+  statement: set_semconv_span_name(1.4)
+  record: {"kind": 2, "attributes": [{"key": "http.request.method", "value": {"stringValue": "GET"}}]}
+- id: semconv_298
+  context: span
+  statement: set_semconv_span_name("1.40.0", 5)
+  record: {"kind": 2, "attributes": [{"key": "http.request.method", "value": {"stringValue": "GET"}}]}
+- id: semconv_299
+  context: span
+  statement: set_semconv_span_name("1.40.0", "o", "x")
+  record: {"kind": 2, "attributes": [{"key": "http.request.method", "value": {"stringValue": "GET"}}]}
+- id: semconv_300
+  context: span
+  statement: set_semconv_span_name("1.40.0") where span.kind == SPAN_KIND_SERVER
+  record: {"kind": 2, "attributes": [{"key": "http.request.method", "value": {"stringValue": "GET"}}]}
+- id: semconv_301
+  context: span
+  statement: set_semconv_span_name("1.40.0") where span.kind == SPAN_KIND_CLIENT
+  record: {"kind": 2, "attributes": [{"key": "http.request.method", "value": {"stringValue": "GET"}}]}
+- id: semconv_302
+  context: span
+  statement: set_semconv_span_name("1.40.0")
+  record: {"kind": 2, "attributes": [{"key": "http.request.method", "value": {"stringValue": "GET"}}, {"key": "http.route", "value": {"stringValue": ""}}]}
+- id: semconv_303
+  context: span
+  statement: set_semconv_span_name("1.40.0")
+  record: {"kind": 2, "attributes": [{"key": "http.request.method", "value": {"stringValue": "GET"}}, {"key": "http.route", "value": {"stringValue": "/\u00e9\u4e16"}}], "name": "\u00e9"}
+- id: semconv_ctx_log
+  context: log
+  statement: set_semconv_span_name("1.40.0")
+- id: semconv_ctx_metric
+  context: metric
+  statement: set_semconv_span_name("1.40.0")
+- id: semconv_ctx_resource
+  context: resource
+  statement: set_semconv_span_name("1.40.0")
+- id: semconv_ctx_spanevent
+  context: spanevent
+  statement: set_semconv_span_name("1.40.0")

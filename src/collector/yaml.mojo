@@ -227,7 +227,12 @@ def parse_float(t: String) -> Optional[Float64]:
             v = v / 10.0 if eneg else v * 10.0
     if i != n:
         return None
-    return -v if neg else v
+    # the digits above only validate the syntax; the accumulated value is inexact (0.75 became
+    # 0.7500000000000001), so convert with the correctly rounding parser
+    try:
+        return atof(t)
+    except:
+        return -v if neg else v
 
 
 def scalar_float(n: Node, what: String) raises -> Float64:

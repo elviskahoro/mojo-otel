@@ -11,15 +11,15 @@ through the real collector and mojo-otelcol and compares the exported JSON and t
 | | count |
 |---|---|
 | functions in the real processor (editors and converters, incl. metric functions) | 133 |
-| implemented here | 120 |
-| missing | 12 |
+| implemented here | 124 |
+| missing | 8 |
 | not planned | 1 |
 | context paths (all contexts, as listed in the context READMEs) | 167 |
-| paths implemented | 159 |
+| paths implemented | 160 |
 | paths accepted but not modelled (partial) | 0 |
-| paths missing / not planned | 1 / 7 |
-| differential corpus entries passing (same output / same accept-reject as the real collector) | 1570 / 1604 (97.9%) |
-| of the failures, documented known gaps (`xfail`) | 34 |
+| paths missing / not planned | 0 / 7 |
+| differential corpus entries passing (same output / same accept-reject as the real collector) | 2214 / 2252 (98.3%) |
+| of the failures, documented known gaps (`xfail`) | 38 |
 
 ### Corpus by file
 
@@ -29,10 +29,13 @@ through the real collector and mojo-otelcol and compares the exported JSON and t
 | community_id.yaml | 29 | 29 | 0 |
 | csv_url.yaml | 33 | 33 | 0 |
 | datapoint.yaml | 51 | 49 | 2 |
+| datapoint_types.yaml | 90 | 86 | 4 |
 | dp_summary.yaml | 18 | 18 | 0 |
 | filter.yaml | 48 | 48 | 0 |
 | fn_args.yaml | 23 | 23 | 0 |
 | hash_misc.yaml | 55 | 55 | 0 |
+| hist_funcs.yaml | 156 | 156 | 0 |
+| hist_merge.yaml | 50 | 50 | 0 |
 | log_basic.yaml | 7 | 7 | 0 |
 | log_converters.yaml | 318 | 297 | 21 |
 | log_editors.yaml | 169 | 169 | 0 |
@@ -45,7 +48,9 @@ through the real collector and mojo-otelcol and compares the exported JSON and t
 | readme_examples.yaml | 19 | 19 | 0 |
 | regex_re2.yaml | 119 | 119 | 0 |
 | resource_scope.yaml | 38 | 37 | 1 |
+| semconv.yaml | 308 | 308 | 0 |
 | span.yaml | 75 | 70 | 5 |
+| span_kind.yaml | 44 | 44 | 0 |
 | spanevent.yaml | 30 | 27 | 3 |
 | time_funcs.yaml | 53 | 51 | 2 |
 | useragent.yaml | 69 | 69 | 0 |
@@ -174,22 +179,22 @@ Priority applies to what is missing: P1 common in real configs, P2 useful, P3 ra
 | `convert_gauge_to_sum` | editor (processor) | done |  | metric context |
 | `extract_avg_metric` | editor (processor) | done |  |  |
 | `extract_count_metric` | editor (processor) | done |  | unit of the new metric is `1` |
-| `extract_percentile_metric` | editor (processor) | missing | P3 | deferred: percentile estimation to be matched against the real output |
+| `extract_percentile_metric` | editor (processor) | done |  | linear interpolation for explicit buckets, logarithmic for exponential ones; floats are compared with a 1e-9 relative tolerance (the real value uses Go math.Log2/Exp2) |
 | `extract_sum_metric` | editor (processor) | done |  | histogram, exponential histogram and summary inputs; the new metric is visited by later statements |
 | `convert_summary_count_val_to_sum` | editor (processor) | done |  |  |
 | `convert_summary_quantile_val_to_gauge` | editor (processor) | done |  |  |
 | `convert_summary_sum_val_to_sum` | editor (processor) | done |  |  |
 | `copy_metric` | editor (processor) | done |  | the copy is appended after the group's metrics and is visited by later statements, as in the real processor |
-| `convert_exponential_histogram_to_histogram` | editor (processor) | missing | P2 | deferred: distribution math to be matched against the real output |
+| `convert_exponential_histogram_to_histogram` | editor (processor) | done |  | ports pkg/expohisto/conversion and the mapping tables; the `random` distribution is random in the real function too, so it is checked only where every bucket falls in one explicit bucket; bounds must be non-negative float literals (as the real parser accepts) |
 | `scale_metric` | editor (processor) | done |  | gauge and sum only (the real function also scales histograms) |
 | `aggregate_on_attributes` | editor (processor) | done |  |  |
 | `aggregate_on_attribute_value` | editor (processor) | done |  |  |
-| `merge_histogram_buckets` | editor (processor) | missing | P3 | deferred: runs per datapoint with a target value; to be probed |
+| `merge_histogram_buckets` | editor (processor) | done |  | datapoint context; both methods (`remove_explicit_bound`, `limit_buckets`) |
 | `ParseCEF` | converter (processor) | done |  | log context only; whitespace trimming is ASCII only (real: Unicode) |
 | `ParseCLF` | converter (processor) | done |  | log context only; format must be the literal "clf" or "combined" |
 | `ParseELF` | converter (processor) | done |  | log context only; warnings for short or long data lines are not logged |
 | `ParseLEEF` | converter (processor) | done |  | log context only; LEEF 1.0 and 2.0 |
-| `set_semconv_span_name` | editor (processor) | missing | P3 | deferred: needs the semantic-convention span name rules |
+| `set_semconv_span_name` | editor (processor) | done |  | span context only; no lookup table is involved: the real function is a set of rules over the semconv v1.43 attribute names (http, rpc, db, messaging), ported as is; semconv versions 1.37.0 to 1.43.0 are accepted |
 
 ## Context paths
 
@@ -228,7 +233,7 @@ Paths are listed as in the context READMEs; `[""]` index forms fold into their b
 | `log.flags` | done |  |
 | `otelcol.*` | not-planned | collector-internal context (ottlotelcol) |
 
-### span context (33 of 35 paths done)
+### span context (34 of 35 paths done)
 
 | path | status | notes |
 |---|---|---|
@@ -255,7 +260,7 @@ Paths are listed as in the context READMEs; `[""]` index forms fold into their b
 | `span.name` | done |  |
 | `span.kind` | done |  |
 | `span.kind.string` | done |  |
-| `span.kind.deprecated_string` | missing |  |
+| `span.kind.deprecated_string` | done |  |
 | `span.start_time_unix_nano` | done |  |
 | `span.end_time_unix_nano` | done |  |
 | `span.start_time` | done |  |

@@ -1,0 +1,453 @@
+- id: dptype_000
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.count)
+  metric_type: histogram
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "4", "sum": 10.0, "min": 1.0, "max": 5.0, "bucketCounts": ["1", "1", "2"], "explicitBounds": [1.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "exemplars": [{"timeUnixNano": "1700000000123456789", "asDouble": 2.0}]}]}}
+- id: dptype_001
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.sum)
+  metric_type: histogram
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "4", "sum": 10.0, "min": 1.0, "max": 5.0, "bucketCounts": ["1", "1", "2"], "explicitBounds": [1.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "exemplars": [{"timeUnixNano": "1700000000123456789", "asDouble": 2.0}]}]}}
+- id: dptype_002
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.flags)
+  metric_type: histogram
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "4", "sum": 10.0, "min": 1.0, "max": 5.0, "bucketCounts": ["1", "1", "2"], "explicitBounds": [1.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "exemplars": [{"timeUnixNano": "1700000000123456789", "asDouble": 2.0}]}]}}
+- id: dptype_003
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.time_unix_nano)
+  metric_type: histogram
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "4", "sum": 10.0, "min": 1.0, "max": 5.0, "bucketCounts": ["1", "1", "2"], "explicitBounds": [1.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "exemplars": [{"timeUnixNano": "1700000000123456789", "asDouble": 2.0}]}]}}
+- id: dptype_004
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.start_time_unix_nano)
+  metric_type: histogram
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "4", "sum": 10.0, "min": 1.0, "max": 5.0, "bucketCounts": ["1", "1", "2"], "explicitBounds": [1.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "exemplars": [{"timeUnixNano": "1700000000123456789", "asDouble": 2.0}]}]}}
+- id: dptype_005
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.attributes)
+  metric_type: histogram
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "4", "sum": 10.0, "min": 1.0, "max": 5.0, "bucketCounts": ["1", "1", "2"], "explicitBounds": [1.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "exemplars": [{"timeUnixNano": "1700000000123456789", "asDouble": 2.0}]}]}}
+  xfail: real copies the map after creating the target key (self reference); we copy before
+- id: dptype_006
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.attributes["a"])
+  metric_type: histogram
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "4", "sum": 10.0, "min": 1.0, "max": 5.0, "bucketCounts": ["1", "1", "2"], "explicitBounds": [1.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "exemplars": [{"timeUnixNano": "1700000000123456789", "asDouble": 2.0}]}]}}
+- id: dptype_007
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.exemplars)
+  metric_type: histogram
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "4", "sum": 10.0, "min": 1.0, "max": 5.0, "bucketCounts": ["1", "1", "2"], "explicitBounds": [1.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "exemplars": [{"timeUnixNano": "1700000000123456789", "asDouble": 2.0}]}]}}
+- id: dptype_008
+  context: datapoint
+  statement: set(datapoint.attributes["r"], Len(datapoint.attributes))
+  metric_type: histogram
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "4", "sum": 10.0, "min": 1.0, "max": 5.0, "bucketCounts": ["1", "1", "2"], "explicitBounds": [1.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "exemplars": [{"timeUnixNano": "1700000000123456789", "asDouble": 2.0}]}]}}
+- id: dptype_009
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.count)
+  metric_type: exphist
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "6", "sum": 10.0, "min": -2.0, "max": 5.0, "scale": 1, "zeroCount": "1", "zeroThreshold": 0.1, "positive": {"offset": 2, "bucketCounts": ["1", "2"]}, "negative": {"offset": -1, "bucketCounts": ["1", "1"]}, "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "exemplars": [{"timeUnixNano": "1700000000123456789", "asDouble": 2.0}]}]}}
+- id: dptype_010
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.sum)
+  metric_type: exphist
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "6", "sum": 10.0, "min": -2.0, "max": 5.0, "scale": 1, "zeroCount": "1", "zeroThreshold": 0.1, "positive": {"offset": 2, "bucketCounts": ["1", "2"]}, "negative": {"offset": -1, "bucketCounts": ["1", "1"]}, "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "exemplars": [{"timeUnixNano": "1700000000123456789", "asDouble": 2.0}]}]}}
+- id: dptype_011
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.flags)
+  metric_type: exphist
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "6", "sum": 10.0, "min": -2.0, "max": 5.0, "scale": 1, "zeroCount": "1", "zeroThreshold": 0.1, "positive": {"offset": 2, "bucketCounts": ["1", "2"]}, "negative": {"offset": -1, "bucketCounts": ["1", "1"]}, "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "exemplars": [{"timeUnixNano": "1700000000123456789", "asDouble": 2.0}]}]}}
+- id: dptype_012
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.time_unix_nano)
+  metric_type: exphist
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "6", "sum": 10.0, "min": -2.0, "max": 5.0, "scale": 1, "zeroCount": "1", "zeroThreshold": 0.1, "positive": {"offset": 2, "bucketCounts": ["1", "2"]}, "negative": {"offset": -1, "bucketCounts": ["1", "1"]}, "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "exemplars": [{"timeUnixNano": "1700000000123456789", "asDouble": 2.0}]}]}}
+- id: dptype_013
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.start_time_unix_nano)
+  metric_type: exphist
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "6", "sum": 10.0, "min": -2.0, "max": 5.0, "scale": 1, "zeroCount": "1", "zeroThreshold": 0.1, "positive": {"offset": 2, "bucketCounts": ["1", "2"]}, "negative": {"offset": -1, "bucketCounts": ["1", "1"]}, "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "exemplars": [{"timeUnixNano": "1700000000123456789", "asDouble": 2.0}]}]}}
+- id: dptype_014
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.attributes)
+  metric_type: exphist
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "6", "sum": 10.0, "min": -2.0, "max": 5.0, "scale": 1, "zeroCount": "1", "zeroThreshold": 0.1, "positive": {"offset": 2, "bucketCounts": ["1", "2"]}, "negative": {"offset": -1, "bucketCounts": ["1", "1"]}, "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "exemplars": [{"timeUnixNano": "1700000000123456789", "asDouble": 2.0}]}]}}
+  xfail: real copies the map after creating the target key (self reference); we copy before
+- id: dptype_015
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.attributes["a"])
+  metric_type: exphist
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "6", "sum": 10.0, "min": -2.0, "max": 5.0, "scale": 1, "zeroCount": "1", "zeroThreshold": 0.1, "positive": {"offset": 2, "bucketCounts": ["1", "2"]}, "negative": {"offset": -1, "bucketCounts": ["1", "1"]}, "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "exemplars": [{"timeUnixNano": "1700000000123456789", "asDouble": 2.0}]}]}}
+- id: dptype_016
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.exemplars)
+  metric_type: exphist
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "6", "sum": 10.0, "min": -2.0, "max": 5.0, "scale": 1, "zeroCount": "1", "zeroThreshold": 0.1, "positive": {"offset": 2, "bucketCounts": ["1", "2"]}, "negative": {"offset": -1, "bucketCounts": ["1", "1"]}, "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "exemplars": [{"timeUnixNano": "1700000000123456789", "asDouble": 2.0}]}]}}
+- id: dptype_017
+  context: datapoint
+  statement: set(datapoint.attributes["r"], Len(datapoint.attributes))
+  metric_type: exphist
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "6", "sum": 10.0, "min": -2.0, "max": 5.0, "scale": 1, "zeroCount": "1", "zeroThreshold": 0.1, "positive": {"offset": 2, "bucketCounts": ["1", "2"]}, "negative": {"offset": -1, "bucketCounts": ["1", "1"]}, "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "exemplars": [{"timeUnixNano": "1700000000123456789", "asDouble": 2.0}]}]}}
+- id: dptype_018
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.count)
+  metric_type: summary
+  record: {"summary": {"dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "4", "sum": 10.0, "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "quantileValues": [{"quantile": 0.5, "value": 2.0}, {"quantile": 1.0, "value": 5.0}]}]}}
+- id: dptype_019
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.sum)
+  metric_type: summary
+  record: {"summary": {"dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "4", "sum": 10.0, "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "quantileValues": [{"quantile": 0.5, "value": 2.0}, {"quantile": 1.0, "value": 5.0}]}]}}
+- id: dptype_020
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.flags)
+  metric_type: summary
+  record: {"summary": {"dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "4", "sum": 10.0, "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "quantileValues": [{"quantile": 0.5, "value": 2.0}, {"quantile": 1.0, "value": 5.0}]}]}}
+- id: dptype_021
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.time_unix_nano)
+  metric_type: summary
+  record: {"summary": {"dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "4", "sum": 10.0, "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "quantileValues": [{"quantile": 0.5, "value": 2.0}, {"quantile": 1.0, "value": 5.0}]}]}}
+- id: dptype_022
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.start_time_unix_nano)
+  metric_type: summary
+  record: {"summary": {"dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "4", "sum": 10.0, "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "quantileValues": [{"quantile": 0.5, "value": 2.0}, {"quantile": 1.0, "value": 5.0}]}]}}
+- id: dptype_023
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.attributes)
+  metric_type: summary
+  record: {"summary": {"dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "4", "sum": 10.0, "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "quantileValues": [{"quantile": 0.5, "value": 2.0}, {"quantile": 1.0, "value": 5.0}]}]}}
+  xfail: real copies the map after creating the target key (self reference); we copy before
+- id: dptype_024
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.attributes["a"])
+  metric_type: summary
+  record: {"summary": {"dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "4", "sum": 10.0, "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "quantileValues": [{"quantile": 0.5, "value": 2.0}, {"quantile": 1.0, "value": 5.0}]}]}}
+- id: dptype_025
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.exemplars)
+  metric_type: summary
+  record: {"summary": {"dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "4", "sum": 10.0, "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "quantileValues": [{"quantile": 0.5, "value": 2.0}, {"quantile": 1.0, "value": 5.0}]}]}}
+- id: dptype_026
+  context: datapoint
+  statement: set(datapoint.attributes["r"], Len(datapoint.attributes))
+  metric_type: summary
+  record: {"summary": {"dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "4", "sum": 10.0, "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "quantileValues": [{"quantile": 0.5, "value": 2.0}, {"quantile": 1.0, "value": 5.0}]}]}}
+- id: dptype_027
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.min)
+  metric_type: histogram
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "4", "sum": 10.0, "min": 1.0, "max": 5.0, "bucketCounts": ["1", "1", "2"], "explicitBounds": [1.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "exemplars": [{"timeUnixNano": "1700000000123456789", "asDouble": 2.0}]}]}}
+- id: dptype_028
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.max)
+  metric_type: histogram
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "4", "sum": 10.0, "min": 1.0, "max": 5.0, "bucketCounts": ["1", "1", "2"], "explicitBounds": [1.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "exemplars": [{"timeUnixNano": "1700000000123456789", "asDouble": 2.0}]}]}}
+- id: dptype_029
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.bucket_counts)
+  metric_type: histogram
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "4", "sum": 10.0, "min": 1.0, "max": 5.0, "bucketCounts": ["1", "1", "2"], "explicitBounds": [1.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "exemplars": [{"timeUnixNano": "1700000000123456789", "asDouble": 2.0}]}]}}
+- id: dptype_030
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.explicit_bounds)
+  metric_type: histogram
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "4", "sum": 10.0, "min": 1.0, "max": 5.0, "bucketCounts": ["1", "1", "2"], "explicitBounds": [1.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "exemplars": [{"timeUnixNano": "1700000000123456789", "asDouble": 2.0}]}]}}
+- id: dptype_031
+  context: datapoint
+  statement: set(datapoint.attributes["r"], Len(datapoint.bucket_counts))
+  metric_type: histogram
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "4", "sum": 10.0, "min": 1.0, "max": 5.0, "bucketCounts": ["1", "1", "2"], "explicitBounds": [1.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "exemplars": [{"timeUnixNano": "1700000000123456789", "asDouble": 2.0}]}]}}
+- id: dptype_032
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.bucket_counts[1])
+  metric_type: histogram
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "4", "sum": 10.0, "min": 1.0, "max": 5.0, "bucketCounts": ["1", "1", "2"], "explicitBounds": [1.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "exemplars": [{"timeUnixNano": "1700000000123456789", "asDouble": 2.0}]}]}}
+- id: dptype_033
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.explicit_bounds[0])
+  metric_type: histogram
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "4", "sum": 10.0, "min": 1.0, "max": 5.0, "bucketCounts": ["1", "1", "2"], "explicitBounds": [1.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "exemplars": [{"timeUnixNano": "1700000000123456789", "asDouble": 2.0}]}]}}
+- id: dptype_034
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.min)
+  metric_type: exphist
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "6", "sum": 10.0, "min": -2.0, "max": 5.0, "scale": 1, "zeroCount": "1", "zeroThreshold": 0.1, "positive": {"offset": 2, "bucketCounts": ["1", "2"]}, "negative": {"offset": -1, "bucketCounts": ["1", "1"]}, "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "exemplars": [{"timeUnixNano": "1700000000123456789", "asDouble": 2.0}]}]}}
+- id: dptype_035
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.max)
+  metric_type: exphist
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "6", "sum": 10.0, "min": -2.0, "max": 5.0, "scale": 1, "zeroCount": "1", "zeroThreshold": 0.1, "positive": {"offset": 2, "bucketCounts": ["1", "2"]}, "negative": {"offset": -1, "bucketCounts": ["1", "1"]}, "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "exemplars": [{"timeUnixNano": "1700000000123456789", "asDouble": 2.0}]}]}}
+- id: dptype_036
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.scale)
+  metric_type: exphist
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "6", "sum": 10.0, "min": -2.0, "max": 5.0, "scale": 1, "zeroCount": "1", "zeroThreshold": 0.1, "positive": {"offset": 2, "bucketCounts": ["1", "2"]}, "negative": {"offset": -1, "bucketCounts": ["1", "1"]}, "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "exemplars": [{"timeUnixNano": "1700000000123456789", "asDouble": 2.0}]}]}}
+- id: dptype_037
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.zero_count)
+  metric_type: exphist
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "6", "sum": 10.0, "min": -2.0, "max": 5.0, "scale": 1, "zeroCount": "1", "zeroThreshold": 0.1, "positive": {"offset": 2, "bucketCounts": ["1", "2"]}, "negative": {"offset": -1, "bucketCounts": ["1", "1"]}, "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "exemplars": [{"timeUnixNano": "1700000000123456789", "asDouble": 2.0}]}]}}
+- id: dptype_038
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.zero_threshold)
+  metric_type: exphist
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "6", "sum": 10.0, "min": -2.0, "max": 5.0, "scale": 1, "zeroCount": "1", "zeroThreshold": 0.1, "positive": {"offset": 2, "bucketCounts": ["1", "2"]}, "negative": {"offset": -1, "bucketCounts": ["1", "1"]}, "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "exemplars": [{"timeUnixNano": "1700000000123456789", "asDouble": 2.0}]}]}}
+- id: dptype_039
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.positive)
+  metric_type: exphist
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "6", "sum": 10.0, "min": -2.0, "max": 5.0, "scale": 1, "zeroCount": "1", "zeroThreshold": 0.1, "positive": {"offset": 2, "bucketCounts": ["1", "2"]}, "negative": {"offset": -1, "bucketCounts": ["1", "1"]}, "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "exemplars": [{"timeUnixNano": "1700000000123456789", "asDouble": 2.0}]}]}}
+- id: dptype_040
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.positive.offset)
+  metric_type: exphist
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "6", "sum": 10.0, "min": -2.0, "max": 5.0, "scale": 1, "zeroCount": "1", "zeroThreshold": 0.1, "positive": {"offset": 2, "bucketCounts": ["1", "2"]}, "negative": {"offset": -1, "bucketCounts": ["1", "1"]}, "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "exemplars": [{"timeUnixNano": "1700000000123456789", "asDouble": 2.0}]}]}}
+- id: dptype_041
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.positive.bucket_counts)
+  metric_type: exphist
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "6", "sum": 10.0, "min": -2.0, "max": 5.0, "scale": 1, "zeroCount": "1", "zeroThreshold": 0.1, "positive": {"offset": 2, "bucketCounts": ["1", "2"]}, "negative": {"offset": -1, "bucketCounts": ["1", "1"]}, "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "exemplars": [{"timeUnixNano": "1700000000123456789", "asDouble": 2.0}]}]}}
+- id: dptype_042
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.negative.offset)
+  metric_type: exphist
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "6", "sum": 10.0, "min": -2.0, "max": 5.0, "scale": 1, "zeroCount": "1", "zeroThreshold": 0.1, "positive": {"offset": 2, "bucketCounts": ["1", "2"]}, "negative": {"offset": -1, "bucketCounts": ["1", "1"]}, "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "exemplars": [{"timeUnixNano": "1700000000123456789", "asDouble": 2.0}]}]}}
+- id: dptype_043
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.negative.bucket_counts)
+  metric_type: exphist
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "6", "sum": 10.0, "min": -2.0, "max": 5.0, "scale": 1, "zeroCount": "1", "zeroThreshold": 0.1, "positive": {"offset": 2, "bucketCounts": ["1", "2"]}, "negative": {"offset": -1, "bucketCounts": ["1", "1"]}, "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "exemplars": [{"timeUnixNano": "1700000000123456789", "asDouble": 2.0}]}]}}
+- id: dptype_044
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.positive.bucket_counts[1])
+  metric_type: exphist
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "6", "sum": 10.0, "min": -2.0, "max": 5.0, "scale": 1, "zeroCount": "1", "zeroThreshold": 0.1, "positive": {"offset": 2, "bucketCounts": ["1", "2"]}, "negative": {"offset": -1, "bucketCounts": ["1", "1"]}, "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "exemplars": [{"timeUnixNano": "1700000000123456789", "asDouble": 2.0}]}]}}
+- id: dptype_045
+  context: datapoint
+  statement: set(datapoint.attributes["r"], datapoint.quantile_values)
+  metric_type: summary
+  record: {"summary": {"dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "4", "sum": 10.0, "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "quantileValues": [{"quantile": 0.5, "value": 2.0}, {"quantile": 1.0, "value": 5.0}]}]}}
+- id: dptype_046
+  context: datapoint
+  statement: set(datapoint.attributes["r"], Len(datapoint.quantile_values))
+  metric_type: summary
+  record: {"summary": {"dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "4", "sum": 10.0, "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "quantileValues": [{"quantile": 0.5, "value": 2.0}, {"quantile": 1.0, "value": 5.0}]}]}}
+- id: dptype_047
+  context: datapoint
+  statement: set(datapoint.count, 99)
+  metric_type: histogram
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "4", "sum": 10.0, "min": 1.0, "max": 5.0, "bucketCounts": ["1", "1", "2"], "explicitBounds": [1.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "exemplars": [{"timeUnixNano": "1700000000123456789", "asDouble": 2.0}]}]}}
+- id: dptype_048
+  context: datapoint
+  statement: set(datapoint.sum, 99.5)
+  metric_type: histogram
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "4", "sum": 10.0, "min": 1.0, "max": 5.0, "bucketCounts": ["1", "1", "2"], "explicitBounds": [1.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "exemplars": [{"timeUnixNano": "1700000000123456789", "asDouble": 2.0}]}]}}
+- id: dptype_049
+  context: datapoint
+  statement: set(datapoint.min, 0.5)
+  metric_type: histogram
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "4", "sum": 10.0, "min": 1.0, "max": 5.0, "bucketCounts": ["1", "1", "2"], "explicitBounds": [1.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "exemplars": [{"timeUnixNano": "1700000000123456789", "asDouble": 2.0}]}]}}
+- id: dptype_050
+  context: datapoint
+  statement: set(datapoint.max, 50.5)
+  metric_type: histogram
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "4", "sum": 10.0, "min": 1.0, "max": 5.0, "bucketCounts": ["1", "1", "2"], "explicitBounds": [1.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "exemplars": [{"timeUnixNano": "1700000000123456789", "asDouble": 2.0}]}]}}
+- id: dptype_051
+  context: datapoint
+  statement: set(datapoint.bucket_counts, [3, 3, 3])
+  metric_type: histogram
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "4", "sum": 10.0, "min": 1.0, "max": 5.0, "bucketCounts": ["1", "1", "2"], "explicitBounds": [1.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "exemplars": [{"timeUnixNano": "1700000000123456789", "asDouble": 2.0}]}]}}
+- id: dptype_052
+  context: datapoint
+  statement: set(datapoint.explicit_bounds, [2.0, 6.0])
+  metric_type: histogram
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "4", "sum": 10.0, "min": 1.0, "max": 5.0, "bucketCounts": ["1", "1", "2"], "explicitBounds": [1.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "exemplars": [{"timeUnixNano": "1700000000123456789", "asDouble": 2.0}]}]}}
+- id: dptype_053
+  context: datapoint
+  statement: set(datapoint.flags, 1)
+  metric_type: histogram
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "4", "sum": 10.0, "min": 1.0, "max": 5.0, "bucketCounts": ["1", "1", "2"], "explicitBounds": [1.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "exemplars": [{"timeUnixNano": "1700000000123456789", "asDouble": 2.0}]}]}}
+- id: dptype_054
+  context: datapoint
+  statement: set(datapoint.time_unix_nano, 5)
+  metric_type: histogram
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "4", "sum": 10.0, "min": 1.0, "max": 5.0, "bucketCounts": ["1", "1", "2"], "explicitBounds": [1.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "exemplars": [{"timeUnixNano": "1700000000123456789", "asDouble": 2.0}]}]}}
+- id: dptype_055
+  context: datapoint
+  statement: set(datapoint.start_time_unix_nano, 5)
+  metric_type: histogram
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "4", "sum": 10.0, "min": 1.0, "max": 5.0, "bucketCounts": ["1", "1", "2"], "explicitBounds": [1.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "exemplars": [{"timeUnixNano": "1700000000123456789", "asDouble": 2.0}]}]}}
+- id: dptype_056
+  context: datapoint
+  statement: set(datapoint.attributes["n"], "v")
+  metric_type: histogram
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "4", "sum": 10.0, "min": 1.0, "max": 5.0, "bucketCounts": ["1", "1", "2"], "explicitBounds": [1.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "exemplars": [{"timeUnixNano": "1700000000123456789", "asDouble": 2.0}]}]}}
+- id: dptype_057
+  context: datapoint
+  statement: delete_key(datapoint.attributes, "a")
+  metric_type: histogram
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "4", "sum": 10.0, "min": 1.0, "max": 5.0, "bucketCounts": ["1", "1", "2"], "explicitBounds": [1.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "exemplars": [{"timeUnixNano": "1700000000123456789", "asDouble": 2.0}]}]}}
+- id: dptype_058
+  context: datapoint
+  statement: set(datapoint.count, 99)
+  metric_type: exphist
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "6", "sum": 10.0, "min": -2.0, "max": 5.0, "scale": 1, "zeroCount": "1", "zeroThreshold": 0.1, "positive": {"offset": 2, "bucketCounts": ["1", "2"]}, "negative": {"offset": -1, "bucketCounts": ["1", "1"]}, "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "exemplars": [{"timeUnixNano": "1700000000123456789", "asDouble": 2.0}]}]}}
+- id: dptype_059
+  context: datapoint
+  statement: set(datapoint.sum, 99.5)
+  metric_type: exphist
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "6", "sum": 10.0, "min": -2.0, "max": 5.0, "scale": 1, "zeroCount": "1", "zeroThreshold": 0.1, "positive": {"offset": 2, "bucketCounts": ["1", "2"]}, "negative": {"offset": -1, "bucketCounts": ["1", "1"]}, "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "exemplars": [{"timeUnixNano": "1700000000123456789", "asDouble": 2.0}]}]}}
+- id: dptype_060
+  context: datapoint
+  statement: set(datapoint.min, -9.5)
+  metric_type: exphist
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "6", "sum": 10.0, "min": -2.0, "max": 5.0, "scale": 1, "zeroCount": "1", "zeroThreshold": 0.1, "positive": {"offset": 2, "bucketCounts": ["1", "2"]}, "negative": {"offset": -1, "bucketCounts": ["1", "1"]}, "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "exemplars": [{"timeUnixNano": "1700000000123456789", "asDouble": 2.0}]}]}}
+- id: dptype_061
+  context: datapoint
+  statement: set(datapoint.max, 50.5)
+  metric_type: exphist
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "6", "sum": 10.0, "min": -2.0, "max": 5.0, "scale": 1, "zeroCount": "1", "zeroThreshold": 0.1, "positive": {"offset": 2, "bucketCounts": ["1", "2"]}, "negative": {"offset": -1, "bucketCounts": ["1", "1"]}, "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "exemplars": [{"timeUnixNano": "1700000000123456789", "asDouble": 2.0}]}]}}
+- id: dptype_062
+  context: datapoint
+  statement: set(datapoint.scale, 3)
+  metric_type: exphist
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "6", "sum": 10.0, "min": -2.0, "max": 5.0, "scale": 1, "zeroCount": "1", "zeroThreshold": 0.1, "positive": {"offset": 2, "bucketCounts": ["1", "2"]}, "negative": {"offset": -1, "bucketCounts": ["1", "1"]}, "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "exemplars": [{"timeUnixNano": "1700000000123456789", "asDouble": 2.0}]}]}}
+- id: dptype_063
+  context: datapoint
+  statement: set(datapoint.zero_count, 7)
+  metric_type: exphist
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "6", "sum": 10.0, "min": -2.0, "max": 5.0, "scale": 1, "zeroCount": "1", "zeroThreshold": 0.1, "positive": {"offset": 2, "bucketCounts": ["1", "2"]}, "negative": {"offset": -1, "bucketCounts": ["1", "1"]}, "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "exemplars": [{"timeUnixNano": "1700000000123456789", "asDouble": 2.0}]}]}}
+- id: dptype_064
+  context: datapoint
+  statement: set(datapoint.zero_threshold, 0.5)
+  metric_type: exphist
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "6", "sum": 10.0, "min": -2.0, "max": 5.0, "scale": 1, "zeroCount": "1", "zeroThreshold": 0.1, "positive": {"offset": 2, "bucketCounts": ["1", "2"]}, "negative": {"offset": -1, "bucketCounts": ["1", "1"]}, "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "exemplars": [{"timeUnixNano": "1700000000123456789", "asDouble": 2.0}]}]}}
+- id: dptype_065
+  context: datapoint
+  statement: set(datapoint.positive.offset, 9)
+  metric_type: exphist
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "6", "sum": 10.0, "min": -2.0, "max": 5.0, "scale": 1, "zeroCount": "1", "zeroThreshold": 0.1, "positive": {"offset": 2, "bucketCounts": ["1", "2"]}, "negative": {"offset": -1, "bucketCounts": ["1", "1"]}, "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "exemplars": [{"timeUnixNano": "1700000000123456789", "asDouble": 2.0}]}]}}
+- id: dptype_066
+  context: datapoint
+  statement: set(datapoint.negative.offset, 9)
+  metric_type: exphist
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "6", "sum": 10.0, "min": -2.0, "max": 5.0, "scale": 1, "zeroCount": "1", "zeroThreshold": 0.1, "positive": {"offset": 2, "bucketCounts": ["1", "2"]}, "negative": {"offset": -1, "bucketCounts": ["1", "1"]}, "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "exemplars": [{"timeUnixNano": "1700000000123456789", "asDouble": 2.0}]}]}}
+- id: dptype_067
+  context: datapoint
+  statement: set(datapoint.positive.bucket_counts, [4, 4])
+  metric_type: exphist
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "6", "sum": 10.0, "min": -2.0, "max": 5.0, "scale": 1, "zeroCount": "1", "zeroThreshold": 0.1, "positive": {"offset": 2, "bucketCounts": ["1", "2"]}, "negative": {"offset": -1, "bucketCounts": ["1", "1"]}, "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "exemplars": [{"timeUnixNano": "1700000000123456789", "asDouble": 2.0}]}]}}
+- id: dptype_068
+  context: datapoint
+  statement: set(datapoint.negative.bucket_counts, [4])
+  metric_type: exphist
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "6", "sum": 10.0, "min": -2.0, "max": 5.0, "scale": 1, "zeroCount": "1", "zeroThreshold": 0.1, "positive": {"offset": 2, "bucketCounts": ["1", "2"]}, "negative": {"offset": -1, "bucketCounts": ["1", "1"]}, "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "exemplars": [{"timeUnixNano": "1700000000123456789", "asDouble": 2.0}]}]}}
+- id: dptype_069
+  context: datapoint
+  statement: set(datapoint.flags, 1)
+  metric_type: exphist
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "6", "sum": 10.0, "min": -2.0, "max": 5.0, "scale": 1, "zeroCount": "1", "zeroThreshold": 0.1, "positive": {"offset": 2, "bucketCounts": ["1", "2"]}, "negative": {"offset": -1, "bucketCounts": ["1", "1"]}, "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "exemplars": [{"timeUnixNano": "1700000000123456789", "asDouble": 2.0}]}]}}
+- id: dptype_070
+  context: datapoint
+  statement: set(datapoint.time_unix_nano, 5)
+  metric_type: exphist
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "6", "sum": 10.0, "min": -2.0, "max": 5.0, "scale": 1, "zeroCount": "1", "zeroThreshold": 0.1, "positive": {"offset": 2, "bucketCounts": ["1", "2"]}, "negative": {"offset": -1, "bucketCounts": ["1", "1"]}, "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "exemplars": [{"timeUnixNano": "1700000000123456789", "asDouble": 2.0}]}]}}
+- id: dptype_071
+  context: datapoint
+  statement: set(datapoint.attributes["n"], "v")
+  metric_type: exphist
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "6", "sum": 10.0, "min": -2.0, "max": 5.0, "scale": 1, "zeroCount": "1", "zeroThreshold": 0.1, "positive": {"offset": 2, "bucketCounts": ["1", "2"]}, "negative": {"offset": -1, "bucketCounts": ["1", "1"]}, "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "exemplars": [{"timeUnixNano": "1700000000123456789", "asDouble": 2.0}]}]}}
+- id: dptype_072
+  context: datapoint
+  statement: set(datapoint.count, 99)
+  metric_type: summary
+  record: {"summary": {"dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "4", "sum": 10.0, "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "quantileValues": [{"quantile": 0.5, "value": 2.0}, {"quantile": 1.0, "value": 5.0}]}]}}
+- id: dptype_073
+  context: datapoint
+  statement: set(datapoint.sum, 99.5)
+  metric_type: summary
+  record: {"summary": {"dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "4", "sum": 10.0, "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "quantileValues": [{"quantile": 0.5, "value": 2.0}, {"quantile": 1.0, "value": 5.0}]}]}}
+- id: dptype_074
+  context: datapoint
+  statement: set(datapoint.flags, 1)
+  metric_type: summary
+  record: {"summary": {"dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "4", "sum": 10.0, "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "quantileValues": [{"quantile": 0.5, "value": 2.0}, {"quantile": 1.0, "value": 5.0}]}]}}
+- id: dptype_075
+  context: datapoint
+  statement: set(datapoint.time_unix_nano, 5)
+  metric_type: summary
+  record: {"summary": {"dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "4", "sum": 10.0, "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "quantileValues": [{"quantile": 0.5, "value": 2.0}, {"quantile": 1.0, "value": 5.0}]}]}}
+- id: dptype_076
+  context: datapoint
+  statement: set(datapoint.start_time_unix_nano, 5)
+  metric_type: summary
+  record: {"summary": {"dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "4", "sum": 10.0, "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "quantileValues": [{"quantile": 0.5, "value": 2.0}, {"quantile": 1.0, "value": 5.0}]}]}}
+- id: dptype_077
+  context: datapoint
+  statement: set(datapoint.attributes["n"], "v")
+  metric_type: summary
+  record: {"summary": {"dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "4", "sum": 10.0, "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "quantileValues": [{"quantile": 0.5, "value": 2.0}, {"quantile": 1.0, "value": 5.0}]}]}}
+- id: dptype_078
+  context: datapoint
+  statement: delete_key(datapoint.attributes, "a")
+  metric_type: summary
+  record: {"summary": {"dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "4", "sum": 10.0, "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "quantileValues": [{"quantile": 0.5, "value": 2.0}, {"quantile": 1.0, "value": 5.0}]}]}}
+- id: dptype_079
+  context: datapoint
+  statement: set(datapoint.quantile_values, nil)
+  metric_type: summary
+  record: {"summary": {"dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "4", "sum": 10.0, "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "quantileValues": [{"quantile": 0.5, "value": 2.0}, {"quantile": 1.0, "value": 5.0}]}]}}
+  xfail: setting quantile_values to nil does not clear the quantiles here
+- id: dptype_080
+  context: datapoint
+  statement: set(datapoint.value_double, 1.5)
+  metric_type: histogram
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "4", "sum": 10.0, "min": 1.0, "max": 5.0, "bucketCounts": ["1", "1", "2"], "explicitBounds": [1.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "exemplars": [{"timeUnixNano": "1700000000123456789", "asDouble": 2.0}]}]}}
+- id: dptype_081
+  context: datapoint
+  statement: set(datapoint.value_int, 1)
+  metric_type: exphist
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "6", "sum": 10.0, "min": -2.0, "max": 5.0, "scale": 1, "zeroCount": "1", "zeroThreshold": 0.1, "positive": {"offset": 2, "bucketCounts": ["1", "2"]}, "negative": {"offset": -1, "bucketCounts": ["1", "1"]}, "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "exemplars": [{"timeUnixNano": "1700000000123456789", "asDouble": 2.0}]}]}}
+- id: dptype_082
+  context: datapoint
+  statement: set(datapoint.count, 5)
+  metric_type: gauge
+- id: dptype_083
+  context: datapoint
+  statement: set(datapoint.bucket_counts, [1])
+  metric_type: summary
+  record: {"summary": {"dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "4", "sum": 10.0, "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "quantileValues": [{"quantile": 0.5, "value": 2.0}, {"quantile": 1.0, "value": 5.0}]}]}}
+- id: dptype_084
+  context: datapoint
+  statement: set(datapoint.attributes["x"], "y") where datapoint.count > 3
+  metric_type: histogram
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "4", "sum": 10.0, "min": 1.0, "max": 5.0, "bucketCounts": ["1", "1", "2"], "explicitBounds": [1.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "exemplars": [{"timeUnixNano": "1700000000123456789", "asDouble": 2.0}]}]}}
+- id: dptype_085
+  context: datapoint
+  statement: set(datapoint.attributes["x"], "y") where datapoint.count > 5
+  metric_type: exphist
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "6", "sum": 10.0, "min": -2.0, "max": 5.0, "scale": 1, "zeroCount": "1", "zeroThreshold": 0.1, "positive": {"offset": 2, "bucketCounts": ["1", "2"]}, "negative": {"offset": -1, "bucketCounts": ["1", "1"]}, "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "exemplars": [{"timeUnixNano": "1700000000123456789", "asDouble": 2.0}]}]}}
+- id: dptype_086
+  context: datapoint
+  statement: set(datapoint.attributes["x"], "y") where datapoint.count > 3
+  metric_type: summary
+  record: {"summary": {"dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "4", "sum": 10.0, "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "quantileValues": [{"quantile": 0.5, "value": 2.0}, {"quantile": 1.0, "value": 5.0}]}]}}
+- id: dptype_087
+  context: datapoint
+  statement: set(datapoint.attributes["x"], metric.name) where metric.type == METRIC_DATA_TYPE_HISTOGRAM
+  metric_type: histogram
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "4", "sum": 10.0, "min": 1.0, "max": 5.0, "bucketCounts": ["1", "1", "2"], "explicitBounds": [1.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "exemplars": [{"timeUnixNano": "1700000000123456789", "asDouble": 2.0}]}]}}
+- id: dptype_088
+  context: datapoint
+  statement: set(datapoint.attributes["x"], metric.name) where metric.type == METRIC_DATA_TYPE_EXPONENTIAL_HISTOGRAM
+  metric_type: exphist
+  record: {"exponentialHistogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "6", "sum": 10.0, "min": -2.0, "max": 5.0, "scale": 1, "zeroCount": "1", "zeroThreshold": 0.1, "positive": {"offset": 2, "bucketCounts": ["1", "2"]}, "negative": {"offset": -1, "bucketCounts": ["1", "1"]}, "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "exemplars": [{"timeUnixNano": "1700000000123456789", "asDouble": 2.0}]}]}}
+- id: dptype_089
+  context: datapoint
+  statement: set(datapoint.attributes["x"], metric.name) where metric.type == METRIC_DATA_TYPE_SUMMARY
+  metric_type: summary
+  record: {"summary": {"dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "4", "sum": 10.0, "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "quantileValues": [{"quantile": 0.5, "value": 2.0}, {"quantile": 1.0, "value": 5.0}]}]}}
