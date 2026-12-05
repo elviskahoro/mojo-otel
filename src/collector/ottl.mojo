@@ -377,8 +377,8 @@ struct _Parser(Movable):
         var st = Statement(name, self.src)
         st.call = self.parse_call()
         if _is_metric_editor(name):
-            if self.ctx != Ctx.METRIC:
-                raise self.err(name + " is only available in the metric context")
+            if self.ctx != (Ctx.DATAPOINT if _is_datapoint_editor(name) else Ctx.METRIC):
+                raise self.err(name + " is not available in the " + Ctx.name(self.ctx) + " context")
         else:
             var first = self.arena.kids[st.call][0]
             if self.arena.kind[first] != _N_PATH:
@@ -679,6 +679,21 @@ struct _Parser(Movable):
             var ha = self.arena.kids[n][0]
             if self.arena.kind[ha] == _N_LIST or self.arena.kind[ha] == _N_MAP:
                 raise self.err("Hex: the argument must not be a list or a map")
+        if name == "aggregate_on_attributes" or name == "aggregate_on_attribute_value":
+            var ga = self.arena.kids[n][0]
+            if self.arena.kind[ga] == _N_LIT and self.arena.lit[ga].kind == AnyValue.STR:
+                var gs = self.arena.lit[ga].s
+                if gs != "sum" and gs != "max" and gs != "min" and gs != "mean" and gs != "median" and gs != "count":
+                    raise self.err("invalid aggregation function: " + gs)
+            var li = 1 if name == "aggregate_on_attributes" else 2
+            if len(self.arena.kids[n]) > li:
+                var lk = self.arena.kids[n][li]
+                if self.arena.kind[lk] == _N_LIT and self.arena.lit[lk].kind != AnyValue.EMPTY:
+                    raise self.err(name + ": expected a list of strings")
+        if name == "extract_avg_metric" and len(self.arena.kids[n]) > 0:
+            var xa = self.arena.kids[n][0]
+            if self.arena.kind[xa] == _N_LIT and self.arena.lit[xa].kind != AnyValue.STR and self.arena.lit[xa].kind != AnyValue.EMPTY:
+                raise self.err("extract_avg_metric: suffix must be a string")
         if name == "ParseCSV":
             if len(self.arena.kids[n]) > 2:
                 var da = self.arena.kids[n][2]
@@ -717,6 +732,14 @@ struct _Parser(Movable):
                 var da0 = self.arena.kids[n][1]
                 if self.arena.kind[da0] == _N_LIT:
                     raise self.err(name + ": the second argument must be a duration")
+        if _is_datapoint_editor(name) or name == "convert_gauge_to_sum":
+            var ma = self.arena.kids[n][1]
+            if self.arena.kind[ma] == _N_LIT and self.arena.lit[ma].kind != AnyValue.BOOL:
+                raise self.err(name + ": monotonic must be a bool")
+        if _is_datapoint_editor(name):
+            var ta1 = self.arena.kids[n][0]
+            if self.arena.kind[ta1] == _N_LIT and self.arena.lit[ta1].kind == AnyValue.STR and self.arena.lit[ta1].s != "delta" and self.arena.lit[ta1].s != "cumulative":
+                raise self.err("unknown aggregation temporality: " + self.arena.lit[ta1].s)
         if name == "convert_gauge_to_sum":
             var ta = self.arena.kids[n][0]
             if self.arena.kind[ta] == _N_LIT and self.arena.lit[ta].kind == AnyValue.STR and self.arena.lit[ta].s != "delta" and self.arena.lit[ta].s != "cumulative":
@@ -820,8 +843,14 @@ def _is_metric_editor(name: String) -> Bool:
     return (
         name == "convert_gauge_to_sum" or name == "convert_sum_to_gauge"
         or name == "extract_sum_metric" or name == "extract_count_metric"
-        or name == "copy_metric" or name == "scale_metric"
+        or name == "copy_metric" or name == "scale_metric" or name == "extract_avg_metric"
+        or name == "aggregate_on_attributes" or name == "aggregate_on_attribute_value"
+        or _is_datapoint_editor(name)
     )
+
+
+def _is_datapoint_editor(name: String) -> Bool:
+    return name == "convert_summary_count_val_to_sum" or name == "convert_summary_sum_val_to_sum"
 
 
 def _pname(p: String) -> String:
@@ -852,6 +881,14 @@ def _sig(name: String) -> String:
         return "aggregation_temporality,monotonic"
     if name == "convert_sum_to_gauge":
         return "-"
+    if name == "extract_avg_metric":
+        return "suffix?"
+    if _is_datapoint_editor(name):
+        return "aggregation_temporality,monotonic,suffix?"
+    if name == "aggregate_on_attributes":
+        return "aggregation_function,attributes?"
+    if name == "aggregate_on_attribute_value":
+        return "aggregation_function,attribute,values,new_value"
     if name == "extract_sum_metric" or name == "extract_count_metric":
         return "monotonic,suffix?"
     if name == "copy_metric":
@@ -3319,6 +3356,197 @@ def _exec_editor(mut blk: OttlBlock, idx: Int, mut env: OttlEnv) raises:
     _set_path(blk.arena, target, env, out)
 
 
+def _attr_key(attrs: List[KeyValue]) -> String:
+    var idx = List[Int]()
+    for i in range(len(attrs)):
+        idx.append(i)
+    for i in range(1, len(idx)):
+        var j = i
+        while j > 0 and attrs[idx[j]].key < attrs[idx[j - 1]].key:
+            var t = idx[j]
+            idx[j] = idx[j - 1]
+            idx[j - 1] = t
+            j -= 1
+    var k = String("")
+    for q in range(len(idx)):
+        k += attrs[idx[q]].key + "\x01" + any_to_json(attrs[idx[q]].value) + "\x02"
+    return k^
+
+
+def _num_val(p: NumberDataPoint) -> Float64:
+    return Float64(p.int_value) if p.is_int else p.double_value
+
+
+def _aggregate_metric(mut m: Metric, agg: String) raises:
+    """aggregateutil.GroupDataPoints + MergeDataPoints: points with equal attributes and time (and start
+    time for delta temporality) are merged; the order of the groups is the order of first appearance."""
+    if m.kind == MetricKind.SUMMARY:
+        raise Error("ottl: aggregation does not support Summary metrics")
+    if m.kind == MetricKind.EXP_HISTOGRAM:
+        # only the groups of one point (attribute filtering) are supported; merging buckets is not
+        var seen = List[String]()
+        for i in range(len(m.exp_histogram_points)):
+            var key = _attr_key(m.exp_histogram_points[i].attributes) + String(Int(m.exp_histogram_points[i].time_unix_nano))
+            for q in range(len(seen)):
+                if seen[q] == key:
+                    raise Error("ottl: merging exponential histogram points is not supported")
+            seen.append(key)
+        return
+    var delta = m.temporality == Temporality.DELTA and m.kind != MetricKind.GAUGE
+    if m.kind == MetricKind.GAUGE or m.kind == MetricKind.SUM:
+        var keys = List[String]()
+        var groups = List[List[Int]]()
+        for i in range(len(m.number_points)):
+            var key = _attr_key(m.number_points[i].attributes) + String(Int(m.number_points[i].time_unix_nano))
+            if delta:
+                key += "/" + String(Int(m.number_points[i].start_time_unix_nano))
+            var at = -1
+            for g in range(len(keys)):
+                if keys[g] == key:
+                    at = g
+            if at < 0:
+                keys.append(key)
+                groups.append(List[Int]())
+                at = len(keys) - 1
+            groups[at].append(i)
+        var out = List[NumberDataPoint]()
+        for g in range(len(groups)):
+            var dp = m.number_points[groups[g][0]].copy()
+            var n = len(groups[g])
+            var vals_i = List[Int]()
+            var vals_d = List[Float64]()
+            vals_i.append(dp.int_value)
+            vals_d.append(dp.double_value)
+            for k in range(1, n):
+                ref o = m.number_points[groups[g][k]]
+                if dp.is_int:
+                    var ov = o.int_value if o.is_int else Int(o.double_value)
+                    vals_i.append(ov)
+                    if agg == "sum" or agg == "mean":
+                        dp.int_value += ov
+                    elif agg == "max":
+                        dp.int_value = ov if ov > dp.int_value else dp.int_value
+                    elif agg == "min":
+                        dp.int_value = ov if ov < dp.int_value else dp.int_value
+                    elif agg == "count":
+                        dp.int_value = n
+                else:
+                    var ov = _num_val(o)
+                    vals_d.append(ov)
+                    if agg == "sum" or agg == "mean":
+                        dp.double_value += ov
+                    elif agg == "max":
+                        dp.double_value = ov if ov > dp.double_value else dp.double_value
+                    elif agg == "min":
+                        dp.double_value = ov if ov < dp.double_value else dp.double_value
+                    elif agg == "count":
+                        dp.double_value = Float64(n)
+                if o.start_time_unix_nano < dp.start_time_unix_nano:
+                    dp.start_time_unix_nano = o.start_time_unix_nano
+            if agg == "mean":
+                if dp.is_int:
+                    dp.int_value = dp.int_value // n if (dp.int_value >= 0) else -((-dp.int_value) // n)
+                else:
+                    dp.double_value = dp.double_value / Float64(n)
+            if agg == "median" and n > 1:
+                if dp.is_int:
+                    for a in range(1, len(vals_i)):
+                        var b = a
+                        while b > 0 and vals_i[b] < vals_i[b - 1]:
+                            var t = vals_i[b]
+                            vals_i[b] = vals_i[b - 1]
+                            vals_i[b - 1] = t
+                            b -= 1
+                    var mid = len(vals_i) // 2
+                    dp.int_value = vals_i[mid] if len(vals_i) % 2 != 0 else (vals_i[mid - 1] + vals_i[mid]) // 2
+                else:
+                    for a in range(1, len(vals_d)):
+                        var b = a
+                        while b > 0 and vals_d[b] < vals_d[b - 1]:
+                            var t = vals_d[b]
+                            vals_d[b] = vals_d[b - 1]
+                            vals_d[b - 1] = t
+                            b -= 1
+                    var mid = len(vals_d) // 2
+                    dp.double_value = vals_d[mid] if len(vals_d) % 2 != 0 else (vals_d[mid - 1] + vals_d[mid]) / 2.0
+            out.append(dp^)
+        m.number_points = out^
+        return
+    if m.kind == MetricKind.HISTOGRAM:
+        var keys = List[String]()
+        var outp = List[HistogramDataPoint]()
+        for i in range(len(m.histogram_points)):
+            ref h = m.histogram_points[i]
+            var key = _attr_key(h.attributes) + String(Int(h.time_unix_nano))
+            if delta:
+                key += "/" + String(Int(h.start_time_unix_nano))
+            var at = -1
+            for g in range(len(keys)):
+                if keys[g] == key:
+                    at = g
+            if at < 0:
+                keys.append(key)
+                outp.append(h.copy())
+                continue
+            if h.count == 0:
+                continue
+            outp[at].count += h.count
+            if outp[at].has_sum and h.has_sum:
+                outp[at].sum += h.sum
+            else:
+                outp[at].has_sum = False
+            if outp[at].has_min and outp[at].min > h.min:
+                outp[at].min = h.min
+            if outp[at].has_max and outp[at].max < h.max:
+                outp[at].max = h.max
+            for b in range(len(h.bucket_counts)):
+                if b < len(outp[at].bucket_counts):
+                    outp[at].bucket_counts[b] += h.bucket_counts[b]
+            if h.start_time_unix_nano < outp[at].start_time_unix_nano:
+                outp[at].start_time_unix_nano = h.start_time_unix_nano
+        m.histogram_points = outp^
+
+
+def _all_point_attrs(mut m: Metric, mut f: List[String], keep: Bool, filter_keys: List[String], attr: String, values: List[String], new_value: String, mode: Int):
+    """mode 0: keep only filter_keys; mode 1: replace `attr` values in `values` by new_value."""
+    for i in range(len(m.number_points)):
+        _edit_attrs(m.number_points[i].attributes, filter_keys, attr, values, new_value, mode)
+    for i in range(len(m.histogram_points)):
+        _edit_attrs(m.histogram_points[i].attributes, filter_keys, attr, values, new_value, mode)
+    for i in range(len(m.exp_histogram_points)):
+        _edit_attrs(m.exp_histogram_points[i].attributes, filter_keys, attr, values, new_value, mode)
+    for i in range(len(m.summary_points)):
+        _edit_attrs(m.summary_points[i].attributes, filter_keys, attr, values, new_value, mode)
+
+
+def _edit_attrs(mut attrs: List[KeyValue], filter_keys: List[String], attr: String, values: List[String], new_value: String, mode: Int):
+    if mode == 0:
+        var kept = List[KeyValue]()
+        for i in range(len(attrs)):
+            var found = False
+            for k in range(len(filter_keys)):
+                if filter_keys[k] == attrs[i].key:
+                    found = True
+            if found:
+                kept.append(attrs[i].copy())
+        attrs = kept^
+        return
+    for i in range(len(attrs)):
+        if attrs[i].key == attr and attrs[i].value.kind == AnyValue.STR:
+            for v in range(len(values)):
+                if attrs[i].value.s == values[v]:
+                    attrs[i] = KeyValue(attr, AnyValue(new_value))
+
+
+def _str_list(v: AnyValue, what: String) raises -> List[String]:
+    var out = List[String]()
+    if v.kind != AnyValue.ARRAY:
+        raise Error("ottl: " + what + " must be a list of strings")
+    for i in range(len(v.items)):
+        out.append(_want_str(v.items[i][], what))
+    return out^
+
+
 def _exec_metric_editor(mut blk: OttlBlock, call: Int, ed: String, mut env: OttlEnv) raises:
     var m = env.metric.copy()
     if ed == "convert_gauge_to_sum":
@@ -3397,6 +3625,87 @@ def _exec_metric_editor(mut blk: OttlBlock, call: Int, ed: String, mut env: Ottl
         if uv.kind != AnyValue.EMPTY:
             nm.unit = _want_str(uv, "unit")
         env.extra_metrics.append(nm^)
+        return
+    if _is_datapoint_editor(ed):
+        var tmp = _want_str(eval_node(blk.arena, blk.arena.kids[call][0], env), "aggregation_temporality")
+        var mono2 = eval_node(blk.arena, blk.arena.kids[call][1], env)
+        if tmp != "delta" and tmp != "cumulative":
+            raise Error("ottl: unknown aggregation temporality: " + tmp)
+        if m.kind != MetricKind.SUMMARY:
+            return
+        var is_count = ed == "convert_summary_count_val_to_sum"
+        var suf = String("_count") if is_count else String("_sum")
+        var suv = _opt(blk.arena, call, 2, env)
+        if suv.kind != AnyValue.EMPTY:
+            suf = _want_str(suv, "suffix")
+        var sm = Metric(m.name + suf, MetricKind.SUM, Temporality.DELTA if tmp == "delta" else Temporality.CUMULATIVE, mono2.i != 0)
+        sm.description = m.description
+        sm.unit = m.unit
+        # the real function converts every point of the summary on each call
+        for i in range(len(m.summary_points)):
+            ref sp = m.summary_points[i]
+            var np = NumberDataPoint(Int(sp.count), sp.time_unix_nano) if is_count else NumberDataPoint(Float64(sp.sum), sp.time_unix_nano)
+            np.start_time_unix_nano = sp.start_time_unix_nano
+            np.attributes = sp.attributes.copy()
+            sm.number_points.append(np^)
+        env.extra_metrics.append(sm^)
+        return
+    if ed == "extract_avg_metric":
+        var suffix = String("_avg")
+        var sv = _opt(blk.arena, call, 0, env)
+        if sv.kind != AnyValue.EMPTY:
+            suffix = _want_str(sv, "suffix")
+        if m.kind != MetricKind.HISTOGRAM and m.kind != MetricKind.EXP_HISTOGRAM and m.kind != MetricKind.SUMMARY:
+            raise Error("ottl: extract_avg_metric requires a Histogram, ExponentialHistogram or Summary")
+        var nm = Metric(m.name + suffix, MetricKind.GAUGE)
+        nm.description = m.description
+        nm.unit = m.unit
+        if m.kind == MetricKind.HISTOGRAM:
+            for i in range(len(m.histogram_points)):
+                ref hp = m.histogram_points[i]
+                if hp.has_sum and hp.count > 0:
+                    var np = NumberDataPoint(hp.sum / Float64(hp.count), hp.time_unix_nano)
+                    np.start_time_unix_nano = hp.start_time_unix_nano
+                    np.attributes = hp.attributes.copy()
+                    nm.number_points.append(np^)
+        elif m.kind == MetricKind.EXP_HISTOGRAM:
+            for i in range(len(m.exp_histogram_points)):
+                ref hp = m.exp_histogram_points[i]
+                if hp.has_sum and hp.count > 0:
+                    var np = NumberDataPoint(hp.sum / Float64(hp.count), hp.time_unix_nano)
+                    np.start_time_unix_nano = hp.start_time_unix_nano
+                    np.attributes = hp.attributes.copy()
+                    nm.number_points.append(np^)
+        else:
+            for i in range(len(m.summary_points)):
+                ref hp = m.summary_points[i]
+                if hp.count > 0:
+                    var np = NumberDataPoint(hp.sum / Float64(hp.count), hp.time_unix_nano)
+                    np.start_time_unix_nano = hp.start_time_unix_nano
+                    np.attributes = hp.attributes.copy()
+                    nm.number_points.append(np^)
+        if len(nm.number_points) > 0:
+            env.extra_metrics.append(nm^)
+        return
+    if ed == "aggregate_on_attributes" or ed == "aggregate_on_attribute_value":
+        var agg = _want_str(eval_node(blk.arena, blk.arena.kids[call][0], env), "aggregation_function")
+        if agg != "sum" and agg != "max" and agg != "min" and agg != "mean" and agg != "median" and agg != "count":
+            raise Error("ottl: unknown aggregation function " + agg)
+        var none = List[String]()
+        var scratch = List[String]()
+        if ed == "aggregate_on_attributes":
+            if m.kind == MetricKind.SUMMARY:
+                raise Error("ottl: aggregate_on_attributes does not support aggregating Summary metrics")
+            var av = _opt(blk.arena, call, 1, env)
+            if av.kind != AnyValue.EMPTY:
+                _all_point_attrs(m, scratch, True, _str_list(av, "attributes"), "", none, "", 0)
+        else:
+            var at = _want_str(eval_node(blk.arena, blk.arena.kids[call][1], env), "attribute")
+            var vals = _str_list(eval_node(blk.arena, blk.arena.kids[call][2], env), "values")
+            var nv = _want_str(eval_node(blk.arena, blk.arena.kids[call][3], env), "new_value")
+            _all_point_attrs(m, scratch, True, none, at, vals, nv, 1)
+        _aggregate_metric(m, agg)
+        env.metric = m^
         return
     # scale_metric
     var mv = eval_node(blk.arena, blk.arena.kids[call][0], env)

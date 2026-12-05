@@ -131,6 +131,10 @@ def make_item(e):
         elif mt == "exphist":
             it["exponentialHistogram"] = {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": T0, "count": "4", "sum": 10.0,
                                "scale": 0, "zeroCount": "0", "positive": {"offset": 0, "bucketCounts": ["1", "1", "2"]}, "attributes": kvs(attrs)}]}
+    types = ("gauge", "sum", "histogram", "summary", "exponentialHistogram")
+    if any(t in rec for t in types):  # a record that brings its own metric data replaces the default
+        for t in types:
+            it.pop(t, None)
     merge(it, rec)
     return it
 
@@ -352,6 +356,8 @@ def norm(o):
             if v == [] or v == {}:
                 continue
             d[k] = v
+        if isinstance(d.get("dataPoints"), list):  # group order after aggregation is random in the real collector
+            d["dataPoints"] = sorted(d["dataPoints"], key=lambda x: json.dumps(x, sort_keys=True))
         for k in ("doubleValue", "asDouble", "sum", "min", "max", "value", "quantile", "zeroThreshold"):
             if k in d and isinstance(d[k], (int, float, str)) and not isinstance(d[k], bool):
                 try: d[k] = float(d[k])

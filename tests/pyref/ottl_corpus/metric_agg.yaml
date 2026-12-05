@@ -1,0 +1,205 @@
+# COL-1390: aggregate_on_attributes, aggregate_on_attribute_value, extract_avg_metric (README examples plus edge cases).
+
+- id: metric_agg_000
+  context: metric
+  statement: aggregate_on_attributes("sum", ["a"])
+  record: {"gauge": {"dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 1.5, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "1"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 2.5, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "2"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 4.0, "attributes": [{"key": "a", "value": {"stringValue": "y"}}, {"key": "b", "value": {"stringValue": "1"}}]}, {"timeUnixNano": "1700000000999999999", "startTimeUnixNano": "1700000000000000000", "asDouble": 10.0, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "1"}}]}]}}
+- id: metric_agg_001
+  context: metric
+  statement: aggregate_on_attributes("sum", ["a"])
+  record: {"sum": {"dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 1.5, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "1"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 2.5, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "2"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 4.0, "attributes": [{"key": "a", "value": {"stringValue": "y"}}, {"key": "b", "value": {"stringValue": "1"}}]}, {"timeUnixNano": "1700000000999999999", "startTimeUnixNano": "1700000000000000000", "asDouble": 10.0, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "1"}}]}], "aggregationTemporality": 2, "isMonotonic": true}}
+- id: metric_agg_002
+  context: metric
+  statement: aggregate_on_attributes("sum", ["a"])
+  record: {"sum": {"dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asInt": "3", "attributes": [{"key": "a", "value": {"stringValue": "x"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asInt": "4", "attributes": [{"key": "a", "value": {"stringValue": "x"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asInt": "9", "attributes": [{"key": "a", "value": {"stringValue": "x"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asInt": "5", "attributes": [{"key": "a", "value": {"stringValue": "y"}}]}], "aggregationTemporality": 2, "isMonotonic": true}}
+- id: metric_agg_003
+  context: metric
+  statement: aggregate_on_attributes("sum")
+  record: {"gauge": {"dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 1.5, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "1"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 2.5, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "2"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 4.0, "attributes": [{"key": "a", "value": {"stringValue": "y"}}, {"key": "b", "value": {"stringValue": "1"}}]}, {"timeUnixNano": "1700000000999999999", "startTimeUnixNano": "1700000000000000000", "asDouble": 10.0, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "1"}}]}]}}
+- id: metric_agg_004
+  context: metric
+  statement: aggregate_on_attributes("sum", [])
+  record: {"sum": {"dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asInt": "3", "attributes": [{"key": "a", "value": {"stringValue": "x"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asInt": "4", "attributes": [{"key": "a", "value": {"stringValue": "x"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asInt": "9", "attributes": [{"key": "a", "value": {"stringValue": "x"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asInt": "5", "attributes": [{"key": "a", "value": {"stringValue": "y"}}]}], "aggregationTemporality": 2, "isMonotonic": true}}
+- id: metric_agg_005
+  context: metric
+  statement: aggregate_on_attributes("max", ["a"])
+  record: {"gauge": {"dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 1.5, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "1"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 2.5, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "2"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 4.0, "attributes": [{"key": "a", "value": {"stringValue": "y"}}, {"key": "b", "value": {"stringValue": "1"}}]}, {"timeUnixNano": "1700000000999999999", "startTimeUnixNano": "1700000000000000000", "asDouble": 10.0, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "1"}}]}]}}
+- id: metric_agg_006
+  context: metric
+  statement: aggregate_on_attributes("max", ["a"])
+  record: {"sum": {"dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 1.5, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "1"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 2.5, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "2"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 4.0, "attributes": [{"key": "a", "value": {"stringValue": "y"}}, {"key": "b", "value": {"stringValue": "1"}}]}, {"timeUnixNano": "1700000000999999999", "startTimeUnixNano": "1700000000000000000", "asDouble": 10.0, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "1"}}]}], "aggregationTemporality": 2, "isMonotonic": true}}
+- id: metric_agg_007
+  context: metric
+  statement: aggregate_on_attributes("max", ["a"])
+  record: {"sum": {"dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asInt": "3", "attributes": [{"key": "a", "value": {"stringValue": "x"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asInt": "4", "attributes": [{"key": "a", "value": {"stringValue": "x"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asInt": "9", "attributes": [{"key": "a", "value": {"stringValue": "x"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asInt": "5", "attributes": [{"key": "a", "value": {"stringValue": "y"}}]}], "aggregationTemporality": 2, "isMonotonic": true}}
+- id: metric_agg_008
+  context: metric
+  statement: aggregate_on_attributes("max")
+  record: {"gauge": {"dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 1.5, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "1"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 2.5, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "2"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 4.0, "attributes": [{"key": "a", "value": {"stringValue": "y"}}, {"key": "b", "value": {"stringValue": "1"}}]}, {"timeUnixNano": "1700000000999999999", "startTimeUnixNano": "1700000000000000000", "asDouble": 10.0, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "1"}}]}]}}
+- id: metric_agg_009
+  context: metric
+  statement: aggregate_on_attributes("max", [])
+  record: {"sum": {"dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asInt": "3", "attributes": [{"key": "a", "value": {"stringValue": "x"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asInt": "4", "attributes": [{"key": "a", "value": {"stringValue": "x"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asInt": "9", "attributes": [{"key": "a", "value": {"stringValue": "x"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asInt": "5", "attributes": [{"key": "a", "value": {"stringValue": "y"}}]}], "aggregationTemporality": 2, "isMonotonic": true}}
+- id: metric_agg_010
+  context: metric
+  statement: aggregate_on_attributes("min", ["a"])
+  record: {"gauge": {"dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 1.5, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "1"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 2.5, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "2"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 4.0, "attributes": [{"key": "a", "value": {"stringValue": "y"}}, {"key": "b", "value": {"stringValue": "1"}}]}, {"timeUnixNano": "1700000000999999999", "startTimeUnixNano": "1700000000000000000", "asDouble": 10.0, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "1"}}]}]}}
+- id: metric_agg_011
+  context: metric
+  statement: aggregate_on_attributes("min", ["a"])
+  record: {"sum": {"dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 1.5, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "1"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 2.5, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "2"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 4.0, "attributes": [{"key": "a", "value": {"stringValue": "y"}}, {"key": "b", "value": {"stringValue": "1"}}]}, {"timeUnixNano": "1700000000999999999", "startTimeUnixNano": "1700000000000000000", "asDouble": 10.0, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "1"}}]}], "aggregationTemporality": 2, "isMonotonic": true}}
+- id: metric_agg_012
+  context: metric
+  statement: aggregate_on_attributes("min", ["a"])
+  record: {"sum": {"dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asInt": "3", "attributes": [{"key": "a", "value": {"stringValue": "x"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asInt": "4", "attributes": [{"key": "a", "value": {"stringValue": "x"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asInt": "9", "attributes": [{"key": "a", "value": {"stringValue": "x"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asInt": "5", "attributes": [{"key": "a", "value": {"stringValue": "y"}}]}], "aggregationTemporality": 2, "isMonotonic": true}}
+- id: metric_agg_013
+  context: metric
+  statement: aggregate_on_attributes("min")
+  record: {"gauge": {"dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 1.5, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "1"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 2.5, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "2"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 4.0, "attributes": [{"key": "a", "value": {"stringValue": "y"}}, {"key": "b", "value": {"stringValue": "1"}}]}, {"timeUnixNano": "1700000000999999999", "startTimeUnixNano": "1700000000000000000", "asDouble": 10.0, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "1"}}]}]}}
+- id: metric_agg_014
+  context: metric
+  statement: aggregate_on_attributes("min", [])
+  record: {"sum": {"dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asInt": "3", "attributes": [{"key": "a", "value": {"stringValue": "x"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asInt": "4", "attributes": [{"key": "a", "value": {"stringValue": "x"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asInt": "9", "attributes": [{"key": "a", "value": {"stringValue": "x"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asInt": "5", "attributes": [{"key": "a", "value": {"stringValue": "y"}}]}], "aggregationTemporality": 2, "isMonotonic": true}}
+- id: metric_agg_015
+  context: metric
+  statement: aggregate_on_attributes("mean", ["a"])
+  record: {"gauge": {"dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 1.5, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "1"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 2.5, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "2"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 4.0, "attributes": [{"key": "a", "value": {"stringValue": "y"}}, {"key": "b", "value": {"stringValue": "1"}}]}, {"timeUnixNano": "1700000000999999999", "startTimeUnixNano": "1700000000000000000", "asDouble": 10.0, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "1"}}]}]}}
+- id: metric_agg_016
+  context: metric
+  statement: aggregate_on_attributes("mean", ["a"])
+  record: {"sum": {"dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 1.5, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "1"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 2.5, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "2"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 4.0, "attributes": [{"key": "a", "value": {"stringValue": "y"}}, {"key": "b", "value": {"stringValue": "1"}}]}, {"timeUnixNano": "1700000000999999999", "startTimeUnixNano": "1700000000000000000", "asDouble": 10.0, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "1"}}]}], "aggregationTemporality": 2, "isMonotonic": true}}
+- id: metric_agg_017
+  context: metric
+  statement: aggregate_on_attributes("mean", ["a"])
+  record: {"sum": {"dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asInt": "3", "attributes": [{"key": "a", "value": {"stringValue": "x"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asInt": "4", "attributes": [{"key": "a", "value": {"stringValue": "x"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asInt": "9", "attributes": [{"key": "a", "value": {"stringValue": "x"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asInt": "5", "attributes": [{"key": "a", "value": {"stringValue": "y"}}]}], "aggregationTemporality": 2, "isMonotonic": true}}
+- id: metric_agg_018
+  context: metric
+  statement: aggregate_on_attributes("mean")
+  record: {"gauge": {"dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 1.5, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "1"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 2.5, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "2"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 4.0, "attributes": [{"key": "a", "value": {"stringValue": "y"}}, {"key": "b", "value": {"stringValue": "1"}}]}, {"timeUnixNano": "1700000000999999999", "startTimeUnixNano": "1700000000000000000", "asDouble": 10.0, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "1"}}]}]}}
+- id: metric_agg_019
+  context: metric
+  statement: aggregate_on_attributes("mean", [])
+  record: {"sum": {"dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asInt": "3", "attributes": [{"key": "a", "value": {"stringValue": "x"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asInt": "4", "attributes": [{"key": "a", "value": {"stringValue": "x"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asInt": "9", "attributes": [{"key": "a", "value": {"stringValue": "x"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asInt": "5", "attributes": [{"key": "a", "value": {"stringValue": "y"}}]}], "aggregationTemporality": 2, "isMonotonic": true}}
+- id: metric_agg_020
+  context: metric
+  statement: aggregate_on_attributes("median", ["a"])
+  record: {"gauge": {"dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 1.5, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "1"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 2.5, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "2"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 4.0, "attributes": [{"key": "a", "value": {"stringValue": "y"}}, {"key": "b", "value": {"stringValue": "1"}}]}, {"timeUnixNano": "1700000000999999999", "startTimeUnixNano": "1700000000000000000", "asDouble": 10.0, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "1"}}]}]}}
+- id: metric_agg_021
+  context: metric
+  statement: aggregate_on_attributes("median", ["a"])
+  record: {"sum": {"dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 1.5, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "1"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 2.5, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "2"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 4.0, "attributes": [{"key": "a", "value": {"stringValue": "y"}}, {"key": "b", "value": {"stringValue": "1"}}]}, {"timeUnixNano": "1700000000999999999", "startTimeUnixNano": "1700000000000000000", "asDouble": 10.0, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "1"}}]}], "aggregationTemporality": 2, "isMonotonic": true}}
+- id: metric_agg_022
+  context: metric
+  statement: aggregate_on_attributes("median", ["a"])
+  record: {"sum": {"dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asInt": "3", "attributes": [{"key": "a", "value": {"stringValue": "x"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asInt": "4", "attributes": [{"key": "a", "value": {"stringValue": "x"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asInt": "9", "attributes": [{"key": "a", "value": {"stringValue": "x"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asInt": "5", "attributes": [{"key": "a", "value": {"stringValue": "y"}}]}], "aggregationTemporality": 2, "isMonotonic": true}}
+- id: metric_agg_023
+  context: metric
+  statement: aggregate_on_attributes("median")
+  record: {"gauge": {"dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 1.5, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "1"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 2.5, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "2"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 4.0, "attributes": [{"key": "a", "value": {"stringValue": "y"}}, {"key": "b", "value": {"stringValue": "1"}}]}, {"timeUnixNano": "1700000000999999999", "startTimeUnixNano": "1700000000000000000", "asDouble": 10.0, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "1"}}]}]}}
+- id: metric_agg_024
+  context: metric
+  statement: aggregate_on_attributes("median", [])
+  record: {"sum": {"dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asInt": "3", "attributes": [{"key": "a", "value": {"stringValue": "x"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asInt": "4", "attributes": [{"key": "a", "value": {"stringValue": "x"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asInt": "9", "attributes": [{"key": "a", "value": {"stringValue": "x"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asInt": "5", "attributes": [{"key": "a", "value": {"stringValue": "y"}}]}], "aggregationTemporality": 2, "isMonotonic": true}}
+- id: metric_agg_025
+  context: metric
+  statement: aggregate_on_attributes("count", ["a"])
+  record: {"gauge": {"dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 1.5, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "1"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 2.5, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "2"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 4.0, "attributes": [{"key": "a", "value": {"stringValue": "y"}}, {"key": "b", "value": {"stringValue": "1"}}]}, {"timeUnixNano": "1700000000999999999", "startTimeUnixNano": "1700000000000000000", "asDouble": 10.0, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "1"}}]}]}}
+- id: metric_agg_026
+  context: metric
+  statement: aggregate_on_attributes("count", ["a"])
+  record: {"sum": {"dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 1.5, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "1"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 2.5, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "2"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 4.0, "attributes": [{"key": "a", "value": {"stringValue": "y"}}, {"key": "b", "value": {"stringValue": "1"}}]}, {"timeUnixNano": "1700000000999999999", "startTimeUnixNano": "1700000000000000000", "asDouble": 10.0, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "1"}}]}], "aggregationTemporality": 2, "isMonotonic": true}}
+- id: metric_agg_027
+  context: metric
+  statement: aggregate_on_attributes("count", ["a"])
+  record: {"sum": {"dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asInt": "3", "attributes": [{"key": "a", "value": {"stringValue": "x"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asInt": "4", "attributes": [{"key": "a", "value": {"stringValue": "x"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asInt": "9", "attributes": [{"key": "a", "value": {"stringValue": "x"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asInt": "5", "attributes": [{"key": "a", "value": {"stringValue": "y"}}]}], "aggregationTemporality": 2, "isMonotonic": true}}
+- id: metric_agg_028
+  context: metric
+  statement: aggregate_on_attributes("count")
+  record: {"gauge": {"dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 1.5, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "1"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 2.5, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "2"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 4.0, "attributes": [{"key": "a", "value": {"stringValue": "y"}}, {"key": "b", "value": {"stringValue": "1"}}]}, {"timeUnixNano": "1700000000999999999", "startTimeUnixNano": "1700000000000000000", "asDouble": 10.0, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "1"}}]}]}}
+- id: metric_agg_029
+  context: metric
+  statement: aggregate_on_attributes("count", [])
+  record: {"sum": {"dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asInt": "3", "attributes": [{"key": "a", "value": {"stringValue": "x"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asInt": "4", "attributes": [{"key": "a", "value": {"stringValue": "x"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asInt": "9", "attributes": [{"key": "a", "value": {"stringValue": "x"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asInt": "5", "attributes": [{"key": "a", "value": {"stringValue": "y"}}]}], "aggregationTemporality": 2, "isMonotonic": true}}
+- id: metric_agg_030
+  context: metric
+  statement: aggregate_on_attributes("sum", ["a"])
+  record: {"sum": {"dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 1.5, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "1"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 2.5, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "2"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 4.0, "attributes": [{"key": "a", "value": {"stringValue": "y"}}, {"key": "b", "value": {"stringValue": "1"}}]}, {"timeUnixNano": "1700000000999999999", "startTimeUnixNano": "1700000000000000000", "asDouble": 10.0, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "1"}}]}], "aggregationTemporality": 1, "isMonotonic": true}}
+- id: metric_agg_031
+  context: metric
+  statement: aggregate_on_attributes("sum", ["a"])
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "4", "sum": 10.0, "min": 1.0, "max": 5.0, "bucketCounts": ["1", "1", "2"], "explicitBounds": [1.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "1"}}]}, {"timeUnixNano": "1700000000123456789", "count": "2", "sum": 3.0, "min": 0.5, "max": 2.0, "bucketCounts": ["1", "0", "1"], "explicitBounds": [1.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "2"}}]}]}}
+- id: metric_agg_032
+  context: metric
+  statement: aggregate_on_attributes("sum", [])
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "4", "sum": 10.0, "min": 1.0, "max": 5.0, "bucketCounts": ["1", "1", "2"], "explicitBounds": [1.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "1"}}]}, {"timeUnixNano": "1700000000123456789", "count": "2", "sum": 3.0, "min": 0.5, "max": 2.0, "bucketCounts": ["1", "0", "1"], "explicitBounds": [1.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "2"}}]}]}}
+- id: metric_agg_033
+  context: metric
+  statement: aggregate_on_attributes("sum", ["a"])
+  metric_type: summary
+- id: metric_agg_034
+  context: metric
+  statement: aggregate_on_attributes("sum", ["a"])
+  metric_type: exphist
+- id: metric_agg_035
+  context: metric
+  statement: aggregate_on_attributes("bogus", ["a"])
+  record: {"gauge": {"dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 1.5, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "1"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 2.5, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "2"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 4.0, "attributes": [{"key": "a", "value": {"stringValue": "y"}}, {"key": "b", "value": {"stringValue": "1"}}]}, {"timeUnixNano": "1700000000999999999", "startTimeUnixNano": "1700000000000000000", "asDouble": 10.0, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "1"}}]}]}}
+- id: metric_agg_036
+  context: metric
+  statement: aggregate_on_attributes("sum", "a")
+  record: {"gauge": {"dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 1.5, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "1"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 2.5, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "2"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 4.0, "attributes": [{"key": "a", "value": {"stringValue": "y"}}, {"key": "b", "value": {"stringValue": "1"}}]}, {"timeUnixNano": "1700000000999999999", "startTimeUnixNano": "1700000000000000000", "asDouble": 10.0, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "1"}}]}]}}
+- id: metric_agg_037
+  context: metric
+  statement: aggregate_on_attributes()
+- id: metric_agg_038
+  context: metric
+  statement: aggregate_on_attribute_value("sum", "a", ["x", "y"], "xy")
+  record: {"gauge": {"dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 1.5, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "1"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 2.5, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "2"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 4.0, "attributes": [{"key": "a", "value": {"stringValue": "y"}}, {"key": "b", "value": {"stringValue": "1"}}]}, {"timeUnixNano": "1700000000999999999", "startTimeUnixNano": "1700000000000000000", "asDouble": 10.0, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "1"}}]}]}}
+- id: metric_agg_039
+  context: metric
+  statement: aggregate_on_attribute_value("max", "b", ["1"], "one")
+  record: {"sum": {"dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 1.5, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "1"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 2.5, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "2"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 4.0, "attributes": [{"key": "a", "value": {"stringValue": "y"}}, {"key": "b", "value": {"stringValue": "1"}}]}, {"timeUnixNano": "1700000000999999999", "startTimeUnixNano": "1700000000000000000", "asDouble": 10.0, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "1"}}]}], "aggregationTemporality": 2, "isMonotonic": true}}
+- id: metric_agg_040
+  context: metric
+  statement: aggregate_on_attribute_value("sum", "a", ["x"], "z")
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "4", "sum": 10.0, "min": 1.0, "max": 5.0, "bucketCounts": ["1", "1", "2"], "explicitBounds": [1.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "1"}}]}, {"timeUnixNano": "1700000000123456789", "count": "2", "sum": 3.0, "min": 0.5, "max": 2.0, "bucketCounts": ["1", "0", "1"], "explicitBounds": [1.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "2"}}]}]}}
+- id: metric_agg_041
+  context: metric
+  statement: aggregate_on_attribute_value("sum", "missing", ["x"], "z")
+  record: {"gauge": {"dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 1.5, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "1"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 2.5, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "2"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 4.0, "attributes": [{"key": "a", "value": {"stringValue": "y"}}, {"key": "b", "value": {"stringValue": "1"}}]}, {"timeUnixNano": "1700000000999999999", "startTimeUnixNano": "1700000000000000000", "asDouble": 10.0, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "1"}}]}]}}
+- id: metric_agg_042
+  context: metric
+  statement: aggregate_on_attribute_value("bogus", "a", ["x"], "z")
+  record: {"gauge": {"dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 1.5, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "1"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 2.5, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "2"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 4.0, "attributes": [{"key": "a", "value": {"stringValue": "y"}}, {"key": "b", "value": {"stringValue": "1"}}]}, {"timeUnixNano": "1700000000999999999", "startTimeUnixNano": "1700000000000000000", "asDouble": 10.0, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "1"}}]}]}}
+- id: metric_agg_043
+  context: metric
+  statement: aggregate_on_attribute_value("sum", "a", "x", "z")
+  record: {"gauge": {"dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 1.5, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "1"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 2.5, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "2"}}]}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "asDouble": 4.0, "attributes": [{"key": "a", "value": {"stringValue": "y"}}, {"key": "b", "value": {"stringValue": "1"}}]}, {"timeUnixNano": "1700000000999999999", "startTimeUnixNano": "1700000000000000000", "asDouble": 10.0, "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "1"}}]}]}}
+- id: metric_agg_044
+  context: metric
+  statement: extract_avg_metric() where metric.name == "m.case"
+  metric_type: histogram
+- id: metric_agg_045
+  context: metric
+  statement: extract_avg_metric("_mean") where metric.name == "m.case"
+  metric_type: histogram
+- id: metric_agg_046
+  context: metric
+  statement: extract_avg_metric() where metric.name == "m.case"
+  metric_type: summary
+- id: metric_agg_047
+  context: metric
+  statement: extract_avg_metric() where metric.name == "m.case"
+  metric_type: exphist
+- id: metric_agg_048
+  context: metric
+  statement: extract_avg_metric() where metric.name == "m.case"
+  metric_type: gauge
+- id: metric_agg_049
+  context: metric
+  statement: extract_avg_metric() where metric.name == "m.case"
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "count": "4", "sum": 10.0, "min": 1.0, "max": 5.0, "bucketCounts": ["1", "1", "2"], "explicitBounds": [1.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "1"}}]}, {"timeUnixNano": "1700000000123456789", "count": "2", "sum": 3.0, "min": 0.5, "max": 2.0, "bucketCounts": ["1", "0", "1"], "explicitBounds": [1.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}, {"key": "b", "value": {"stringValue": "2"}}]}]}}
+- id: metric_agg_050
+  context: metric
+  statement: extract_avg_metric(1)
+  metric_type: histogram

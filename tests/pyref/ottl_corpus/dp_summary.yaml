@@ -1,0 +1,74 @@
+# COL-1390: summary converters in the datapoint context (function README examples).
+
+- id: dp_summary_000
+  context: datapoint
+  statement: convert_summary_count_val_to_sum("delta", true) where metric.name == "m.case"
+  metric_type: summary
+- id: dp_summary_001
+  context: datapoint
+  statement: convert_summary_count_val_to_sum("cumulative", false) where metric.name == "m.case"
+  metric_type: summary
+- id: dp_summary_002
+  context: datapoint
+  statement: convert_summary_count_val_to_sum("delta", true, "_x") where metric.name == "m.case"
+  metric_type: summary
+- id: dp_summary_003
+  context: datapoint
+  statement: convert_summary_count_val_to_sum("bogus", true) where metric.name == "m.case"
+  metric_type: summary
+- id: dp_summary_004
+  context: datapoint
+  statement: convert_summary_count_val_to_sum() where metric.name == "m.case"
+  metric_type: summary
+- id: dp_summary_005
+  context: datapoint
+  statement: convert_summary_count_val_to_sum("delta", "yes") where metric.name == "m.case"
+  metric_type: summary
+- id: dp_summary_006
+  context: datapoint
+  statement: convert_summary_count_val_to_sum("delta", true) where metric.name == "m.case"
+  metric_type: gauge
+- id: dp_summary_007
+  context: datapoint
+  statement: convert_summary_count_val_to_sum("delta", true) where metric.name == "m.case"
+  metric_type: histogram
+- id: dp_summary_008
+  context: metric
+  statement: convert_summary_count_val_to_sum("delta", true)
+  metric_type: summary
+- id: dp_summary_009
+  context: datapoint
+  statement: convert_summary_sum_val_to_sum("delta", true) where metric.name == "m.case"
+  metric_type: summary
+- id: dp_summary_010
+  context: datapoint
+  statement: convert_summary_sum_val_to_sum("cumulative", false) where metric.name == "m.case"
+  metric_type: summary
+- id: dp_summary_011
+  context: datapoint
+  statement: convert_summary_sum_val_to_sum("delta", true, "_x") where metric.name == "m.case"
+  metric_type: summary
+- id: dp_summary_012
+  context: datapoint
+  statement: convert_summary_sum_val_to_sum("bogus", true) where metric.name == "m.case"
+  metric_type: summary
+- id: dp_summary_013
+  context: datapoint
+  statement: convert_summary_sum_val_to_sum() where metric.name == "m.case"
+  metric_type: summary
+- id: dp_summary_014
+  context: datapoint
+  statement: convert_summary_sum_val_to_sum("delta", "yes") where metric.name == "m.case"
+  metric_type: summary
+- id: dp_summary_015
+  context: datapoint
+  statement: convert_summary_sum_val_to_sum("delta", true) where metric.name == "m.case"
+  metric_type: gauge
+- id: dp_summary_016
+  context: datapoint
+  statement: convert_summary_sum_val_to_sum("delta", true) where metric.name == "m.case"
+  metric_type: histogram
+- id: dp_summary_017
+  context: metric
+  statement: convert_summary_sum_val_to_sum("delta", true)
+  metric_type: summary

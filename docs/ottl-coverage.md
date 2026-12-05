@@ -11,15 +11,15 @@ through the real collector and mojo-otelcol and compares the exported JSON and t
 | | count |
 |---|---|
 | functions in the real processor (editors and converters, incl. metric functions) | 133 |
-| implemented here | 102 |
-| missing | 30 |
+| implemented here | 107 |
+| missing | 25 |
 | not planned | 1 |
 | context paths (all contexts, as listed in the context READMEs) | 167 |
 | paths implemented | 147 |
 | paths accepted but not modelled (partial) | 12 |
 | paths missing / not planned | 1 / 7 |
-| differential corpus entries passing (same output / same accept-reject as the real collector) | 1024 / 1073 (95.4%) |
-| of the failures, documented known gaps (`xfail`) | 49 |
+| differential corpus entries passing (same output / same accept-reject as the real collector) | 1095 / 1142 (95.9%) |
+| of the failures, documented known gaps (`xfail`) | 47 |
 
 ### Corpus by file
 
@@ -28,11 +28,13 @@ through the real collector and mojo-otelcol and compares the exported JSON and t
 | clickstack.yaml | 26 | 26 | 0 |
 | csv_url.yaml | 33 | 33 | 0 |
 | datapoint.yaml | 51 | 45 | 6 |
+| dp_summary.yaml | 18 | 18 | 0 |
 | filter.yaml | 48 | 48 | 0 |
 | log_basic.yaml | 7 | 7 | 0 |
 | log_converters.yaml | 318 | 289 | 29 |
 | log_editors.yaml | 169 | 169 | 0 |
-| metric.yaml | 50 | 47 | 3 |
+| metric.yaml | 50 | 49 | 1 |
+| metric_agg.yaml | 51 | 51 | 0 |
 | parsers_misc.yaml | 37 | 37 | 0 |
 | readme_examples.yaml | 19 | 19 | 0 |
 | regex_re2.yaml | 119 | 119 | 0 |
@@ -162,18 +164,18 @@ Priority applies to what is missing: P1 common in real configs, P2 useful, P3 ra
 | `Year` | converter | done |  |  |
 | `convert_sum_to_gauge` | editor (processor) | done |  |  |
 | `convert_gauge_to_sum` | editor (processor) | done |  | metric context |
-| `extract_avg_metric` | editor (processor) | missing | P3 |  |
+| `extract_avg_metric` | editor (processor) | done |  |  |
 | `extract_count_metric` | editor (processor) | done |  | unit of the new metric is `1` |
 | `extract_percentile_metric` | editor (processor) | missing | P3 |  |
 | `extract_sum_metric` | editor (processor) | done |  | histogram, exponential histogram and summary inputs; the new metric is visited by later statements |
-| `convert_summary_count_val_to_sum` | editor (processor) | missing | P2 |  |
+| `convert_summary_count_val_to_sum` | editor (processor) | done |  |  |
 | `convert_summary_quantile_val_to_gauge` | editor (processor) | missing | P2 |  |
-| `convert_summary_sum_val_to_sum` | editor (processor) | missing | P2 |  |
+| `convert_summary_sum_val_to_sum` | editor (processor) | done |  |  |
 | `copy_metric` | editor (processor) | done |  | the copy is appended after the group's metrics and is visited by later statements, as in the real processor |
 | `convert_exponential_histogram_to_histogram` | editor (processor) | missing | P2 |  |
 | `scale_metric` | editor (processor) | done |  | gauge and sum only (the real function also scales histograms) |
-| `aggregate_on_attributes` | editor (processor) | missing | P2 |  |
-| `aggregate_on_attribute_value` | editor (processor) | missing | P3 |  |
+| `aggregate_on_attributes` | editor (processor) | done |  |  |
+| `aggregate_on_attribute_value` | editor (processor) | done |  |  |
 | `merge_histogram_buckets` | editor (processor) | missing | P3 |  |
 | `ParseCEF` | converter (processor) | missing | P3 |  |
 | `ParseCLF` | converter (processor) | missing | P3 |  |
