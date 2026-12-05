@@ -43,7 +43,7 @@ def wait_first_scan(d, timeout=90):
     """start_at: end ignores files present at the first scan, but reads files created
     later from the beginning. So create probe files until one is exported: that proves
     the first scan is done (no fixed warmup). Probe records are dropped by fl_diff."""
-    out = os.environ["FL_OUT"]
+    out = d + ".out.jsonl"  # fl_diff.run() sets FL_OUT to this
     t0 = time.time()
     n = 0
     while time.time() - t0 < timeout:
