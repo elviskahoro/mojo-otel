@@ -11,7 +11,7 @@ Usage:
 Corpus files are a restricted YAML subset (no PyYAML needed): a list of entries,
 `- id: x` then 2-space indented `key: value` lines. Values are JSON flow values
 or raw text; `statements:` is a block list of raw statement lines (no quoting).
-Keys: id, context (log span spanevent metric datapoint resource scope), statements,
+Keys: id, tolerance (relative float tolerance for the comparison), context (log span spanevent metric datapoint resource scope), statements,
 conditions (OTTL conditions on the block), error_mode (default ignore), processor
 (transform | filter), attrs / body / resource_attrs / scope_attrs (shorthand
 values merged over the default item), record (raw OTLP/JSON merged into the
@@ -412,6 +412,19 @@ def first_diffs(a, b, path="", out=None, limit=4):
         out.append("%s: %s != %s" % (path, jd(a)[:160], jd(b)[:160]))
     return out[:limit]
 
+def approx_equal(a, b, tol):
+    """Equal up to a relative tolerance on floats (entries with `tolerance:`; the real value comes from Go's math
+    package and may differ from libm in the last digits)."""
+    if isinstance(a, bool) or isinstance(b, bool):
+        return a == b
+    if isinstance(a, (int, float)) and isinstance(b, (int, float)):
+        return abs(a - b) <= tol * max(abs(a), abs(b), 1e-300)
+    if isinstance(a, dict) and isinstance(b, dict):
+        return a.keys() == b.keys() and all(approx_equal(a[k], b[k], tol) for k in a)
+    if isinstance(a, list) and isinstance(b, list):
+        return len(a) == len(b) and all(approx_equal(x, y, tol) for x, y in zip(a, b))
+    return a == b
+
 def diff_text(a, b):
     return "\n      " + "\n      ".join(first_diffs(a, b)) + "\n      (real != mojo)"
 
@@ -453,7 +466,7 @@ def run_file(real, mojo, path, only, tmp):
                     a, b = pa.get(i, pa.get("http-error", "<dropped>")), pb.get(i, pb.get("http-error", "<dropped>"))
                 else:
                     a, b = outs[sig][0].get(i, "<dropped>"), outs[sig][1].get(i, "<dropped>")
-                ok = jd(a) == jd(b)
+                ok = jd(a) == jd(b) or (e.get("tolerance") is not None and approx_equal(a, b, float(e["tolerance"])))
                 msg = "" if ok else diff_text(a, b)
                 if e.get("reject"):
                     ok, msg = False, "expected both to reject the statement"

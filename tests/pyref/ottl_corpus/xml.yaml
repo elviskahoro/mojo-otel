@@ -1,0 +1,2858 @@
+- id: xml_000
+  context: log
+  statement: set(log.attributes["r"], ParseXML("<a b=\"c\">text</a>"))
+- id: xml_001
+  context: log
+  statement: set(log.attributes["r"], ParseSimplifiedXML("<a b=\"c\">text</a>"))
+- id: xml_002
+  context: log
+  statement: set(log.attributes["r"], ParseXML("<a><b>1</b><b>2</b><c>3</c></a>"))
+- id: xml_003
+  context: log
+  statement: set(log.attributes["r"], ParseSimplifiedXML("<a><b>1</b><b>2</b><c>3</c></a>"))
+- id: xml_004
+  context: log
+  statement: set(log.attributes["r"], ParseXML("<?xml version=\"1.0\" encoding=\"UTF-8\"?><a x=\"1\"><b y=\"2\">t</b></a>"))
+- id: xml_005
+  context: log
+  statement: set(log.attributes["r"], ParseSimplifiedXML("<?xml version=\"1.0\" encoding=\"UTF-8\"?><a x=\"1\"><b y=\"2\">t</b></a>"))
+- id: xml_006
+  context: log
+  statement: set(log.attributes["r"], ParseXML("<root>\n  <item id=\"1\">one</item>\n  <item id=\"2\">two</item>\n</root>"))
+- id: xml_007
+  context: log
+  statement: set(log.attributes["r"], ParseSimplifiedXML("<root>\n  <item id=\"1\">one</item>\n  <item id=\"2\">two</item>\n</root>"))
+- id: xml_008
+  context: log
+  statement: set(log.attributes["r"], ParseXML("<a><!-- c --><b/>tail<![CDATA[<raw>]]></a>"))
+- id: xml_009
+  context: log
+  statement: set(log.attributes["r"], ParseSimplifiedXML("<a><!-- c --><b/>tail<![CDATA[<raw>]]></a>"))
+- id: xml_010
+  context: log
+  statement: set(log.attributes["r"], ParseXML("<a xmlns=\"urn:x\"><b/></a>"))
+- id: xml_011
+  context: log
+  statement: set(log.attributes["r"], ParseSimplifiedXML("<a xmlns=\"urn:x\"><b/></a>"))
+- id: xml_012
+  context: log
+  statement: set(log.attributes["r"], ParseXML("<n:a xmlns:n=\"urn:n\"><n:b n:k=\"v\"/></n:a>"))
+- id: xml_013
+  context: log
+  statement: set(log.attributes["r"], ParseSimplifiedXML("<n:a xmlns:n=\"urn:n\"><n:b n:k=\"v\"/></n:a>"))
+- id: xml_014
+  context: log
+  statement: set(log.attributes["r"], ParseXML("<a>&lt;&amp;&gt;&quot;&apos;&#65;&#x42;</a>"))
+- id: xml_015
+  context: log
+  statement: set(log.attributes["r"], ParseSimplifiedXML("<a>&lt;&amp;&gt;&quot;&apos;&#65;&#x42;</a>"))
+- id: xml_016
+  context: log
+  statement: set(log.attributes["r"], ParseXML("<a b=\"x &amp; y &lt; z\">t</a>"))
+- id: xml_017
+  context: log
+  statement: set(log.attributes["r"], ParseSimplifiedXML("<a b=\"x &amp; y &lt; z\">t</a>"))
+- id: xml_018
+  context: log
+  statement: set(log.attributes["r"], ParseXML("<a b='q'/>"))
+- id: xml_019
+  context: log
+  statement: set(log.attributes["r"], ParseSimplifiedXML("<a b='q'/>"))
+- id: xml_020
+  context: log
+  statement: set(log.attributes["r"], ParseXML("<a/>"))
+- id: xml_021
+  context: log
+  statement: set(log.attributes["r"], ParseSimplifiedXML("<a/>"))
+- id: xml_022
+  context: log
+  statement: set(log.attributes["r"], ParseXML("<a></a>"))
+- id: xml_023
+  context: log
+  statement: set(log.attributes["r"], ParseSimplifiedXML("<a></a>"))
+- id: xml_024
+  context: log
+  statement: set(log.attributes["r"], ParseXML("<a><b><c>deep</c></b><b><c>two</c><c>three</c></b></a>"))
+- id: xml_025
+  context: log
+  statement: set(log.attributes["r"], ParseSimplifiedXML("<a><b><c>deep</c></b><b><c>two</c><c>three</c></b></a>"))
+- id: xml_026
+  context: log
+  statement: set(log.attributes["r"], ParseXML("<a k=\"é\">é世</a>"))
+- id: xml_027
+  context: log
+  statement: set(log.attributes["r"], ParseSimplifiedXML("<a k=\"é\">é世</a>"))
+- id: xml_028
+  context: log
+  statement: set(log.attributes["r"], ParseXML("<catalog><book id=\"b1\"><title>XML</title><price>10.5</price></book><book id=\"b2\"><title>Go</title><price>20</price></book></catalog>"))
+- id: xml_029
+  context: log
+  statement: set(log.attributes["r"], ParseSimplifiedXML("<catalog><book id=\"b1\"><title>XML</title><price>10.5</price></book><book id=\"b2\"><title>Go</title><price>20</price></book></catalog>"))
+- id: xml_030
+  context: log
+  statement: set(log.attributes["r"], ParseXML("<?xml version=\"1.0\"?>\n<a>\n  <b>x</b>\n</a>\n"))
+- id: xml_031
+  context: log
+  statement: set(log.attributes["r"], ParseSimplifiedXML("<?xml version=\"1.0\"?>\n<a>\n  <b>x</b>\n</a>\n"))
+- id: xml_032
+  context: log
+  statement: set(log.attributes["r"], ParseXML("<!DOCTYPE a><a><b/></a>"))
+- id: xml_033
+  context: log
+  statement: set(log.attributes["r"], ParseSimplifiedXML("<!DOCTYPE a><a><b/></a>"))
+- id: xml_034
+  context: log
+  statement: set(log.attributes["r"], ParseXML("<a><?php echo 1 ?><b/></a>"))
+- id: xml_035
+  context: log
+  statement: set(log.attributes["r"], ParseSimplifiedXML("<a><?php echo 1 ?><b/></a>"))
+- id: xml_036
+  context: log
+  statement: set(log.attributes["r"], ParseXML("<a>one<b/>two<b/>three</a>"))
+- id: xml_037
+  context: log
+  statement: set(log.attributes["r"], ParseSimplifiedXML("<a>one<b/>two<b/>three</a>"))
+- id: xml_038
+  context: log
+  statement: set(log.attributes["r"], ParseXML("<a> <b> x </b> </a>"))
+- id: xml_039
+  context: log
+  statement: set(log.attributes["r"], ParseSimplifiedXML("<a> <b> x </b> </a>"))
+- id: xml_040
+  context: log
+  statement: set(log.attributes["r"], ParseXML("<a><b></a>"))
+- id: xml_041
+  context: log
+  statement: set(log.attributes["r"], ParseSimplifiedXML("<a><b></a>"))
+- id: xml_042
+  context: log
+  statement: set(log.attributes["r"], ParseXML("not xml"))
+- id: xml_043
+  context: log
+  statement: set(log.attributes["r"], ParseSimplifiedXML("not xml"))
+- id: xml_044
+  context: log
+  statement: set(log.attributes["r"], ParseXML(""))
+- id: xml_045
+  context: log
+  statement: set(log.attributes["r"], ParseSimplifiedXML(""))
+- id: xml_046
+  context: log
+  statement: set(log.attributes["r"], ParseXML("<a/>\n"))
+- id: xml_047
+  context: log
+  statement: set(log.attributes["r"], ParseSimplifiedXML("<a/>\n"))
+- id: xml_048
+  context: log
+  statement: set(log.attributes["r"], ParseXML("  <a/>"))
+- id: xml_049
+  context: log
+  statement: set(log.attributes["r"], ParseSimplifiedXML("  <a/>"))
+- id: xml_050
+  context: log
+  statement: set(log.attributes["r"], ParseXML("<a/><b/>"))
+- id: xml_051
+  context: log
+  statement: set(log.attributes["r"], ParseSimplifiedXML("<a/><b/>"))
+- id: xml_052
+  context: log
+  statement: set(log.attributes["r"], ParseXML("<a>"))
+- id: xml_053
+  context: log
+  statement: set(log.attributes["r"], ParseSimplifiedXML("<a>"))
+- id: xml_054
+  context: log
+  statement: set(log.attributes["r"], ParseXML("<a>&foo;</a>"))
+- id: xml_055
+  context: log
+  statement: set(log.attributes["r"], ParseSimplifiedXML("<a>&foo;</a>"))
+- id: xml_056
+  context: log
+  statement: set(log.attributes["r"], ParseXML("<a b=c/>"))
+- id: xml_057
+  context: log
+  statement: set(log.attributes["r"], ParseSimplifiedXML("<a b=c/>"))
+- id: xml_058
+  context: log
+  statement: set(log.attributes["r"], ParseXML("<p:a/>"))
+- id: xml_059
+  context: log
+  statement: set(log.attributes["r"], ParseSimplifiedXML("<p:a/>"))
+- id: xml_060
+  context: log
+  statement: set(log.attributes["r"], ParseXML("<?xml version=\"2.0\"?><a/>"))
+- id: xml_061
+  context: log
+  statement: set(log.attributes["r"], ParseSimplifiedXML("<?xml version=\"2.0\"?><a/>"))
+- id: xml_062
+  context: log
+  statement: set(log.attributes["r"], ParseXML("<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?><a/>"))
+- id: xml_063
+  context: log
+  statement: set(log.attributes["r"], ParseSimplifiedXML("<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?><a/>"))
+  xfail: documents in an encoding other than UTF-8 are rejected here (the real decoder converts through x/net/html/charset)
+- id: xml_064
+  context: log
+  statement: set(log.attributes["r"], ParseXML("<a>]]></a>"))
+- id: xml_065
+  context: log
+  statement: set(log.attributes["r"], ParseSimplifiedXML("<a>]]></a>"))
+- id: xml_066
+  context: log
+  statement: set(log.attributes["r"], ParseXML("<a>&#0;</a>"))
+- id: xml_067
+  context: log
+  statement: set(log.attributes["r"], ParseSimplifiedXML("<a>&#0;</a>"))
+- id: xml_068
+  context: log
+  statement: set(log.attributes["r"], ParseXML("<a b=\"<\"/>"))
+- id: xml_069
+  context: log
+  statement: set(log.attributes["r"], ParseSimplifiedXML("<a b=\"<\"/>"))
+- id: xml_070
+  context: log
+  statement: set(log.attributes["r"], ParseXML("<a b=\"1\" b=\"2\"/>"))
+- id: xml_071
+  context: log
+  statement: set(log.attributes["r"], ParseSimplifiedXML("<a b=\"1\" b=\"2\"/>"))
+- id: xml_072
+  context: log
+  statement: set(log.attributes["r"], ParseXML("<!-- x -->"))
+- id: xml_073
+  context: log
+  statement: set(log.attributes["r"], ParseSimplifiedXML("<!-- x -->"))
+- id: xml_074
+  context: log
+  statement: set(log.attributes["r"], ParseXML("hello"))
+- id: xml_075
+  context: log
+  statement: set(log.attributes["r"], ParseSimplifiedXML("hello"))
+- id: xml_076
+  context: log
+  statement: set(log.attributes["r"], ParseXML("<1a/>"))
+- id: xml_077
+  context: log
+  statement: set(log.attributes["r"], ParseSimplifiedXML("<1a/>"))
+- id: xml_078
+  context: log
+  statement: set(log.attributes["r"], ParseXML("<a xmlns:p=\"u\"><p:b></b></a>"))
+- id: xml_079
+  context: log
+  statement: set(log.attributes["r"], ParseSimplifiedXML("<a xmlns:p=\"u\"><p:b></b></a>"))
+- id: xml_080
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a b=\"c\">text</a>", "/a"))
+- id: xml_081
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a b=\"c\">text</a>", "//b"))
+- id: xml_082
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a b=\"c\">text</a>", "//@*"))
+- id: xml_083
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a b=\"c\">text</a>", "//text()"))
+- id: xml_084
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a b=\"c\">text</a>", "/a/b[1]"))
+- id: xml_085
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a b=\"c\">text</a>", "/a/b[last()]"))
+- id: xml_086
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a b=\"c\">text</a>", "//b[@y='2']"))
+- id: xml_087
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a b=\"c\">text</a>", "//*"))
+- id: xml_088
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a b=\"c\">text</a>", "/*"))
+- id: xml_089
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a b=\"c\">text</a>", "//comment()"))
+- id: xml_090
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a b=\"c\">text</a>", "/a/node()"))
+- id: xml_091
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a b=\"c\">text</a>", "//b/text()"))
+- id: xml_092
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a b=\"c\">text</a>", "//@y"))
+- id: xml_093
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a b=\"c\">text</a>", "//c"))
+- id: xml_094
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a b=\"c\">text</a>", "//item[@id='2']"))
+- id: xml_095
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a b=\"c\">text</a>", "//book[price>15]/title"))
+- id: xml_096
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a b=\"c\">text</a>", "//book/@id"))
+- id: xml_097
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a b=\"c\">text</a>", "count(//b)"))
+- id: xml_098
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a b=\"c\">text</a>", "//b | //c"))
+- id: xml_099
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a b=\"c\">text</a>", "/a/*[position()=2]"))
+- id: xml_100
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a b=\"c\">text</a>", "//item[text()='one']"))
+- id: xml_101
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a b=\"c\">text</a>", "local-name(/*)"))
+- id: xml_102
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a b=\"c\">text</a>", "//*[name()='b']"))
+- id: xml_103
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a b=\"c\">text</a>", "/"))
+- id: xml_104
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a b=\"c\">text</a>", "//a/.."))
+- id: xml_105
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a b=\"c\">text</a>", "/a/b[1]/following-sibling::*"))
+- id: xml_106
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a b=\"c\">text</a>", "//c/ancestor::b"))
+- id: xml_107
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a b=\"c\">text</a>", "string(//b)"))
+- id: xml_108
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a b=\"c\">text</a>", "//b[contains(.,'2')]"))
+- id: xml_109
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a b=\"c\">text</a>", "/a/@*"))
+- id: xml_110
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a b=\"c\">text</a>", "/a//text()"))
+- id: xml_111
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><b>1</b><b>2</b><c>3</c></a>", "/a"))
+- id: xml_112
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><b>1</b><b>2</b><c>3</c></a>", "//b"))
+- id: xml_113
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><b>1</b><b>2</b><c>3</c></a>", "//@*"))
+- id: xml_114
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><b>1</b><b>2</b><c>3</c></a>", "//text()"))
+- id: xml_115
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><b>1</b><b>2</b><c>3</c></a>", "/a/b[1]"))
+- id: xml_116
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><b>1</b><b>2</b><c>3</c></a>", "/a/b[last()]"))
+- id: xml_117
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><b>1</b><b>2</b><c>3</c></a>", "//b[@y='2']"))
+- id: xml_118
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><b>1</b><b>2</b><c>3</c></a>", "//*"))
+- id: xml_119
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><b>1</b><b>2</b><c>3</c></a>", "/*"))
+- id: xml_120
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><b>1</b><b>2</b><c>3</c></a>", "//comment()"))
+- id: xml_121
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><b>1</b><b>2</b><c>3</c></a>", "/a/node()"))
+- id: xml_122
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><b>1</b><b>2</b><c>3</c></a>", "//b/text()"))
+- id: xml_123
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><b>1</b><b>2</b><c>3</c></a>", "//@y"))
+- id: xml_124
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><b>1</b><b>2</b><c>3</c></a>", "//c"))
+- id: xml_125
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><b>1</b><b>2</b><c>3</c></a>", "//item[@id='2']"))
+- id: xml_126
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><b>1</b><b>2</b><c>3</c></a>", "//book[price>15]/title"))
+- id: xml_127
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><b>1</b><b>2</b><c>3</c></a>", "//book/@id"))
+- id: xml_128
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><b>1</b><b>2</b><c>3</c></a>", "count(//b)"))
+- id: xml_129
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><b>1</b><b>2</b><c>3</c></a>", "//b | //c"))
+- id: xml_130
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><b>1</b><b>2</b><c>3</c></a>", "/a/*[position()=2]"))
+- id: xml_131
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><b>1</b><b>2</b><c>3</c></a>", "//item[text()='one']"))
+- id: xml_132
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><b>1</b><b>2</b><c>3</c></a>", "local-name(/*)"))
+- id: xml_133
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><b>1</b><b>2</b><c>3</c></a>", "//*[name()='b']"))
+- id: xml_134
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><b>1</b><b>2</b><c>3</c></a>", "/"))
+- id: xml_135
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><b>1</b><b>2</b><c>3</c></a>", "//a/.."))
+- id: xml_136
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><b>1</b><b>2</b><c>3</c></a>", "/a/b[1]/following-sibling::*"))
+- id: xml_137
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><b>1</b><b>2</b><c>3</c></a>", "//c/ancestor::b"))
+- id: xml_138
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><b>1</b><b>2</b><c>3</c></a>", "string(//b)"))
+- id: xml_139
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><b>1</b><b>2</b><c>3</c></a>", "//b[contains(.,'2')]"))
+- id: xml_140
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><b>1</b><b>2</b><c>3</c></a>", "/a/@*"))
+- id: xml_141
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><b>1</b><b>2</b><c>3</c></a>", "/a//text()"))
+- id: xml_142
+  context: log
+  statement: set(log.attributes["r"], GetXML("<?xml version=\"1.0\" encoding=\"UTF-8\"?><a x=\"1\"><b y=\"2\">t</b></a>", "/a"))
+- id: xml_143
+  context: log
+  statement: set(log.attributes["r"], GetXML("<?xml version=\"1.0\" encoding=\"UTF-8\"?><a x=\"1\"><b y=\"2\">t</b></a>", "//b"))
+- id: xml_144
+  context: log
+  statement: set(log.attributes["r"], GetXML("<?xml version=\"1.0\" encoding=\"UTF-8\"?><a x=\"1\"><b y=\"2\">t</b></a>", "//@*"))
+- id: xml_145
+  context: log
+  statement: set(log.attributes["r"], GetXML("<?xml version=\"1.0\" encoding=\"UTF-8\"?><a x=\"1\"><b y=\"2\">t</b></a>", "//text()"))
+- id: xml_146
+  context: log
+  statement: set(log.attributes["r"], GetXML("<?xml version=\"1.0\" encoding=\"UTF-8\"?><a x=\"1\"><b y=\"2\">t</b></a>", "/a/b[1]"))
+- id: xml_147
+  context: log
+  statement: set(log.attributes["r"], GetXML("<?xml version=\"1.0\" encoding=\"UTF-8\"?><a x=\"1\"><b y=\"2\">t</b></a>", "/a/b[last()]"))
+- id: xml_148
+  context: log
+  statement: set(log.attributes["r"], GetXML("<?xml version=\"1.0\" encoding=\"UTF-8\"?><a x=\"1\"><b y=\"2\">t</b></a>", "//b[@y='2']"))
+- id: xml_149
+  context: log
+  statement: set(log.attributes["r"], GetXML("<?xml version=\"1.0\" encoding=\"UTF-8\"?><a x=\"1\"><b y=\"2\">t</b></a>", "//*"))
+- id: xml_150
+  context: log
+  statement: set(log.attributes["r"], GetXML("<?xml version=\"1.0\" encoding=\"UTF-8\"?><a x=\"1\"><b y=\"2\">t</b></a>", "/*"))
+- id: xml_151
+  context: log
+  statement: set(log.attributes["r"], GetXML("<?xml version=\"1.0\" encoding=\"UTF-8\"?><a x=\"1\"><b y=\"2\">t</b></a>", "//comment()"))
+- id: xml_152
+  context: log
+  statement: set(log.attributes["r"], GetXML("<?xml version=\"1.0\" encoding=\"UTF-8\"?><a x=\"1\"><b y=\"2\">t</b></a>", "/a/node()"))
+- id: xml_153
+  context: log
+  statement: set(log.attributes["r"], GetXML("<?xml version=\"1.0\" encoding=\"UTF-8\"?><a x=\"1\"><b y=\"2\">t</b></a>", "//b/text()"))
+- id: xml_154
+  context: log
+  statement: set(log.attributes["r"], GetXML("<?xml version=\"1.0\" encoding=\"UTF-8\"?><a x=\"1\"><b y=\"2\">t</b></a>", "//@y"))
+- id: xml_155
+  context: log
+  statement: set(log.attributes["r"], GetXML("<?xml version=\"1.0\" encoding=\"UTF-8\"?><a x=\"1\"><b y=\"2\">t</b></a>", "//c"))
+- id: xml_156
+  context: log
+  statement: set(log.attributes["r"], GetXML("<?xml version=\"1.0\" encoding=\"UTF-8\"?><a x=\"1\"><b y=\"2\">t</b></a>", "//item[@id='2']"))
+- id: xml_157
+  context: log
+  statement: set(log.attributes["r"], GetXML("<?xml version=\"1.0\" encoding=\"UTF-8\"?><a x=\"1\"><b y=\"2\">t</b></a>", "//book[price>15]/title"))
+- id: xml_158
+  context: log
+  statement: set(log.attributes["r"], GetXML("<?xml version=\"1.0\" encoding=\"UTF-8\"?><a x=\"1\"><b y=\"2\">t</b></a>", "//book/@id"))
+- id: xml_159
+  context: log
+  statement: set(log.attributes["r"], GetXML("<?xml version=\"1.0\" encoding=\"UTF-8\"?><a x=\"1\"><b y=\"2\">t</b></a>", "count(//b)"))
+- id: xml_160
+  context: log
+  statement: set(log.attributes["r"], GetXML("<?xml version=\"1.0\" encoding=\"UTF-8\"?><a x=\"1\"><b y=\"2\">t</b></a>", "//b | //c"))
+- id: xml_161
+  context: log
+  statement: set(log.attributes["r"], GetXML("<?xml version=\"1.0\" encoding=\"UTF-8\"?><a x=\"1\"><b y=\"2\">t</b></a>", "/a/*[position()=2]"))
+- id: xml_162
+  context: log
+  statement: set(log.attributes["r"], GetXML("<?xml version=\"1.0\" encoding=\"UTF-8\"?><a x=\"1\"><b y=\"2\">t</b></a>", "//item[text()='one']"))
+- id: xml_163
+  context: log
+  statement: set(log.attributes["r"], GetXML("<?xml version=\"1.0\" encoding=\"UTF-8\"?><a x=\"1\"><b y=\"2\">t</b></a>", "local-name(/*)"))
+- id: xml_164
+  context: log
+  statement: set(log.attributes["r"], GetXML("<?xml version=\"1.0\" encoding=\"UTF-8\"?><a x=\"1\"><b y=\"2\">t</b></a>", "//*[name()='b']"))
+- id: xml_165
+  context: log
+  statement: set(log.attributes["r"], GetXML("<?xml version=\"1.0\" encoding=\"UTF-8\"?><a x=\"1\"><b y=\"2\">t</b></a>", "/"))
+- id: xml_166
+  context: log
+  statement: set(log.attributes["r"], GetXML("<?xml version=\"1.0\" encoding=\"UTF-8\"?><a x=\"1\"><b y=\"2\">t</b></a>", "//a/.."))
+- id: xml_167
+  context: log
+  statement: set(log.attributes["r"], GetXML("<?xml version=\"1.0\" encoding=\"UTF-8\"?><a x=\"1\"><b y=\"2\">t</b></a>", "/a/b[1]/following-sibling::*"))
+- id: xml_168
+  context: log
+  statement: set(log.attributes["r"], GetXML("<?xml version=\"1.0\" encoding=\"UTF-8\"?><a x=\"1\"><b y=\"2\">t</b></a>", "//c/ancestor::b"))
+- id: xml_169
+  context: log
+  statement: set(log.attributes["r"], GetXML("<?xml version=\"1.0\" encoding=\"UTF-8\"?><a x=\"1\"><b y=\"2\">t</b></a>", "string(//b)"))
+- id: xml_170
+  context: log
+  statement: set(log.attributes["r"], GetXML("<?xml version=\"1.0\" encoding=\"UTF-8\"?><a x=\"1\"><b y=\"2\">t</b></a>", "//b[contains(.,'2')]"))
+- id: xml_171
+  context: log
+  statement: set(log.attributes["r"], GetXML("<?xml version=\"1.0\" encoding=\"UTF-8\"?><a x=\"1\"><b y=\"2\">t</b></a>", "/a/@*"))
+- id: xml_172
+  context: log
+  statement: set(log.attributes["r"], GetXML("<?xml version=\"1.0\" encoding=\"UTF-8\"?><a x=\"1\"><b y=\"2\">t</b></a>", "/a//text()"))
+- id: xml_173
+  context: log
+  statement: set(log.attributes["r"], GetXML("<root>\n  <item id=\"1\">one</item>\n  <item id=\"2\">two</item>\n</root>", "/a"))
+- id: xml_174
+  context: log
+  statement: set(log.attributes["r"], GetXML("<root>\n  <item id=\"1\">one</item>\n  <item id=\"2\">two</item>\n</root>", "//b"))
+- id: xml_175
+  context: log
+  statement: set(log.attributes["r"], GetXML("<root>\n  <item id=\"1\">one</item>\n  <item id=\"2\">two</item>\n</root>", "//@*"))
+- id: xml_176
+  context: log
+  statement: set(log.attributes["r"], GetXML("<root>\n  <item id=\"1\">one</item>\n  <item id=\"2\">two</item>\n</root>", "//text()"))
+- id: xml_177
+  context: log
+  statement: set(log.attributes["r"], GetXML("<root>\n  <item id=\"1\">one</item>\n  <item id=\"2\">two</item>\n</root>", "/a/b[1]"))
+- id: xml_178
+  context: log
+  statement: set(log.attributes["r"], GetXML("<root>\n  <item id=\"1\">one</item>\n  <item id=\"2\">two</item>\n</root>", "/a/b[last()]"))
+- id: xml_179
+  context: log
+  statement: set(log.attributes["r"], GetXML("<root>\n  <item id=\"1\">one</item>\n  <item id=\"2\">two</item>\n</root>", "//b[@y='2']"))
+- id: xml_180
+  context: log
+  statement: set(log.attributes["r"], GetXML("<root>\n  <item id=\"1\">one</item>\n  <item id=\"2\">two</item>\n</root>", "//*"))
+- id: xml_181
+  context: log
+  statement: set(log.attributes["r"], GetXML("<root>\n  <item id=\"1\">one</item>\n  <item id=\"2\">two</item>\n</root>", "/*"))
+- id: xml_182
+  context: log
+  statement: set(log.attributes["r"], GetXML("<root>\n  <item id=\"1\">one</item>\n  <item id=\"2\">two</item>\n</root>", "//comment()"))
+- id: xml_183
+  context: log
+  statement: set(log.attributes["r"], GetXML("<root>\n  <item id=\"1\">one</item>\n  <item id=\"2\">two</item>\n</root>", "/a/node()"))
+- id: xml_184
+  context: log
+  statement: set(log.attributes["r"], GetXML("<root>\n  <item id=\"1\">one</item>\n  <item id=\"2\">two</item>\n</root>", "//b/text()"))
+- id: xml_185
+  context: log
+  statement: set(log.attributes["r"], GetXML("<root>\n  <item id=\"1\">one</item>\n  <item id=\"2\">two</item>\n</root>", "//@y"))
+- id: xml_186
+  context: log
+  statement: set(log.attributes["r"], GetXML("<root>\n  <item id=\"1\">one</item>\n  <item id=\"2\">two</item>\n</root>", "//c"))
+- id: xml_187
+  context: log
+  statement: set(log.attributes["r"], GetXML("<root>\n  <item id=\"1\">one</item>\n  <item id=\"2\">two</item>\n</root>", "//item[@id='2']"))
+- id: xml_188
+  context: log
+  statement: set(log.attributes["r"], GetXML("<root>\n  <item id=\"1\">one</item>\n  <item id=\"2\">two</item>\n</root>", "//book[price>15]/title"))
+- id: xml_189
+  context: log
+  statement: set(log.attributes["r"], GetXML("<root>\n  <item id=\"1\">one</item>\n  <item id=\"2\">two</item>\n</root>", "//book/@id"))
+- id: xml_190
+  context: log
+  statement: set(log.attributes["r"], GetXML("<root>\n  <item id=\"1\">one</item>\n  <item id=\"2\">two</item>\n</root>", "count(//b)"))
+- id: xml_191
+  context: log
+  statement: set(log.attributes["r"], GetXML("<root>\n  <item id=\"1\">one</item>\n  <item id=\"2\">two</item>\n</root>", "//b | //c"))
+- id: xml_192
+  context: log
+  statement: set(log.attributes["r"], GetXML("<root>\n  <item id=\"1\">one</item>\n  <item id=\"2\">two</item>\n</root>", "/a/*[position()=2]"))
+- id: xml_193
+  context: log
+  statement: set(log.attributes["r"], GetXML("<root>\n  <item id=\"1\">one</item>\n  <item id=\"2\">two</item>\n</root>", "//item[text()='one']"))
+- id: xml_194
+  context: log
+  statement: set(log.attributes["r"], GetXML("<root>\n  <item id=\"1\">one</item>\n  <item id=\"2\">two</item>\n</root>", "local-name(/*)"))
+- id: xml_195
+  context: log
+  statement: set(log.attributes["r"], GetXML("<root>\n  <item id=\"1\">one</item>\n  <item id=\"2\">two</item>\n</root>", "//*[name()='b']"))
+- id: xml_196
+  context: log
+  statement: set(log.attributes["r"], GetXML("<root>\n  <item id=\"1\">one</item>\n  <item id=\"2\">two</item>\n</root>", "/"))
+- id: xml_197
+  context: log
+  statement: set(log.attributes["r"], GetXML("<root>\n  <item id=\"1\">one</item>\n  <item id=\"2\">two</item>\n</root>", "//a/.."))
+- id: xml_198
+  context: log
+  statement: set(log.attributes["r"], GetXML("<root>\n  <item id=\"1\">one</item>\n  <item id=\"2\">two</item>\n</root>", "/a/b[1]/following-sibling::*"))
+- id: xml_199
+  context: log
+  statement: set(log.attributes["r"], GetXML("<root>\n  <item id=\"1\">one</item>\n  <item id=\"2\">two</item>\n</root>", "//c/ancestor::b"))
+- id: xml_200
+  context: log
+  statement: set(log.attributes["r"], GetXML("<root>\n  <item id=\"1\">one</item>\n  <item id=\"2\">two</item>\n</root>", "string(//b)"))
+- id: xml_201
+  context: log
+  statement: set(log.attributes["r"], GetXML("<root>\n  <item id=\"1\">one</item>\n  <item id=\"2\">two</item>\n</root>", "//b[contains(.,'2')]"))
+- id: xml_202
+  context: log
+  statement: set(log.attributes["r"], GetXML("<root>\n  <item id=\"1\">one</item>\n  <item id=\"2\">two</item>\n</root>", "/a/@*"))
+- id: xml_203
+  context: log
+  statement: set(log.attributes["r"], GetXML("<root>\n  <item id=\"1\">one</item>\n  <item id=\"2\">two</item>\n</root>", "/a//text()"))
+- id: xml_204
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><!-- c --><b/>tail<![CDATA[<raw>]]></a>", "/a"))
+- id: xml_205
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><!-- c --><b/>tail<![CDATA[<raw>]]></a>", "//b"))
+- id: xml_206
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><!-- c --><b/>tail<![CDATA[<raw>]]></a>", "//@*"))
+- id: xml_207
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><!-- c --><b/>tail<![CDATA[<raw>]]></a>", "//text()"))
+- id: xml_208
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><!-- c --><b/>tail<![CDATA[<raw>]]></a>", "/a/b[1]"))
+- id: xml_209
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><!-- c --><b/>tail<![CDATA[<raw>]]></a>", "/a/b[last()]"))
+- id: xml_210
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><!-- c --><b/>tail<![CDATA[<raw>]]></a>", "//b[@y='2']"))
+- id: xml_211
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><!-- c --><b/>tail<![CDATA[<raw>]]></a>", "//*"))
+- id: xml_212
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><!-- c --><b/>tail<![CDATA[<raw>]]></a>", "/*"))
+- id: xml_213
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><!-- c --><b/>tail<![CDATA[<raw>]]></a>", "//comment()"))
+- id: xml_214
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><!-- c --><b/>tail<![CDATA[<raw>]]></a>", "/a/node()"))
+- id: xml_215
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><!-- c --><b/>tail<![CDATA[<raw>]]></a>", "//b/text()"))
+- id: xml_216
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><!-- c --><b/>tail<![CDATA[<raw>]]></a>", "//@y"))
+- id: xml_217
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><!-- c --><b/>tail<![CDATA[<raw>]]></a>", "//c"))
+- id: xml_218
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><!-- c --><b/>tail<![CDATA[<raw>]]></a>", "//item[@id='2']"))
+- id: xml_219
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><!-- c --><b/>tail<![CDATA[<raw>]]></a>", "//book[price>15]/title"))
+- id: xml_220
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><!-- c --><b/>tail<![CDATA[<raw>]]></a>", "//book/@id"))
+- id: xml_221
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><!-- c --><b/>tail<![CDATA[<raw>]]></a>", "count(//b)"))
+- id: xml_222
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><!-- c --><b/>tail<![CDATA[<raw>]]></a>", "//b | //c"))
+- id: xml_223
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><!-- c --><b/>tail<![CDATA[<raw>]]></a>", "/a/*[position()=2]"))
+- id: xml_224
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><!-- c --><b/>tail<![CDATA[<raw>]]></a>", "//item[text()='one']"))
+- id: xml_225
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><!-- c --><b/>tail<![CDATA[<raw>]]></a>", "local-name(/*)"))
+- id: xml_226
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><!-- c --><b/>tail<![CDATA[<raw>]]></a>", "//*[name()='b']"))
+- id: xml_227
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><!-- c --><b/>tail<![CDATA[<raw>]]></a>", "/"))
+- id: xml_228
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><!-- c --><b/>tail<![CDATA[<raw>]]></a>", "//a/.."))
+- id: xml_229
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><!-- c --><b/>tail<![CDATA[<raw>]]></a>", "/a/b[1]/following-sibling::*"))
+- id: xml_230
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><!-- c --><b/>tail<![CDATA[<raw>]]></a>", "//c/ancestor::b"))
+- id: xml_231
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><!-- c --><b/>tail<![CDATA[<raw>]]></a>", "string(//b)"))
+- id: xml_232
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><!-- c --><b/>tail<![CDATA[<raw>]]></a>", "//b[contains(.,'2')]"))
+- id: xml_233
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><!-- c --><b/>tail<![CDATA[<raw>]]></a>", "/a/@*"))
+- id: xml_234
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><!-- c --><b/>tail<![CDATA[<raw>]]></a>", "/a//text()"))
+- id: xml_235
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><b><c>deep</c></b><b><c>two</c><c>three</c></b></a>", "/a"))
+- id: xml_236
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><b><c>deep</c></b><b><c>two</c><c>three</c></b></a>", "//b"))
+- id: xml_237
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><b><c>deep</c></b><b><c>two</c><c>three</c></b></a>", "//@*"))
+- id: xml_238
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><b><c>deep</c></b><b><c>two</c><c>three</c></b></a>", "//text()"))
+- id: xml_239
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><b><c>deep</c></b><b><c>two</c><c>three</c></b></a>", "/a/b[1]"))
+- id: xml_240
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><b><c>deep</c></b><b><c>two</c><c>three</c></b></a>", "/a/b[last()]"))
+- id: xml_241
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><b><c>deep</c></b><b><c>two</c><c>three</c></b></a>", "//b[@y='2']"))
+- id: xml_242
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><b><c>deep</c></b><b><c>two</c><c>three</c></b></a>", "//*"))
+- id: xml_243
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><b><c>deep</c></b><b><c>two</c><c>three</c></b></a>", "/*"))
+- id: xml_244
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><b><c>deep</c></b><b><c>two</c><c>three</c></b></a>", "//comment()"))
+- id: xml_245
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><b><c>deep</c></b><b><c>two</c><c>three</c></b></a>", "/a/node()"))
+- id: xml_246
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><b><c>deep</c></b><b><c>two</c><c>three</c></b></a>", "//b/text()"))
+- id: xml_247
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><b><c>deep</c></b><b><c>two</c><c>three</c></b></a>", "//@y"))
+- id: xml_248
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><b><c>deep</c></b><b><c>two</c><c>three</c></b></a>", "//c"))
+- id: xml_249
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><b><c>deep</c></b><b><c>two</c><c>three</c></b></a>", "//item[@id='2']"))
+- id: xml_250
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><b><c>deep</c></b><b><c>two</c><c>three</c></b></a>", "//book[price>15]/title"))
+- id: xml_251
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><b><c>deep</c></b><b><c>two</c><c>three</c></b></a>", "//book/@id"))
+- id: xml_252
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><b><c>deep</c></b><b><c>two</c><c>three</c></b></a>", "count(//b)"))
+- id: xml_253
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><b><c>deep</c></b><b><c>two</c><c>three</c></b></a>", "//b | //c"))
+- id: xml_254
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><b><c>deep</c></b><b><c>two</c><c>three</c></b></a>", "/a/*[position()=2]"))
+- id: xml_255
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><b><c>deep</c></b><b><c>two</c><c>three</c></b></a>", "//item[text()='one']"))
+- id: xml_256
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><b><c>deep</c></b><b><c>two</c><c>three</c></b></a>", "local-name(/*)"))
+- id: xml_257
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><b><c>deep</c></b><b><c>two</c><c>three</c></b></a>", "//*[name()='b']"))
+- id: xml_258
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><b><c>deep</c></b><b><c>two</c><c>three</c></b></a>", "/"))
+- id: xml_259
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><b><c>deep</c></b><b><c>two</c><c>three</c></b></a>", "//a/.."))
+- id: xml_260
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><b><c>deep</c></b><b><c>two</c><c>three</c></b></a>", "/a/b[1]/following-sibling::*"))
+- id: xml_261
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><b><c>deep</c></b><b><c>two</c><c>three</c></b></a>", "//c/ancestor::b"))
+- id: xml_262
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><b><c>deep</c></b><b><c>two</c><c>three</c></b></a>", "string(//b)"))
+- id: xml_263
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><b><c>deep</c></b><b><c>two</c><c>three</c></b></a>", "//b[contains(.,'2')]"))
+- id: xml_264
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><b><c>deep</c></b><b><c>two</c><c>three</c></b></a>", "/a/@*"))
+- id: xml_265
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><b><c>deep</c></b><b><c>two</c><c>three</c></b></a>", "/a//text()"))
+- id: xml_266
+  context: log
+  statement: set(log.attributes["r"], GetXML("<catalog><book id=\"b1\"><title>XML</title><price>10.5</price></book><book id=\"b2\"><title>Go</title><price>20</price></book></catalog>", "/a"))
+- id: xml_267
+  context: log
+  statement: set(log.attributes["r"], GetXML("<catalog><book id=\"b1\"><title>XML</title><price>10.5</price></book><book id=\"b2\"><title>Go</title><price>20</price></book></catalog>", "//b"))
+- id: xml_268
+  context: log
+  statement: set(log.attributes["r"], GetXML("<catalog><book id=\"b1\"><title>XML</title><price>10.5</price></book><book id=\"b2\"><title>Go</title><price>20</price></book></catalog>", "//@*"))
+- id: xml_269
+  context: log
+  statement: set(log.attributes["r"], GetXML("<catalog><book id=\"b1\"><title>XML</title><price>10.5</price></book><book id=\"b2\"><title>Go</title><price>20</price></book></catalog>", "//text()"))
+- id: xml_270
+  context: log
+  statement: set(log.attributes["r"], GetXML("<catalog><book id=\"b1\"><title>XML</title><price>10.5</price></book><book id=\"b2\"><title>Go</title><price>20</price></book></catalog>", "/a/b[1]"))
+- id: xml_271
+  context: log
+  statement: set(log.attributes["r"], GetXML("<catalog><book id=\"b1\"><title>XML</title><price>10.5</price></book><book id=\"b2\"><title>Go</title><price>20</price></book></catalog>", "/a/b[last()]"))
+- id: xml_272
+  context: log
+  statement: set(log.attributes["r"], GetXML("<catalog><book id=\"b1\"><title>XML</title><price>10.5</price></book><book id=\"b2\"><title>Go</title><price>20</price></book></catalog>", "//b[@y='2']"))
+- id: xml_273
+  context: log
+  statement: set(log.attributes["r"], GetXML("<catalog><book id=\"b1\"><title>XML</title><price>10.5</price></book><book id=\"b2\"><title>Go</title><price>20</price></book></catalog>", "//*"))
+- id: xml_274
+  context: log
+  statement: set(log.attributes["r"], GetXML("<catalog><book id=\"b1\"><title>XML</title><price>10.5</price></book><book id=\"b2\"><title>Go</title><price>20</price></book></catalog>", "/*"))
+- id: xml_275
+  context: log
+  statement: set(log.attributes["r"], GetXML("<catalog><book id=\"b1\"><title>XML</title><price>10.5</price></book><book id=\"b2\"><title>Go</title><price>20</price></book></catalog>", "//comment()"))
+- id: xml_276
+  context: log
+  statement: set(log.attributes["r"], GetXML("<catalog><book id=\"b1\"><title>XML</title><price>10.5</price></book><book id=\"b2\"><title>Go</title><price>20</price></book></catalog>", "/a/node()"))
+- id: xml_277
+  context: log
+  statement: set(log.attributes["r"], GetXML("<catalog><book id=\"b1\"><title>XML</title><price>10.5</price></book><book id=\"b2\"><title>Go</title><price>20</price></book></catalog>", "//b/text()"))
+- id: xml_278
+  context: log
+  statement: set(log.attributes["r"], GetXML("<catalog><book id=\"b1\"><title>XML</title><price>10.5</price></book><book id=\"b2\"><title>Go</title><price>20</price></book></catalog>", "//@y"))
+- id: xml_279
+  context: log
+  statement: set(log.attributes["r"], GetXML("<catalog><book id=\"b1\"><title>XML</title><price>10.5</price></book><book id=\"b2\"><title>Go</title><price>20</price></book></catalog>", "//c"))
+- id: xml_280
+  context: log
+  statement: set(log.attributes["r"], GetXML("<catalog><book id=\"b1\"><title>XML</title><price>10.5</price></book><book id=\"b2\"><title>Go</title><price>20</price></book></catalog>", "//item[@id='2']"))
+- id: xml_281
+  context: log
+  statement: set(log.attributes["r"], GetXML("<catalog><book id=\"b1\"><title>XML</title><price>10.5</price></book><book id=\"b2\"><title>Go</title><price>20</price></book></catalog>", "//book[price>15]/title"))
+- id: xml_282
+  context: log
+  statement: set(log.attributes["r"], GetXML("<catalog><book id=\"b1\"><title>XML</title><price>10.5</price></book><book id=\"b2\"><title>Go</title><price>20</price></book></catalog>", "//book/@id"))
+- id: xml_283
+  context: log
+  statement: set(log.attributes["r"], GetXML("<catalog><book id=\"b1\"><title>XML</title><price>10.5</price></book><book id=\"b2\"><title>Go</title><price>20</price></book></catalog>", "count(//b)"))
+- id: xml_284
+  context: log
+  statement: set(log.attributes["r"], GetXML("<catalog><book id=\"b1\"><title>XML</title><price>10.5</price></book><book id=\"b2\"><title>Go</title><price>20</price></book></catalog>", "//b | //c"))
+- id: xml_285
+  context: log
+  statement: set(log.attributes["r"], GetXML("<catalog><book id=\"b1\"><title>XML</title><price>10.5</price></book><book id=\"b2\"><title>Go</title><price>20</price></book></catalog>", "/a/*[position()=2]"))
+- id: xml_286
+  context: log
+  statement: set(log.attributes["r"], GetXML("<catalog><book id=\"b1\"><title>XML</title><price>10.5</price></book><book id=\"b2\"><title>Go</title><price>20</price></book></catalog>", "//item[text()='one']"))
+- id: xml_287
+  context: log
+  statement: set(log.attributes["r"], GetXML("<catalog><book id=\"b1\"><title>XML</title><price>10.5</price></book><book id=\"b2\"><title>Go</title><price>20</price></book></catalog>", "local-name(/*)"))
+- id: xml_288
+  context: log
+  statement: set(log.attributes["r"], GetXML("<catalog><book id=\"b1\"><title>XML</title><price>10.5</price></book><book id=\"b2\"><title>Go</title><price>20</price></book></catalog>", "//*[name()='b']"))
+- id: xml_289
+  context: log
+  statement: set(log.attributes["r"], GetXML("<catalog><book id=\"b1\"><title>XML</title><price>10.5</price></book><book id=\"b2\"><title>Go</title><price>20</price></book></catalog>", "/"))
+- id: xml_290
+  context: log
+  statement: set(log.attributes["r"], GetXML("<catalog><book id=\"b1\"><title>XML</title><price>10.5</price></book><book id=\"b2\"><title>Go</title><price>20</price></book></catalog>", "//a/.."))
+- id: xml_291
+  context: log
+  statement: set(log.attributes["r"], GetXML("<catalog><book id=\"b1\"><title>XML</title><price>10.5</price></book><book id=\"b2\"><title>Go</title><price>20</price></book></catalog>", "/a/b[1]/following-sibling::*"))
+- id: xml_292
+  context: log
+  statement: set(log.attributes["r"], GetXML("<catalog><book id=\"b1\"><title>XML</title><price>10.5</price></book><book id=\"b2\"><title>Go</title><price>20</price></book></catalog>", "//c/ancestor::b"))
+- id: xml_293
+  context: log
+  statement: set(log.attributes["r"], GetXML("<catalog><book id=\"b1\"><title>XML</title><price>10.5</price></book><book id=\"b2\"><title>Go</title><price>20</price></book></catalog>", "string(//b)"))
+- id: xml_294
+  context: log
+  statement: set(log.attributes["r"], GetXML("<catalog><book id=\"b1\"><title>XML</title><price>10.5</price></book><book id=\"b2\"><title>Go</title><price>20</price></book></catalog>", "//b[contains(.,'2')]"))
+- id: xml_295
+  context: log
+  statement: set(log.attributes["r"], GetXML("<catalog><book id=\"b1\"><title>XML</title><price>10.5</price></book><book id=\"b2\"><title>Go</title><price>20</price></book></catalog>", "/a/@*"))
+- id: xml_296
+  context: log
+  statement: set(log.attributes["r"], GetXML("<catalog><book id=\"b1\"><title>XML</title><price>10.5</price></book><book id=\"b2\"><title>Go</title><price>20</price></book></catalog>", "/a//text()"))
+- id: xml_297
+  context: log
+  statement: set(log.attributes["r"], GetXML("<n:a xmlns:n=\"urn:n\"><n:b n:k=\"v\"/></n:a>", "/a"))
+- id: xml_298
+  context: log
+  statement: set(log.attributes["r"], GetXML("<n:a xmlns:n=\"urn:n\"><n:b n:k=\"v\"/></n:a>", "//b"))
+- id: xml_299
+  context: log
+  statement: set(log.attributes["r"], GetXML("<n:a xmlns:n=\"urn:n\"><n:b n:k=\"v\"/></n:a>", "//@*"))
+- id: xml_300
+  context: log
+  statement: set(log.attributes["r"], GetXML("<n:a xmlns:n=\"urn:n\"><n:b n:k=\"v\"/></n:a>", "//text()"))
+- id: xml_301
+  context: log
+  statement: set(log.attributes["r"], GetXML("<n:a xmlns:n=\"urn:n\"><n:b n:k=\"v\"/></n:a>", "/a/b[1]"))
+- id: xml_302
+  context: log
+  statement: set(log.attributes["r"], GetXML("<n:a xmlns:n=\"urn:n\"><n:b n:k=\"v\"/></n:a>", "/a/b[last()]"))
+- id: xml_303
+  context: log
+  statement: set(log.attributes["r"], GetXML("<n:a xmlns:n=\"urn:n\"><n:b n:k=\"v\"/></n:a>", "//b[@y='2']"))
+- id: xml_304
+  context: log
+  statement: set(log.attributes["r"], GetXML("<n:a xmlns:n=\"urn:n\"><n:b n:k=\"v\"/></n:a>", "//*"))
+- id: xml_305
+  context: log
+  statement: set(log.attributes["r"], GetXML("<n:a xmlns:n=\"urn:n\"><n:b n:k=\"v\"/></n:a>", "/*"))
+- id: xml_306
+  context: log
+  statement: set(log.attributes["r"], GetXML("<n:a xmlns:n=\"urn:n\"><n:b n:k=\"v\"/></n:a>", "//comment()"))
+- id: xml_307
+  context: log
+  statement: set(log.attributes["r"], GetXML("<n:a xmlns:n=\"urn:n\"><n:b n:k=\"v\"/></n:a>", "/a/node()"))
+- id: xml_308
+  context: log
+  statement: set(log.attributes["r"], GetXML("<n:a xmlns:n=\"urn:n\"><n:b n:k=\"v\"/></n:a>", "//b/text()"))
+- id: xml_309
+  context: log
+  statement: set(log.attributes["r"], GetXML("<n:a xmlns:n=\"urn:n\"><n:b n:k=\"v\"/></n:a>", "//@y"))
+- id: xml_310
+  context: log
+  statement: set(log.attributes["r"], GetXML("<n:a xmlns:n=\"urn:n\"><n:b n:k=\"v\"/></n:a>", "//c"))
+- id: xml_311
+  context: log
+  statement: set(log.attributes["r"], GetXML("<n:a xmlns:n=\"urn:n\"><n:b n:k=\"v\"/></n:a>", "//item[@id='2']"))
+- id: xml_312
+  context: log
+  statement: set(log.attributes["r"], GetXML("<n:a xmlns:n=\"urn:n\"><n:b n:k=\"v\"/></n:a>", "//book[price>15]/title"))
+- id: xml_313
+  context: log
+  statement: set(log.attributes["r"], GetXML("<n:a xmlns:n=\"urn:n\"><n:b n:k=\"v\"/></n:a>", "//book/@id"))
+- id: xml_314
+  context: log
+  statement: set(log.attributes["r"], GetXML("<n:a xmlns:n=\"urn:n\"><n:b n:k=\"v\"/></n:a>", "count(//b)"))
+- id: xml_315
+  context: log
+  statement: set(log.attributes["r"], GetXML("<n:a xmlns:n=\"urn:n\"><n:b n:k=\"v\"/></n:a>", "//b | //c"))
+- id: xml_316
+  context: log
+  statement: set(log.attributes["r"], GetXML("<n:a xmlns:n=\"urn:n\"><n:b n:k=\"v\"/></n:a>", "/a/*[position()=2]"))
+- id: xml_317
+  context: log
+  statement: set(log.attributes["r"], GetXML("<n:a xmlns:n=\"urn:n\"><n:b n:k=\"v\"/></n:a>", "//item[text()='one']"))
+- id: xml_318
+  context: log
+  statement: set(log.attributes["r"], GetXML("<n:a xmlns:n=\"urn:n\"><n:b n:k=\"v\"/></n:a>", "local-name(/*)"))
+- id: xml_319
+  context: log
+  statement: set(log.attributes["r"], GetXML("<n:a xmlns:n=\"urn:n\"><n:b n:k=\"v\"/></n:a>", "//*[name()='b']"))
+- id: xml_320
+  context: log
+  statement: set(log.attributes["r"], GetXML("<n:a xmlns:n=\"urn:n\"><n:b n:k=\"v\"/></n:a>", "/"))
+- id: xml_321
+  context: log
+  statement: set(log.attributes["r"], GetXML("<n:a xmlns:n=\"urn:n\"><n:b n:k=\"v\"/></n:a>", "//a/.."))
+- id: xml_322
+  context: log
+  statement: set(log.attributes["r"], GetXML("<n:a xmlns:n=\"urn:n\"><n:b n:k=\"v\"/></n:a>", "/a/b[1]/following-sibling::*"))
+- id: xml_323
+  context: log
+  statement: set(log.attributes["r"], GetXML("<n:a xmlns:n=\"urn:n\"><n:b n:k=\"v\"/></n:a>", "//c/ancestor::b"))
+- id: xml_324
+  context: log
+  statement: set(log.attributes["r"], GetXML("<n:a xmlns:n=\"urn:n\"><n:b n:k=\"v\"/></n:a>", "string(//b)"))
+- id: xml_325
+  context: log
+  statement: set(log.attributes["r"], GetXML("<n:a xmlns:n=\"urn:n\"><n:b n:k=\"v\"/></n:a>", "//b[contains(.,'2')]"))
+- id: xml_326
+  context: log
+  statement: set(log.attributes["r"], GetXML("<n:a xmlns:n=\"urn:n\"><n:b n:k=\"v\"/></n:a>", "/a/@*"))
+- id: xml_327
+  context: log
+  statement: set(log.attributes["r"], GetXML("<n:a xmlns:n=\"urn:n\"><n:b n:k=\"v\"/></n:a>", "/a//text()"))
+- id: xml_328
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a>one<b/>two<b/>three</a>", "/a"))
+- id: xml_329
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a>one<b/>two<b/>three</a>", "//b"))
+- id: xml_330
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a>one<b/>two<b/>three</a>", "//@*"))
+- id: xml_331
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a>one<b/>two<b/>three</a>", "//text()"))
+- id: xml_332
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a>one<b/>two<b/>three</a>", "/a/b[1]"))
+- id: xml_333
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a>one<b/>two<b/>three</a>", "/a/b[last()]"))
+- id: xml_334
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a>one<b/>two<b/>three</a>", "//b[@y='2']"))
+- id: xml_335
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a>one<b/>two<b/>three</a>", "//*"))
+- id: xml_336
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a>one<b/>two<b/>three</a>", "/*"))
+- id: xml_337
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a>one<b/>two<b/>three</a>", "//comment()"))
+- id: xml_338
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a>one<b/>two<b/>three</a>", "/a/node()"))
+- id: xml_339
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a>one<b/>two<b/>three</a>", "//b/text()"))
+- id: xml_340
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a>one<b/>two<b/>three</a>", "//@y"))
+- id: xml_341
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a>one<b/>two<b/>three</a>", "//c"))
+- id: xml_342
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a>one<b/>two<b/>three</a>", "//item[@id='2']"))
+- id: xml_343
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a>one<b/>two<b/>three</a>", "//book[price>15]/title"))
+- id: xml_344
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a>one<b/>two<b/>three</a>", "//book/@id"))
+- id: xml_345
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a>one<b/>two<b/>three</a>", "count(//b)"))
+- id: xml_346
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a>one<b/>two<b/>three</a>", "//b | //c"))
+- id: xml_347
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a>one<b/>two<b/>three</a>", "/a/*[position()=2]"))
+- id: xml_348
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a>one<b/>two<b/>three</a>", "//item[text()='one']"))
+- id: xml_349
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a>one<b/>two<b/>three</a>", "local-name(/*)"))
+- id: xml_350
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a>one<b/>two<b/>three</a>", "//*[name()='b']"))
+- id: xml_351
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a>one<b/>two<b/>three</a>", "/"))
+- id: xml_352
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a>one<b/>two<b/>three</a>", "//a/.."))
+- id: xml_353
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a>one<b/>two<b/>three</a>", "/a/b[1]/following-sibling::*"))
+- id: xml_354
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a>one<b/>two<b/>three</a>", "//c/ancestor::b"))
+- id: xml_355
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a>one<b/>two<b/>three</a>", "string(//b)"))
+- id: xml_356
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a>one<b/>two<b/>three</a>", "//b[contains(.,'2')]"))
+- id: xml_357
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a>one<b/>two<b/>three</a>", "/a/@*"))
+- id: xml_358
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a>one<b/>two<b/>three</a>", "/a//text()"))
+- id: xml_359
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a xmlns=\"urn:x\"><b/></a>", "/a"))
+- id: xml_360
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a xmlns=\"urn:x\"><b/></a>", "//b"))
+- id: xml_361
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a xmlns=\"urn:x\"><b/></a>", "//@*"))
+- id: xml_362
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a xmlns=\"urn:x\"><b/></a>", "//text()"))
+- id: xml_363
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a xmlns=\"urn:x\"><b/></a>", "/a/b[1]"))
+- id: xml_364
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a xmlns=\"urn:x\"><b/></a>", "/a/b[last()]"))
+- id: xml_365
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a xmlns=\"urn:x\"><b/></a>", "//b[@y='2']"))
+- id: xml_366
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a xmlns=\"urn:x\"><b/></a>", "//*"))
+- id: xml_367
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a xmlns=\"urn:x\"><b/></a>", "/*"))
+- id: xml_368
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a xmlns=\"urn:x\"><b/></a>", "//comment()"))
+- id: xml_369
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a xmlns=\"urn:x\"><b/></a>", "/a/node()"))
+- id: xml_370
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a xmlns=\"urn:x\"><b/></a>", "//b/text()"))
+- id: xml_371
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a xmlns=\"urn:x\"><b/></a>", "//@y"))
+- id: xml_372
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a xmlns=\"urn:x\"><b/></a>", "//c"))
+- id: xml_373
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a xmlns=\"urn:x\"><b/></a>", "//item[@id='2']"))
+- id: xml_374
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a xmlns=\"urn:x\"><b/></a>", "//book[price>15]/title"))
+- id: xml_375
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a xmlns=\"urn:x\"><b/></a>", "//book/@id"))
+- id: xml_376
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a xmlns=\"urn:x\"><b/></a>", "count(//b)"))
+- id: xml_377
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a xmlns=\"urn:x\"><b/></a>", "//b | //c"))
+- id: xml_378
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a xmlns=\"urn:x\"><b/></a>", "/a/*[position()=2]"))
+- id: xml_379
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a xmlns=\"urn:x\"><b/></a>", "//item[text()='one']"))
+- id: xml_380
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a xmlns=\"urn:x\"><b/></a>", "local-name(/*)"))
+- id: xml_381
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a xmlns=\"urn:x\"><b/></a>", "//*[name()='b']"))
+- id: xml_382
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a xmlns=\"urn:x\"><b/></a>", "/"))
+- id: xml_383
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a xmlns=\"urn:x\"><b/></a>", "//a/.."))
+- id: xml_384
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a xmlns=\"urn:x\"><b/></a>", "/a/b[1]/following-sibling::*"))
+- id: xml_385
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a xmlns=\"urn:x\"><b/></a>", "//c/ancestor::b"))
+- id: xml_386
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a xmlns=\"urn:x\"><b/></a>", "string(//b)"))
+- id: xml_387
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a xmlns=\"urn:x\"><b/></a>", "//b[contains(.,'2')]"))
+- id: xml_388
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a xmlns=\"urn:x\"><b/></a>", "/a/@*"))
+- id: xml_389
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a xmlns=\"urn:x\"><b/></a>", "/a//text()"))
+- id: xml_390
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "/a"))
+- id: xml_391
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "//text()"))
+- id: xml_392
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "//@*"))
+- id: xml_393
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "//b"))
+- id: xml_394
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "//*"))
+- id: xml_395
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a></a>", "/a"))
+- id: xml_396
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a></a>", "//text()"))
+- id: xml_397
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a></a>", "//@*"))
+- id: xml_398
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a></a>", "//b"))
+- id: xml_399
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a></a>", "//*"))
+- id: xml_400
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a>&lt;&amp;&gt;&quot;&apos;&#65;&#x42;</a>", "/a"))
+- id: xml_401
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a>&lt;&amp;&gt;&quot;&apos;&#65;&#x42;</a>", "//text()"))
+- id: xml_402
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a>&lt;&amp;&gt;&quot;&apos;&#65;&#x42;</a>", "//@*"))
+- id: xml_403
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a>&lt;&amp;&gt;&quot;&apos;&#65;&#x42;</a>", "//b"))
+- id: xml_404
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a>&lt;&amp;&gt;&quot;&apos;&#65;&#x42;</a>", "//*"))
+- id: xml_405
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a k=\"é\">é世</a>", "/a"))
+- id: xml_406
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a k=\"é\">é世</a>", "//text()"))
+- id: xml_407
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a k=\"é\">é世</a>", "//@*"))
+- id: xml_408
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a k=\"é\">é世</a>", "//b"))
+- id: xml_409
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a k=\"é\">é世</a>", "//*"))
+- id: xml_410
+  context: log
+  statement: set(log.attributes["r"], GetXML("<?xml version=\"1.0\"?>\n<a>\n  <b>x</b>\n</a>\n", "/a"))
+- id: xml_411
+  context: log
+  statement: set(log.attributes["r"], GetXML("<?xml version=\"1.0\"?>\n<a>\n  <b>x</b>\n</a>\n", "//text()"))
+- id: xml_412
+  context: log
+  statement: set(log.attributes["r"], GetXML("<?xml version=\"1.0\"?>\n<a>\n  <b>x</b>\n</a>\n", "//@*"))
+- id: xml_413
+  context: log
+  statement: set(log.attributes["r"], GetXML("<?xml version=\"1.0\"?>\n<a>\n  <b>x</b>\n</a>\n", "//b"))
+- id: xml_414
+  context: log
+  statement: set(log.attributes["r"], GetXML("<?xml version=\"1.0\"?>\n<a>\n  <b>x</b>\n</a>\n", "//*"))
+- id: xml_415
+  context: log
+  statement: set(log.attributes["r"], GetXML("<!DOCTYPE a><a><b/></a>", "/a"))
+- id: xml_416
+  context: log
+  statement: set(log.attributes["r"], GetXML("<!DOCTYPE a><a><b/></a>", "//text()"))
+- id: xml_417
+  context: log
+  statement: set(log.attributes["r"], GetXML("<!DOCTYPE a><a><b/></a>", "//@*"))
+- id: xml_418
+  context: log
+  statement: set(log.attributes["r"], GetXML("<!DOCTYPE a><a><b/></a>", "//b"))
+- id: xml_419
+  context: log
+  statement: set(log.attributes["r"], GetXML("<!DOCTYPE a><a><b/></a>", "//*"))
+- id: xml_420
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><?php echo 1 ?><b/></a>", "/a"))
+- id: xml_421
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><?php echo 1 ?><b/></a>", "//text()"))
+- id: xml_422
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><?php echo 1 ?><b/></a>", "//@*"))
+- id: xml_423
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><?php echo 1 ?><b/></a>", "//b"))
+- id: xml_424
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><?php echo 1 ?><b/></a>", "//*"))
+- id: xml_425
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a> <b> x </b> </a>", "/a"))
+- id: xml_426
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a> <b> x </b> </a>", "//text()"))
+- id: xml_427
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a> <b> x </b> </a>", "//@*"))
+- id: xml_428
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a> <b> x </b> </a>", "//b"))
+- id: xml_429
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a> <b> x </b> </a>", "//*"))
+- id: xml_430
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a b=\"x &amp; y &lt; z\">t</a>", "/a"))
+- id: xml_431
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a b=\"x &amp; y &lt; z\">t</a>", "//text()"))
+- id: xml_432
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a b=\"x &amp; y &lt; z\">t</a>", "//@*"))
+- id: xml_433
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a b=\"x &amp; y &lt; z\">t</a>", "//b"))
+- id: xml_434
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a b=\"x &amp; y &lt; z\">t</a>", "//*"))
+- id: xml_435
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a b='q'/>", "/a"))
+- id: xml_436
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a b='q'/>", "//text()"))
+- id: xml_437
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a b='q'/>", "//@*"))
+- id: xml_438
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a b='q'/>", "//b"))
+- id: xml_439
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a b='q'/>", "//*"))
+- id: xml_440
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a><b></a>", "/a"))
+- id: xml_441
+  context: log
+  statement: set(log.attributes["r"], GetXML("not xml", "/a"))
+- id: xml_442
+  context: log
+  statement: set(log.attributes["r"], GetXML("", "/a"))
+- id: xml_443
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>\n", "/a"))
+- id: xml_444
+  context: log
+  statement: set(log.attributes["r"], GetXML("  <a/>", "/a"))
+- id: xml_445
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/><b/>", "/a"))
+- id: xml_446
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a>", "/a"))
+- id: xml_447
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a>&foo;</a>", "/a"))
+- id: xml_448
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a b=c/>", "/a"))
+- id: xml_449
+  context: log
+  statement: set(log.attributes["r"], GetXML("<p:a/>", "/a"))
+- id: xml_450
+  context: log
+  statement: set(log.attributes["r"], GetXML("<?xml version=\"2.0\"?><a/>", "/a"))
+- id: xml_451
+  context: log
+  statement: set(log.attributes["r"], GetXML("<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?><a/>", "/a"))
+  xfail: documents in an encoding other than UTF-8 are rejected here (the real decoder converts through x/net/html/charset)
+- id: xml_452
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a>]]></a>", "/a"))
+- id: xml_453
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a>&#0;</a>", "/a"))
+- id: xml_454
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a b=\"<\"/>", "/a"))
+- id: xml_455
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a b=\"1\" b=\"2\"/>", "/a"))
+- id: xml_456
+  context: log
+  statement: set(log.attributes["r"], GetXML("<!-- x -->", "/a"))
+- id: xml_457
+  context: log
+  statement: set(log.attributes["r"], GetXML("hello", "/a"))
+- id: xml_458
+  context: log
+  statement: set(log.attributes["r"], GetXML("<1a/>", "/a"))
+- id: xml_459
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a xmlns:p=\"u\"><p:b></b></a>", "/a"))
+- id: xml_460
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a b=\"c\">text</a>", "//b"))
+- id: xml_461
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a b=\"c\">text</a>", "//@*"))
+- id: xml_462
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a b=\"c\">text</a>", "//text()"))
+- id: xml_463
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a b=\"c\">text</a>", "//comment()"))
+- id: xml_464
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a b=\"c\">text</a>", "/a"))
+- id: xml_465
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a b=\"c\">text</a>", "//c"))
+- id: xml_466
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a b=\"c\">text</a>", "//@y"))
+- id: xml_467
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a b=\"c\">text</a>", "//@id"))
+- id: xml_468
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a b=\"c\">text</a>", "//@b"))
+- id: xml_469
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a b=\"c\">text</a>", "//price"))
+- id: xml_470
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a b=\"c\">text</a>", "//book[1]"))
+- id: xml_471
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a b=\"c\">text</a>", "/a/b[1]"))
+- id: xml_472
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a b=\"c\">text</a>", "//*"))
+- id: xml_473
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a><b>1</b><b>2</b><c>3</c></a>", "//b"))
+- id: xml_474
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a><b>1</b><b>2</b><c>3</c></a>", "//@*"))
+- id: xml_475
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a><b>1</b><b>2</b><c>3</c></a>", "//text()"))
+- id: xml_476
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a><b>1</b><b>2</b><c>3</c></a>", "//comment()"))
+- id: xml_477
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a><b>1</b><b>2</b><c>3</c></a>", "/a"))
+- id: xml_478
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a><b>1</b><b>2</b><c>3</c></a>", "//c"))
+- id: xml_479
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a><b>1</b><b>2</b><c>3</c></a>", "//@y"))
+- id: xml_480
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a><b>1</b><b>2</b><c>3</c></a>", "//@id"))
+- id: xml_481
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a><b>1</b><b>2</b><c>3</c></a>", "//@b"))
+- id: xml_482
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a><b>1</b><b>2</b><c>3</c></a>", "//price"))
+- id: xml_483
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a><b>1</b><b>2</b><c>3</c></a>", "//book[1]"))
+- id: xml_484
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a><b>1</b><b>2</b><c>3</c></a>", "/a/b[1]"))
+- id: xml_485
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a><b>1</b><b>2</b><c>3</c></a>", "//*"))
+- id: xml_486
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<?xml version=\"1.0\" encoding=\"UTF-8\"?><a x=\"1\"><b y=\"2\">t</b></a>", "//b"))
+- id: xml_487
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<?xml version=\"1.0\" encoding=\"UTF-8\"?><a x=\"1\"><b y=\"2\">t</b></a>", "//@*"))
+- id: xml_488
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<?xml version=\"1.0\" encoding=\"UTF-8\"?><a x=\"1\"><b y=\"2\">t</b></a>", "//text()"))
+- id: xml_489
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<?xml version=\"1.0\" encoding=\"UTF-8\"?><a x=\"1\"><b y=\"2\">t</b></a>", "//comment()"))
+- id: xml_490
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<?xml version=\"1.0\" encoding=\"UTF-8\"?><a x=\"1\"><b y=\"2\">t</b></a>", "/a"))
+- id: xml_491
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<?xml version=\"1.0\" encoding=\"UTF-8\"?><a x=\"1\"><b y=\"2\">t</b></a>", "//c"))
+- id: xml_492
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<?xml version=\"1.0\" encoding=\"UTF-8\"?><a x=\"1\"><b y=\"2\">t</b></a>", "//@y"))
+- id: xml_493
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<?xml version=\"1.0\" encoding=\"UTF-8\"?><a x=\"1\"><b y=\"2\">t</b></a>", "//@id"))
+- id: xml_494
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<?xml version=\"1.0\" encoding=\"UTF-8\"?><a x=\"1\"><b y=\"2\">t</b></a>", "//@b"))
+- id: xml_495
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<?xml version=\"1.0\" encoding=\"UTF-8\"?><a x=\"1\"><b y=\"2\">t</b></a>", "//price"))
+- id: xml_496
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<?xml version=\"1.0\" encoding=\"UTF-8\"?><a x=\"1\"><b y=\"2\">t</b></a>", "//book[1]"))
+- id: xml_497
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<?xml version=\"1.0\" encoding=\"UTF-8\"?><a x=\"1\"><b y=\"2\">t</b></a>", "/a/b[1]"))
+- id: xml_498
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<?xml version=\"1.0\" encoding=\"UTF-8\"?><a x=\"1\"><b y=\"2\">t</b></a>", "//*"))
+- id: xml_499
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<root>\n  <item id=\"1\">one</item>\n  <item id=\"2\">two</item>\n</root>", "//b"))
+- id: xml_500
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<root>\n  <item id=\"1\">one</item>\n  <item id=\"2\">two</item>\n</root>", "//@*"))
+- id: xml_501
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<root>\n  <item id=\"1\">one</item>\n  <item id=\"2\">two</item>\n</root>", "//text()"))
+- id: xml_502
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<root>\n  <item id=\"1\">one</item>\n  <item id=\"2\">two</item>\n</root>", "//comment()"))
+- id: xml_503
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<root>\n  <item id=\"1\">one</item>\n  <item id=\"2\">two</item>\n</root>", "/a"))
+- id: xml_504
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<root>\n  <item id=\"1\">one</item>\n  <item id=\"2\">two</item>\n</root>", "//c"))
+- id: xml_505
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<root>\n  <item id=\"1\">one</item>\n  <item id=\"2\">two</item>\n</root>", "//@y"))
+- id: xml_506
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<root>\n  <item id=\"1\">one</item>\n  <item id=\"2\">two</item>\n</root>", "//@id"))
+- id: xml_507
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<root>\n  <item id=\"1\">one</item>\n  <item id=\"2\">two</item>\n</root>", "//@b"))
+- id: xml_508
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<root>\n  <item id=\"1\">one</item>\n  <item id=\"2\">two</item>\n</root>", "//price"))
+- id: xml_509
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<root>\n  <item id=\"1\">one</item>\n  <item id=\"2\">two</item>\n</root>", "//book[1]"))
+- id: xml_510
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<root>\n  <item id=\"1\">one</item>\n  <item id=\"2\">two</item>\n</root>", "/a/b[1]"))
+- id: xml_511
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<root>\n  <item id=\"1\">one</item>\n  <item id=\"2\">two</item>\n</root>", "//*"))
+- id: xml_512
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a><!-- c --><b/>tail<![CDATA[<raw>]]></a>", "//b"))
+- id: xml_513
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a><!-- c --><b/>tail<![CDATA[<raw>]]></a>", "//@*"))
+- id: xml_514
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a><!-- c --><b/>tail<![CDATA[<raw>]]></a>", "//text()"))
+- id: xml_515
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a><!-- c --><b/>tail<![CDATA[<raw>]]></a>", "//comment()"))
+- id: xml_516
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a><!-- c --><b/>tail<![CDATA[<raw>]]></a>", "/a"))
+- id: xml_517
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a><!-- c --><b/>tail<![CDATA[<raw>]]></a>", "//c"))
+- id: xml_518
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a><!-- c --><b/>tail<![CDATA[<raw>]]></a>", "//@y"))
+- id: xml_519
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a><!-- c --><b/>tail<![CDATA[<raw>]]></a>", "//@id"))
+- id: xml_520
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a><!-- c --><b/>tail<![CDATA[<raw>]]></a>", "//@b"))
+- id: xml_521
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a><!-- c --><b/>tail<![CDATA[<raw>]]></a>", "//price"))
+- id: xml_522
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a><!-- c --><b/>tail<![CDATA[<raw>]]></a>", "//book[1]"))
+- id: xml_523
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a><!-- c --><b/>tail<![CDATA[<raw>]]></a>", "/a/b[1]"))
+- id: xml_524
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a><!-- c --><b/>tail<![CDATA[<raw>]]></a>", "//*"))
+- id: xml_525
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a><b><c>deep</c></b><b><c>two</c><c>three</c></b></a>", "//b"))
+- id: xml_526
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a><b><c>deep</c></b><b><c>two</c><c>three</c></b></a>", "//@*"))
+- id: xml_527
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a><b><c>deep</c></b><b><c>two</c><c>three</c></b></a>", "//text()"))
+- id: xml_528
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a><b><c>deep</c></b><b><c>two</c><c>three</c></b></a>", "//comment()"))
+- id: xml_529
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a><b><c>deep</c></b><b><c>two</c><c>three</c></b></a>", "/a"))
+- id: xml_530
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a><b><c>deep</c></b><b><c>two</c><c>three</c></b></a>", "//c"))
+- id: xml_531
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a><b><c>deep</c></b><b><c>two</c><c>three</c></b></a>", "//@y"))
+- id: xml_532
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a><b><c>deep</c></b><b><c>two</c><c>three</c></b></a>", "//@id"))
+- id: xml_533
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a><b><c>deep</c></b><b><c>two</c><c>three</c></b></a>", "//@b"))
+- id: xml_534
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a><b><c>deep</c></b><b><c>two</c><c>three</c></b></a>", "//price"))
+- id: xml_535
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a><b><c>deep</c></b><b><c>two</c><c>three</c></b></a>", "//book[1]"))
+- id: xml_536
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a><b><c>deep</c></b><b><c>two</c><c>three</c></b></a>", "/a/b[1]"))
+- id: xml_537
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a><b><c>deep</c></b><b><c>two</c><c>three</c></b></a>", "//*"))
+- id: xml_538
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<catalog><book id=\"b1\"><title>XML</title><price>10.5</price></book><book id=\"b2\"><title>Go</title><price>20</price></book></catalog>", "//b"))
+- id: xml_539
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<catalog><book id=\"b1\"><title>XML</title><price>10.5</price></book><book id=\"b2\"><title>Go</title><price>20</price></book></catalog>", "//@*"))
+- id: xml_540
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<catalog><book id=\"b1\"><title>XML</title><price>10.5</price></book><book id=\"b2\"><title>Go</title><price>20</price></book></catalog>", "//text()"))
+- id: xml_541
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<catalog><book id=\"b1\"><title>XML</title><price>10.5</price></book><book id=\"b2\"><title>Go</title><price>20</price></book></catalog>", "//comment()"))
+- id: xml_542
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<catalog><book id=\"b1\"><title>XML</title><price>10.5</price></book><book id=\"b2\"><title>Go</title><price>20</price></book></catalog>", "/a"))
+- id: xml_543
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<catalog><book id=\"b1\"><title>XML</title><price>10.5</price></book><book id=\"b2\"><title>Go</title><price>20</price></book></catalog>", "//c"))
+- id: xml_544
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<catalog><book id=\"b1\"><title>XML</title><price>10.5</price></book><book id=\"b2\"><title>Go</title><price>20</price></book></catalog>", "//@y"))
+- id: xml_545
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<catalog><book id=\"b1\"><title>XML</title><price>10.5</price></book><book id=\"b2\"><title>Go</title><price>20</price></book></catalog>", "//@id"))
+- id: xml_546
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<catalog><book id=\"b1\"><title>XML</title><price>10.5</price></book><book id=\"b2\"><title>Go</title><price>20</price></book></catalog>", "//@b"))
+- id: xml_547
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<catalog><book id=\"b1\"><title>XML</title><price>10.5</price></book><book id=\"b2\"><title>Go</title><price>20</price></book></catalog>", "//price"))
+- id: xml_548
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<catalog><book id=\"b1\"><title>XML</title><price>10.5</price></book><book id=\"b2\"><title>Go</title><price>20</price></book></catalog>", "//book[1]"))
+- id: xml_549
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<catalog><book id=\"b1\"><title>XML</title><price>10.5</price></book><book id=\"b2\"><title>Go</title><price>20</price></book></catalog>", "/a/b[1]"))
+- id: xml_550
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<catalog><book id=\"b1\"><title>XML</title><price>10.5</price></book><book id=\"b2\"><title>Go</title><price>20</price></book></catalog>", "//*"))
+- id: xml_551
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<n:a xmlns:n=\"urn:n\"><n:b n:k=\"v\"/></n:a>", "//b"))
+- id: xml_552
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<n:a xmlns:n=\"urn:n\"><n:b n:k=\"v\"/></n:a>", "//@*"))
+- id: xml_553
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<n:a xmlns:n=\"urn:n\"><n:b n:k=\"v\"/></n:a>", "//text()"))
+- id: xml_554
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<n:a xmlns:n=\"urn:n\"><n:b n:k=\"v\"/></n:a>", "//comment()"))
+- id: xml_555
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<n:a xmlns:n=\"urn:n\"><n:b n:k=\"v\"/></n:a>", "/a"))
+- id: xml_556
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<n:a xmlns:n=\"urn:n\"><n:b n:k=\"v\"/></n:a>", "//c"))
+- id: xml_557
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<n:a xmlns:n=\"urn:n\"><n:b n:k=\"v\"/></n:a>", "//@y"))
+- id: xml_558
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<n:a xmlns:n=\"urn:n\"><n:b n:k=\"v\"/></n:a>", "//@id"))
+- id: xml_559
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<n:a xmlns:n=\"urn:n\"><n:b n:k=\"v\"/></n:a>", "//@b"))
+- id: xml_560
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<n:a xmlns:n=\"urn:n\"><n:b n:k=\"v\"/></n:a>", "//price"))
+- id: xml_561
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<n:a xmlns:n=\"urn:n\"><n:b n:k=\"v\"/></n:a>", "//book[1]"))
+- id: xml_562
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<n:a xmlns:n=\"urn:n\"><n:b n:k=\"v\"/></n:a>", "/a/b[1]"))
+- id: xml_563
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<n:a xmlns:n=\"urn:n\"><n:b n:k=\"v\"/></n:a>", "//*"))
+- id: xml_564
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a xmlns=\"urn:x\"><b/></a>", "//b"))
+- id: xml_565
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a xmlns=\"urn:x\"><b/></a>", "//@*"))
+- id: xml_566
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a xmlns=\"urn:x\"><b/></a>", "//text()"))
+- id: xml_567
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a xmlns=\"urn:x\"><b/></a>", "//comment()"))
+- id: xml_568
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a xmlns=\"urn:x\"><b/></a>", "/a"))
+- id: xml_569
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a xmlns=\"urn:x\"><b/></a>", "//c"))
+- id: xml_570
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a xmlns=\"urn:x\"><b/></a>", "//@y"))
+- id: xml_571
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a xmlns=\"urn:x\"><b/></a>", "//@id"))
+- id: xml_572
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a xmlns=\"urn:x\"><b/></a>", "//@b"))
+- id: xml_573
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a xmlns=\"urn:x\"><b/></a>", "//price"))
+- id: xml_574
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a xmlns=\"urn:x\"><b/></a>", "//book[1]"))
+- id: xml_575
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a xmlns=\"urn:x\"><b/></a>", "/a/b[1]"))
+- id: xml_576
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a xmlns=\"urn:x\"><b/></a>", "//*"))
+- id: xml_577
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a>one<b/>two<b/>three</a>", "//b"))
+- id: xml_578
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a>one<b/>two<b/>three</a>", "//@*"))
+- id: xml_579
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a>one<b/>two<b/>three</a>", "//text()"))
+- id: xml_580
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a>one<b/>two<b/>three</a>", "//comment()"))
+- id: xml_581
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a>one<b/>two<b/>three</a>", "/a"))
+- id: xml_582
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a>one<b/>two<b/>three</a>", "//c"))
+- id: xml_583
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a>one<b/>two<b/>three</a>", "//@y"))
+- id: xml_584
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a>one<b/>two<b/>three</a>", "//@id"))
+- id: xml_585
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a>one<b/>two<b/>three</a>", "//@b"))
+- id: xml_586
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a>one<b/>two<b/>three</a>", "//price"))
+- id: xml_587
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a>one<b/>two<b/>three</a>", "//book[1]"))
+- id: xml_588
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a>one<b/>two<b/>three</a>", "/a/b[1]"))
+- id: xml_589
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a>one<b/>two<b/>three</a>", "//*"))
+- id: xml_590
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a><b></a>", "//a"))
+- id: xml_591
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("", "//a"))
+- id: xml_592
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("not xml", "//a"))
+- id: xml_593
+  context: log
+  statement: set(log.attributes["r"], InsertXML("<a b=\"c\">text</a>", "/a", "<z>new</z>"))
+- id: xml_594
+  context: log
+  statement: set(log.attributes["r"], InsertXML("<a b=\"c\">text</a>", "//b", "<z>new</z>"))
+- id: xml_595
+  context: log
+  statement: set(log.attributes["r"], InsertXML("<a b=\"c\">text</a>", "/", "<z>new</z>"))
+- id: xml_596
+  context: log
+  statement: set(log.attributes["r"], InsertXML("<a b=\"c\">text</a>", "//c", "<z>new</z>"))
+- id: xml_597
+  context: log
+  statement: set(log.attributes["r"], InsertXML("<a b=\"c\">text</a>", "//@b", "<z>new</z>"))
+- id: xml_598
+  context: log
+  statement: set(log.attributes["r"], InsertXML("<a b=\"c\">text</a>", "//text()", "<z>new</z>"))
+- id: xml_599
+  context: log
+  statement: set(log.attributes["r"], InsertXML("<a b=\"c\">text</a>", "/*", "<z>new</z>"))
+- id: xml_600
+  context: log
+  statement: set(log.attributes["r"], InsertXML("<a><b>1</b><b>2</b><c>3</c></a>", "/a", "<z>new</z>"))
+- id: xml_601
+  context: log
+  statement: set(log.attributes["r"], InsertXML("<a><b>1</b><b>2</b><c>3</c></a>", "//b", "<z>new</z>"))
+- id: xml_602
+  context: log
+  statement: set(log.attributes["r"], InsertXML("<a><b>1</b><b>2</b><c>3</c></a>", "/", "<z>new</z>"))
+- id: xml_603
+  context: log
+  statement: set(log.attributes["r"], InsertXML("<a><b>1</b><b>2</b><c>3</c></a>", "//c", "<z>new</z>"))
+- id: xml_604
+  context: log
+  statement: set(log.attributes["r"], InsertXML("<a><b>1</b><b>2</b><c>3</c></a>", "//@b", "<z>new</z>"))
+- id: xml_605
+  context: log
+  statement: set(log.attributes["r"], InsertXML("<a><b>1</b><b>2</b><c>3</c></a>", "//text()", "<z>new</z>"))
+- id: xml_606
+  context: log
+  statement: set(log.attributes["r"], InsertXML("<a><b>1</b><b>2</b><c>3</c></a>", "/*", "<z>new</z>"))
+- id: xml_607
+  context: log
+  statement: set(log.attributes["r"], InsertXML("<?xml version=\"1.0\" encoding=\"UTF-8\"?><a x=\"1\"><b y=\"2\">t</b></a>", "/a", "<z>new</z>"))
+- id: xml_608
+  context: log
+  statement: set(log.attributes["r"], InsertXML("<?xml version=\"1.0\" encoding=\"UTF-8\"?><a x=\"1\"><b y=\"2\">t</b></a>", "//b", "<z>new</z>"))
+- id: xml_609
+  context: log
+  statement: set(log.attributes["r"], InsertXML("<?xml version=\"1.0\" encoding=\"UTF-8\"?><a x=\"1\"><b y=\"2\">t</b></a>", "/", "<z>new</z>"))
+- id: xml_610
+  context: log
+  statement: set(log.attributes["r"], InsertXML("<?xml version=\"1.0\" encoding=\"UTF-8\"?><a x=\"1\"><b y=\"2\">t</b></a>", "//c", "<z>new</z>"))
+- id: xml_611
+  context: log
+  statement: set(log.attributes["r"], InsertXML("<?xml version=\"1.0\" encoding=\"UTF-8\"?><a x=\"1\"><b y=\"2\">t</b></a>", "//@b", "<z>new</z>"))
+- id: xml_612
+  context: log
+  statement: set(log.attributes["r"], InsertXML("<?xml version=\"1.0\" encoding=\"UTF-8\"?><a x=\"1\"><b y=\"2\">t</b></a>", "//text()", "<z>new</z>"))
+- id: xml_613
+  context: log
+  statement: set(log.attributes["r"], InsertXML("<?xml version=\"1.0\" encoding=\"UTF-8\"?><a x=\"1\"><b y=\"2\">t</b></a>", "/*", "<z>new</z>"))
+- id: xml_614
+  context: log
+  statement: set(log.attributes["r"], InsertXML("<a><b><c>deep</c></b><b><c>two</c><c>three</c></b></a>", "/a", "<z>new</z>"))
+- id: xml_615
+  context: log
+  statement: set(log.attributes["r"], InsertXML("<a><b><c>deep</c></b><b><c>two</c><c>three</c></b></a>", "//b", "<z>new</z>"))
+- id: xml_616
+  context: log
+  statement: set(log.attributes["r"], InsertXML("<a><b><c>deep</c></b><b><c>two</c><c>three</c></b></a>", "/", "<z>new</z>"))
+- id: xml_617
+  context: log
+  statement: set(log.attributes["r"], InsertXML("<a><b><c>deep</c></b><b><c>two</c><c>three</c></b></a>", "//c", "<z>new</z>"))
+- id: xml_618
+  context: log
+  statement: set(log.attributes["r"], InsertXML("<a><b><c>deep</c></b><b><c>two</c><c>three</c></b></a>", "//@b", "<z>new</z>"))
+- id: xml_619
+  context: log
+  statement: set(log.attributes["r"], InsertXML("<a><b><c>deep</c></b><b><c>two</c><c>three</c></b></a>", "//text()", "<z>new</z>"))
+- id: xml_620
+  context: log
+  statement: set(log.attributes["r"], InsertXML("<a><b><c>deep</c></b><b><c>two</c><c>three</c></b></a>", "/*", "<z>new</z>"))
+- id: xml_621
+  context: log
+  statement: set(log.attributes["r"], InsertXML("<catalog><book id=\"b1\"><title>XML</title><price>10.5</price></book><book id=\"b2\"><title>Go</title><price>20</price></book></catalog>", "/a", "<z>new</z>"))
+- id: xml_622
+  context: log
+  statement: set(log.attributes["r"], InsertXML("<catalog><book id=\"b1\"><title>XML</title><price>10.5</price></book><book id=\"b2\"><title>Go</title><price>20</price></book></catalog>", "//b", "<z>new</z>"))
+- id: xml_623
+  context: log
+  statement: set(log.attributes["r"], InsertXML("<catalog><book id=\"b1\"><title>XML</title><price>10.5</price></book><book id=\"b2\"><title>Go</title><price>20</price></book></catalog>", "/", "<z>new</z>"))
+- id: xml_624
+  context: log
+  statement: set(log.attributes["r"], InsertXML("<catalog><book id=\"b1\"><title>XML</title><price>10.5</price></book><book id=\"b2\"><title>Go</title><price>20</price></book></catalog>", "//c", "<z>new</z>"))
+- id: xml_625
+  context: log
+  statement: set(log.attributes["r"], InsertXML("<catalog><book id=\"b1\"><title>XML</title><price>10.5</price></book><book id=\"b2\"><title>Go</title><price>20</price></book></catalog>", "//@b", "<z>new</z>"))
+- id: xml_626
+  context: log
+  statement: set(log.attributes["r"], InsertXML("<catalog><book id=\"b1\"><title>XML</title><price>10.5</price></book><book id=\"b2\"><title>Go</title><price>20</price></book></catalog>", "//text()", "<z>new</z>"))
+- id: xml_627
+  context: log
+  statement: set(log.attributes["r"], InsertXML("<catalog><book id=\"b1\"><title>XML</title><price>10.5</price></book><book id=\"b2\"><title>Go</title><price>20</price></book></catalog>", "/*", "<z>new</z>"))
+- id: xml_628
+  context: log
+  statement: set(log.attributes["r"], InsertXML("<root>\n  <item id=\"1\">one</item>\n  <item id=\"2\">two</item>\n</root>", "/a", "<z>new</z>"))
+- id: xml_629
+  context: log
+  statement: set(log.attributes["r"], InsertXML("<root>\n  <item id=\"1\">one</item>\n  <item id=\"2\">two</item>\n</root>", "//b", "<z>new</z>"))
+- id: xml_630
+  context: log
+  statement: set(log.attributes["r"], InsertXML("<root>\n  <item id=\"1\">one</item>\n  <item id=\"2\">two</item>\n</root>", "/", "<z>new</z>"))
+- id: xml_631
+  context: log
+  statement: set(log.attributes["r"], InsertXML("<root>\n  <item id=\"1\">one</item>\n  <item id=\"2\">two</item>\n</root>", "//c", "<z>new</z>"))
+- id: xml_632
+  context: log
+  statement: set(log.attributes["r"], InsertXML("<root>\n  <item id=\"1\">one</item>\n  <item id=\"2\">two</item>\n</root>", "//@b", "<z>new</z>"))
+- id: xml_633
+  context: log
+  statement: set(log.attributes["r"], InsertXML("<root>\n  <item id=\"1\">one</item>\n  <item id=\"2\">two</item>\n</root>", "//text()", "<z>new</z>"))
+- id: xml_634
+  context: log
+  statement: set(log.attributes["r"], InsertXML("<root>\n  <item id=\"1\">one</item>\n  <item id=\"2\">two</item>\n</root>", "/*", "<z>new</z>"))
+- id: xml_635
+  context: log
+  statement: set(log.attributes["r"], InsertXML("<a/>", "/a", "<z>new</z>"))
+- id: xml_636
+  context: log
+  statement: set(log.attributes["r"], InsertXML("<a/>", "//b", "<z>new</z>"))
+- id: xml_637
+  context: log
+  statement: set(log.attributes["r"], InsertXML("<a/>", "/", "<z>new</z>"))
+- id: xml_638
+  context: log
+  statement: set(log.attributes["r"], InsertXML("<a/>", "//c", "<z>new</z>"))
+- id: xml_639
+  context: log
+  statement: set(log.attributes["r"], InsertXML("<a/>", "//@b", "<z>new</z>"))
+- id: xml_640
+  context: log
+  statement: set(log.attributes["r"], InsertXML("<a/>", "//text()", "<z>new</z>"))
+- id: xml_641
+  context: log
+  statement: set(log.attributes["r"], InsertXML("<a/>", "/*", "<z>new</z>"))
+- id: xml_642
+  context: log
+  statement: set(log.attributes["r"], InsertXML("<n:a xmlns:n=\"urn:n\"><n:b n:k=\"v\"/></n:a>", "/a", "<z>new</z>"))
+- id: xml_643
+  context: log
+  statement: set(log.attributes["r"], InsertXML("<n:a xmlns:n=\"urn:n\"><n:b n:k=\"v\"/></n:a>", "//b", "<z>new</z>"))
+- id: xml_644
+  context: log
+  statement: set(log.attributes["r"], InsertXML("<n:a xmlns:n=\"urn:n\"><n:b n:k=\"v\"/></n:a>", "/", "<z>new</z>"))
+- id: xml_645
+  context: log
+  statement: set(log.attributes["r"], InsertXML("<n:a xmlns:n=\"urn:n\"><n:b n:k=\"v\"/></n:a>", "//c", "<z>new</z>"))
+- id: xml_646
+  context: log
+  statement: set(log.attributes["r"], InsertXML("<n:a xmlns:n=\"urn:n\"><n:b n:k=\"v\"/></n:a>", "//@b", "<z>new</z>"))
+- id: xml_647
+  context: log
+  statement: set(log.attributes["r"], InsertXML("<n:a xmlns:n=\"urn:n\"><n:b n:k=\"v\"/></n:a>", "//text()", "<z>new</z>"))
+- id: xml_648
+  context: log
+  statement: set(log.attributes["r"], InsertXML("<n:a xmlns:n=\"urn:n\"><n:b n:k=\"v\"/></n:a>", "/*", "<z>new</z>"))
+- id: xml_649
+  context: log
+  statement: set(log.attributes["r"], InsertXML("<a><b>1</b><b>2</b><c>3</c></a>", "/a", "<z/>"))
+- id: xml_650
+  context: log
+  statement: set(log.attributes["r"], InsertXML("<a><b>1</b><b>2</b><c>3</c></a>", "/a", "<z>1</z>"))
+- id: xml_651
+  context: log
+  statement: set(log.attributes["r"], InsertXML("<a><b>1</b><b>2</b><c>3</c></a>", "/a", "text"))
+- id: xml_652
+  context: log
+  statement: set(log.attributes["r"], InsertXML("<a><b>1</b><b>2</b><c>3</c></a>", "/a", "<?xml version=\"1.0\"?><z/>"))
+- id: xml_653
+  context: log
+  statement: set(log.attributes["r"], InsertXML("<a><b>1</b><b>2</b><c>3</c></a>", "/a", "<z/><y/>"))
+- id: xml_654
+  context: log
+  statement: set(log.attributes["r"], InsertXML("<a><b>1</b><b>2</b><c>3</c></a>", "/a", ""))
+- id: xml_655
+  context: log
+  statement: set(log.attributes["r"], InsertXML("<a><b>1</b><b>2</b><c>3</c></a>", "/a", "<a>"))
+- id: xml_656
+  context: log
+  statement: set(log.attributes["r"], InsertXML("<a><b>1</b><b>2</b><c>3</c></a>", "/a", "<!-- c --><z/>"))
+- id: xml_657
+  context: log
+  statement: set(log.attributes["r"], InsertXML("<a><b>1</b><b>2</b><c>3</c></a>", "/a", "<z a=\"1\">t &amp; u</z>"))
+- id: xml_658
+  context: log
+  statement: set(log.attributes["r"], InsertXML("", "/", "<z/>"))
+- id: xml_659
+  context: log
+  statement: set(log.attributes["r"], InsertXML("", "/a", "<z/>"))
+- id: xml_660
+  context: log
+  statement: set(log.attributes["r"], InsertXML("", "//*", "<z/>"))
+- id: xml_661
+  context: log
+  statement: set(log.attributes["r"], InsertXML("<a><b>1</b><b>2</b><c>3</c></a>", "//b", "<z/>"))
+- id: xml_662
+  context: log
+  statement: set(log.attributes["r"], InsertXML("<a><b>1</b><b>2</b><c>3</c></a>", "//b", "<z><y/></z><w/>"))
+- id: xml_663
+  context: log
+  statement: set(log.attributes["r"], InsertXML("<a><b><c>deep</c></b><b><c>two</c><c>three</c></b></a>", "//b", "<z/>"))
+- id: xml_664
+  context: log
+  statement: set(log.attributes["r"], InsertXML("<a><b></a>", "/a", "<z/>"))
+- id: xml_665
+  context: log
+  statement: set(log.attributes["r"], InsertXML("not xml", "/a", "<z/>"))
+- id: xml_666
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a b=\"c\">text</a>"))
+- id: xml_667
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a b=\"c\">text</a>", "//@id"))
+- id: xml_668
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a b=\"c\">text</a>", "//@b"))
+- id: xml_669
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a b=\"c\">text</a>", "/a/@*"))
+- id: xml_670
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a b=\"c\">text</a>", "//b/@y"))
+- id: xml_671
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a b=\"c\">text</a>", "//@*[1]"))
+- id: xml_672
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a b=\"c\">text</a>", "//book/@id"))
+- id: xml_673
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a b=\"c\">text</a>", "//@x"))
+- id: xml_674
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a b=\"c\">text</a>", "//@k"))
+- id: xml_675
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<?xml version=\"1.0\" encoding=\"UTF-8\"?><a x=\"1\"><b y=\"2\">t</b></a>"))
+- id: xml_676
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<?xml version=\"1.0\" encoding=\"UTF-8\"?><a x=\"1\"><b y=\"2\">t</b></a>", "//@id"))
+- id: xml_677
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<?xml version=\"1.0\" encoding=\"UTF-8\"?><a x=\"1\"><b y=\"2\">t</b></a>", "//@b"))
+- id: xml_678
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<?xml version=\"1.0\" encoding=\"UTF-8\"?><a x=\"1\"><b y=\"2\">t</b></a>", "/a/@*"))
+- id: xml_679
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<?xml version=\"1.0\" encoding=\"UTF-8\"?><a x=\"1\"><b y=\"2\">t</b></a>", "//b/@y"))
+- id: xml_680
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<?xml version=\"1.0\" encoding=\"UTF-8\"?><a x=\"1\"><b y=\"2\">t</b></a>", "//@*[1]"))
+- id: xml_681
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<?xml version=\"1.0\" encoding=\"UTF-8\"?><a x=\"1\"><b y=\"2\">t</b></a>", "//book/@id"))
+- id: xml_682
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<?xml version=\"1.0\" encoding=\"UTF-8\"?><a x=\"1\"><b y=\"2\">t</b></a>", "//@x"))
+- id: xml_683
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<?xml version=\"1.0\" encoding=\"UTF-8\"?><a x=\"1\"><b y=\"2\">t</b></a>", "//@k"))
+- id: xml_684
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a><b>1</b><b>2</b><c>3</c></a>"))
+- id: xml_685
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a><b>1</b><b>2</b><c>3</c></a>", "//@id"))
+- id: xml_686
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a><b>1</b><b>2</b><c>3</c></a>", "//@b"))
+- id: xml_687
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a><b>1</b><b>2</b><c>3</c></a>", "/a/@*"))
+- id: xml_688
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a><b>1</b><b>2</b><c>3</c></a>", "//b/@y"))
+- id: xml_689
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a><b>1</b><b>2</b><c>3</c></a>", "//@*[1]"))
+- id: xml_690
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a><b>1</b><b>2</b><c>3</c></a>", "//book/@id"))
+- id: xml_691
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a><b>1</b><b>2</b><c>3</c></a>", "//@x"))
+- id: xml_692
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a><b>1</b><b>2</b><c>3</c></a>", "//@k"))
+- id: xml_693
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a><b><c>deep</c></b><b><c>two</c><c>three</c></b></a>"))
+- id: xml_694
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a><b><c>deep</c></b><b><c>two</c><c>three</c></b></a>", "//@id"))
+- id: xml_695
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a><b><c>deep</c></b><b><c>two</c><c>three</c></b></a>", "//@b"))
+- id: xml_696
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a><b><c>deep</c></b><b><c>two</c><c>three</c></b></a>", "/a/@*"))
+- id: xml_697
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a><b><c>deep</c></b><b><c>two</c><c>three</c></b></a>", "//b/@y"))
+- id: xml_698
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a><b><c>deep</c></b><b><c>two</c><c>three</c></b></a>", "//@*[1]"))
+- id: xml_699
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a><b><c>deep</c></b><b><c>two</c><c>three</c></b></a>", "//book/@id"))
+- id: xml_700
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a><b><c>deep</c></b><b><c>two</c><c>three</c></b></a>", "//@x"))
+- id: xml_701
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a><b><c>deep</c></b><b><c>two</c><c>three</c></b></a>", "//@k"))
+- id: xml_702
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<n:a xmlns:n=\"urn:n\"><n:b n:k=\"v\"/></n:a>"))
+- id: xml_703
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<n:a xmlns:n=\"urn:n\"><n:b n:k=\"v\"/></n:a>", "//@id"))
+- id: xml_704
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<n:a xmlns:n=\"urn:n\"><n:b n:k=\"v\"/></n:a>", "//@b"))
+- id: xml_705
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<n:a xmlns:n=\"urn:n\"><n:b n:k=\"v\"/></n:a>", "/a/@*"))
+- id: xml_706
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<n:a xmlns:n=\"urn:n\"><n:b n:k=\"v\"/></n:a>", "//b/@y"))
+- id: xml_707
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<n:a xmlns:n=\"urn:n\"><n:b n:k=\"v\"/></n:a>", "//@*[1]"))
+- id: xml_708
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<n:a xmlns:n=\"urn:n\"><n:b n:k=\"v\"/></n:a>", "//book/@id"))
+- id: xml_709
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<n:a xmlns:n=\"urn:n\"><n:b n:k=\"v\"/></n:a>", "//@x"))
+- id: xml_710
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<n:a xmlns:n=\"urn:n\"><n:b n:k=\"v\"/></n:a>", "//@k"))
+- id: xml_711
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a xmlns=\"urn:x\"><b/></a>"))
+- id: xml_712
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a xmlns=\"urn:x\"><b/></a>", "//@id"))
+- id: xml_713
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a xmlns=\"urn:x\"><b/></a>", "//@b"))
+- id: xml_714
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a xmlns=\"urn:x\"><b/></a>", "/a/@*"))
+- id: xml_715
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a xmlns=\"urn:x\"><b/></a>", "//b/@y"))
+- id: xml_716
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a xmlns=\"urn:x\"><b/></a>", "//@*[1]"))
+- id: xml_717
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a xmlns=\"urn:x\"><b/></a>", "//book/@id"))
+- id: xml_718
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a xmlns=\"urn:x\"><b/></a>", "//@x"))
+- id: xml_719
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a xmlns=\"urn:x\"><b/></a>", "//@k"))
+- id: xml_720
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<catalog><book id=\"b1\"><title>XML</title><price>10.5</price></book><book id=\"b2\"><title>Go</title><price>20</price></book></catalog>"))
+- id: xml_721
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<catalog><book id=\"b1\"><title>XML</title><price>10.5</price></book><book id=\"b2\"><title>Go</title><price>20</price></book></catalog>", "//@id"))
+- id: xml_722
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<catalog><book id=\"b1\"><title>XML</title><price>10.5</price></book><book id=\"b2\"><title>Go</title><price>20</price></book></catalog>", "//@b"))
+- id: xml_723
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<catalog><book id=\"b1\"><title>XML</title><price>10.5</price></book><book id=\"b2\"><title>Go</title><price>20</price></book></catalog>", "/a/@*"))
+- id: xml_724
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<catalog><book id=\"b1\"><title>XML</title><price>10.5</price></book><book id=\"b2\"><title>Go</title><price>20</price></book></catalog>", "//b/@y"))
+- id: xml_725
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<catalog><book id=\"b1\"><title>XML</title><price>10.5</price></book><book id=\"b2\"><title>Go</title><price>20</price></book></catalog>", "//@*[1]"))
+- id: xml_726
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<catalog><book id=\"b1\"><title>XML</title><price>10.5</price></book><book id=\"b2\"><title>Go</title><price>20</price></book></catalog>", "//book/@id"))
+- id: xml_727
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<catalog><book id=\"b1\"><title>XML</title><price>10.5</price></book><book id=\"b2\"><title>Go</title><price>20</price></book></catalog>", "//@x"))
+- id: xml_728
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<catalog><book id=\"b1\"><title>XML</title><price>10.5</price></book><book id=\"b2\"><title>Go</title><price>20</price></book></catalog>", "//@k"))
+- id: xml_729
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<root>\n  <item id=\"1\">one</item>\n  <item id=\"2\">two</item>\n</root>"))
+- id: xml_730
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<root>\n  <item id=\"1\">one</item>\n  <item id=\"2\">two</item>\n</root>", "//@id"))
+- id: xml_731
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<root>\n  <item id=\"1\">one</item>\n  <item id=\"2\">two</item>\n</root>", "//@b"))
+- id: xml_732
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<root>\n  <item id=\"1\">one</item>\n  <item id=\"2\">two</item>\n</root>", "/a/@*"))
+- id: xml_733
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<root>\n  <item id=\"1\">one</item>\n  <item id=\"2\">two</item>\n</root>", "//b/@y"))
+- id: xml_734
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<root>\n  <item id=\"1\">one</item>\n  <item id=\"2\">two</item>\n</root>", "//@*[1]"))
+- id: xml_735
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<root>\n  <item id=\"1\">one</item>\n  <item id=\"2\">two</item>\n</root>", "//book/@id"))
+- id: xml_736
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<root>\n  <item id=\"1\">one</item>\n  <item id=\"2\">two</item>\n</root>", "//@x"))
+- id: xml_737
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<root>\n  <item id=\"1\">one</item>\n  <item id=\"2\">two</item>\n</root>", "//@k"))
+- id: xml_738
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a/>"))
+- id: xml_739
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a/>", "//@id"))
+- id: xml_740
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a/>", "//@b"))
+- id: xml_741
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a/>", "/a/@*"))
+- id: xml_742
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a/>", "//b/@y"))
+- id: xml_743
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a/>", "//@*[1]"))
+- id: xml_744
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a/>", "//book/@id"))
+- id: xml_745
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a/>", "//@x"))
+- id: xml_746
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a/>", "//@k"))
+- id: xml_747
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a k=\"é\">é世</a>"))
+- id: xml_748
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a k=\"é\">é世</a>", "//@id"))
+- id: xml_749
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a k=\"é\">é世</a>", "//@b"))
+- id: xml_750
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a k=\"é\">é世</a>", "/a/@*"))
+- id: xml_751
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a k=\"é\">é世</a>", "//b/@y"))
+- id: xml_752
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a k=\"é\">é世</a>", "//@*[1]"))
+- id: xml_753
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a k=\"é\">é世</a>", "//book/@id"))
+- id: xml_754
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a k=\"é\">é世</a>", "//@x"))
+- id: xml_755
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a k=\"é\">é世</a>", "//@k"))
+- id: xml_756
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a b=\"x &amp; y &lt; z\">t</a>"))
+- id: xml_757
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a b=\"x &amp; y &lt; z\">t</a>", "//@id"))
+- id: xml_758
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a b=\"x &amp; y &lt; z\">t</a>", "//@b"))
+- id: xml_759
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a b=\"x &amp; y &lt; z\">t</a>", "/a/@*"))
+- id: xml_760
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a b=\"x &amp; y &lt; z\">t</a>", "//b/@y"))
+- id: xml_761
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a b=\"x &amp; y &lt; z\">t</a>", "//@*[1]"))
+- id: xml_762
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a b=\"x &amp; y &lt; z\">t</a>", "//book/@id"))
+- id: xml_763
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a b=\"x &amp; y &lt; z\">t</a>", "//@x"))
+- id: xml_764
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a b=\"x &amp; y &lt; z\">t</a>", "//@k"))
+- id: xml_765
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a b='q'/>"))
+- id: xml_766
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a b='q'/>", "//@id"))
+- id: xml_767
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a b='q'/>", "//@b"))
+- id: xml_768
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a b='q'/>", "/a/@*"))
+- id: xml_769
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a b='q'/>", "//b/@y"))
+- id: xml_770
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a b='q'/>", "//@*[1]"))
+- id: xml_771
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a b='q'/>", "//book/@id"))
+- id: xml_772
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a b='q'/>", "//@x"))
+- id: xml_773
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a b='q'/>", "//@k"))
+- id: xml_774
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<a><b></a>"))
+- id: xml_775
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML(""))
+- id: xml_776
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("not xml"))
+- id: xml_777
+  context: log
+  statement: set(log.attributes["r"], ConvertAttributesToElementsXML("<?xml version=\"1.0\" encoding=\"UTF-8\"?><a x=\"1\"><b y=\"2\">t</b></a>", ""))
+- id: xml_778
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<a b=\"c\">text</a>"))
+- id: xml_779
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<a b=\"c\">text</a>", "/a"))
+- id: xml_780
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<a b=\"c\">text</a>", "//b", "txt"))
+- id: xml_781
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<a b=\"c\">text</a>", "/", "v"))
+- id: xml_782
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<a b=\"c\">text</a>", "//*"))
+- id: xml_783
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<a><b>1</b><b>2</b><c>3</c></a>"))
+- id: xml_784
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<a><b>1</b><b>2</b><c>3</c></a>", "/a"))
+- id: xml_785
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<a><b>1</b><b>2</b><c>3</c></a>", "//b", "txt"))
+- id: xml_786
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<a><b>1</b><b>2</b><c>3</c></a>", "/", "v"))
+- id: xml_787
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<a><b>1</b><b>2</b><c>3</c></a>", "//*"))
+- id: xml_788
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<?xml version=\"1.0\" encoding=\"UTF-8\"?><a x=\"1\"><b y=\"2\">t</b></a>"))
+- id: xml_789
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<?xml version=\"1.0\" encoding=\"UTF-8\"?><a x=\"1\"><b y=\"2\">t</b></a>", "/a"))
+- id: xml_790
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<?xml version=\"1.0\" encoding=\"UTF-8\"?><a x=\"1\"><b y=\"2\">t</b></a>", "//b", "txt"))
+- id: xml_791
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<?xml version=\"1.0\" encoding=\"UTF-8\"?><a x=\"1\"><b y=\"2\">t</b></a>", "/", "v"))
+- id: xml_792
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<?xml version=\"1.0\" encoding=\"UTF-8\"?><a x=\"1\"><b y=\"2\">t</b></a>", "//*"))
+- id: xml_793
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<root>\n  <item id=\"1\">one</item>\n  <item id=\"2\">two</item>\n</root>"))
+- id: xml_794
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<root>\n  <item id=\"1\">one</item>\n  <item id=\"2\">two</item>\n</root>", "/a"))
+- id: xml_795
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<root>\n  <item id=\"1\">one</item>\n  <item id=\"2\">two</item>\n</root>", "//b", "txt"))
+- id: xml_796
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<root>\n  <item id=\"1\">one</item>\n  <item id=\"2\">two</item>\n</root>", "/", "v"))
+- id: xml_797
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<root>\n  <item id=\"1\">one</item>\n  <item id=\"2\">two</item>\n</root>", "//*"))
+- id: xml_798
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<a><!-- c --><b/>tail<![CDATA[<raw>]]></a>"))
+- id: xml_799
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<a><!-- c --><b/>tail<![CDATA[<raw>]]></a>", "/a"))
+- id: xml_800
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<a><!-- c --><b/>tail<![CDATA[<raw>]]></a>", "//b", "txt"))
+- id: xml_801
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<a><!-- c --><b/>tail<![CDATA[<raw>]]></a>", "/", "v"))
+- id: xml_802
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<a><!-- c --><b/>tail<![CDATA[<raw>]]></a>", "//*"))
+- id: xml_803
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<a><b><c>deep</c></b><b><c>two</c><c>three</c></b></a>"))
+- id: xml_804
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<a><b><c>deep</c></b><b><c>two</c><c>three</c></b></a>", "/a"))
+- id: xml_805
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<a><b><c>deep</c></b><b><c>two</c><c>three</c></b></a>", "//b", "txt"))
+- id: xml_806
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<a><b><c>deep</c></b><b><c>two</c><c>three</c></b></a>", "/", "v"))
+- id: xml_807
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<a><b><c>deep</c></b><b><c>two</c><c>three</c></b></a>", "//*"))
+- id: xml_808
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<catalog><book id=\"b1\"><title>XML</title><price>10.5</price></book><book id=\"b2\"><title>Go</title><price>20</price></book></catalog>"))
+- id: xml_809
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<catalog><book id=\"b1\"><title>XML</title><price>10.5</price></book><book id=\"b2\"><title>Go</title><price>20</price></book></catalog>", "/a"))
+- id: xml_810
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<catalog><book id=\"b1\"><title>XML</title><price>10.5</price></book><book id=\"b2\"><title>Go</title><price>20</price></book></catalog>", "//b", "txt"))
+- id: xml_811
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<catalog><book id=\"b1\"><title>XML</title><price>10.5</price></book><book id=\"b2\"><title>Go</title><price>20</price></book></catalog>", "/", "v"))
+- id: xml_812
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<catalog><book id=\"b1\"><title>XML</title><price>10.5</price></book><book id=\"b2\"><title>Go</title><price>20</price></book></catalog>", "//*"))
+- id: xml_813
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<a>one<b/>two<b/>three</a>"))
+- id: xml_814
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<a>one<b/>two<b/>three</a>", "/a"))
+- id: xml_815
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<a>one<b/>two<b/>three</a>", "//b", "txt"))
+- id: xml_816
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<a>one<b/>two<b/>three</a>", "/", "v"))
+- id: xml_817
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<a>one<b/>two<b/>three</a>", "//*"))
+- id: xml_818
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<a> <b> x </b> </a>"))
+- id: xml_819
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<a> <b> x </b> </a>", "/a"))
+- id: xml_820
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<a> <b> x </b> </a>", "//b", "txt"))
+- id: xml_821
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<a> <b> x </b> </a>", "/", "v"))
+- id: xml_822
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<a> <b> x </b> </a>", "//*"))
+- id: xml_823
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<?xml version=\"1.0\"?>\n<a>\n  <b>x</b>\n</a>\n"))
+- id: xml_824
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<?xml version=\"1.0\"?>\n<a>\n  <b>x</b>\n</a>\n", "/a"))
+- id: xml_825
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<?xml version=\"1.0\"?>\n<a>\n  <b>x</b>\n</a>\n", "//b", "txt"))
+- id: xml_826
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<?xml version=\"1.0\"?>\n<a>\n  <b>x</b>\n</a>\n", "/", "v"))
+- id: xml_827
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<?xml version=\"1.0\"?>\n<a>\n  <b>x</b>\n</a>\n", "//*"))
+- id: xml_828
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<a xmlns=\"urn:x\"><b/></a>"))
+- id: xml_829
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<a xmlns=\"urn:x\"><b/></a>", "/a"))
+- id: xml_830
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<a xmlns=\"urn:x\"><b/></a>", "//b", "txt"))
+- id: xml_831
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<a xmlns=\"urn:x\"><b/></a>", "/", "v"))
+- id: xml_832
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<a xmlns=\"urn:x\"><b/></a>", "//*"))
+- id: xml_833
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<n:a xmlns:n=\"urn:n\"><n:b n:k=\"v\"/></n:a>"))
+- id: xml_834
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<n:a xmlns:n=\"urn:n\"><n:b n:k=\"v\"/></n:a>", "/a"))
+- id: xml_835
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<n:a xmlns:n=\"urn:n\"><n:b n:k=\"v\"/></n:a>", "//b", "txt"))
+- id: xml_836
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<n:a xmlns:n=\"urn:n\"><n:b n:k=\"v\"/></n:a>", "/", "v"))
+- id: xml_837
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<n:a xmlns:n=\"urn:n\"><n:b n:k=\"v\"/></n:a>", "//*"))
+- id: xml_838
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<a/>"))
+- id: xml_839
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<a/>", "/a"))
+- id: xml_840
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<a/>", "//b", "txt"))
+- id: xml_841
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<a/>", "/", "v"))
+- id: xml_842
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<a/>", "//*"))
+- id: xml_843
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<a><?php echo 1 ?><b/></a>"))
+- id: xml_844
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<a><?php echo 1 ?><b/></a>", "/a"))
+- id: xml_845
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<a><?php echo 1 ?><b/></a>", "//b", "txt"))
+- id: xml_846
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<a><?php echo 1 ?><b/></a>", "/", "v"))
+- id: xml_847
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<a><?php echo 1 ?><b/></a>", "//*"))
+- id: xml_848
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<a><b></a>"))
+- id: xml_849
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML(""))
+- id: xml_850
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("not xml"))
+- id: xml_851
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<a>one<b/>two<b/>three</a>", "", ""))
+- id: xml_852
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", ""))
+- id: xml_853
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "/"))
+- id: xml_854
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "//"))
+- id: xml_855
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "["))
+- id: xml_856
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "//a["))
+- id: xml_857
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "a b"))
+- id: xml_858
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "//a[1"))
+- id: xml_859
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "@"))
+- id: xml_860
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "//@"))
+- id: xml_861
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "1+"))
+- id: xml_862
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "count("))
+- id: xml_863
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "foo()"))
+- id: xml_864
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "//a/bogus::b"))
+- id: xml_865
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "string("))
+- id: xml_866
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "//a | "))
+- id: xml_867
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "(//a"))
+- id: xml_868
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "//a]"))
+- id: xml_869
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "/a/"))
+- id: xml_870
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "a/"))
+- id: xml_871
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "./a"))
+- id: xml_872
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", ".//a"))
+- id: xml_873
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", ".."))
+- id: xml_874
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "//a[@x=]"))
+- id: xml_875
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "//*["))
+- id: xml_876
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "//a[last()]"))
+- id: xml_877
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "//a[position()<2]"))
+- id: xml_878
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "//a[not(@x)]"))
+- id: xml_879
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "//a/text()"))
+- id: xml_880
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "/a/b/c/d/e"))
+- id: xml_881
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "//a[@x='1' and @y='2']"))
+- id: xml_882
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "//a[@x='1' or @y='2']"))
+- id: xml_883
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "//a[b/c]"))
+- id: xml_884
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "//a[b][c]"))
+- id: xml_885
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "//a/@x"))
+- id: xml_886
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "//a/.."))
+- id: xml_887
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "//a/self::*"))
+- id: xml_888
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "//a/parent::*"))
+- id: xml_889
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "//a/descendant::b"))
+- id: xml_890
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "//a/preceding::*"))
+- id: xml_891
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "//a/following::*"))
+- id: xml_892
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "//a/ancestor-or-self::*"))
+- id: xml_893
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "//a/following-sibling::b[1]"))
+- id: xml_894
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "//a/preceding-sibling::b"))
+- id: xml_895
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "//a[1][@x]"))
+- id: xml_896
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "(//a)[1]"))
+- id: xml_897
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "(//a)[last()]"))
+- id: xml_898
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "//a[b=1]"))
+- id: xml_899
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "//a[b!=1]"))
+- id: xml_900
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "//a[b>1]"))
+- id: xml_901
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "//a[b<=1]"))
+- id: xml_902
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "//a[1+1]"))
+- id: xml_903
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "//a[2 div 1]"))
+- id: xml_904
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "//a[5 mod 2=1]"))
+- id: xml_905
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "//a[-1]"))
+- id: xml_906
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "//a[sum(b)>1]"))
+- id: xml_907
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "//a[string-length(@x)>1]"))
+- id: xml_908
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "//a[normalize-space(.)='x']"))
+- id: xml_909
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "//a[substring(.,1,1)='x']"))
+- id: xml_910
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "//a[translate(.,'a','b')='b']"))
+- id: xml_911
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "//a[starts-with(.,'x')]"))
+- id: xml_912
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "//a[ends-with(.,'x')]"))
+- id: xml_913
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "//a[concat('a','b')='ab']"))
+- id: xml_914
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "//a[boolean(b)]"))
+- id: xml_915
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "//a[floor(1.5)=1]"))
+- id: xml_916
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "//a[round(1.5)=2]"))
+- id: xml_917
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "//a[ceiling(1.2)=2]"))
+- id: xml_918
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "//a[number(@x)=1]"))
+- id: xml_919
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "//a[upper-case(.)='X']"))
+- id: xml_920
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "//a[lower-case(.)='x']"))
+- id: xml_921
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "//a[matches(.,'x')]"))
+- id: xml_922
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "//a[replace(.,'a','b')='b']"))
+- id: xml_923
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "//a[tokenize(.,',')]"))
+- id: xml_924
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "//a[id('x')]"))
+- id: xml_925
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "//a[lang('en')]"))
+- id: xml_926
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "$x"))
+- id: xml_927
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "//a[$x]"))
+- id: xml_928
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "//a/processing-instruction()"))
+- id: xml_929
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "//a/namespace::*"))
+- id: xml_930
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "//a:b"))
+- id: xml_931
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "//*[namespace-uri()='urn:x']"))
+- id: xml_932
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", "//a[contains(.,\"'\")]"))
+- id: xml_933
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>"))
+- id: xml_934
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", 5))
+- id: xml_935
+  context: log
+  statement: set(log.attributes["r"], GetXML("<a/>", log.attributes["s"]))
+- id: xml_936
+  context: log
+  statement: set(log.attributes["r"], GetXML(nil, "/a"))
+- id: xml_937
+  context: log
+  statement: set(log.attributes["r"], GetXML(5, "/a"))
+- id: xml_938
+  context: log
+  statement: set(log.attributes["r"], GetXML(log.attributes["n"], "/a"))
+- id: xml_939
+  context: log
+  statement: set(log.attributes["r"], GetXML(target="<a/>", x_path="/a"))
+- id: xml_940
+  context: log
+  statement: set(log.attributes["r"], InsertXML(sub_document="<z/>", target="<a/>", x_path="/a"))
+- id: xml_941
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML(target="<a>x<b/></a>", x_path="/a", element_name="e"))
+- id: xml_942
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<a>x<b/></a>", "/a", 5))
+- id: xml_943
+  context: log
+  statement: set(log.attributes["r"], ConvertTextToElementsXML("<a>x<b/></a>", 5))
+- id: xml_944
+  context: log
+  statement: set(log.attributes["r"], ParseXML())
+- id: xml_945
+  context: log
+  statement: set(log.attributes["r"], ParseXML(nil))
+- id: xml_946
+  context: log
+  statement: set(log.attributes["r"], ParseXML(5))
+- id: xml_947
+  context: log
+  statement: set(log.attributes["r"], ParseXML(log.attributes["s"]))
+- id: xml_948
+  context: log
+  statement: set(log.attributes["r"], ParseSimplifiedXML(5))
+- id: xml_949
+  context: log
+  statement: set(log.attributes["r"], ParseXML("<a/>", 1))
+- id: xml_950
+  context: log
+  statement: set(log.attributes["r"], RemoveXML("<a/>"))
+- id: xml_951
+  context: log
+  statement: set(log.attributes["r"], InsertXML("<a/>", "/a"))

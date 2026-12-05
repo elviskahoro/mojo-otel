@@ -4,6 +4,11 @@
   "passed": 26,
   "total": 26
  },
+ "community_id.yaml": {
+  "known_gaps": 0,
+  "passed": 29,
+  "total": 29
+ },
  "csv_url.yaml": {
   "known_gaps": 0,
   "passed": 33,
@@ -13,6 +18,11 @@
   "known_gaps": 2,
   "passed": 49,
   "total": 51
+ },
+ "datapoint_types.yaml": {
+  "known_gaps": 4,
+  "passed": 86,
+  "total": 90
  },
  "dp_summary.yaml": {
   "known_gaps": 0,
@@ -34,20 +44,35 @@
   "passed": 55,
   "total": 55
  },
+ "hist_funcs.yaml": {
+  "known_gaps": 0,
+  "passed": 156,
+  "total": 156
+ },
+ "hist_merge.yaml": {
+  "known_gaps": 0,
+  "passed": 50,
+  "total": 50
+ },
  "log_basic.yaml": {
   "known_gaps": 0,
   "passed": 7,
   "total": 7
  },
  "log_converters.yaml": {
-  "known_gaps": 25,
-  "passed": 293,
+  "known_gaps": 18,
+  "passed": 300,
   "total": 318
  },
  "log_editors.yaml": {
   "known_gaps": 0,
   "passed": 169,
   "total": 169
+ },
+ "logparse.yaml": {
+  "known_gaps": 0,
+  "passed": 110,
+  "total": 110
  },
  "metric.yaml": {
   "known_gaps": 0,
@@ -89,10 +114,20 @@
   "passed": 37,
   "total": 38
  },
+ "semconv.yaml": {
+  "known_gaps": 0,
+  "passed": 308,
+  "total": 308
+ },
  "span.yaml": {
   "known_gaps": 5,
   "passed": 70,
   "total": 75
+ },
+ "span_kind.yaml": {
+  "known_gaps": 0,
+  "passed": 44,
+  "total": 44
  },
  "spanevent.yaml": {
   "known_gaps": 3,
@@ -103,5 +138,20 @@
   "known_gaps": 2,
   "passed": 51,
   "total": 53
+ },
+ "useragent.yaml": {
+  "known_gaps": 0,
+  "passed": 69,
+  "total": 69
+ },
+ "xml.yaml": {
+  "known_gaps": 2,
+  "passed": 950,
+  "total": 952
+ },
+ "xxh.yaml": {
+  "known_gaps": 0,
+  "passed": 79,
+  "total": 79
  }
 }

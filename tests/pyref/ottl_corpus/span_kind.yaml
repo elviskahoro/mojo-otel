@@ -1,0 +1,146 @@
+- id: span_kind_00
+  context: span
+  statement: set(span.attributes["r"], span.kind.deprecated_string)
+  record: {"kind": 0}
+- id: span_kind_01
+  context: span
+  statement: set(span.attributes["r"], span.kind.string)
+  record: {"kind": 0}
+- id: span_kind_02
+  context: span
+  statement: set(span.attributes["r"], span.kind.deprecated_string)
+  record: {"kind": 1}
+- id: span_kind_03
+  context: span
+  statement: set(span.attributes["r"], span.kind.string)
+  record: {"kind": 1}
+- id: span_kind_04
+  context: span
+  statement: set(span.attributes["r"], span.kind.deprecated_string)
+  record: {"kind": 2}
+- id: span_kind_05
+  context: span
+  statement: set(span.attributes["r"], span.kind.string)
+  record: {"kind": 2}
+- id: span_kind_06
+  context: span
+  statement: set(span.attributes["r"], span.kind.deprecated_string)
+  record: {"kind": 3}
+- id: span_kind_07
+  context: span
+  statement: set(span.attributes["r"], span.kind.string)
+  record: {"kind": 3}
+- id: span_kind_08
+  context: span
+  statement: set(span.attributes["r"], span.kind.deprecated_string)
+  record: {"kind": 4}
+- id: span_kind_09
+  context: span
+  statement: set(span.attributes["r"], span.kind.string)
+  record: {"kind": 4}
+- id: span_kind_10
+  context: span
+  statement: set(span.attributes["r"], span.kind.deprecated_string)
+  record: {"kind": 5}
+- id: span_kind_11
+  context: span
+  statement: set(span.attributes["r"], span.kind.string)
+  record: {"kind": 5}
+- id: span_kind_12
+  context: span
+  statement: set(span.attributes["r"], span.kind.deprecated_string)
+  record: {"kind": 6}
+- id: span_kind_13
+  context: span
+  statement: set(span.attributes["r"], span.kind.string)
+  record: {"kind": 6}
+- id: span_kind_14
+  context: span
+  statement: set(span.kind.deprecated_string, "SPAN_KIND_CLIENT")
+- id: span_kind_15
+  context: span
+  statement: set(span.kind.deprecated_string, "SPAN_KIND_CLIENT") where span.kind == 2
+- id: span_kind_16
+  context: span
+  statement: set(span.kind.deprecated_string, "SPAN_KIND_UNSPECIFIED")
+- id: span_kind_17
+  context: span
+  statement: set(span.kind.deprecated_string, "SPAN_KIND_UNSPECIFIED") where span.kind == 2
+- id: span_kind_18
+  context: span
+  statement: set(span.kind.deprecated_string, "SPAN_KIND_INTERNAL")
+- id: span_kind_19
+  context: span
+  statement: set(span.kind.deprecated_string, "SPAN_KIND_INTERNAL") where span.kind == 2
+- id: span_kind_20
+  context: span
+  statement: set(span.kind.deprecated_string, "SPAN_KIND_PRODUCER")
+- id: span_kind_21
+  context: span
+  statement: set(span.kind.deprecated_string, "SPAN_KIND_PRODUCER") where span.kind == 2
+- id: span_kind_22
+  context: span
+  statement: set(span.kind.deprecated_string, "SPAN_KIND_CONSUMER")
+- id: span_kind_23
+  context: span
+  statement: set(span.kind.deprecated_string, "SPAN_KIND_CONSUMER") where span.kind == 2
+- id: span_kind_24
+  context: span
+  statement: set(span.kind.deprecated_string, "SPAN_KIND_SERVER")
+- id: span_kind_25
+  context: span
+  statement: set(span.kind.deprecated_string, "SPAN_KIND_SERVER") where span.kind == 2
+- id: span_kind_26
+  context: span
+  statement: set(span.kind.deprecated_string, "Client")
+- id: span_kind_27
+  context: span
+  statement: set(span.kind.deprecated_string, "Client") where span.kind == 2
+- id: span_kind_28
+  context: span
+  statement: set(span.kind.deprecated_string, "bogus")
+- id: span_kind_29
+  context: span
+  statement: set(span.kind.deprecated_string, "bogus") where span.kind == 2
+- id: span_kind_30
+  context: span
+  statement: set(span.kind.deprecated_string, "")
+- id: span_kind_31
+  context: span
+  statement: set(span.kind.deprecated_string, "") where span.kind == 2
+- id: span_kind_32
+  context: span
+  statement: set(span.kind.string, "Client")
+- id: span_kind_33
+  context: span
+  statement: set(span.kind.string, "Unspecified")
+- id: span_kind_34
+  context: span
+  statement: set(span.kind.string, "Internal")
+- id: span_kind_35
+  context: span
+  statement: set(span.kind.string, "Producer")
+- id: span_kind_36
+  context: span
+  statement: set(span.kind.string, "Consumer")
+- id: span_kind_37
+  context: span
+  statement: set(span.kind.string, "Server")
+- id: span_kind_38
+  context: span
+  statement: set(span.kind.string, "SPAN_KIND_CLIENT")
+- id: span_kind_39
+  context: span
+  statement: set(span.kind.string, "bogus")
+- id: span_kind_40
+  context: span
+  statement: set(span.kind.deprecated_string, 3)
+- id: span_kind_41
+  context: span
+  statement: set(span.kind.string, 3)
+- id: span_kind_42
+  context: span
+  statement: set(span.attributes["r"], span.kind.deprecated_string) where span.kind == SPAN_KIND_SERVER
+- id: span_kind_43
+  context: span
+  statement: set(span.name, span.kind.deprecated_string)

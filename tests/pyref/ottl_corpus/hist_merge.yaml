@@ -1,0 +1,200 @@
+- id: merge_000
+  context: datapoint
+  statement: merge_histogram_buckets(1.0)
+  metric_type: histogram
+- id: merge_001
+  context: datapoint
+  statement: merge_histogram_buckets(5.0)
+  metric_type: histogram
+- id: merge_002
+  context: datapoint
+  statement: merge_histogram_buckets(0.0)
+  metric_type: histogram
+- id: merge_003
+  context: datapoint
+  statement: merge_histogram_buckets(3.0)
+  metric_type: histogram
+- id: merge_004
+  context: datapoint
+  statement: merge_histogram_buckets(1)
+  metric_type: histogram
+- id: merge_005
+  context: datapoint
+  statement: merge_histogram_buckets(5)
+  metric_type: histogram
+- id: merge_006
+  context: datapoint
+  statement: merge_histogram_buckets(1.0000000000001)
+  metric_type: histogram
+- id: merge_007
+  context: datapoint
+  statement: merge_histogram_buckets(1.0000000000000001)
+  metric_type: histogram
+- id: merge_008
+  context: datapoint
+  statement: merge_histogram_buckets(1, "limit_buckets")
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "20", "bucketCounts": ["1", "2", "3", "4", "5", "5"], "explicitBounds": [1.0, 2.0, 3.0, 4.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "sum": 10.0}]}}
+- id: merge_009
+  context: datapoint
+  statement: merge_histogram_buckets(2, "limit_buckets")
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "20", "bucketCounts": ["1", "2", "3", "4", "5", "5"], "explicitBounds": [1.0, 2.0, 3.0, 4.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "sum": 10.0}]}}
+- id: merge_010
+  context: datapoint
+  statement: merge_histogram_buckets(3, "limit_buckets")
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "20", "bucketCounts": ["1", "2", "3", "4", "5", "5"], "explicitBounds": [1.0, 2.0, 3.0, 4.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "sum": 10.0}]}}
+- id: merge_011
+  context: datapoint
+  statement: merge_histogram_buckets(4, "limit_buckets")
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "20", "bucketCounts": ["1", "2", "3", "4", "5", "5"], "explicitBounds": [1.0, 2.0, 3.0, 4.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "sum": 10.0}]}}
+- id: merge_012
+  context: datapoint
+  statement: merge_histogram_buckets(5, "limit_buckets")
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "20", "bucketCounts": ["1", "2", "3", "4", "5", "5"], "explicitBounds": [1.0, 2.0, 3.0, 4.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "sum": 10.0}]}}
+- id: merge_013
+  context: datapoint
+  statement: merge_histogram_buckets(10, "limit_buckets")
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "20", "bucketCounts": ["1", "2", "3", "4", "5", "5"], "explicitBounds": [1.0, 2.0, 3.0, 4.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "sum": 10.0}]}}
+- id: merge_014
+  context: datapoint
+  statement: merge_histogram_buckets(1.0, "limit_buckets")
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "20", "bucketCounts": ["1", "2", "3", "4", "5", "5"], "explicitBounds": [1.0, 2.0, 3.0, 4.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "sum": 10.0}]}}
+- id: merge_015
+  context: datapoint
+  statement: merge_histogram_buckets(2.0, "limit_buckets")
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "20", "bucketCounts": ["1", "2", "3", "4", "5", "5"], "explicitBounds": [1.0, 2.0, 3.0, 4.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "sum": 10.0}]}}
+- id: merge_016
+  context: datapoint
+  statement: merge_histogram_buckets(2.5, "limit_buckets")
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "20", "bucketCounts": ["1", "2", "3", "4", "5", "5"], "explicitBounds": [1.0, 2.0, 3.0, 4.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "sum": 10.0}]}}
+- id: merge_017
+  context: datapoint
+  statement: merge_histogram_buckets(0, "limit_buckets")
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "20", "bucketCounts": ["1", "2", "3", "4", "5", "5"], "explicitBounds": [1.0, 2.0, 3.0, 4.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "sum": 10.0}]}}
+- id: merge_018
+  context: datapoint
+  statement: merge_histogram_buckets(-1, "limit_buckets")
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "20", "bucketCounts": ["1", "2", "3", "4", "5", "5"], "explicitBounds": [1.0, 2.0, 3.0, 4.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "sum": 10.0}]}}
+- id: merge_019
+  context: datapoint
+  statement: merge_histogram_buckets(0.5, "limit_buckets")
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "20", "bucketCounts": ["1", "2", "3", "4", "5", "5"], "explicitBounds": [1.0, 2.0, 3.0, 4.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "sum": 10.0}]}}
+- id: merge_020
+  context: datapoint
+  statement: merge_histogram_buckets(2, "limit_buckets")
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "20", "bucketCounts": ["1", "2", "3", "4", "5"], "explicitBounds": [1.0, 2.0, 3.0, 4.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "sum": 10.0}]}}
+- id: merge_021
+  context: datapoint
+  statement: merge_histogram_buckets(2, "limit_buckets")
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "20", "bucketCounts": ["1", "2", "3", "4", "5"], "explicitBounds": [1.0, 1.0, 3.0, 4.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "sum": 10.0}]}}
+- id: merge_022
+  context: datapoint
+  statement: merge_histogram_buckets(2, "limit_buckets")
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "20", "bucketCounts": ["1", "2", "3", "4", "5"], "explicitBounds": [1.0, 2.0, 3.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "sum": 10.0}]}}
+- id: merge_023
+  context: datapoint
+  statement: merge_histogram_buckets(2, "limit_buckets")
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "10", "bucketCounts": ["10"], "explicitBounds": [], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "sum": 10.0}]}}
+- id: merge_024
+  context: datapoint
+  statement: merge_histogram_buckets(1, "limit_buckets")
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "6", "bucketCounts": ["1", "2", "3"], "explicitBounds": [1.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "sum": 10.0}]}}
+- id: merge_025
+  context: datapoint
+  statement: merge_histogram_buckets(3, "limit_buckets")
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "6", "bucketCounts": ["1", "2", "3"], "explicitBounds": [1.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "sum": 10.0}]}}
+- id: merge_026
+  context: datapoint
+  statement: merge_histogram_buckets(2, "limit_buckets")
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "6", "bucketCounts": ["1", "2", "3"], "explicitBounds": [1.0, 5.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "sum": 10.0}, {"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "10", "bucketCounts": ["1", "2", "3", "4"], "explicitBounds": [1.0, 5.0, 9.0], "attributes": [{"key": "b", "value": {"intValue": "2"}}], "sum": 10.0}]}}
+- id: merge_027
+  context: datapoint
+  statement: merge_histogram_buckets(5.0)
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "10", "bucketCounts": ["1", "2", "3", "4"], "explicitBounds": [1.0, 5.0, 9.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "sum": 10.0}]}}
+- id: merge_028
+  context: datapoint
+  statement: merge_histogram_buckets(9.0)
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "10", "bucketCounts": ["1", "2", "3", "4"], "explicitBounds": [1.0, 5.0, 9.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "sum": 10.0}]}}
+- id: merge_029
+  context: datapoint
+  statement: merge_histogram_buckets(2.0)
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "10", "bucketCounts": ["1", "2", "3", "4"], "explicitBounds": [1.0, 5.0, 9.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "sum": 10.0}]}}
+- id: merge_030
+  context: datapoint
+  statement: merge_histogram_buckets(1.0)
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "10", "bucketCounts": ["10"], "explicitBounds": [], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "sum": 10.0}]}}
+- id: merge_031
+  context: datapoint
+  statement: merge_histogram_buckets(1.0)
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "10", "bucketCounts": ["1", "2", "3"], "explicitBounds": [1.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "sum": 10.0}]}}
+- id: merge_032
+  context: datapoint
+  statement: merge_histogram_buckets(1.0)
+  record: {"histogram": {"aggregationTemporality": 2, "dataPoints": [{"timeUnixNano": "1700000000123456789", "startTimeUnixNano": "1700000000000000000", "count": "10", "bucketCounts": ["1", "2", "3"], "explicitBounds": [1.0, 2.0], "attributes": [{"key": "a", "value": {"stringValue": "x"}}], "sum": 10.0}]}}
+- id: merge_033
+  context: datapoint
+  statement: merge_histogram_buckets(1.0, "remove_explicit_bound")
+  metric_type: histogram
+- id: merge_034
+  context: datapoint
+  statement: merge_histogram_buckets(1.0, "bogus")
+  metric_type: histogram
+- id: merge_035
+  context: datapoint
+  statement: merge_histogram_buckets(1.0, 5)
+  metric_type: histogram
+- id: merge_036
+  context: datapoint
+  statement: merge_histogram_buckets(nil)
+  metric_type: histogram
+- id: merge_037
+  context: datapoint
+  statement: merge_histogram_buckets("1.0")
+  metric_type: histogram
+- id: merge_038
+  context: datapoint
+  statement: merge_histogram_buckets("x")
+  metric_type: histogram
+- id: merge_039
+  context: datapoint
+  statement: merge_histogram_buckets(true)
+  metric_type: histogram
+- id: merge_040
+  context: datapoint
+  statement: merge_histogram_buckets()
+  metric_type: histogram
+- id: merge_041
+  context: datapoint
+  statement: merge_histogram_buckets(target_value=5.0, method="remove_explicit_bound")
+  metric_type: histogram
+- id: merge_042
+  context: datapoint
+  statement: merge_histogram_buckets(1.0) where IsMatch(metric.name, "case")
+  metric_type: histogram
+- id: merge_043
+  context: datapoint
+  statement: merge_histogram_buckets(5.0) where datapoint.count > 100
+  metric_type: histogram
+- id: merge_044
+  context: datapoint
+  statement: merge_histogram_buckets(datapoint.count - 3)
+  metric_type: histogram
+- id: merge_045
+  context: datapoint
+  statement: merge_histogram_buckets(datapoint.count - 3, "limit_buckets")
+  metric_type: histogram
+- id: merge_046
+  context: datapoint
+  statement: merge_histogram_buckets(1.0)
+  metric_type: gauge
+- id: merge_047
+  context: datapoint
+  statement: merge_histogram_buckets(1.0)
+  metric_type: sum
+- id: merge_048
+  context: datapoint
+  statement: merge_histogram_buckets(1.0)
+  metric_type: summary
+- id: merge_049
+  context: datapoint
+  statement: merge_histogram_buckets(1.0)
+  metric_type: exphist

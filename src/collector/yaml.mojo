@@ -227,7 +227,12 @@ def parse_float(t: String) -> Optional[Float64]:
             v = v / 10.0 if eneg else v * 10.0
     if i != n:
         return None
-    return -v if neg else v
+    # the digits above only validate the syntax; the accumulated value is inexact (0.75 became
+    # 0.7500000000000001), so convert with the correctly rounding parser
+    try:
+        return atof(t)
+    except:
+        return -v if neg else v
 
 
 def scalar_float(n: Node, what: String) raises -> Float64:
@@ -373,13 +378,17 @@ def strip_comment(s: String) -> String:
     var b = s.as_bytes()
     var n = len(b)
     var q = UInt8(0)
+    var skip = False
     for i in range(n):
         var c = b[i]
+        if skip:
+            skip = False  # the character after a backslash in a double-quoted scalar
+            continue
         if q != 0:
             if c == q:
                 q = 0
             elif c == 92 and q == 34:
-                pass
+                skip = True
             continue
         var prev = b[i - 1] if i > 0 else UInt8(32)
         if (c == 34 or c == 39) and (is_space(prev) or prev == 91 or prev == 123 or prev == 44 or prev == 58 and False):

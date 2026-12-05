@@ -312,10 +312,10 @@ ordering comparisons of incompatible types are false; `ExtractPatterns` without 
 bad statements are reported in one error.
 
 Differences and limits (details and per-function notes in `docs/ottl-coverage.md`): map key order from `ParseJSON`
-is insertion order (the real collector's is random); times and durations are plain ints of nanoseconds; no
-`function=` arguments, `Time`/`FormatTime`/`TruncateTime`, XML, CSV, URL, user agent, CIDR and non-hash
-fingerprint converters, SHA512, histogram bucket paths, `aggregate_on_attributes`, the datapoint-context summary
-converters. The regex engine (`regex.mojo`) is a backtracking VM with Go RE2 semantics (leftmost-first, lazy
+is insertion order (the real collector's is random); times and durations are plain ints of nanoseconds; the
+converters still missing are `ParseSeverity` and `ExtractGrokPatterns` (not planned). XML, the user-agent, CIDR, flow-id and
+log-format (CEF, CLF, ELF, LEEF) converters, XXH3/XXH128 and the histogram editors are implemented and checked against the real
+processor (`UserAgent` uses the uap-core tables, XML an XPath 1.0 subset; see the notes in the coverage document). The regex engine (`regex.mojo`) is a backtracking VM with Go RE2 semantics (leftmost-first, lazy
 quantifiers, ASCII `\d \w \s \b`, `$` at the end of the text only, `(?i) (?s) (?m)` including scoped
 `(?i:...)` and `(?-i)`, POSIX classes, approximate `\p{L}`-style classes); it is checked against Python `re`
 (configured as RE2, COL-060) and against the real collector (`regex_re2.yaml`). `resourcedetection` is not implemented.

@@ -36,6 +36,7 @@ from mojo_otel.collector.ottlfuncs import (
     split_quoted,
     check_layout,
     cidr_contains,
+    community_id,
     format_uuid,
     parse_ip,
     read_csv_row,
@@ -49,6 +50,29 @@ from mojo_otel.collector.ottlfuncs import (
 from mojo_otel.collector.regex import Regex
 from mojo_otel.collector.sha256 import sha256
 from mojo_otel.collector.sha512 import sha512
+from mojo_otel.collector.histfuncs import (
+    exp_histogram_percentile,
+    exp_to_explicit,
+    histogram_percentile,
+    limit_buckets,
+    merge_by_bound,
+    parse_semver,
+    semver_less,
+    validate_explicit_args,
+)
+from mojo_otel.collector.logparsers import parse_cef, parse_clf, parse_elf, parse_leef
+from mojo_otel.collector.xmlfuncs import (
+    convert_attributes_to_elements_xml,
+    convert_text_to_elements_xml,
+    get_xml,
+    insert_xml,
+    parse_simplified_xml,
+    parse_xml,
+    remove_xml,
+)
+from mojo_otel.collector.xpath import xpath_compile
+from mojo_otel.collector.uaparser import parse_user_agent
+from mojo_otel.collector.xxh3 import xxh3_128, xxh3_64
 from mojo_otel.sdk.logger import now_unix_nano
 from mojo_otel.collector.util import find_at, from_bytes, hex_of, lower, split_on, starts_with, sub, upper
 from mojo_otel.collector.yaml import parse_float
@@ -61,7 +85,7 @@ from mojo_otel.sdk.metrics import (
     NumberDataPoint,
     SummaryDataPoint,
 )
-from mojo_otel.sdk.trace import Span, SpanEvent
+from mojo_otel.sdk.trace import Span, SpanEvent, SpanKind
 from mojo_otel.sdk.types import (
     AnyValue,
     KeyValue,
@@ -378,8 +402,11 @@ struct _Parser(Movable):
             raise self.err("expected '(' after " + name)
         var st = Statement(name, self.src)
         st.call = self.parse_call()
-        if _is_metric_editor(name):
-            if self.ctx != (Ctx.DATAPOINT if _is_datapoint_editor(name) else Ctx.METRIC):
+        if name == "set_semconv_span_name":
+            if self.ctx != Ctx.SPAN:
+                raise self.err(name + " is not available in the " + Ctx.name(self.ctx) + " context")
+        elif _is_metric_editor(name):
+            if self.ctx != (Ctx.DATAPOINT if (_is_datapoint_editor(name) or name == "merge_histogram_buckets") else Ctx.METRIC):
                 raise self.err(name + " is not available in the " + Ctx.name(self.ctx) + " context")
         else:
             var first = self.arena.kids[st.call][0]
@@ -594,7 +621,7 @@ struct _Parser(Movable):
     def parse_call(mut self) raises -> Int:
         var name = self.cur().text
         var sig = _sig(name)
-        if sig.byte_length() == 0:
+        if sig.byte_length() == 0 or (self.ctx != Ctx.LOG and (name == "ParseCEF" or name == "ParseCLF" or name == "ParseELF" or name == "ParseLEEF")):
             raise self.err("unknown function '" + name + "'")
         var params = split_on(sig, 44)
         var variadic = False
@@ -706,7 +733,37 @@ struct _Parser(Movable):
                 var lk = self.arena.kids[n][li]
                 if self.arena.kind[lk] == _N_LIT and self.arena.lit[lk].kind != AnyValue.EMPTY:
                     raise self.err(name + ": expected a list of strings")
-        if name == "Murmur3Hash" or name == "Murmur3Hash128" or name == "SliceToMap":
+        if _is_xml_fn(name):
+            var xi = 1
+            if name == "ConvertTextToElementsXML" or name == "ConvertAttributesToElementsXML":
+                xi = 1
+            for qi in range(1, len(self.arena.kids[n])):
+                if name == "InsertXML" and qi == 2:
+                    continue
+                var xa = self.arena.kids[n][qi]
+                if self.arena.kind[xa] != _N_LIT or (self.arena.lit[xa].kind != AnyValue.STR and not (self.arena.lit[xa].kind == AnyValue.EMPTY and (name == "ConvertTextToElementsXML" or name == "ConvertAttributesToElementsXML"))):
+                    raise self.err(name + ": argument " + String(qi) + " must be a string")
+                if qi == 1 and self.arena.lit[xa].kind == AnyValue.STR:
+                    var xp = self.arena.lit[xa].s
+                    if name == "ConvertTextToElementsXML" and xp.byte_length() == 0:
+                        xp = "/"
+                    elif name == "ConvertTextToElementsXML" and xp == "/":
+                        xp = "/"
+                    elif name == "ConvertAttributesToElementsXML" and xp.byte_length() == 0:
+                        xp = "//@*"
+                    if not (name == "ConvertTextToElementsXML" and xp == "/"):
+                        try:
+                            _ = xpath_compile(xp)
+                        except e:
+                            raise self.err(String(e))
+            _ = xi
+        if name == "ParseCLF" and len(self.arena.kids[n]) > 1:
+            var fa = self.arena.kids[n][1]
+            if self.arena.kind[fa] != _N_LIT or self.arena.lit[fa].kind != AnyValue.STR:
+                raise self.err("ParseCLF: format must be a string literal")
+            if self.arena.lit[fa].s != "clf" and self.arena.lit[fa].s != "combined":
+                raise self.err("invalid format " + self.arena.lit[fa].s + ": must be clf or combined")
+        if name == "Murmur3Hash" or name == "Murmur3Hash128" or name == "XXH3" or name == "XXH128" or name == "UserAgent" or _is_xml_fn(name) or name == "SliceToMap":
             var ha0 = self.arena.kids[n][0]
             if self.arena.kind[ha0] == _N_LIST or self.arena.kind[ha0] == _N_MAP or (self.arena.kind[ha0] == _N_LIT and self.arena.lit[ha0].kind == AnyValue.EMPTY):
                 raise self.err(name + ": invalid argument")
@@ -717,6 +774,75 @@ struct _Parser(Movable):
                 var qa = self.arena.kids[n][q]
                 if self.arena.kind[qa] == _N_LIT and self.arena.lit[qa].kind != AnyValue.STR and self.arena.lit[qa].kind != AnyValue.EMPTY:
                     raise self.err(name + ": arguments must be strings")
+        if name == "set_semconv_span_name":
+            var va = self.arena.kids[n][0]
+            if self.arena.kind[va] != _N_LIT or self.arena.lit[va].kind != AnyValue.STR:
+                raise self.err(name + ": semconv_version must be a string")
+            try:
+                var sv = parse_semver(self.arena.lit[va].s)
+                if semver_less(sv, parse_semver("1.37.0")) or semver_less(parse_semver("1.43.0"), sv):
+                    raise Error("unsupported semconv version " + self.arena.lit[va].s + ": must be between 1.37.0 and 1.43.0")
+            except e:
+                raise self.err(String(e))
+            if len(self.arena.kids[n]) > 1:
+                var oa = self.arena.kids[n][1]
+                if self.arena.kind[oa] != _N_LIT or (self.arena.lit[oa].kind != AnyValue.STR and self.arena.lit[oa].kind != AnyValue.EMPTY):
+                    raise self.err(name + ": original_span_name_attribute must be a string")
+                if self.arena.lit[oa].kind == AnyValue.STR and self.arena.lit[oa].s.byte_length() == 0:
+                    raise self.err("originalSpanNameAttribute cannot be an empty string")
+        if name == "convert_exponential_histogram_to_histogram":
+            var da = self.arena.kids[n][0]
+            if self.arena.kind[da] != _N_LIT or self.arena.lit[da].kind != AnyValue.STR:
+                raise self.err(name + ": distribution_fn must be a string")
+            var ba = self.arena.kids[n][1]
+            if self.arena.kind[ba] != _N_LIST:
+                raise self.err(name + ": explicit_bounds must be a list of floats")
+            var bl = List[Float64]()
+            for q in range(len(self.arena.kids[ba])):
+                var bq = self.arena.kids[ba][q]
+                if self.arena.kind[bq] != _N_LIT or self.arena.lit[bq].kind != AnyValue.DOUBLE:
+                    raise self.err(name + ": explicit_bounds must be a list of floats")
+                if self.arena.lit[bq].d < 0.0:
+                    raise self.err(name + ": explicit_bounds must be a list of floats")  # the real parser does not take negative literals here
+                bl.append(self.arena.lit[bq].d)
+            var dist = self.arena.lit[da].s
+            if dist == "":
+                dist = "random"
+            try:
+                validate_explicit_args(dist, bl)
+            except e:
+                raise self.err(String(e))
+        if name == "extract_percentile_metric":
+            var pa = self.arena.kids[n][0]
+            if self.arena.kind[pa] != _N_LIT or self.arena.lit[pa].kind != AnyValue.DOUBLE:
+                raise self.err(name + ": percentile must be a float")
+            if self.arena.lit[pa].d <= 0.0 or self.arena.lit[pa].d >= 100.0:
+                raise self.err("percentile must be greater than 0 and less than 100")
+            if len(self.arena.kids[n]) > 1:
+                var sa = self.arena.kids[n][1]
+                if self.arena.kind[sa] != _N_LIT or (self.arena.lit[sa].kind != AnyValue.STR and self.arena.lit[sa].kind != AnyValue.EMPTY):
+                    raise self.err(name + ": suffix must be a string")
+        if name == "merge_histogram_buckets":
+            var meth = String("remove_explicit_bound")
+            if len(self.arena.kids[n]) > 1:
+                var ma = self.arena.kids[n][1]
+                if self.arena.kind[ma] != _N_LIT or (self.arena.lit[ma].kind != AnyValue.STR and self.arena.lit[ma].kind != AnyValue.EMPTY):
+                    raise self.err(name + ": method must be a string")
+                if self.arena.lit[ma].kind == AnyValue.STR:
+                    meth = self.arena.lit[ma].s
+            if meth != "remove_explicit_bound" and meth != "limit_buckets":
+                raise self.err("unsupported method " + meth)
+            var ta = self.arena.kids[n][0]
+            if self.arena.kind[ta] == _N_LIT:
+                var tl = self.arena.lit[ta].copy()
+                if tl.kind == AnyValue.EMPTY:
+                    raise self.err("target_value must not be nil")
+                if tl.kind == AnyValue.STR and not parse_float(tl.s):
+                    raise self.err("target_value is not a number")
+                if meth == "limit_buckets" and (tl.kind == AnyValue.INT or tl.kind == AnyValue.DOUBLE):
+                    var tv = Float64(tl.i) if tl.kind == AnyValue.INT else tl.d
+                    if tv < 1.0 or Float64(Int(tv)) != tv:
+                        raise self.err("target_value must be a positive integer when method is limit_buckets")
         if name == "extract_avg_metric" and len(self.arena.kids[n]) > 0:
             var xa = self.arena.kids[n][0]
             if self.arena.kind[xa] == _N_LIT and self.arena.lit[xa].kind != AnyValue.STR and self.arena.lit[xa].kind != AnyValue.EMPTY:
@@ -862,6 +988,7 @@ def _is_editor(name: String) -> Bool:
         or name == "replace_all_patterns" or name == "replace_match"
         or name == "replace_all_matches" or name == "append" or name == "clear"
         or name == "keep_matching_keys" or name == "delete_index" or name == "stringify_all"
+        or name == "set_semconv_span_name"
         or _is_metric_editor(name)
     )
 
@@ -872,6 +999,8 @@ def _is_metric_editor(name: String) -> Bool:
         or name == "extract_sum_metric" or name == "extract_count_metric"
         or name == "copy_metric" or name == "scale_metric" or name == "extract_avg_metric" or name == "convert_summary_quantile_val_to_gauge"
         or name == "aggregate_on_attributes" or name == "aggregate_on_attribute_value"
+        or name == "convert_exponential_histogram_to_histogram" or name == "extract_percentile_metric"
+        or name == "merge_histogram_buckets"
         or _is_datapoint_editor(name)
     )
 
@@ -910,6 +1039,14 @@ def _sig(name: String) -> String:
         return "-"
     if name == "extract_avg_metric":
         return "suffix?"
+    if name == "set_semconv_span_name":
+        return "semconv_version,original_span_name_attribute?"
+    if name == "convert_exponential_histogram_to_histogram":
+        return "distribution_fn,explicit_bounds"
+    if name == "extract_percentile_metric":
+        return "percentile,suffix?"
+    if name == "merge_histogram_buckets":
+        return "target_value,method?"
     if name == "convert_summary_quantile_val_to_gauge":
         return "attribute_key?,suffix?"
     if _is_datapoint_editor(name):
@@ -963,7 +1100,7 @@ def _sig(name: String) -> String:
         name == "Bool" or name == "Keys" or name == "Values" or name == "IsEmpty"
         or name == "ToCamelCase" or name == "ToSnakeCase" or name == "SHA1"
         or name == "SHA256" or name == "SHA512" or name == "MD5" or name == "FNV" or name == "Log"
-        or name == "URL"
+        or name == "URL" or name == "UserAgent"
     ):
         return "target"
     if (
@@ -987,10 +1124,24 @@ def _sig(name: String) -> String:
         return "target,header,delimiter?,header_delimiter?,mode?"
     if name == "URL":
         return "target"
-    if name == "Hex" or name == "Murmur3Hash" or name == "Murmur3Hash128" or name == "IsValidLuhn":
+    if name == "Hex" or name == "Murmur3Hash" or name == "Murmur3Hash128" or name == "XXH3" or name == "XXH128" or name == "IsValidLuhn":
         return "target"
     if name == "SliceToMap":
         return "target,key_path?,value_path?"
+    if name == "ParseCEF" or name == "ParseELF" or name == "ParseLEEF" or name == "ParseXML" or name == "ParseSimplifiedXML":
+        return "target"
+    if name == "GetXML" or name == "RemoveXML":
+        return "target,x_path"
+    if name == "InsertXML":
+        return "target,x_path,sub_document"
+    if name == "ConvertAttributesToElementsXML":
+        return "target,x_path?"
+    if name == "ConvertTextToElementsXML":
+        return "target,x_path?,element_name?"
+    if name == "ParseCLF":
+        return "target,format?"
+    if name == "CommunityID":
+        return "source_i_p,source_port,destination_i_p,destination_port,protocol?,seed?"
     if name == "UUID" or name == "UUIDv7":
         return "ignored?"
     if name == "FormatTime":
@@ -1317,7 +1468,7 @@ def _valid_path(root: Int, ctx: Int, f: List[String]) -> Bool:
     if root == _R_SPAN or ctx == Ctx.SPAN:
         # ctx:span
         return (
-            j == "name" or j == "kind" or j == "kind.string" or j == "trace_state" or j == "status.code"
+            j == "name" or j == "kind" or j == "kind.string" or j == "kind.deprecated_string" or j == "trace_state" or j == "status.code"
             or j == "status.message" or j == "start_time_unix_nano" or j == "end_time_unix_nano"
             or j == "start_time" or j == "end_time" or j == "attributes" or j == "trace_id"
             or j == "span_id" or j == "parent_span_id" or j == "trace_id.string"
@@ -1492,7 +1643,26 @@ def _span_kind_name(k: Int) -> String:
         return "Producer"
     if k == 5:
         return "Consumer"
-    return "Unspecified"
+    if k == 0:
+        return "Unspecified"
+    return ""
+
+
+def _span_kind_deprecated(k: Int) -> String:
+    """traceutil.SpanKindStr"""
+    if k == 0:
+        return "SPAN_KIND_UNSPECIFIED"
+    if k == 1:
+        return "SPAN_KIND_INTERNAL"
+    if k == 2:
+        return "SPAN_KIND_SERVER"
+    if k == 3:
+        return "SPAN_KIND_CLIENT"
+    if k == 4:
+        return "SPAN_KIND_PRODUCER"
+    if k == 5:
+        return "SPAN_KIND_CONSUMER"
+    return ""
 
 
 def _any_hex(b: List[UInt8]) -> AnyValue:
@@ -1667,6 +1837,8 @@ def _get_path(mut a: Arena, n: Int, mut env: OttlEnv) raises -> AnyValue:
         ref s = env.span
         if j == "kind.string":
             return AnyValue(_span_kind_name(s.kind))
+        if j == "kind.deprecated_string":
+            return AnyValue(_span_kind_deprecated(s.kind))
         if j == "start_time":
             return AnyValue(Int(s.start_time_unix_nano))
         if j == "end_time":
@@ -1916,6 +2088,15 @@ def _set_path(mut a: Arena, n: Int, mut env: OttlEnv, v: AnyValue) raises:
             env.span.name = _want_str(v, j)
         elif j == "kind":
             env.span.kind = _want_int(v, j)
+        elif j == "kind.string" or j == "kind.deprecated_string":
+            var ks = _want_str(v, j)
+            var kk = -1
+            for q in range(6):
+                if (j == "kind.string" and ks == _span_kind_name(q)) or (j == "kind.deprecated_string" and ks == _span_kind_deprecated(q)):
+                    kk = q
+            if kk < 0:
+                raise Error("ottl: unknown span kind string, " + ks)
+            env.span.kind = kk
         elif j == "trace_state":
             if len(keys) > 0:
                 env.span.trace_state = _ts_set(env.span.trace_state, _want_str(keys[0], "trace_state key"), _want_str(v, "trace_state value"))
@@ -2851,6 +3032,16 @@ def _call(mut a: Arena, n: Int, mut env: OttlEnv) raises -> AnyValue:
     if f == "UnixNano":
         return AnyValue(_want_int(v, f + " time"))
     var arg1 = _opt(a, n, 1, env)
+    if f == "CommunityID":
+        var cdst = _want_str(_opt(a, n, 2, env), "CommunityID destination IP")
+        var cdp = _want_int(_opt(a, n, 3, env), "CommunityID destination port")
+        var cproto = String("TCP")
+        if nk > 4:
+            cproto = _want_str(_opt(a, n, 4, env), "CommunityID protocol")
+        var cseed = 0
+        if nk > 5:
+            cseed = _want_int(_opt(a, n, 5, env), "CommunityID seed")
+        return AnyValue(community_id(_want_str(v, "CommunityID source IP"), _want_int(arg1, "CommunityID source port"), cdst, cdp, cproto, cseed))
     if f == "ParseCSV":
         var delim = String(",")
         var dv = _opt(a, n, 2, env)
@@ -2879,6 +3070,52 @@ def _call(mut a: Arena, n: Int, mut env: OttlEnv) raises -> AnyValue:
         for q in range(len(heads)):
             cm.put(heads[q], AnyValue(fields[q]))
         return cm^
+    if f == "ParseCEF" or f == "ParseELF" or f == "ParseLEEF" or f == "ParseCLF":
+        var pmsg = _want_str(v, f + " target")
+        if pmsg.byte_length() == 0:
+            raise Error("ottl: " + f + ": cannot parse empty message")
+        if f == "ParseCEF":
+            return parse_cef(pmsg)
+        if f == "ParseELF":
+            return parse_elf(pmsg)
+        if f == "ParseLEEF":
+            return parse_leef(pmsg)
+        return parse_clf(pmsg, nk > 1 and _want_str(_opt(a, n, 1, env), "ParseCLF format") == "combined")
+    if _is_xml_fn(f):
+        var xt = _want_str(v, f + " target")
+        if f == "ParseXML":
+            return parse_xml(xt)
+        if f == "ParseSimplifiedXML":
+            return parse_simplified_xml(xt)
+        var xp = String("")
+        var xv = _opt(a, n, 1, env)
+        if xv.kind == AnyValue.STR:
+            xp = xv.s
+        if f == "GetXML":
+            return AnyValue(get_xml(xt, xp))
+        if f == "RemoveXML":
+            return AnyValue(remove_xml(xt, xp))
+        if f == "InsertXML":
+            return AnyValue(insert_xml(xt, xp, _want_str(_opt(a, n, 2, env), "InsertXML sub_document")))
+        if f == "ConvertAttributesToElementsXML":
+            return AnyValue(convert_attributes_to_elements_xml(xt, xp if xp.byte_length() > 0 else String("//@*")))
+        var en = String("")
+        var ev = _opt(a, n, 2, env)
+        if ev.kind == AnyValue.STR:
+            en = ev.s
+        return AnyValue(convert_text_to_elements_xml(xt, xp if xp.byte_length() > 0 else String("/"), en if en.byte_length() > 0 else String("value")))
+    if f == "UserAgent":
+        var uas = _want_str(v, "UserAgent target")
+        var up = parse_user_agent(uas)
+        var um = AnyValue.map()
+        um.put("user_agent.name", AnyValue(up[0]))
+        um.put("user_agent.original", AnyValue(uas))
+        um.put("user_agent.version", AnyValue(up[1]))
+        if up[2].byte_length() > 0:
+            um.put("os.name", AnyValue(up[2]))
+        if up[3].byte_length() > 0:
+            um.put("os.version", AnyValue(up[3]))
+        return um^
     if f == "URL":
         return _parse_url(_want_str(v, "URL target"))
     if f == "IsInCIDR":
@@ -2905,6 +3142,19 @@ def _call(mut a: Arena, n: Int, mut env: OttlEnv) raises -> AnyValue:
         for q in range(2):
             for k in range(8):
                 raw.append(UInt8((hh[q] >> UInt64(8 * k)) & 0xFF))
+        return AnyValue(hex_of(raw))
+    if f == "XXH3":
+        var xh = xxh3_64(_bytes_of(v, "XXH3"))
+        var raw = List[UInt8]()
+        for k in range(8):
+            raw.append(UInt8((xh >> UInt64(56 - 8 * k)) & 0xFF))
+        return AnyValue(hex_of(raw))
+    if f == "XXH128":
+        var xq = xxh3_128(_bytes_of(v, "XXH128"))
+        var raw = List[UInt8]()
+        for q in range(2):
+            for k in range(8):
+                raw.append(UInt8((xq[1 - q] >> UInt64(56 - 8 * k)) & 0xFF))
         return AnyValue(hex_of(raw))
     if f == "IsValidLuhn":
         if v.kind == AnyValue.EMPTY:
@@ -3310,6 +3560,13 @@ def _go_expand(tpl: String, mut rx: Regex, s: String) -> String:
     return out^
 
 
+def _is_xml_fn(name: String) -> Bool:
+    return (
+        name == "ParseXML" or name == "ParseSimplifiedXML" or name == "GetXML" or name == "InsertXML"
+        or name == "RemoveXML" or name == "ConvertAttributesToElementsXML" or name == "ConvertTextToElementsXML"
+    )
+
+
 def _is_str_fn(name: String) -> Bool:
     return (
         name == "SHA1" or name == "SHA256" or name == "SHA512" or name == "MD5" or name == "ToLowerCase"
@@ -3433,11 +3690,183 @@ def _put_replace(mut m: AnyValue, key: String, v: AnyValue):
     m.put(key, v)
 
 
+def _span_attr(span: Span, key: String, alias: String = "") -> Optional[AnyValue]:
+    for i in range(len(span.attributes)):
+        if span.attributes[i].key == key:
+            return span.attributes[i].value.copy()
+    if alias.byte_length() > 0:
+        for i in range(len(span.attributes)):
+            if span.attributes[i].key == alias:
+                return span.attributes[i].value.copy()
+    return None
+
+
+def _sattr(span: Span, key: String, alias: String = "") -> Optional[String]:
+    var v = _span_attr(span, key, alias)
+    if v:
+        return _to_string(v.value())
+    return None
+
+
+def _http_span_name(span: Span, subject: String) -> String:
+    var m = _sattr(span, "http.request.method", "http.method")
+    if not m:
+        return ""
+    var name = m.value()
+    if name == "_OTHER":
+        name = "HTTP"
+    var sv = _sattr(span, subject)
+    if sv:
+        return name + " " + sv.value()
+    return name
+
+
+def _rpc_span_name(span: Span, fully_qualified: Bool) -> String:
+    var system = _sattr(span, "rpc.system.name", "rpc.system")
+    if not system:
+        return ""
+    var method = _sattr(span, "rpc.method", "rpc.grpc.method")
+    var service = _sattr(span, "rpc.service", "rpc.grpc.service")
+    if fully_qualified:
+        if (not method) or method.value() == "_OTHER":
+            return system.value()
+        if service and find_at(method.value(), "/") < 0:
+            return service.value() + "/" + method.value()
+        return method.value()
+    if method and service:
+        return service.value() + "/" + method.value()
+    if method:
+        return method.value()
+    if service:
+        return service.value() + "/*"
+    return system.value()
+
+
+def _server_target(span: Span) -> String:
+    var addr = _sattr(span, "server.address")
+    if addr:
+        var port = _sattr(span, "server.port")
+        if port:
+            return addr.value() + ":" + port.value()
+        return addr.value()
+    return ""
+
+
+def _db_target(span: Span) -> String:
+    var ns = String("")
+    var nv = _sattr(span, "db.namespace", "db.name")
+    if nv:
+        ns = nv.value()
+    var coll = _sattr(span, "db.collection.name")
+    if coll:
+        return (ns + "." + coll.value()) if ns.byte_length() > 0 else coll.value()
+    var sp = _sattr(span, "db.stored_procedure.name")
+    if sp:
+        return (ns + "." + sp.value()) if ns.byte_length() > 0 else sp.value()
+    if ns.byte_length() > 0:
+        return ns
+    return _server_target(span)
+
+
+def _db_span_name(span: Span) -> String:
+    var system = _sattr(span, "db.system.name", "db.system")
+    if not system:
+        return ""
+    var summary = _sattr(span, "db.query.summary")
+    if summary:
+        return summary.value()
+    var op = String("")
+    var ov = _sattr(span, "db.operation.name", "db.operation")
+    if ov:
+        op = ov.value()
+    var target = _db_target(span)
+    if op.byte_length() > 0 and target.byte_length() > 0:
+        return op + " " + target
+    if op.byte_length() > 0:
+        return op
+    if target.byte_length() > 0:
+        return target
+    return system.value()
+
+
+def _bool_attr(span: Span, key: String) -> Bool:
+    var v = _span_attr(span, key)
+    return Bool(v) and v.value().kind == AnyValue.BOOL and v.value().i != 0
+
+
+def _messaging_destination(span: Span) -> String:
+    if _bool_attr(span, "messaging.destination.temporary"):
+        return "(temporary)"
+    if _bool_attr(span, "messaging.destination.anonymous"):
+        return "(anonymous)"
+    var t = _sattr(span, "messaging.destination.template")
+    if t:
+        return t.value()
+    var n = _sattr(span, "messaging.destination.name", "messaging.destination")
+    if n:
+        return n.value()
+    return _server_target(span)
+
+
+def _messaging_span_name(span: Span) -> String:
+    var system = _sattr(span, "messaging.system")
+    if not system:
+        return ""
+    var op = _sattr(span, "messaging.operation.name", "messaging.operation")
+    var dest = _messaging_destination(span)
+    if op and dest.byte_length() > 0:
+        return op.value() + " " + dest
+    if dest.byte_length() > 0:
+        return dest
+    if op:
+        return op.value()
+    return system.value()
+
+
+def _semconv_span_name(span: Span, fully_qualified: Bool) -> String:
+    var k = span.kind
+    var r = String("")
+    if k == SpanKind.SERVER:
+        r = _http_span_name(span, "http.route")
+        if r.byte_length() == 0:
+            r = _rpc_span_name(span, fully_qualified)
+        if r.byte_length() == 0:
+            r = _messaging_span_name(span)
+    elif k == SpanKind.CONSUMER or k == SpanKind.PRODUCER:
+        r = _messaging_span_name(span)
+    elif k == SpanKind.CLIENT:
+        r = _http_span_name(span, "url.template")
+        if r.byte_length() == 0:
+            r = _rpc_span_name(span, fully_qualified)
+        if r.byte_length() == 0:
+            r = _db_span_name(span)
+        if r.byte_length() == 0:
+            r = _messaging_span_name(span)
+    if r.byte_length() > 0:
+        return r
+    return span.name
+
+
 def _exec_editor(mut blk: OttlBlock, idx: Int, mut env: OttlEnv) raises:
     ref st = blk.statements[idx]
     var ed = st.editor
     var call = st.call
     var nk = len(blk.arena.kids[call])
+    if ed == "set_semconv_span_name":
+        var ver = parse_semver(_want_str(eval_node(blk.arena, blk.arena.kids[call][0], env), "semconv_version"))
+        var orig = env.span.name
+        var derived = _semconv_span_name(env.span, not semver_less(ver, parse_semver("1.39.0")))
+        env.span.name = derived
+        var oav = _opt(blk.arena, call, 1, env)
+        if orig != derived and oav.kind == AnyValue.STR:
+            var found = False
+            for i in range(len(env.span.attributes)):
+                if env.span.attributes[i].key == oav.s:
+                    env.span.attributes[i] = KeyValue(oav.s, AnyValue(orig))
+                    found = True
+            if not found:
+                env.span.attributes.append(KeyValue(oav.s, AnyValue(orig)))
+        return
     if _is_metric_editor(ed):
         _exec_metric_editor(blk, call, ed, env)
         return
@@ -3860,8 +4289,125 @@ def _str_list(v: AnyValue, what: String) raises -> List[String]:
     return out^
 
 
+def _go_g(d: Float64) -> String:
+    """fmt %g of a float64 in (0, 100): the shortest representation."""
+    if d == Float64(Int(d)):
+        return String(Int(d))
+    return String(d)
+
+
 def _exec_metric_editor(mut blk: OttlBlock, call: Int, ed: String, mut env: OttlEnv) raises:
+    if ed == "merge_histogram_buckets":
+        if env.dp_kind != 1:
+            return
+        var tv = eval_node(blk.arena, blk.arena.kids[call][0], env)
+        var target = Float64(0)
+        if tv.kind == AnyValue.INT:
+            target = Float64(tv.i)
+        elif tv.kind == AnyValue.DOUBLE:
+            target = tv.d
+        elif tv.kind == AnyValue.STR:
+            var pf = parse_float(tv.s)
+            if not pf:
+                raise Error("ottl: merge_histogram_buckets: target_value is not a number")
+            target = pf.value()
+        elif tv.kind == AnyValue.BOOL:
+            target = Float64(tv.i)
+        elif tv.kind == AnyValue.EMPTY:
+            raise Error("ottl: target_value must not be nil")
+        else:
+            raise Error("ottl: merge_histogram_buckets: target_value must be a number")
+        var method = String("remove_explicit_bound")
+        var mv = _opt(blk.arena, call, 1, env)
+        if mv.kind == AnyValue.STR:
+            method = mv.s
+        if method == "remove_explicit_bound":
+            merge_by_bound(env.cur_hist.bucket_counts, env.cur_hist.explicit_bounds, target)
+        else:
+            if target < 1.0 or Float64(Int(target)) != target:
+                raise Error("ottl: target_value must be a positive integer when method is limit_buckets")
+            limit_buckets(env.cur_hist.bucket_counts, env.cur_hist.explicit_bounds, Int(target))
+        return
     var m = env.metric.copy()
+    if ed == "convert_exponential_histogram_to_histogram":
+        if m.kind != MetricKind.EXP_HISTOGRAM:
+            return
+        var dist = _want_str(eval_node(blk.arena, blk.arena.kids[call][0], env), "distribution_fn")
+        if dist == "":
+            dist = "random"
+        var bv = eval_node(blk.arena, blk.arena.kids[call][1], env)
+        var bounds = List[Float64]()
+        for q in range(len(bv.items)):
+            bounds.append(bv.items[q][].d)
+        var conv = List[List[UInt64]]()
+        for i in range(len(m.exp_histogram_points)):
+            ref ep = m.exp_histogram_points[i]
+            conv.append(exp_to_explicit(ep.count, ep.scale, ep.zero_threshold, ep.zero_count, ep.positive.offset, ep.positive.bucket_counts, ep.negative.offset, ep.negative.bucket_counts, bounds, dist))
+        var hps = List[HistogramDataPoint]()
+        for i in range(len(m.exp_histogram_points)):
+            ref ep = m.exp_histogram_points[i]
+            var hp = HistogramDataPoint(ep.time_unix_nano)
+            hp.start_time_unix_nano = ep.start_time_unix_nano
+            hp.count = ep.count
+            hp.flags = ep.flags
+            hp.has_sum = ep.has_sum
+            if ep.has_sum:
+                hp.sum = ep.sum
+            hp.has_min = ep.has_min
+            hp.min = ep.min
+            hp.has_max = ep.has_max
+            hp.max = ep.max
+            hp.exemplars = ep.exemplars.copy()
+            hp.attributes = ep.attributes.copy()
+            hp.explicit_bounds = bounds.copy()
+            hp.bucket_counts = conv[i].copy()
+            hps.append(hp^)
+        m.kind = MetricKind.HISTOGRAM
+        m.histogram_points = hps^
+        m.exp_histogram_points = List[ExpHistogramDataPoint]()
+        m.metadata = List[KeyValue]()
+        env.metric = m^
+        return
+    if ed == "extract_percentile_metric":
+        var pct = eval_node(blk.arena, blk.arena.kids[call][0], env).d
+        var suf = String("_p") + _go_g(pct)
+        var sfv = _opt(blk.arena, call, 1, env)
+        if sfv.kind == AnyValue.STR and sfv.s.byte_length() > 0:
+            suf = sfv.s
+        if m.kind == MetricKind.HISTOGRAM:
+            if len(m.histogram_points) == 0:
+                return
+        elif m.kind == MetricKind.EXP_HISTOGRAM:
+            if len(m.exp_histogram_points) == 0:
+                return
+        else:
+            return
+        var nm = Metric(m.name + suf, MetricKind.GAUGE)
+        nm.description = (m.description + " (p" + _go_g(pct) + ")") if m.description.byte_length() > 0 else ("p" + _go_g(pct))
+        nm.unit = m.unit
+        if m.kind == MetricKind.HISTOGRAM:
+            for i in range(len(m.histogram_points)):
+                ref hp = m.histogram_points[i]
+                var pv = histogram_percentile(hp.count, hp.bucket_counts, hp.explicit_bounds, hp.has_min, hp.min, hp.has_max, hp.max, pct)
+                if not pv:
+                    continue
+                var np = NumberDataPoint(pv.value(), hp.time_unix_nano)
+                np.start_time_unix_nano = hp.start_time_unix_nano
+                np.attributes = hp.attributes.copy()
+                nm.number_points.append(np^)
+        else:
+            for i in range(len(m.exp_histogram_points)):
+                ref ep = m.exp_histogram_points[i]
+                var pv = exp_histogram_percentile(ep.count, ep.scale, ep.zero_count, ep.zero_threshold, ep.positive.offset, ep.positive.bucket_counts, ep.negative.offset, ep.negative.bucket_counts, pct)
+                if not pv:
+                    continue
+                var np = NumberDataPoint(pv.value(), ep.time_unix_nano)
+                np.start_time_unix_nano = ep.start_time_unix_nano
+                np.attributes = ep.attributes.copy()
+                nm.number_points.append(np^)
+        if len(nm.number_points) > 0:
+            env.extra_metrics.append(nm^)
+        return
     if ed == "convert_gauge_to_sum":
         var t = _want_str(eval_node(blk.arena, blk.arena.kids[call][0], env), "aggregation_temporality")
         var mono = eval_node(blk.arena, blk.arena.kids[call][1], env)

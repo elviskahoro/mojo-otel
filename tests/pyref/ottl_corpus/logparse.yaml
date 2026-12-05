@@ -1,0 +1,330 @@
+- id: cef_00
+  context: log
+  statement: set(log.attributes["r"], ParseCEF("CEF:0|Security|threatmanager|1.0|100|worm successfully stopped|10|src=10.0.0.1 dst=2.1.2.2 spt=1232"))
+- id: cef_01
+  context: log
+  statement: set(log.attributes["r"], ParseCEF("Sep 19 08:26:10 host CEF:0|Security|threatmanager|1.0|100|worm successfully stopped|10|src=10.0.0.1 dst=2.1.2.2 spt=1232"))
+- id: cef_02
+  context: log
+  statement: set(log.attributes["r"], ParseCEF("CEF:0|Vendor|Product|1.0|id|name|5|"))
+- id: cef_03
+  context: log
+  statement: set(log.attributes["r"], ParseCEF("CEF:0|Vendor|Product|1.0|id|name|5"))
+- id: cef_04
+  context: log
+  statement: set(log.attributes["r"], ParseCEF("CEF:0|Vendor|Product|1.0|id|name|5|msg=hello world foo=bar"))
+- id: cef_05
+  context: log
+  statement: set(log.attributes["r"], ParseCEF("CEF:0|Vendor|Prod\\|uct|1.0|id|na\\\\me|5|a=b"))
+- id: cef_06
+  context: log
+  statement: set(log.attributes["r"], ParseCEF("CEF:0|Vendor|Product|1.0|id|name|5|msg=a\\=b c\\\\d\\nline\\rend k=v"))
+- id: cef_07
+  context: log
+  statement: set(log.attributes["r"], ParseCEF("CEF:0|Vendor|Product|1.0|id|name|5|a=1 a=2 b= c=3"))
+- id: cef_08
+  context: log
+  statement: set(log.attributes["r"], ParseCEF("CEF:0|V|P|1|i|n|1|x=a|b|c y=2"))
+- id: cef_09
+  context: log
+  statement: set(log.attributes["r"], ParseCEF("CEF:0|V|P|1|i|n"))
+- id: cef_10
+  context: log
+  statement: set(log.attributes["r"], ParseCEF("CEF:|V|P|1|i|n|1|a=b"))
+- id: cef_11
+  context: log
+  statement: set(log.attributes["r"], ParseCEF("CEF:1|V|P|1|i|n|1|  lead=1   trail=2   "))
+- id: cef_12
+  context: log
+  statement: set(log.attributes["r"], ParseCEF("no marker here"))
+- id: cef_13
+  context: log
+  statement: set(log.attributes["r"], ParseCEF("CEF:0|V|P|1|i|n|1|k=v=w z=1"))
+- id: cef_14
+  context: log
+  statement: set(log.attributes["r"], ParseCEF("CEF:0|V|P|1|i|n|1|noeq words only"))
+- id: cef_15
+  context: log
+  statement: set(log.attributes["r"], ParseCEF("CEF:0|V|P|1|i|n|1|=bad k2=ok"))
+- id: cef_16
+  context: log
+  statement: set(log.attributes["r"], ParseCEF("CEF:0|V|P|1|i|n|1|a_b_1=héllo wörld ключ=значение"))
+- id: cef_17
+  context: log
+  statement: set(log.attributes["r"], ParseCEF("CEF:0|V|P|1|i|n|1|cs1Label=x cs1=y"))
+- id: cef_18
+  context: log
+  statement: set(log.attributes["r"], ParseCEF("x CEF:0|V|P|1|i|n|1|a=b CEF:0|V2|P2|1|i|n|1|c=d"))
+- id: cef_19
+  context: log
+  statement: set(log.attributes["r"], ParseCEF("CEF:0|V|P|1|i|n|1|a=trailing\\"))
+- id: cef_20
+  context: log
+  statement: set(log.attributes["r"], ParseCEF(""))
+- id: cef_attr
+  context: log
+  statement: set(log.attributes["r"], ParseCEF(log.attributes["s"]))
+- id: cef_int
+  context: log
+  statement: set(log.attributes["r"], ParseCEF(log.attributes["n"]))
+- id: cef_span_ctx
+  context: span
+  statement: set(span.attributes["r"], ParseCEF("CEF:0|V|P|1|i|n|1|a=b"))
+- id: cef_resource_ctx
+  context: resource
+  statement: set(resource.attributes["r"], ParseCEF("CEF:0|V|P|1|i|n|1|a=b"))
+- id: clf_00
+  context: log
+  statement: set(log.attributes["r"], ParseCLF("127.0.0.1 - frank [10/Oct/2000:13:55:36 -0700] \"GET /apache_pb.gif HTTP/1.0\" 200 2326"))
+- id: clfc_00
+  context: log
+  statement: set(log.attributes["r"], ParseCLF("127.0.0.1 - frank [10/Oct/2000:13:55:36 -0700] \"GET /apache_pb.gif HTTP/1.0\" 200 2326", "combined"))
+- id: clf_01
+  context: log
+  statement: set(log.attributes["r"], ParseCLF("127.0.0.1 - frank [10/Oct/2000:13:55:36 -0700] \"GET /apache_pb.gif HTTP/1.0\" 200 -"))
+- id: clfc_01
+  context: log
+  statement: set(log.attributes["r"], ParseCLF("127.0.0.1 - frank [10/Oct/2000:13:55:36 -0700] \"GET /apache_pb.gif HTTP/1.0\" 200 -", "combined"))
+- id: clf_02
+  context: log
+  statement: set(log.attributes["r"], ParseCLF("127.0.0.1 ident frank [10/Oct/2000:13:55:36 -0700] \"-\" 408 -"))
+- id: clfc_02
+  context: log
+  statement: set(log.attributes["r"], ParseCLF("127.0.0.1 ident frank [10/Oct/2000:13:55:36 -0700] \"-\" 408 -", "combined"))
+- id: clf_03
+  context: log
+  statement: set(log.attributes["r"], ParseCLF("127.0.0.1 - - [10/Oct/2000:13:55:36 -0700] \"GET /a b c HTTP/1.1\" 304 0"))
+- id: clfc_03
+  context: log
+  statement: set(log.attributes["r"], ParseCLF("127.0.0.1 - - [10/Oct/2000:13:55:36 -0700] \"GET /a b c HTTP/1.1\" 304 0", "combined"))
+- id: clf_04
+  context: log
+  statement: set(log.attributes["r"], ParseCLF("127.0.0.1 - - [10/Oct/2000:13:55:36 -0700] \"GET /a\\x22b\\\"c\\\\d\\n\\t HTTP/1.1\" 200 5"))
+- id: clfc_04
+  context: log
+  statement: set(log.attributes["r"], ParseCLF("127.0.0.1 - - [10/Oct/2000:13:55:36 -0700] \"GET /a\\x22b\\\"c\\\\d\\n\\t HTTP/1.1\" 200 5", "combined"))
+- id: clf_05
+  context: log
+  statement: set(log.attributes["r"], ParseCLF("127.0.0.1 - - [10/Oct/2000:13:55:36 -0700] \"GET /\\xZZ HTTP/1.1\" 200 5"))
+- id: clfc_05
+  context: log
+  statement: set(log.attributes["r"], ParseCLF("127.0.0.1 - - [10/Oct/2000:13:55:36 -0700] \"GET /\\xZZ HTTP/1.1\" 200 5", "combined"))
+- id: clf_06
+  context: log
+  statement: set(log.attributes["r"], ParseCLF("127.0.0.1 - - [10/Oct/2000:13:55:36 -0700] \"GET / HTTP/1.1\" abc 5"))
+- id: clfc_06
+  context: log
+  statement: set(log.attributes["r"], ParseCLF("127.0.0.1 - - [10/Oct/2000:13:55:36 -0700] \"GET / HTTP/1.1\" abc 5", "combined"))
+- id: clf_07
+  context: log
+  statement: set(log.attributes["r"], ParseCLF("127.0.0.1 - - [10/Oct/2000:13:55:36 -0700] \"GET / HTTP/1.1\" 200 xyz"))
+- id: clfc_07
+  context: log
+  statement: set(log.attributes["r"], ParseCLF("127.0.0.1 - - [10/Oct/2000:13:55:36 -0700] \"GET / HTTP/1.1\" 200 xyz", "combined"))
+- id: clf_08
+  context: log
+  statement: set(log.attributes["r"], ParseCLF("  127.0.0.1 - - [10/Oct/2000:13:55:36 -0700] \"GET / HTTP/1.1\" 200 5  "))
+- id: clfc_08
+  context: log
+  statement: set(log.attributes["r"], ParseCLF("  127.0.0.1 - - [10/Oct/2000:13:55:36 -0700] \"GET / HTTP/1.1\" 200 5  ", "combined"))
+- id: clf_09
+  context: log
+  statement: set(log.attributes["r"], ParseCLF("127.0.0.1 - - [10/Oct/2000:13:55:36 -0700] \"GET / HTTP/1.1\" 200 5 \"http://ref/\" \"Mozilla/5.0\""))
+- id: clfc_09
+  context: log
+  statement: set(log.attributes["r"], ParseCLF("127.0.0.1 - - [10/Oct/2000:13:55:36 -0700] \"GET / HTTP/1.1\" 200 5 \"http://ref/\" \"Mozilla/5.0\"", "combined"))
+- id: clf_10
+  context: log
+  statement: set(log.attributes["r"], ParseCLF("127.0.0.1 - - [10/Oct/2000:13:55:36 -0700] \"GET / HTTP/1.1\" -1 5"))
+- id: clfc_10
+  context: log
+  statement: set(log.attributes["r"], ParseCLF("127.0.0.1 - - [10/Oct/2000:13:55:36 -0700] \"GET / HTTP/1.1\" -1 5", "combined"))
+- id: clf_11
+  context: log
+  statement: set(log.attributes["r"], ParseCLF("127.0.0.1 - - [10/Oct/2000:13:55:36 -0700] \"GET / HTTP/1.1\" +200 5"))
+- id: clfc_11
+  context: log
+  statement: set(log.attributes["r"], ParseCLF("127.0.0.1 - - [10/Oct/2000:13:55:36 -0700] \"GET / HTTP/1.1\" +200 5", "combined"))
+- id: clf_12
+  context: log
+  statement: set(log.attributes["r"], ParseCLF("not a clf line"))
+- id: clfc_12
+  context: log
+  statement: set(log.attributes["r"], ParseCLF("not a clf line", "combined"))
+- id: clf_13
+  context: log
+  statement: set(log.attributes["r"], ParseCLF("127.0.0.1 - - [] \"GET / HTTP/1.1\" 200 5"))
+- id: clfc_13
+  context: log
+  statement: set(log.attributes["r"], ParseCLF("127.0.0.1 - - [] \"GET / HTTP/1.1\" 200 5", "combined"))
+- id: clf_explicit
+  context: log
+  statement: set(log.attributes["r"], ParseCLF("127.0.0.1 - - [10/Oct/2000:13:55:36 -0700] \"GET / HTTP/1.1\" 200 5", "clf"))
+- id: clfc_full
+  context: log
+  statement: set(log.attributes["r"], ParseCLF("1.2.3.4 - bob [10/Oct/2000:13:55:36 -0700] \"POST /x?y=1 HTTP/2\" 201 1234 \"-\" \"curl/8.0 \\\"q\\\"\"", "combined"))
+- id: clf_bad_format
+  context: log
+  statement: set(log.attributes["r"], ParseCLF("x", "json"))
+- id: clf_attr_format
+  context: log
+  statement: set(log.attributes["r"], ParseCLF("x", log.attributes["s"]))
+- id: clf_empty
+  context: log
+  statement: set(log.attributes["r"], ParseCLF(""))
+- id: clf_span_ctx
+  context: span
+  statement: set(span.attributes["r"], ParseCLF("x"))
+- id: elf_00
+  context: log
+  statement: set(log.attributes["r"], ParseELF("#Version: 1.0\n#Fields: date time c-ip cs-method\n2000-01-01 12:00:00 10.0.0.1 GET\n2000-01-01 12:00:01 10.0.0.2 POST"))
+- id: elf_01
+  context: log
+  statement: set(log.attributes["r"], ParseELF("#Version: 1.0\n#Software: Microsoft Internet Information Services 10.0\n#Date: 2000-01-01 00:00:00\n#Start-Date: 2000-01-01 00:00:00\n#End-Date: 2000-01-02 00:00:00\n#Remark: hello world\n#Fields: a b\nx y"))
+- id: elf_02
+  context: log
+  statement: set(log.attributes["r"], ParseELF("#Version: 1.0\n#Fields: a b c\nx y"))
+- id: elf_03
+  context: log
+  statement: set(log.attributes["r"], ParseELF("#Version: 1.0\n#Fields: a b\nx y z"))
+- id: elf_04
+  context: log
+  statement: set(log.attributes["r"], ParseELF("#Version: 1.0\n#Fields: a b\n\"quoted value\" \"with \"\"escape\"\" inside\""))
+- id: elf_05
+  context: log
+  statement: set(log.attributes["r"], ParseELF("#Version: 1.0\n#Fields: a b\n\"unterminated"))
+- id: elf_06
+  context: log
+  statement: set(log.attributes["r"], ParseELF("#Fields: a b\nx y"))
+- id: elf_07
+  context: log
+  statement: set(log.attributes["r"], ParseELF("#Version: 1.0\nx y"))
+- id: elf_08
+  context: log
+  statement: set(log.attributes["r"], ParseELF("#Version: 1.0\n#Fields: a b\nx y\n#Fields: c\nz"))
+- id: elf_09
+  context: log
+  statement: set(log.attributes["r"], ParseELF("#Version: 1.0\r\n#Fields: a b\r\nx\ty\r\n\r\nq r\r\n"))
+- id: elf_10
+  context: log
+  statement: set(log.attributes["r"], ParseELF("#Version: 1.0\n#Fields a b\nx y"))
+- id: elf_11
+  context: log
+  statement: set(log.attributes["r"], ParseELF("#Version: 1.0\n#Fields"))
+- id: elf_12
+  context: log
+  statement: set(log.attributes["r"], ParseELF("#Version: 1.0\n#Bogus: 1\n#Remark\n#Fields: a\nx"))
+- id: elf_13
+  context: log
+  statement: set(log.attributes["r"], ParseELF("#VERSION: 2.0\n#fields: a\nx"))
+- id: elf_14
+  context: log
+  statement: set(log.attributes["r"], ParseELF("#Version: 1.0"))
+- id: elf_15
+  context: log
+  statement: set(log.attributes["r"], ParseELF("#Version: 1.0\n#Fields: a a\nx y"))
+- id: elf_16
+  context: log
+  statement: set(log.attributes["r"], ParseELF("#Version: 1.0\n#Fields: a\n\"\"\"\""))
+- id: elf_17
+  context: log
+  statement: set(log.attributes["r"], ParseELF("#Version: 1.0\n#Fields: a b\n\"x\"y z"))
+- id: elf_18
+  context: log
+  statement: set(log.attributes["r"], ParseELF("#Version: 1.0\n  #Fields:   a   b  \n  x   y  "))
+- id: elf_19
+  context: log
+  statement: set(log.attributes["r"], ParseELF("#Version: 1.0\n#Date: 2000-01-01 00:00:00\n#Date: 2001-01-01 00:00:00\n#Fields: a\n1"))
+- id: elf_20
+  context: log
+  statement: set(log.attributes["r"], ParseELF("#Version: 1.0\n#Version: 2.0\n#Fields: a\n1"))
+- id: elf_21
+  context: log
+  statement: set(log.attributes["r"], ParseELF("#Version: 1.0\n#Fields: a b\n\"x\"\"y\" z"))
+- id: elf_22
+  context: log
+  statement: set(log.attributes["r"], ParseELF("#Version:1.0\n#Fields:a\n1"))
+- id: elf_23
+  context: log
+  statement: set(log.attributes["r"], ParseELF(""))
+- id: elf_span_ctx
+  context: span
+  statement: set(span.attributes["r"], ParseELF("#Version: 1.0"))
+- id: leef_00
+  context: log
+  statement: set(log.attributes["r"], ParseLEEF("LEEF:1.0|Microsoft|MSExchange|2016|15345|src=192.0.2.0\tdst=172.50.123.1\tsev=5"))
+- id: leef_01
+  context: log
+  statement: set(log.attributes["r"], ParseLEEF("Sep 19 08:26:10 host LEEF:1.0|Vendor|Product|1.0|evt|a=1\tb=2"))
+- id: leef_02
+  context: log
+  statement: set(log.attributes["r"], ParseLEEF("LEEF:2.0|Vendor|Product|1.0|evt|^|a=1^b=2^c=3"))
+- id: leef_03
+  context: log
+  statement: set(log.attributes["r"], ParseLEEF("LEEF:2.0|Vendor|Product|1.0|evt|0x5e|a=1^b=2"))
+- id: leef_04
+  context: log
+  statement: set(log.attributes["r"], ParseLEEF("LEEF:2.0|Vendor|Product|1.0|evt|0X5E|a=1^b=2"))
+- id: leef_05
+  context: log
+  statement: set(log.attributes["r"], ParseLEEF("LEEF:2.0|Vendor|Product|1.0|evt|a=1\tb=2"))
+- id: leef_06
+  context: log
+  statement: set(log.attributes["r"], ParseLEEF("LEEF:2.0|Vendor|Product|1.0|evt"))
+- id: leef_07
+  context: log
+  statement: set(log.attributes["r"], ParseLEEF("LEEF:2.0|Vendor|Product|1.0|evt|"))
+- id: leef_08
+  context: log
+  statement: set(log.attributes["r"], ParseLEEF("LEEF:2.0|Vendor|Product|1.0|evt||a=1\tb=2"))
+- id: leef_09
+  context: log
+  statement: set(log.attributes["r"], ParseLEEF("LEEF:2.0|Vendor|Product|1.0|evt|^|"))
+- id: leef_10
+  context: log
+  statement: set(log.attributes["r"], ParseLEEF("LEEF:2.0|Vendor|Product|1.0|evt|ab|a=1"))
+- id: leef_11
+  context: log
+  statement: set(log.attributes["r"], ParseLEEF("LEEF:2.0|Vendor|Product|1.0|evt|0x|a=1"))
+- id: leef_12
+  context: log
+  statement: set(log.attributes["r"], ParseLEEF("LEEF:2.0|Vendor|Product|1.0|evt|0xzz|a=1"))
+- id: leef_13
+  context: log
+  statement: set(log.attributes["r"], ParseLEEF("LEEF:2.0|Vendor|Product|1.0|evt|0x5e5f|a=1"))
+- id: leef_14
+  context: log
+  statement: set(log.attributes["r"], ParseLEEF("LEEF:2.0|Vendor|Product|1.0|evt|0x5|a=1"))
+- id: leef_15
+  context: log
+  statement: set(log.attributes["r"], ParseLEEF("LEEF:1.0|Vendor|Product|1.0"))
+- id: leef_16
+  context: log
+  statement: set(log.attributes["r"], ParseLEEF("LEEF:1.0|Vendor|Product"))
+- id: leef_17
+  context: log
+  statement: set(log.attributes["r"], ParseLEEF("LEEF:3.0|Vendor|Product|1.0|evt|a=1"))
+- id: leef_18
+  context: log
+  statement: set(log.attributes["r"], ParseLEEF("LEEF:1.0"))
+- id: leef_19
+  context: log
+  statement: set(log.attributes["r"], ParseLEEF("LEEF:1.0|V|P|1|e|a=1\ta=2\tb\t=c\t\td=x=y"))
+- id: leef_20
+  context: log
+  statement: set(log.attributes["r"], ParseLEEF("LEEF:1.0|V|P|1|e|a=1|b=2"))
+- id: leef_21
+  context: log
+  statement: set(log.attributes["r"], ParseLEEF("LEEF:2.0|V|P|1|e|a=1|b=2"))
+- id: leef_22
+  context: log
+  statement: set(log.attributes["r"], ParseLEEF("LEEF:1.0|V|P|1|e| a = 1 \tb=2 "))
+- id: leef_23
+  context: log
+  statement: set(log.attributes["r"], ParseLEEF("nothing"))
+- id: leef_24
+  context: log
+  statement: set(log.attributes["r"], ParseLEEF(""))
+- id: leef_span_ctx
+  context: span
+  statement: set(span.attributes["r"], ParseLEEF("LEEF:1.0|V|P|1|e|a=1"))

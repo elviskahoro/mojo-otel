@@ -940,6 +940,27 @@ def parse_ip(s: String) -> List[UInt8]:
     var i = 0
     var groups = List[Int]()
     var n = len(b)
+    var tail4 = List[UInt8]()
+    var dot = -1
+    for k in range(n):
+        if b[k] == 46:
+            dot = k
+            break
+    if dot >= 0:  # IPv6 with an embedded dotted IPv4 tail
+        var lc = -1
+        for k in range(n):
+            if b[k] == 58:
+                lc = k
+        if lc < 0 or lc > dot:
+            return List[UInt8]()
+        tail4 = parse_ip(sub(s, lc + 1, n))
+        if len(tail4) != 4:
+            return List[UInt8]()
+        n = lc + 1
+        if lc > 0 and b[lc - 1] == 58:
+            n = lc + 1  # keep the `::`
+        else:
+            n = lc  # drop the single `:` before the tail
     while i < n:
         if b[i] == 58 and i + 1 < n and b[i + 1] == 58:
             if dbl >= 0:
@@ -972,6 +993,9 @@ def parse_ip(s: String) -> List[UInt8]:
         if nd == 0 or nd > 4:
             return List[UInt8]()
         groups.append(v)
+    if len(tail4) == 4:
+        groups.append((Int(tail4[0]) << 8) | Int(tail4[1]))
+        groups.append((Int(tail4[2]) << 8) | Int(tail4[3]))
     if dbl < 0 and len(groups) != 8:
         return List[UInt8]()
     if dbl >= 0 and len(groups) > 7:
@@ -1235,3 +1259,93 @@ def murmur3_128(data: Span[UInt8, _]) -> List[UInt64]:
     out.append(h1)
     out.append(h2)
     return out^
+
+
+# ---------------------------------------------------------------------------
+# Community ID (v1) flow hash, as the OTTL CommunityID converter
+
+def _is_v4_mapped(ip: List[UInt8]) -> Bool:
+    for i in range(10):
+        if ip[i] != 0:
+            return False
+    return ip[10] == 255 and ip[11] == 255
+
+
+def _tail4(ip: List[UInt8]) -> List[UInt8]:
+    var o = List[UInt8]()
+    for i in range(12, 16):
+        o.append(ip[i])
+    return o^
+
+
+def community_id(
+    src_ip: String, src_port: Int, dst_ip: String, dst_port: Int, protocol: String, seed: Int
+) raises -> String:
+    if src_port < 0 or src_port > 65535:
+        raise Error("ottl: CommunityID: source port must be between 0 and 65535, got " + String(src_port))
+    var sip = parse_ip(src_ip)
+    if len(sip) == 0:
+        raise Error("ottl: CommunityID: invalid source IP: " + src_ip)
+    if dst_port < 0 or dst_port > 65535:
+        raise Error("ottl: CommunityID: destination port must be between 0 and 65535, got " + String(dst_port))
+    var dip = parse_ip(dst_ip)
+    if len(dip) == 0:
+        raise Error("ottl: CommunityID: invalid destination IP: " + dst_ip)
+    var proto = 6
+    if protocol == "TCP":
+        proto = 6
+    elif protocol == "ICMP":
+        proto = 1
+    elif protocol == "UDP":
+        proto = 17
+    elif protocol == "RSVP":
+        proto = 46
+    elif protocol == "ICMP6":
+        proto = 58
+    elif protocol == "SCTP":
+        proto = 132
+    else:
+        raise Error("ottl: CommunityID: unsupported protocol: " + protocol)
+    if seed < 0 or seed > 65535:
+        raise Error("ottl: CommunityID: seed must be between 0 and 65535, got " + String(seed))
+    if len(sip) == 16 and _is_v4_mapped(sip):
+        sip = _tail4(sip)
+    if len(dip) == 16 and _is_v4_mapped(dip):
+        dip = _tail4(dip)
+    var sp = src_port
+    var dp = dst_port
+    var swap = False
+    if len(sip) != len(dip):
+        swap = len(sip) > len(dip)
+    else:
+        var cmp = 0
+        for i in range(len(sip)):
+            if sip[i] != dip[i]:
+                cmp = 1 if sip[i] > dip[i] else -1
+                break
+        if cmp > 0:
+            swap = True
+        elif cmp == 0 and sp > dp:
+            swap = True
+    var a = sip.copy()
+    var b = dip.copy()
+    if swap:
+        a = dip.copy()
+        b = sip.copy()
+        var t = sp
+        sp = dp
+        dp = t
+    var tuple = List[UInt8]()
+    tuple.append(UInt8(seed >> 8))
+    tuple.append(UInt8(seed & 255))
+    for x in a:
+        tuple.append(x)
+    for x in b:
+        tuple.append(x)
+    tuple.append(UInt8(proto))
+    tuple.append(0)
+    tuple.append(UInt8(sp >> 8))
+    tuple.append(UInt8(sp & 255))
+    tuple.append(UInt8(dp >> 8))
+    tuple.append(UInt8(dp & 255))
+    return "1:" + base64_encode(sha1(tuple), False, True)

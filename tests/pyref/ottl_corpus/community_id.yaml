@@ -1,0 +1,87 @@
+- id: cid_readme
+  context: log
+  statement: set(log.attributes["r"], CommunityID("192.168.1.1", 54321, "10.0.0.1", 90, "UDP", 2))
+- id: cid_default
+  context: log
+  statement: set(log.attributes["r"], CommunityID("192.168.1.1", 54321, "10.0.0.1", 90))
+- id: cid_tcp
+  context: log
+  statement: set(log.attributes["r"], CommunityID("1.2.3.4", 1122, "5.6.7.8", 3344, "TCP"))
+- id: cid_swapped
+  context: log
+  statement: set(log.attributes["r"], CommunityID("5.6.7.8", 3344, "1.2.3.4", 1122, "TCP"))
+- id: cid_same_ip_ports
+  context: log
+  statement: set(log.attributes["r"], CommunityID("1.2.3.4", 9000, "1.2.3.4", 80, "TCP"))
+- id: cid_same_ip_ports_rev
+  context: log
+  statement: set(log.attributes["r"], CommunityID("1.2.3.4", 80, "1.2.3.4", 9000, "TCP"))
+- id: cid_icmp
+  context: log
+  statement: set(log.attributes["r"], CommunityID("192.168.0.89", 8, "192.168.0.1", 0, "ICMP"))
+- id: cid_icmp6
+  context: log
+  statement: set(log.attributes["r"], CommunityID("fe80::200:86ff:fe05:80da", 135, "fe80::260:97ff:fe07:69ea", 0, "ICMP6"))
+- id: cid_sctp
+  context: log
+  statement: set(log.attributes["r"], CommunityID("192.168.170.8", 7, "192.168.170.56", 80, "SCTP"))
+- id: cid_rsvp
+  context: log
+  statement: set(log.attributes["r"], CommunityID("10.0.0.1", 0, "10.0.0.2", 0, "RSVP"))
+- id: cid_v6
+  context: log
+  statement: set(log.attributes["r"], CommunityID("2001:db8::1", 443, "2001:db8::2", 50000, "TCP", 7))
+- id: cid_v6_swapped
+  context: log
+  statement: set(log.attributes["r"], CommunityID("2001:db8::2", 50000, "2001:db8::1", 443, "TCP", 7))
+- id: cid_mixed_family
+  context: log
+  statement: set(log.attributes["r"], CommunityID("10.0.0.1", 1, "2001:db8::1", 2, "TCP"))
+- id: cid_mixed_family_rev
+  context: log
+  statement: set(log.attributes["r"], CommunityID("2001:db8::1", 2, "10.0.0.1", 1, "TCP"))
+- id: cid_seed_max
+  context: log
+  statement: set(log.attributes["r"], CommunityID("1.2.3.4", 1, "5.6.7.8", 2, "UDP", 65535))
+- id: cid_seed_over
+  context: log
+  statement: set(log.attributes["r"], CommunityID("1.2.3.4", 1, "5.6.7.8", 2, "UDP", 65536))
+- id: cid_seed_neg
+  context: log
+  statement: set(log.attributes["r"], CommunityID("1.2.3.4", 1, "5.6.7.8", 2, "UDP", -1))
+- id: cid_port_over
+  context: log
+  statement: set(log.attributes["r"], CommunityID("1.2.3.4", 65536, "5.6.7.8", 2))
+- id: cid_dport_neg
+  context: log
+  statement: set(log.attributes["r"], CommunityID("1.2.3.4", 1, "5.6.7.8", -2))
+- id: cid_bad_ip
+  context: log
+  statement: set(log.attributes["r"], CommunityID("not-an-ip", 1, "5.6.7.8", 2))
+- id: cid_bad_proto
+  context: log
+  statement: set(log.attributes["r"], CommunityID("1.2.3.4", 1, "5.6.7.8", 2, "GRE"))
+- id: cid_lower_proto
+  context: log
+  statement: set(log.attributes["r"], CommunityID("1.2.3.4", 1, "5.6.7.8", 2, "tcp"))
+- id: cid_attrs
+  context: log
+  statement: set(log.attributes["r"], CommunityID("1.2.3.4", log.attributes["n"], "5.6.7.8", 2, log.attributes["s"]))
+- id: cid_few_args
+  context: log
+  statement: set(log.attributes["r"], CommunityID("1.2.3.4", 1, "5.6.7.8"))
+- id: cid_named
+  context: log
+  statement: set(log.attributes["r"], CommunityID(source_i_p="1.2.3.4", source_port=1, destination_i_p="5.6.7.8", destination_port=2, protocol="UDP", seed=3))
+- id: cid_loopback_v6
+  context: log
+  statement: set(log.attributes["r"], CommunityID("::1", 1, "::2", 2))
+- id: cid_v4mapped
+  context: log
+  statement: set(log.attributes["r"], CommunityID("::ffff:1.2.3.4", 1, "5.6.7.8", 2))
+- id: cid_named_real_names
+  context: log
+  statement: set(log.attributes["r"], CommunityID(sourceIP="1.2.3.4", sourcePort=1, destinationIP="5.6.7.8", destinationPort=2))
+- id: cid_v6_embedded_v4
+  context: log
+  statement: set(log.attributes["r"], CommunityID("64:ff9b::1.2.3.4", 1, "5.6.7.8", 2))
