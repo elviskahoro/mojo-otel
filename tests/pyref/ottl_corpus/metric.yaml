@@ -166,12 +166,10 @@
   context: metric
   statement: aggregate_on_attributes("sum", ["s"])
   metric_type: sum
-  xfail: not implemented (see docs/ottl-coverage.md)
 - id: metric_048
   context: metric
   statement: aggregate_on_attributes("max")
   metric_type: sum
-  xfail: not implemented (see docs/ottl-coverage.md)
 - id: metric_049
   context: metric
   statement: convert_exponential_histogram_to_histogram("upper", 4)

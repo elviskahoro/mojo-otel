@@ -377,8 +377,8 @@ struct _Parser(Movable):
         var st = Statement(name, self.src)
         st.call = self.parse_call()
         if _is_metric_editor(name):
-            if self.ctx != Ctx.METRIC:
-                raise self.err(name + " is only available in the metric context")
+            if self.ctx != (Ctx.DATAPOINT if _is_datapoint_editor(name) else Ctx.METRIC):
+                raise self.err(name + " is not available in the " + Ctx.name(self.ctx) + " context")
         else:
             var first = self.arena.kids[st.call][0]
             if self.arena.kind[first] != _N_PATH:
@@ -732,6 +732,14 @@ struct _Parser(Movable):
                 var da0 = self.arena.kids[n][1]
                 if self.arena.kind[da0] == _N_LIT:
                     raise self.err(name + ": the second argument must be a duration")
+        if _is_datapoint_editor(name) or name == "convert_gauge_to_sum":
+            var ma = self.arena.kids[n][1]
+            if self.arena.kind[ma] == _N_LIT and self.arena.lit[ma].kind != AnyValue.BOOL:
+                raise self.err(name + ": monotonic must be a bool")
+        if _is_datapoint_editor(name):
+            var ta1 = self.arena.kids[n][0]
+            if self.arena.kind[ta1] == _N_LIT and self.arena.lit[ta1].kind == AnyValue.STR and self.arena.lit[ta1].s != "delta" and self.arena.lit[ta1].s != "cumulative":
+                raise self.err("unknown aggregation temporality: " + self.arena.lit[ta1].s)
         if name == "convert_gauge_to_sum":
             var ta = self.arena.kids[n][0]
             if self.arena.kind[ta] == _N_LIT and self.arena.lit[ta].kind == AnyValue.STR and self.arena.lit[ta].s != "delta" and self.arena.lit[ta].s != "cumulative":
@@ -837,7 +845,12 @@ def _is_metric_editor(name: String) -> Bool:
         or name == "extract_sum_metric" or name == "extract_count_metric"
         or name == "copy_metric" or name == "scale_metric" or name == "extract_avg_metric"
         or name == "aggregate_on_attributes" or name == "aggregate_on_attribute_value"
+        or _is_datapoint_editor(name)
     )
+
+
+def _is_datapoint_editor(name: String) -> Bool:
+    return name == "convert_summary_count_val_to_sum" or name == "convert_summary_sum_val_to_sum"
 
 
 def _pname(p: String) -> String:
@@ -870,6 +883,8 @@ def _sig(name: String) -> String:
         return "-"
     if name == "extract_avg_metric":
         return "suffix?"
+    if _is_datapoint_editor(name):
+        return "aggregation_temporality,monotonic,suffix?"
     if name == "aggregate_on_attributes":
         return "aggregation_function,attributes?"
     if name == "aggregate_on_attribute_value":
@@ -3610,6 +3625,30 @@ def _exec_metric_editor(mut blk: OttlBlock, call: Int, ed: String, mut env: Ottl
         if uv.kind != AnyValue.EMPTY:
             nm.unit = _want_str(uv, "unit")
         env.extra_metrics.append(nm^)
+        return
+    if _is_datapoint_editor(ed):
+        var tmp = _want_str(eval_node(blk.arena, blk.arena.kids[call][0], env), "aggregation_temporality")
+        var mono2 = eval_node(blk.arena, blk.arena.kids[call][1], env)
+        if tmp != "delta" and tmp != "cumulative":
+            raise Error("ottl: unknown aggregation temporality: " + tmp)
+        if m.kind != MetricKind.SUMMARY:
+            return
+        var is_count = ed == "convert_summary_count_val_to_sum"
+        var suf = String("_count") if is_count else String("_sum")
+        var suv = _opt(blk.arena, call, 2, env)
+        if suv.kind != AnyValue.EMPTY:
+            suf = _want_str(suv, "suffix")
+        var sm = Metric(m.name + suf, MetricKind.SUM, Temporality.DELTA if tmp == "delta" else Temporality.CUMULATIVE, mono2.i != 0)
+        sm.description = m.description
+        sm.unit = m.unit
+        # the real function converts every point of the summary on each call
+        for i in range(len(m.summary_points)):
+            ref sp = m.summary_points[i]
+            var np = NumberDataPoint(Int(sp.count), sp.time_unix_nano) if is_count else NumberDataPoint(Float64(sp.sum), sp.time_unix_nano)
+            np.start_time_unix_nano = sp.start_time_unix_nano
+            np.attributes = sp.attributes.copy()
+            sm.number_points.append(np^)
+        env.extra_metrics.append(sm^)
         return
     if ed == "extract_avg_metric":
         var suffix = String("_avg")

@@ -769,6 +769,7 @@ struct TransformProcessor(Processor):
                             batch.metrics[g].metrics.append(env.extra_metrics[xm].copy())
                         continue
                     # datapoint context
+                    env.extra_metrics = List[Metric]()
                     for p in range(len(env.metric.number_points)):
                         var src0 = env.metric.number_points[p].copy()
                         _load_dp_number(env, src0)
@@ -832,6 +833,8 @@ struct TransformProcessor(Processor):
                         pt.flags = env.dp_flags
                         env.metric.summary_points[p] = pt^
                     batch.metrics[g].metrics[m] = env.metric.copy()
+                    for xm in range(len(env.extra_metrics)):
+                        batch.metrics[g].metrics.append(env.extra_metrics[xm].copy())
                 batch.metrics[g].resource = env.resource.copy()
                 batch.metrics[g].scope = env.scope.copy()
         out.append(batch^)
