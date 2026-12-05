@@ -85,6 +85,8 @@ def load(d, out):
             for sl in rl.get("scopeLogs", []):
                 for r in sl.get("logRecords", []):
                     r = dict(r)
+                    if r.get("body", {}).get("stringValue") == "PROBE":
+                        continue  # readiness probe files (fl_scenarios.wait_first_scan)
                     r.pop("observedTimeUnixNano", None)
                     r["attributes"] = sorted(r.get("attributes", []), key=lambda a: a["key"])
                     for a in r["attributes"]:
@@ -107,6 +109,19 @@ sc_sort = True
 def main():
     global sc_sort
     name = sys.argv[1]
+    loops = int(os.environ.get("FLAKE_LOOPS", "1"))
+    if loops > 1:
+        bad = 0
+        for i in range(loops):
+            if main1(name) != 0:
+                bad += 1
+        print("LOOP RESULT %s: %d/%d failed" % (name, bad, loops))
+        return 1 if bad else 0
+    return main1(name)
+
+
+def main1(name):
+    global sc_sort
     scen = sc.SCENARIOS[name]
     sc_sort = scen.get("sort", True)
     if scen.get("sort_all"):

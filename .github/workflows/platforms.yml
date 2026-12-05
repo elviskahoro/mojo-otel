@@ -13,6 +13,9 @@ on:
       test_only:
         description: 'only run test files whose path contains this (empty: all)'
         default: ''
+      flake_loops:
+        description: 'repeat each filelog comparison scenario N times (flake hunting)'
+        default: '1'
       file_timeout:
         description: 'per-test-file timeout, seconds'
         default: '600'
@@ -41,6 +44,7 @@ jobs:
         env:
           TEST_FILE_TIMEOUT: ${{ inputs.file_timeout || '600' }}
           TEST_ONLY: ${{ inputs.test_only }}
+          FLAKE_LOOPS: ${{ inputs.flake_loops || '1' }}
           RWX_PARALLEL_INDEX: ${{ matrix.shard }}
           RWX_PARALLEL_TOTAL: ${{ inputs.shards || '1' }}
         run: pixi run test

@@ -39,10 +39,28 @@ def basic():
         w(d, "a.log", "\nappended later\n", "a")
     return {"config": cfg("    include_file_path: true\n    include_file_name_resolved: true\n    include_file_record_number: true\n"), "run": run}
 
+def wait_first_scan(d, timeout=90):
+    """start_at: end ignores files present at the first scan, but reads files created
+    later from the beginning. So create probe files until one is exported: that proves
+    the first scan is done (no fixed warmup). Probe records are dropped by fl_diff."""
+    out = os.environ["FL_OUT"]
+    t0 = time.time()
+    n = 0
+    while time.time() - t0 < timeout:
+        w(d, "zprobe%d.log" % n, "PROBE\n")
+        n += 1
+        time.sleep(0.3)
+        try:
+            if "zprobe" in open(out).read():
+                return
+        except OSError:
+            pass
+    raise SystemExit("collector never completed its first scan")
+
 @scenario
 def start_end():
     def run(d, which):
-        time.sleep(0.5)
+        wait_first_scan(d)
         w(d, "a.log", "new1\nnew2\n", "a")
         w(d, "c.log", "created later 1\ncreated later 2\n")
     return {"config": cfg().replace("start_at: beginning", "start_at: end"),
