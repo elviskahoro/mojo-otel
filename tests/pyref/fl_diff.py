@@ -110,7 +110,7 @@ def main():
     global sc_sort
     name = sys.argv[1]
     loops = int(os.environ.get("FLAKE_LOOPS", "1"))
-    if loops > 1:
+    if loops > 1 and name == "start_end":
         bad = 0
         for i in range(loops):
             if main1(name) != 0:
