@@ -719,18 +719,15 @@
 - id: log_converters_235
   context: log
   statement: set(log.attributes["r"], UserAgent("curl/7.81.0"))
-  xfail: not implemented (see docs/ottl-coverage.md)
 - id: log_converters_236
   context: log
   statement: set(log.attributes["r"], Murmur3Hash("name"))
 - id: log_converters_237
   context: log
   statement: set(log.attributes["r"], XXH3("name"))
-  xfail: not implemented (see docs/ottl-coverage.md)
 - id: log_converters_238
   context: log
   statement: set(log.attributes["r"], CommunityID("192.168.1.1", 54321, "10.0.0.1", 90, "UDP", 2))
-  xfail: not implemented (see docs/ottl-coverage.md)
 - id: log_converters_239
   context: log
   statement: set(log.attributes["r"], ParseCSV("999-999-9999,Joe Smith,joe.smith@example.com", "phone,name,email"))
@@ -781,7 +778,6 @@
 - id: log_converters_252
   context: log
   statement: set(log.attributes["r"], XXH128("name"))
-  xfail: not implemented (see docs/ottl-coverage.md)
 - id: log_converters_253
   context: log
   statement: set(log.attributes["r"], UUID())

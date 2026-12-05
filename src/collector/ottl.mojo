@@ -36,6 +36,7 @@ from mojo_otel.collector.ottlfuncs import (
     split_quoted,
     check_layout,
     cidr_contains,
+    community_id,
     format_uuid,
     parse_ip,
     read_csv_row,
@@ -49,6 +50,9 @@ from mojo_otel.collector.ottlfuncs import (
 from mojo_otel.collector.regex import Regex
 from mojo_otel.collector.sha256 import sha256
 from mojo_otel.collector.sha512 import sha512
+from mojo_otel.collector.logparsers import parse_cef, parse_clf, parse_elf, parse_leef
+from mojo_otel.collector.uaparser import parse_user_agent
+from mojo_otel.collector.xxh3 import xxh3_128, xxh3_64
 from mojo_otel.sdk.logger import now_unix_nano
 from mojo_otel.collector.util import find_at, from_bytes, hex_of, lower, split_on, starts_with, sub, upper
 from mojo_otel.collector.yaml import parse_float
@@ -594,7 +598,7 @@ struct _Parser(Movable):
     def parse_call(mut self) raises -> Int:
         var name = self.cur().text
         var sig = _sig(name)
-        if sig.byte_length() == 0:
+        if sig.byte_length() == 0 or (self.ctx != Ctx.LOG and (name == "ParseCEF" or name == "ParseCLF" or name == "ParseELF" or name == "ParseLEEF")):
             raise self.err("unknown function '" + name + "'")
         var params = split_on(sig, 44)
         var variadic = False
@@ -706,7 +710,13 @@ struct _Parser(Movable):
                 var lk = self.arena.kids[n][li]
                 if self.arena.kind[lk] == _N_LIT and self.arena.lit[lk].kind != AnyValue.EMPTY:
                     raise self.err(name + ": expected a list of strings")
-        if name == "Murmur3Hash" or name == "Murmur3Hash128" or name == "SliceToMap":
+        if name == "ParseCLF" and len(self.arena.kids[n]) > 1:
+            var fa = self.arena.kids[n][1]
+            if self.arena.kind[fa] != _N_LIT or self.arena.lit[fa].kind != AnyValue.STR:
+                raise self.err("ParseCLF: format must be a string literal")
+            if self.arena.lit[fa].s != "clf" and self.arena.lit[fa].s != "combined":
+                raise self.err("invalid format " + self.arena.lit[fa].s + ": must be clf or combined")
+        if name == "Murmur3Hash" or name == "Murmur3Hash128" or name == "XXH3" or name == "XXH128" or name == "UserAgent" or name == "SliceToMap":
             var ha0 = self.arena.kids[n][0]
             if self.arena.kind[ha0] == _N_LIST or self.arena.kind[ha0] == _N_MAP or (self.arena.kind[ha0] == _N_LIT and self.arena.lit[ha0].kind == AnyValue.EMPTY):
                 raise self.err(name + ": invalid argument")
@@ -963,7 +973,7 @@ def _sig(name: String) -> String:
         name == "Bool" or name == "Keys" or name == "Values" or name == "IsEmpty"
         or name == "ToCamelCase" or name == "ToSnakeCase" or name == "SHA1"
         or name == "SHA256" or name == "SHA512" or name == "MD5" or name == "FNV" or name == "Log"
-        or name == "URL"
+        or name == "URL" or name == "UserAgent"
     ):
         return "target"
     if (
@@ -987,10 +997,16 @@ def _sig(name: String) -> String:
         return "target,header,delimiter?,header_delimiter?,mode?"
     if name == "URL":
         return "target"
-    if name == "Hex" or name == "Murmur3Hash" or name == "Murmur3Hash128" or name == "IsValidLuhn":
+    if name == "Hex" or name == "Murmur3Hash" or name == "Murmur3Hash128" or name == "XXH3" or name == "XXH128" or name == "IsValidLuhn":
         return "target"
     if name == "SliceToMap":
         return "target,key_path?,value_path?"
+    if name == "ParseCEF" or name == "ParseELF" or name == "ParseLEEF":
+        return "target"
+    if name == "ParseCLF":
+        return "target,format?"
+    if name == "CommunityID":
+        return "source_i_p,source_port,destination_i_p,destination_port,protocol?,seed?"
     if name == "UUID" or name == "UUIDv7":
         return "ignored?"
     if name == "FormatTime":
@@ -2851,6 +2867,16 @@ def _call(mut a: Arena, n: Int, mut env: OttlEnv) raises -> AnyValue:
     if f == "UnixNano":
         return AnyValue(_want_int(v, f + " time"))
     var arg1 = _opt(a, n, 1, env)
+    if f == "CommunityID":
+        var cdst = _want_str(_opt(a, n, 2, env), "CommunityID destination IP")
+        var cdp = _want_int(_opt(a, n, 3, env), "CommunityID destination port")
+        var cproto = String("TCP")
+        if nk > 4:
+            cproto = _want_str(_opt(a, n, 4, env), "CommunityID protocol")
+        var cseed = 0
+        if nk > 5:
+            cseed = _want_int(_opt(a, n, 5, env), "CommunityID seed")
+        return AnyValue(community_id(_want_str(v, "CommunityID source IP"), _want_int(arg1, "CommunityID source port"), cdst, cdp, cproto, cseed))
     if f == "ParseCSV":
         var delim = String(",")
         var dv = _opt(a, n, 2, env)
@@ -2879,6 +2905,29 @@ def _call(mut a: Arena, n: Int, mut env: OttlEnv) raises -> AnyValue:
         for q in range(len(heads)):
             cm.put(heads[q], AnyValue(fields[q]))
         return cm^
+    if f == "ParseCEF" or f == "ParseELF" or f == "ParseLEEF" or f == "ParseCLF":
+        var pmsg = _want_str(v, f + " target")
+        if pmsg.byte_length() == 0:
+            raise Error("ottl: " + f + ": cannot parse empty message")
+        if f == "ParseCEF":
+            return parse_cef(pmsg)
+        if f == "ParseELF":
+            return parse_elf(pmsg)
+        if f == "ParseLEEF":
+            return parse_leef(pmsg)
+        return parse_clf(pmsg, nk > 1 and _want_str(_opt(a, n, 1, env), "ParseCLF format") == "combined")
+    if f == "UserAgent":
+        var uas = _want_str(v, "UserAgent target")
+        var up = parse_user_agent(uas)
+        var um = AnyValue.map()
+        um.put("user_agent.name", AnyValue(up[0]))
+        um.put("user_agent.original", AnyValue(uas))
+        um.put("user_agent.version", AnyValue(up[1]))
+        if up[2].byte_length() > 0:
+            um.put("os.name", AnyValue(up[2]))
+        if up[3].byte_length() > 0:
+            um.put("os.version", AnyValue(up[3]))
+        return um^
     if f == "URL":
         return _parse_url(_want_str(v, "URL target"))
     if f == "IsInCIDR":
@@ -2905,6 +2954,19 @@ def _call(mut a: Arena, n: Int, mut env: OttlEnv) raises -> AnyValue:
         for q in range(2):
             for k in range(8):
                 raw.append(UInt8((hh[q] >> UInt64(8 * k)) & 0xFF))
+        return AnyValue(hex_of(raw))
+    if f == "XXH3":
+        var xh = xxh3_64(_bytes_of(v, "XXH3"))
+        var raw = List[UInt8]()
+        for k in range(8):
+            raw.append(UInt8((xh >> UInt64(56 - 8 * k)) & 0xFF))
+        return AnyValue(hex_of(raw))
+    if f == "XXH128":
+        var xq = xxh3_128(_bytes_of(v, "XXH128"))
+        var raw = List[UInt8]()
+        for q in range(2):
+            for k in range(8):
+                raw.append(UInt8((xq[1 - q] >> UInt64(56 - 8 * k)) & 0xFF))
         return AnyValue(hex_of(raw))
     if f == "IsValidLuhn":
         if v.kind == AnyValue.EMPTY:

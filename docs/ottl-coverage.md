@@ -11,21 +11,22 @@ through the real collector and mojo-otelcol and compares the exported JSON and t
 | | count |
 |---|---|
 | functions in the real processor (editors and converters, incl. metric functions) | 133 |
-| implemented here | 112 |
-| missing | 20 |
+| implemented here | 120 |
+| missing | 12 |
 | not planned | 1 |
 | context paths (all contexts, as listed in the context READMEs) | 167 |
 | paths implemented | 159 |
 | paths accepted but not modelled (partial) | 0 |
 | paths missing / not planned | 1 / 7 |
-| differential corpus entries passing (same output / same accept-reject as the real collector) | 1279 / 1317 (97.1%) |
-| of the failures, documented known gaps (`xfail`) | 38 |
+| differential corpus entries passing (same output / same accept-reject as the real collector) | 1570 / 1604 (97.9%) |
+| of the failures, documented known gaps (`xfail`) | 34 |
 
 ### Corpus by file
 
 | file | entries | passing | known gaps |
 |---|---|---|---|
 | clickstack.yaml | 26 | 26 | 0 |
+| community_id.yaml | 29 | 29 | 0 |
 | csv_url.yaml | 33 | 33 | 0 |
 | datapoint.yaml | 51 | 49 | 2 |
 | dp_summary.yaml | 18 | 18 | 0 |
@@ -33,8 +34,9 @@ through the real collector and mojo-otelcol and compares the exported JSON and t
 | fn_args.yaml | 23 | 23 | 0 |
 | hash_misc.yaml | 55 | 55 | 0 |
 | log_basic.yaml | 7 | 7 | 0 |
-| log_converters.yaml | 318 | 293 | 25 |
+| log_converters.yaml | 318 | 297 | 21 |
 | log_editors.yaml | 169 | 169 | 0 |
+| logparse.yaml | 110 | 110 | 0 |
 | metric.yaml | 50 | 50 | 0 |
 | metric_agg.yaml | 51 | 51 | 0 |
 | parsers_misc.yaml | 37 | 37 | 0 |
@@ -46,6 +48,8 @@ through the real collector and mojo-otelcol and compares the exported JSON and t
 | span.yaml | 75 | 70 | 5 |
 | spanevent.yaml | 30 | 27 | 3 |
 | time_funcs.yaml | 53 | 51 | 2 |
+| useragent.yaml | 69 | 69 | 0 |
+| xxh.yaml | 79 | 79 | 0 |
 
 ## Functions
 
@@ -58,7 +62,7 @@ Priority applies to what is missing: P1 common in real configs, P2 useful, P3 ra
 | `Bool` | converter | done |  |  |
 | `clear` | editor | done |  |  |
 | `Coalesce` | converter | done |  |  |
-| `CommunityID` | converter | missing | P3 | deferred: protocol table and flow normalisation not ported |
+| `CommunityID` | converter | done |  | Community ID v1 (SHA-1, base64); protocols ICMP TCP UDP RSVP ICMP6 SCTP; IPv4-mapped IPv6 addresses count as IPv4; argument names are source_i_p and destination_i_p as in the real function |
 | `Concat` | converter | done |  | nil elements print as `<nil>` |
 | `ContainsValue` | converter | done |  |  |
 | `ConvertAttributesToElementsXML` | converter | missing | P3 | deferred: needs an XML writer and XPath |
@@ -158,13 +162,13 @@ Priority applies to what is missing: P1 common in real configs, P2 useful, P3 ra
 | `UnixNano` | converter | done |  |  |
 | `UnixSeconds` | converter | done |  |  |
 | `URL` | converter | done |  |  |
-| `UserAgent` | converter | missing | P3 | deferred: needs a user-agent database to match the real parser |
+| `UserAgent` | converter | done |  | uap-core user-agent and OS regexes as embedded by the real uap-go parser (scripts/gen_uaparser.py, no device parsers); see the UserAgent section below |
 | `UUID` | converter | done |  |  |
 | `UUIDv7` | converter | done |  |  |
 | `Values` | converter | done |  |  |
 | `Weekday` | converter | done |  |  |
-| `XXH128` | converter | missing | P3 | deferred: as XXH3 |
-| `XXH3` | converter | missing | P3 | deferred: XXH3 is a large algorithm; no test vectors cross-checked yet |
+| `XXH128` | converter | done |  | hex of the big-endian 128-bit hash (high word first); checked as XXH3 |
+| `XXH3` | converter | done |  | hex of the big-endian 64-bit hash (seed 0, default secret); checked against the real collector for lengths 0 to 3000 |
 | `Year` | converter | done |  |  |
 | `convert_sum_to_gauge` | editor (processor) | done |  |  |
 | `convert_gauge_to_sum` | editor (processor) | done |  | metric context |
@@ -181,10 +185,10 @@ Priority applies to what is missing: P1 common in real configs, P2 useful, P3 ra
 | `aggregate_on_attributes` | editor (processor) | done |  |  |
 | `aggregate_on_attribute_value` | editor (processor) | done |  |  |
 | `merge_histogram_buckets` | editor (processor) | missing | P3 | deferred: runs per datapoint with a target value; to be probed |
-| `ParseCEF` | converter (processor) | missing | P3 | deferred: format parsers not ported |
-| `ParseCLF` | converter (processor) | missing | P3 | deferred: format parsers not ported |
-| `ParseELF` | converter (processor) | missing | P3 | deferred: format parsers not ported |
-| `ParseLEEF` | converter (processor) | missing | P3 | deferred: format parsers not ported |
+| `ParseCEF` | converter (processor) | done |  | log context only; whitespace trimming is ASCII only (real: Unicode) |
+| `ParseCLF` | converter (processor) | done |  | log context only; format must be the literal "clf" or "combined" |
+| `ParseELF` | converter (processor) | done |  | log context only; warnings for short or long data lines are not logged |
+| `ParseLEEF` | converter (processor) | done |  | log context only; LEEF 1.0 and 2.0 |
 | `set_semconv_span_name` | editor (processor) | missing | P3 | deferred: needs the semantic-convention span name rules |
 
 ## Context paths
@@ -374,6 +378,11 @@ Paths are listed as in the context READMEs; `[""]` index forms fold into their b
   plain integers, so arithmetic (`Now() - log.time`) and the `Year()`/`UnixNano()` family work, but `set(attr, Duration(...))`
   stores an int where the real processor raises an error (a `time.Time`/`time.Duration` cannot be stored in a pdata map).
 - **ID values are bytes.** `span.trace_id`, `TraceID(...)` return bytes; the real values cannot be stored in attributes.
+- **UserAgent** uses the same uap-core `user_agent_parsers` and `os_parsers` tables that the real converter embeds (uap-go at
+  the commit pinned by contrib v0.166.0; regenerate with `scripts/gen_uaparser.py`), so the output matches the real parser on the
+  corpus (about 60 browsers, operating systems, bots and HTTP libraries). What can still differ: the real parser compiles the
+  regexes once, ours compiles them per call (about 4 ms per call), and a uap-core update changes both tables. The device
+  parsers (device family, brand, model) are not included because the converter does not use them.
 - **Map order.** `ParseJSON` keeps insertion order; the real collector's order is random. The corpus compares attribute and
   kvlist entries sorted by key.
 - **Regex dialect.** Go RE2 semantics are matched: leftmost-first, lazy quantifiers, `\\d \\w \\s \\b` ASCII only, `$` only at the

@@ -135,14 +135,14 @@ NOTES = {
     "ConvertAttributesToElementsXML": "deferred: needs an XML writer and XPath",
     "ConvertTextToElementsXML": "deferred: needs an XML writer and XPath",
     "set_semconv_span_name": "deferred: needs the semantic-convention span name rules",
-    "UserAgent": "deferred: needs a user-agent database to match the real parser",
-    "XXH3": "deferred: XXH3 is a large algorithm; no test vectors cross-checked yet",
-    "XXH128": "deferred: as XXH3",
-    "CommunityID": "deferred: protocol table and flow normalisation not ported",
-    "ParseCEF": "deferred: format parsers not ported",
-    "ParseCLF": "deferred: format parsers not ported",
-    "ParseELF": "deferred: format parsers not ported",
-    "ParseLEEF": "deferred: format parsers not ported",
+    "UserAgent": "uap-core user-agent and OS regexes as embedded by the real uap-go parser (scripts/gen_uaparser.py, no device parsers); see the UserAgent section below",
+    "XXH3": "hex of the big-endian 64-bit hash (seed 0, default secret); checked against the real collector for lengths 0 to 3000",
+    "XXH128": "hex of the big-endian 128-bit hash (high word first); checked as XXH3",
+    "CommunityID": "Community ID v1 (SHA-1, base64); protocols ICMP TCP UDP RSVP ICMP6 SCTP; IPv4-mapped IPv6 addresses count as IPv4; argument names are source_i_p and destination_i_p as in the real function",
+    "ParseCEF": "log context only; whitespace trimming is ASCII only (real: Unicode)",
+    "ParseCLF": "log context only; format must be the literal \"clf\" or \"combined\"",
+    "ParseELF": "log context only; warnings for short or long data lines are not logged",
+    "ParseLEEF": "log context only; LEEF 1.0 and 2.0",
     "convert_exponential_histogram_to_histogram": "deferred: distribution math to be matched against the real output",
     "merge_histogram_buckets": "deferred: runs per datapoint with a target value; to be probed",
     "extract_percentile_metric": "deferred: percentile estimation to be matched against the real output",
@@ -315,6 +315,11 @@ def build():
     L.append("  plain integers, so arithmetic (`Now() - log.time`) and the `Year()`/`UnixNano()` family work, but `set(attr, Duration(...))`")
     L.append("  stores an int where the real processor raises an error (a `time.Time`/`time.Duration` cannot be stored in a pdata map).")
     L.append("- **ID values are bytes.** `span.trace_id`, `TraceID(...)` return bytes; the real values cannot be stored in attributes.")
+    L.append("- **UserAgent** uses the same uap-core `user_agent_parsers` and `os_parsers` tables that the real converter embeds (uap-go at")
+    L.append("  the commit pinned by contrib v0.166.0; regenerate with `scripts/gen_uaparser.py`), so the output matches the real parser on the")
+    L.append("  corpus (about 60 browsers, operating systems, bots and HTTP libraries). What can still differ: the real parser compiles the")
+    L.append("  regexes once, ours compiles them per call (about 4 ms per call), and a uap-core update changes both tables. The device")
+    L.append("  parsers (device family, brand, model) are not included because the converter does not use them.")
     L.append("- **Map order.** `ParseJSON` keeps insertion order; the real collector's order is random. The corpus compares attribute and")
     L.append("  kvlist entries sorted by key.")
     L.append("- **Regex dialect.** Go RE2 semantics are matched: leftmost-first, lazy quantifiers, `\\\\d \\\\w \\\\s \\\\b` ASCII only, `$` only at the")

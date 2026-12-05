@@ -16,6 +16,9 @@ def fails(text: String, needle: String) raises -> Bool:
 
 
 def main() raises:
+    # an escaped quote inside a double-quoted scalar must not end the quote (a following ` #` is not a comment)
+    var esc = parse_yaml("k: \"say \\\"hi\\\"  #tag\"  # real comment\n")
+    check(esc.get("k").text == "say \"hi\"  #tag", "COL-022 escaped quote before ` #`: " + esc.get("k").text)
     var n = parse_yaml("""
 # comment
 a: 1
