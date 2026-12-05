@@ -11,15 +11,15 @@ through the real collector and mojo-otelcol and compares the exported JSON and t
 | | count |
 |---|---|
 | functions in the real processor (editors and converters, incl. metric functions) | 133 |
-| implemented here | 108 |
-| missing | 24 |
+| implemented here | 112 |
+| missing | 20 |
 | not planned | 1 |
 | context paths (all contexts, as listed in the context READMEs) | 167 |
 | paths implemented | 159 |
 | paths accepted but not modelled (partial) | 0 |
 | paths missing / not planned | 1 / 7 |
-| differential corpus entries passing (same output / same accept-reject as the real collector) | 1197 / 1239 (96.6%) |
-| of the failures, documented known gaps (`xfail`) | 42 |
+| differential corpus entries passing (same output / same accept-reject as the real collector) | 1256 / 1294 (97.1%) |
+| of the failures, documented known gaps (`xfail`) | 38 |
 
 ### Corpus by file
 
@@ -30,8 +30,9 @@ through the real collector and mojo-otelcol and compares the exported JSON and t
 | datapoint.yaml | 51 | 49 | 2 |
 | dp_summary.yaml | 18 | 18 | 0 |
 | filter.yaml | 48 | 48 | 0 |
+| hash_misc.yaml | 55 | 55 | 0 |
 | log_basic.yaml | 7 | 7 | 0 |
-| log_converters.yaml | 318 | 289 | 29 |
+| log_converters.yaml | 318 | 293 | 25 |
 | log_editors.yaml | 169 | 169 | 0 |
 | metric.yaml | 50 | 50 | 0 |
 | metric_agg.yaml | 51 | 51 | 0 |
@@ -94,7 +95,7 @@ Priority applies to what is missing: P1 common in real configs, P2 useful, P3 ra
 | `IsMatch` | converter | done |  | maps and lists are matched as their JSON text |
 | `IsRootSpan` | converter | done |  |  |
 | `IsString` | converter | done |  |  |
-| `IsValidLuhn` | converter | missing | P3 |  |
+| `IsValidLuhn` | converter | done |  |  |
 | `keep_keys` | editor | done |  |  |
 | `keep_matching_keys` | editor | done |  |  |
 | `Keys` | converter | done |  |  |
@@ -108,8 +109,8 @@ Priority applies to what is missing: P1 common in real configs, P2 useful, P3 ra
 | `Minute` | converter | done |  |  |
 | `Minutes` | converter | done |  |  |
 | `Month` | converter | done |  |  |
-| `Murmur3Hash` | converter | missing | P3 |  |
-| `Murmur3Hash128` | converter | missing | P3 |  |
+| `Murmur3Hash` | converter | done |  |  |
+| `Murmur3Hash128` | converter | done |  |  |
 | `Nanosecond` | converter | done |  |  |
 | `Nanoseconds` | converter | done |  |  |
 | `Now` | converter | done |  | returns Unix nanoseconds as an int (real: time.Time) |
@@ -131,7 +132,7 @@ Priority applies to what is missing: P1 common in real configs, P2 useful, P3 ra
 | `SHA1` | converter | done |  |  |
 | `SHA256` | converter | done |  |  |
 | `SHA512` | converter | done |  |  |
-| `SliceToMap` | converter | missing | P3 |  |
+| `SliceToMap` | converter | done |  |  |
 | `Sort` | converter | done |  | numbers sort before strings before bools; `order` must be asc or desc |
 | `SpanID` | converter | done |  | returns bytes |
 | `Split` | converter | done |  |  |

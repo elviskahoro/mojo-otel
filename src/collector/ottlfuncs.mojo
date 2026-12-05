@@ -1125,3 +1125,113 @@ def read_csv_row(row: String, delim: UInt8, lazy: Bool, ignore_quotes: Bool) rai
         for f in range(1, len(lines[li])):
             joined.append(lines[li][f])
     return joined^
+
+
+# ---------------------------------------------------------------------------
+# MurmurHash3 (seed 0): x86_32 and x64_128
+
+def _rotl64(x: UInt64, r: Int) -> UInt64:
+    return (x << UInt64(r)) | (x >> UInt64(64 - r))
+
+
+def _fmix64(k0: UInt64) -> UInt64:
+    var k = k0
+    k = (k ^ (k >> 33)) * UInt64(0xFF51AFD7ED558CCD)
+    k = (k ^ (k >> 33)) * UInt64(0xC4CEB9FE1A85EC53)
+    return k ^ (k >> 33)
+
+
+def murmur3_32(data: Span[UInt8, _]) -> UInt32:
+    var h = UInt64(0)
+    var n = len(data)
+    var nblocks = n // 4
+    var c1 = UInt64(0xCC9E2D51)
+    var c2 = UInt64(0x1B873593)
+    for i in range(nblocks):
+        var k = UInt64(data[4 * i]) | (UInt64(data[4 * i + 1]) << 8) | (UInt64(data[4 * i + 2]) << 16) | (UInt64(data[4 * i + 3]) << 24)
+        k = (k * c1) & _M32
+        k = _rotl32(k, 15)
+        k = (k * c2) & _M32
+        h = h ^ k
+        h = _rotl32(h, 13)
+        h = (h * 5 + 0xE6546B64) & _M32
+    var tail = nblocks * 4
+    var k1 = UInt64(0)
+    var rem = n & 3
+    if rem >= 3:
+        k1 = k1 ^ (UInt64(data[tail + 2]) << 16)
+    if rem >= 2:
+        k1 = k1 ^ (UInt64(data[tail + 1]) << 8)
+    if rem >= 1:
+        k1 = k1 ^ UInt64(data[tail])
+        k1 = (k1 * c1) & _M32
+        k1 = _rotl32(k1, 15)
+        k1 = (k1 * c2) & _M32
+        h = h ^ k1
+    h = h ^ UInt64(n)
+    h = h ^ (h >> 16)
+    h = (h * 0x85EBCA6B) & _M32
+    h = h ^ (h >> 13)
+    h = (h * 0xC2B2AE35) & _M32
+    h = h ^ (h >> 16)
+    return UInt32(h)
+
+
+def murmur3_128(data: Span[UInt8, _]) -> List[UInt64]:
+    var c1 = UInt64(0x87C37B91114253D5)
+    var c2 = UInt64(0x4CF5AD432745937F)
+    var h1 = UInt64(0)
+    var h2 = UInt64(0)
+    var n = len(data)
+    var nblocks = n // 16
+    for i in range(nblocks):
+        var k1 = UInt64(0)
+        var k2 = UInt64(0)
+        for b in range(8):
+            k1 = k1 | (UInt64(data[16 * i + b]) << UInt64(8 * b))
+            k2 = k2 | (UInt64(data[16 * i + 8 + b]) << UInt64(8 * b))
+        k1 = k1 * c1
+        k1 = _rotl64(k1, 31)
+        k1 = k1 * c2
+        h1 = h1 ^ k1
+        h1 = _rotl64(h1, 27)
+        h1 = h1 + h2
+        h1 = h1 * 5 + 0x52DCE729
+        k2 = k2 * c2
+        k2 = _rotl64(k2, 33)
+        k2 = k2 * c1
+        h2 = h2 ^ k2
+        h2 = _rotl64(h2, 31)
+        h2 = h2 + h1
+        h2 = h2 * 5 + 0x38495AB5
+    var tail = nblocks * 16
+    var rem = n & 15
+    var k1 = UInt64(0)
+    var k2 = UInt64(0)
+    for b in range(rem - 1, 7, -1):
+        k2 = k2 ^ (UInt64(data[tail + b]) << UInt64(8 * (b - 8)))
+    if rem > 8:
+        k2 = k2 * c2
+        k2 = _rotl64(k2, 33)
+        k2 = k2 * c1
+        h2 = h2 ^ k2
+    var top = rem if rem < 8 else 8
+    for b in range(top - 1, -1, -1):
+        k1 = k1 ^ (UInt64(data[tail + b]) << UInt64(8 * b))
+    if rem > 0:
+        k1 = k1 * c1
+        k1 = _rotl64(k1, 31)
+        k1 = k1 * c2
+        h1 = h1 ^ k1
+    h1 = h1 ^ UInt64(n)
+    h2 = h2 ^ UInt64(n)
+    h1 = h1 + h2
+    h2 = h2 + h1
+    h1 = _fmix64(h1)
+    h2 = _fmix64(h2)
+    h1 = h1 + h2
+    h2 = h2 + h1
+    var out = List[UInt64]()
+    out.append(h1)
+    out.append(h2)
+    return out^

@@ -1,0 +1,179 @@
+# COL-1390: Murmur3Hash, Murmur3Hash128, IsValidLuhn, SliceToMap (README examples plus edge cases).
+
+- id: hash_misc_000
+  context: log
+  statement: set(log.attributes["r"], Murmur3Hash(""))
+- id: hash_misc_001
+  context: log
+  statement: set(log.attributes["r"], Murmur3Hash128(""))
+- id: hash_misc_002
+  context: log
+  statement: set(log.attributes["r"], Murmur3Hash("name"))
+- id: hash_misc_003
+  context: log
+  statement: set(log.attributes["r"], Murmur3Hash128("name"))
+- id: hash_misc_004
+  context: log
+  statement: set(log.attributes["r"], Murmur3Hash("a"))
+- id: hash_misc_005
+  context: log
+  statement: set(log.attributes["r"], Murmur3Hash128("a"))
+- id: hash_misc_006
+  context: log
+  statement: set(log.attributes["r"], Murmur3Hash("ab"))
+- id: hash_misc_007
+  context: log
+  statement: set(log.attributes["r"], Murmur3Hash128("ab"))
+- id: hash_misc_008
+  context: log
+  statement: set(log.attributes["r"], Murmur3Hash("abc"))
+- id: hash_misc_009
+  context: log
+  statement: set(log.attributes["r"], Murmur3Hash128("abc"))
+- id: hash_misc_010
+  context: log
+  statement: set(log.attributes["r"], Murmur3Hash("abcd"))
+- id: hash_misc_011
+  context: log
+  statement: set(log.attributes["r"], Murmur3Hash128("abcd"))
+- id: hash_misc_012
+  context: log
+  statement: set(log.attributes["r"], Murmur3Hash("abcde"))
+- id: hash_misc_013
+  context: log
+  statement: set(log.attributes["r"], Murmur3Hash128("abcde"))
+- id: hash_misc_014
+  context: log
+  statement: set(log.attributes["r"], Murmur3Hash("The quick brown fox jumps over the lazy dog"))
+- id: hash_misc_015
+  context: log
+  statement: set(log.attributes["r"], Murmur3Hash128("The quick brown fox jumps over the lazy dog"))
+- id: hash_misc_016
+  context: log
+  statement: set(log.attributes["r"], Murmur3Hash("héllo wörld"))
+- id: hash_misc_017
+  context: log
+  statement: set(log.attributes["r"], Murmur3Hash128("héllo wörld"))
+- id: hash_misc_018
+  context: log
+  statement: set(log.attributes["r"], Murmur3Hash("0123456789abcdef"))
+- id: hash_misc_019
+  context: log
+  statement: set(log.attributes["r"], Murmur3Hash128("0123456789abcdef"))
+- id: hash_misc_020
+  context: log
+  statement: set(log.attributes["r"], Murmur3Hash("0123456789abcdefg"))
+- id: hash_misc_021
+  context: log
+  statement: set(log.attributes["r"], Murmur3Hash128("0123456789abcdefg"))
+- id: hash_misc_022
+  context: log
+  statement: set(log.attributes["r"], Murmur3Hash("0123456789abcdef0123456789abcdef01"))
+- id: hash_misc_023
+  context: log
+  statement: set(log.attributes["r"], Murmur3Hash128("0123456789abcdef0123456789abcdef01"))
+- id: hash_misc_024
+  context: log
+  statement: set(log.attributes["r"], Murmur3Hash("device-1234567890"))
+- id: hash_misc_025
+  context: log
+  statement: set(log.attributes["r"], Murmur3Hash128("device-1234567890"))
+- id: hash_misc_026
+  context: log
+  statement: set(log.attributes["r"], Murmur3Hash(log.attributes["s"]))
+- id: hash_misc_027
+  context: log
+  statement: set(log.attributes["r"], Murmur3Hash(log.attributes["n"]))
+- id: hash_misc_028
+  context: log
+  statement: set(log.attributes["r"], Murmur3Hash128(nil))
+- id: hash_misc_029
+  context: log
+  statement: set(log.attributes["r"], IsValidLuhn("17893729974"))
+- id: hash_misc_030
+  context: log
+  statement: set(log.attributes["r"], IsValidLuhn("1234"))
+- id: hash_misc_031
+  context: log
+  statement: set(log.attributes["r"], IsValidLuhn(""))
+- id: hash_misc_032
+  context: log
+  statement: set(log.attributes["r"], IsValidLuhn("4539 1488 0343 6467"))
+- id: hash_misc_033
+  context: log
+  statement: set(log.attributes["r"], IsValidLuhn("79927398713"))
+- id: hash_misc_034
+  context: log
+  statement: set(log.attributes["r"], IsValidLuhn("79927398710"))
+- id: hash_misc_035
+  context: log
+  statement: set(log.attributes["r"], IsValidLuhn("abc"))
+- id: hash_misc_036
+  context: log
+  statement: set(log.attributes["r"], IsValidLuhn("0"))
+- id: hash_misc_037
+  context: log
+  statement: set(log.attributes["r"], IsValidLuhn("00"))
+- id: hash_misc_038
+  context: log
+  statement: set(log.attributes["r"], IsValidLuhn(12345))
+- id: hash_misc_039
+  context: log
+  statement: set(log.attributes["r"], IsValidLuhn(nil))
+- id: hash_misc_040
+  context: log
+  statement: set(log.attributes["r"], IsValidLuhn(log.attributes["missing"]))
+- id: hash_misc_100
+  context: log
+  statement: set(log.attributes["r"], SliceToMap(log.attributes["t"], ["name"]))
+  attrs: {"t": [{"name": "foo", "value": 1}, {"name": "bar", "value": 2}]}
+- id: hash_misc_101
+  context: log
+  statement: set(log.attributes["r"], SliceToMap(log.attributes["t"], ["name"], ["value"]))
+  attrs: {"t": [{"name": "foo", "value": 1}, {"name": "bar", "value": 2}]}
+- id: hash_misc_102
+  context: log
+  statement: set(log.attributes["r"], SliceToMap(log.attributes["t"]))
+  attrs: {"t": [{"name": "foo", "value": 1}, {"name": "bar", "value": 2}]}
+- id: hash_misc_103
+  context: log
+  statement: set(log.attributes["r"], SliceToMap(log.attributes["t"], ["x"]))
+  attrs: {"t": ["a", "b"]}
+- id: hash_misc_104
+  context: log
+  statement: set(log.attributes["r"], SliceToMap(log.attributes["t"], ["name"]))
+  attrs: {"t": [{"name": 1}]}
+- id: hash_misc_105
+  context: log
+  statement: set(log.attributes["r"], SliceToMap(log.attributes["t"], ["a","b"]))
+  attrs: {"t": [{"a": {"b": "k"}}]}
+- id: hash_misc_106
+  context: log
+  statement: set(log.attributes["r"], SliceToMap(log.attributes["t"], ["a","b"], ["v"]))
+  attrs: {"t": [{"a": {"b": "k"}, "v": 5}]}
+- id: hash_misc_107
+  context: log
+  statement: set(log.attributes["r"], SliceToMap(log.attributes["t"], ["zzz"]))
+  attrs: {"t": [{"a": "k"}]}
+- id: hash_misc_108
+  context: log
+  statement: set(log.attributes["r"], SliceToMap(log.attributes["t"], []))
+  attrs: {"t": [{"a": "k"}]}
+- id: hash_misc_109
+  context: log
+  statement: set(log.attributes["r"], SliceToMap(log.attributes["t"], ["a"], ["zzz"]))
+  attrs: {"t": [{"a": "k"}]}
+- id: hash_misc_110
+  context: log
+  statement: set(log.attributes["r"], SliceToMap(log.attributes["t"], ["a"]))
+  attrs: {"t": []}
+- id: hash_misc_111
+  context: log
+  statement: set(log.attributes["r"], SliceToMap(log.attributes["t"]))
+  attrs: {"t": [1, "a"]}
+- id: hash_misc_112
+  context: log
+  statement: set(log.attributes["r"], SliceToMap(log.attributes["m"]))
+- id: hash_misc_113
+  context: log
+  statement: set(log.attributes["r"], SliceToMap(log.attributes["missing"]))

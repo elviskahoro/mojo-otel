@@ -29,6 +29,8 @@ from mojo_otel.collector.ottlfuncs import (
     base64_encode,
     fnv64a,
     md5,
+    murmur3_128,
+    murmur3_32,
     parse_go_duration,
     sha1,
     split_quoted,
@@ -690,6 +692,12 @@ struct _Parser(Movable):
                 var lk = self.arena.kids[n][li]
                 if self.arena.kind[lk] == _N_LIT and self.arena.lit[lk].kind != AnyValue.EMPTY:
                     raise self.err(name + ": expected a list of strings")
+        if name == "Murmur3Hash" or name == "Murmur3Hash128" or name == "SliceToMap":
+            var ha0 = self.arena.kids[n][0]
+            if self.arena.kind[ha0] == _N_LIST or self.arena.kind[ha0] == _N_MAP or (self.arena.kind[ha0] == _N_LIT and self.arena.lit[ha0].kind == AnyValue.EMPTY):
+                raise self.err(name + ": invalid argument")
+            if name != "SliceToMap" and self.arena.kind[ha0] == _N_LIT and self.arena.lit[ha0].kind != AnyValue.STR:
+                raise self.err(name + ": invalid argument")
         if name == "convert_summary_quantile_val_to_gauge":
             for q in range(len(self.arena.kids[n])):
                 var qa = self.arena.kids[n][q]
@@ -967,8 +975,10 @@ def _sig(name: String) -> String:
         return "target,header,delimiter?,header_delimiter?,mode?"
     if name == "URL":
         return "target"
-    if name == "Hex":
+    if name == "Hex" or name == "Murmur3Hash" or name == "Murmur3Hash128" or name == "IsValidLuhn":
         return "target"
+    if name == "SliceToMap":
+        return "target,key_path?,value_path?"
     if name == "UUID" or name == "UUIDv7":
         return "ignored?"
     if name == "FormatTime":
@@ -2871,6 +2881,67 @@ def _call(mut a: Arena, n: Int, mut env: OttlEnv) raises -> AnyValue:
             if cidr_contains(_want_str(nets.items[q][], "network"), ipb):
                 return AnyValue(True)
         return AnyValue(False)
+    if f == "Murmur3Hash":
+        var h32 = murmur3_32(_bytes_of(v, "Murmur3Hash"))
+        var raw = List[UInt8]()
+        for k in range(4):
+            raw.append(UInt8((UInt32(h32) >> UInt32(8 * k)) & 0xFF))
+        return AnyValue(hex_of(raw))
+    if f == "Murmur3Hash128":
+        var hh = murmur3_128(_bytes_of(v, "Murmur3Hash128"))
+        var raw = List[UInt8]()
+        for q in range(2):
+            for k in range(8):
+                raw.append(UInt8((hh[q] >> UInt64(8 * k)) & 0xFF))
+        return AnyValue(hex_of(raw))
+    if f == "IsValidLuhn":
+        if v.kind == AnyValue.EMPTY:
+            raise Error("ottl: IsValidLuhn: invalid input: <nil>")
+        var ls = _to_string(v)
+        var digits = List[Int]()
+        for c in ls.as_bytes():
+            if c == 32:
+                continue
+            if c < 48 or c > 57:
+                raise Error("ottl: IsValidLuhn: invalid syntax")
+            digits.append(Int(c) - 48)
+        if len(digits) == 0:
+            return AnyValue(False)
+        var lsum = 0
+        var alt = True
+        var li = len(digits) - 2
+        while li >= 0:
+            var dn = digits[li]
+            if alt:
+                dn *= 2
+                if dn > 9:
+                    dn -= 9
+            lsum += dn
+            alt = not alt
+            li -= 1
+        return AnyValue((10 - lsum % 10) % 10 == digits[len(digits) - 1])
+    if f == "SliceToMap":
+        if v.kind != AnyValue.ARRAY:
+            raise Error("ottl: SliceToMap expects a list")
+        var kp = arg1.copy()
+        var vp = _opt(a, n, 2, env)
+        var sm = AnyValue.map()
+        for ei in range(len(v.items)):
+            var elem = v.items[ei][].copy()
+            var key = String(ei)
+            var value = elem.copy()
+            if kp.kind != AnyValue.EMPTY or vp.kind != AnyValue.EMPTY:
+                if elem.kind != AnyValue.MAP:
+                    raise Error("ottl: SliceToMap: elements must be maps")
+            if kp.kind != AnyValue.EMPTY:
+                var kv = _path_extract(elem, _str_list(kp, "key_path"))
+                if kv.kind != AnyValue.STR:
+                    raise Error("ottl: SliceToMap: extracted key is not a string")
+                key = kv.s
+            if vp.kind != AnyValue.EMPTY:
+                value = _path_extract(elem, _str_list(vp, "value_path"))
+            sm.put(key, value)
+        return sm^
     if f == "Hex":
         if v.kind == AnyValue.EMPTY:
             return AnyValue(String(""))
@@ -3672,6 +3743,24 @@ def _edit_attrs(mut attrs: List[KeyValue], filter_keys: List[String], attr: Stri
             for v in range(len(values)):
                 if attrs[i].value.s == values[v]:
                     attrs[i] = KeyValue(attr, AnyValue(new_value))
+
+
+def _path_extract(m0: AnyValue, path: List[String]) raises -> AnyValue:
+    if len(path) == 0:
+        raise Error("ottl: must provide at least one path item")
+    var cur = m0.copy()
+    for k in range(len(path)):
+        if cur.kind != AnyValue.MAP:
+            raise Error("ottl: provided object does not contain the path")
+        var found = -1
+        for q in range(len(cur.keys)):
+            if cur.keys[q] == path[k]:
+                found = q
+        if found < 0:
+            raise Error("ottl: provided object does not contain the path")
+        var nxt = cur.items[found][].copy()
+        cur = nxt^
+    return cur^
 
 
 def _str_list(v: AnyValue, what: String) raises -> List[String]:

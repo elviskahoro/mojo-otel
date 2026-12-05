@@ -24,14 +24,19 @@
   "passed": 48,
   "total": 48
  },
+ "hash_misc.yaml": {
+  "known_gaps": 0,
+  "passed": 55,
+  "total": 55
+ },
  "log_basic.yaml": {
   "known_gaps": 0,
   "passed": 7,
   "total": 7
  },
  "log_converters.yaml": {
-  "known_gaps": 29,
-  "passed": 289,
+  "known_gaps": 25,
+  "passed": 293,
   "total": 318
  },
  "log_editors.yaml": {
