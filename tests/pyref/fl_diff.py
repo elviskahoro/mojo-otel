@@ -45,7 +45,7 @@ def run(which, name, scen):
         log = open(d + ".log", "a")
         p = subprocess.Popen(cmd, cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
         try:
-            time.sleep(scen.get("warmup", 3 if which == "real" else 12) if n == 0 else 2)
+            time.sleep(scen.get("warmup", 3 if which == "real" else 12) if n == 0 else 0)  # scenarios poll readiness themselves
             phase(d, which)
             time.sleep(scen.get("tail", 2.5))
         finally:
@@ -110,7 +110,7 @@ def main():
     global sc_sort
     name = sys.argv[1]
     loops = int(os.environ.get("FLAKE_LOOPS", "1"))
-    if loops > 1 and name == "start_end":
+    if loops > 1:
         bad = 0
         for i in range(loops):
             if main1(name) != 0:

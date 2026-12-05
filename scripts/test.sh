@@ -20,25 +20,32 @@ while IFS= read -r line; do files+=("$line"); done < <(ls -S tests/test_*.mojo)
 # TEST_ONLY="<substr> [<substr>...]" restricts the run to matching files (before sharding).
 if [ -n "${TEST_ONLY:-}" ]; then
     sel=()
-    for f in "${files[@]}"; do
+    for f in ${files[@]+"${files[@]}"}; do
         for pat in $TEST_ONLY; do
             case "$f" in *"$pat"*) sel+=("$f"); break ;; esac
         done
     done
-    files=("${sel[@]}")
+    files=(${sel[@]+"${sel[@]}"})
 fi
 mine=()
 i=0
-for f in "${files[@]}"; do
+for f in ${files[@]+"${files[@]}"}; do
     if [ $((i % total)) -eq "$index" ]; then mine+=("$f"); fi
     i=$((i + 1))
 done
+
+# bash 3.2 (macOS) treats expanding an empty array as unbound under `set -u`, so
+# every expansion of a possibly-empty array here is ${arr[@]+"${arr[@]}"}.
+if [ "${#mine[@]}" -eq 0 ]; then
+    echo "mojo-otel test suite: shard $index/$total has no test files (${#files[@]} selected file(s) over $total shard(s)); nothing to run, ok"
+    exit 0
+fi
 
 # Collector process tests need the built binary: under `mojo run` the wrapper
 # does not forward SIGTERM to the collector and its larger RSS trips the
 # memory_limiter. Build it once if this shard has such a test.
 need_bin=0
-for f in "${mine[@]}"; do
+for f in ${mine[@]+"${mine[@]}"}; do
     # Any test that uses the built binary (directly, or through colproc.mojo).
     if grep -qE 'MOJO_OTELCOL_BIN|pyref\.colproc|pyref/colproc|pyref\.opamp_harness|opamp_compare' "$f"; then need_bin=1; fi
 done
@@ -85,7 +92,7 @@ sweep() {
 trap sweep EXIT
 
 fail=0
-for f in "${mine[@]}"; do
+for f in ${mine[@]+"${mine[@]}"}; do
     echo "== $f"
     # own session: pid == pgid == sid, so `kill -- -pid` reaches the whole group.
     # setsid is Linux-only; python3/perl give the same on macOS.

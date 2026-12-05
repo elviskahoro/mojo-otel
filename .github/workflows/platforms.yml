@@ -14,7 +14,7 @@ on:
         description: 'only run test files whose path contains this (empty: all)'
         default: ''
       flake_loops:
-        description: 'repeat each filelog comparison scenario N times (flake hunting)'
+        description: 'repeat every filelog comparison scenario N times (flake hunting)'
         default: '1'
       file_timeout:
         description: 'per-test-file timeout, seconds'
@@ -42,6 +42,8 @@ jobs:
         run: pixi run mojo --version
       - name: Fetch the real collector
         run: bash scripts/fetch_otelcol.sh
+      - name: Empty-shard guard (bash 3.2 on macOS)
+        run: /bin/bash scripts/test_empty_shard.sh
       - name: Test suite
         env:
           TEST_FILE_TIMEOUT: ${{ inputs.file_timeout || '600' }}

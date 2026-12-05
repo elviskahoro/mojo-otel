@@ -42,3 +42,6 @@ tasks:
     parallel: 6
     timeout: 25m
     run: pixi run test
+  - key: empty-shard-guard
+    use: [code]
+    run: bash scripts/test_empty_shard.sh

@@ -52,10 +52,17 @@ def run(cmd, cfg, out, secs):
     if os.path.exists(out): os.remove(out)
     targets = [subprocess.Popen([sys.executable, "-I", "tests/pyref/prom_target.py", str(p), m], stderr=subprocess.DEVNULL)
                for p, m in ((14831, "full"), (14832, "big"), (14833, "auth"), (14834, "slow"), (14835, "stale"))]
-    time.sleep(1)
+    import socket
+    for port in (14831, 14832, 14833, 14834, 14835):  # wait until every target accepts connections
+        t0 = time.time()
+        while True:
+            try: socket.create_connection(("127.0.0.1", port), 0.5).close(); break
+            except OSError:
+                if time.time() - t0 > 30: raise SystemExit("target %d never came up" % port)
+                time.sleep(0.1)
     log = open(out + ".log", "w")
     p = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT)
-    time.sleep(secs)
+    time.sleep(secs)  # fixed scrape window by design: the first and last scrape per job are compared
     p.send_signal(signal.SIGTERM)
     try: p.wait(15)
     except subprocess.TimeoutExpired: p.kill()

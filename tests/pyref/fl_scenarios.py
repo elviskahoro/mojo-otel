@@ -33,13 +33,42 @@ def scenario(f):
 @scenario
 def basic():
     def run(d, which):
+        wait_first_scan(d)
         w(d, "a.log", "hello world\nsecond line\n  padded  \r\n\n\nlast without newline")
         w(d, "b.log", "other file 1\nother file 2\n")
-        time.sleep(1.5)
+        wait_text(d, "second line")
         w(d, "a.log", "\nappended later\n", "a")
-    return {"config": cfg("    include_file_path: true\n    include_file_name_resolved: true\n    include_file_record_number: true\n"), "run": run}
+    return {"config": cfg("    include_file_path: true\n    include_file_name_resolved: true\n    include_file_record_number: true\n"), "run": run, "warmup": 1}
 
-def wait_first_scan(d, timeout=90):
+def wait_text(d, text, timeout=90):
+    """Poll the exporter output until `text` shows up (replaces a fixed sleep after a write)."""
+    out = d + ".out.jsonl"
+    t0 = time.time()
+    while time.time() - t0 < timeout:
+        try:
+            if text in open(out).read():
+                return
+        except OSError:
+            pass
+        time.sleep(0.1)
+    raise SystemExit("timed out waiting for %r in the exporter output" % text)
+
+def wait_offsets(d, which, timeout=60):
+    """mojo-otelcol only: the offset_file is written once offsets are committed."""
+    if which != "mojo":
+        return
+    p = d + "/offsets.txt"
+    t0 = time.time()
+    while time.time() - t0 < timeout:
+        try:
+            if os.path.getsize(p) > 0:
+                return
+        except OSError:
+            pass
+        time.sleep(0.1)
+    raise SystemExit("offset file never written")
+
+def wait_first_scan(d, timeout=90, name="zprobe%d.log"):
     """start_at: end ignores files present at the first scan, but reads files created
     later from the beginning. So create probe files until one is exported: that proves
     the first scan is done (no fixed warmup). Probe records are dropped by fl_diff."""
@@ -47,11 +76,11 @@ def wait_first_scan(d, timeout=90):
     t0 = time.time()
     n = 0
     while time.time() - t0 < timeout:
-        w(d, "zprobe%d.log" % n, "PROBE\n")
+        w(d, name % n, "PROBE\n")
         n += 1
         time.sleep(0.3)
         try:
-            if "zprobe" in open(out).read():
+            if "PROBE" in open(out).read():
                 return
         except OSError:
             pass
@@ -64,35 +93,36 @@ def start_end():
         w(d, "a.log", "new1\nnew2\n", "a")
         w(d, "c.log", "created later 1\ncreated later 2\n")
     return {"config": cfg().replace("start_at: beginning", "start_at: end"),
-            "run": run, "pre": lambda d: w(d, "a.log", "old1\nold2\n")}
+            "run": run, "warmup": 1, "pre": lambda d: w(d, "a.log", "old1\nold2\n")}
 
 @scenario
 def rotation():
     def run(d, which):
+        wait_first_scan(d, name="app.log.zprobe%d")
         w(d, "app.log", "".join("line %d\n" % i for i in range(50)))
-        time.sleep(1.5)
+        wait_text(d, "line 49")
         # rename + create
         os.rename(d + "/app.log", d + "/app.log.1")
         w(d, "app.log", "".join("new %d\n" % i for i in range(20)))
-        time.sleep(1.5)
+        wait_text(d, "new 19")
         w(d, "app.log", "more after rotate\n", "a")
-        time.sleep(1)
+        wait_text(d, "more after rotate")
         # copy-truncate
         shutil.copy(d + "/app.log", d + "/app.log.2")
         open(d + "/app.log", "w").close()
-        time.sleep(1)
+        time.sleep(1)  # truncation is not observable in the output: 10 poll intervals
         w(d, "app.log", "".join("after truncate %d\n" % i for i in range(5)), "a")
-        time.sleep(1.5)
+        wait_text(d, "after truncate 4")
         # truncate in place and write different content
         w(d, "app.log", "fresh content one\nfresh two\n")
-    return {"config": cfg().replace('"${env:FL_DIR}/*.log"', '"${env:FL_DIR}/app.log*"'), "run": run, "tail": 3}
+    return {"config": cfg().replace('"${env:FL_DIR}/*.log"', '"${env:FL_DIR}/app.log*"'), "run": run, "tail": 3, "warmup": 1}
 
 @scenario
 def multiline():
     trace = "".join("2024-01-01 10:00:0%d ERROR boom %d\nTraceback (most recent call last):\n  File \"x.py\", line %d, in <module>\n    raise ValueError\nValueError: bad\n" % (i, i, i) for i in range(3))
     def run(d, which):
         w(d, "ml.log", "junk first line\n" + trace + "2024-01-01 10:00:09 INFO ok\n")
-        time.sleep(1.2)
+        wait_text(d, "boom 2")  # flushed when the INFO entry starts
         w(d, "ml.log", "2024-01-01 10:00:10 WARN tail entry\n  continuation\n", "a")
         w(d, "end.log", "begin a\ncontinue a\nEND\nbegin b\nEND\nunterminated\n")
     return {"config": """receivers:
@@ -276,31 +306,40 @@ service:
 @scenario
 def late_file():
     def run(d, which):
-        time.sleep(1.5)
+        wait_first_scan(d)
         w(d, "late.log", "appeared late\n")
         w(d, "perm.log", "secret\n")
         os.chmod(d + "/perm.log", 0)
-        time.sleep(1)
+        wait_text(d, "appeared late")
         w(d, "late.log", "second\n", "a")
-    return {"config": cfg(), "run": run, "tail": 2}
+    return {"config": cfg(), "run": run, "tail": 2, "warmup": 1}
 
 @scenario
 def big_lines():
     def run(d, which):
+        wait_first_scan(d)
         w(d, "big.log", "x" * 5000 + "\n" + "y" * 100 + "\n" + "z" * 300 + "\nok\n")
-    return {"config": cfg("    max_log_size: 1000\n"), "run": run}
+    return {"config": cfg("    max_log_size: 1000\n"), "run": run, "warmup": 1}
 
 
 @scenario
 def restart():
     """Offsets survive a restart: the real receiver with the file_storage extension, ours with offset_file."""
     def p1(d, which):
+        wait_first_scan(d)
         w(d, "r.log", "".join("run1 %d\n" % i for i in range(30)))
+        wait_text(d, "run1 29")
+        wait_offsets(d, which)
     def p2(d, which):
+        wait_first_scan(d)
         w(d, "r.log", "".join("run2 %d\n" % i for i in range(20)), "a")
         w(d, "new.log", "created while down? no, after restart\n")
+        wait_text(d, "after restart")
+        wait_text(d, "run2 19")
     def p3(d, which):
+        wait_first_scan(d)
         w(d, "r.log", "run3 only\n", "a")
+        wait_text(d, "run3 only")
     base = """receivers:
   filelog:
     include: ["${env:FL_DIR}/*.log"]
@@ -322,12 +361,13 @@ service:
 """
     real = base % "    storage: file_storage"
     mojo = (base % "    offset_file: ${env:FL_DIR}/offsets.txt").replace("extensions:\n  file_storage:\n    directory: ${env:FL_DIR}/storage\n", "").replace("  extensions: [file_storage]\n", "")
-    return {"config": {"real": real, "mojo": mojo}, "phases": [p1, p2, p3], "pre": lambda d: os.makedirs(d + "/storage", exist_ok=True)}
+    return {"config": {"real": real, "mojo": mojo}, "phases": [p1, p2, p3], "warmup": 1, "pre": lambda d: os.makedirs(d + "/storage", exist_ok=True)}
 
 @scenario
 def bulk():
     import random
     def run(d, which):
+        wait_first_scan(d)
         rnd = random.Random(7)
         for f in range(3):
             lines = []
@@ -341,8 +381,11 @@ def bulk():
                     lines.append("   unicode h\u00e9llo \u65e5\u672c %d  " % i)
                 else:
                     lines.append("plain line number %d" % i)
+            lines.append("BULK-END-%d" % f)
             w(d, "bulk%d.log" % f, "\n".join(lines) + "\n")
+        for f in range(3):
+            wait_text(d, "BULK-END-%d" % f, 180)
     return {"config": cfg("""    operators:
       - type: json_parser
         if: 'body matches "^{"'
-""").replace("        if: 'body matches \"^{\"'\n", ""), "run": run, "tail": 6, "warmup": 3}
+""").replace("        if: 'body matches \"^{\"'\n", ""), "run": run, "tail": 6, "warmup": 1}
