@@ -18,8 +18,8 @@ through the real collector and mojo-otelcol and compares the exported JSON and t
 | paths implemented | 160 |
 | paths accepted but not modelled (partial) | 0 |
 | paths missing / not planned | 0 / 7 |
-| differential corpus entries passing (same output / same accept-reject as the real collector) | 3164 / 3204 (98.8%) |
-| of the failures, documented known gaps (`xfail`) | 40 |
+| differential corpus entries passing (same output / same accept-reject as the real collector) | 3167 / 3204 (98.8%) |
+| of the failures, documented known gaps (`xfail`) | 37 |
 
 ### Corpus by file
 
@@ -37,7 +37,7 @@ through the real collector and mojo-otelcol and compares the exported JSON and t
 | hist_funcs.yaml | 156 | 156 | 0 |
 | hist_merge.yaml | 50 | 50 | 0 |
 | log_basic.yaml | 7 | 7 | 0 |
-| log_converters.yaml | 318 | 297 | 21 |
+| log_converters.yaml | 318 | 300 | 18 |
 | log_editors.yaml | 169 | 169 | 0 |
 | logparse.yaml | 110 | 110 | 0 |
 | metric.yaml | 50 | 50 | 0 |

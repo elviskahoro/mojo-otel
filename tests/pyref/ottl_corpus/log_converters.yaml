@@ -1,7 +1,3 @@
-# COL-1390: converters, math, literals and paths, from the function docs and unit tests.
-# Generated once from the OTTL function docs (v0.166.0 README examples) and unit-test cases;
-# edited by hand since. Entry format: see tests/pyref/ottl_diff.py.
-
 - id: log_converters_000
   context: log
   statement: set(log.attributes["r"], ToLowerCase(log.attributes["s"]))
@@ -734,15 +730,12 @@
 - id: log_converters_240
   context: log
   statement: set(log.attributes["r"], ParseXML("<a b=\"c\">text</a>"))
-  xfail: not implemented (see docs/ottl-coverage.md)
 - id: log_converters_241
   context: log
   statement: set(log.attributes["r"], ParseSimplifiedXML("<a><b>1</b></a>"))
-  xfail: not implemented (see docs/ottl-coverage.md)
 - id: log_converters_242
   context: log
   statement: set(log.attributes["r"], GetXML("<a><b>1</b></a>", "/a/b"))
-  xfail: not implemented (see docs/ottl-coverage.md)
 - id: log_converters_243
   context: log
   statement: set(log.attributes["r"], Time("02/04/2023", "%m/%d/%Y"))
