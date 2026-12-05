@@ -40,6 +40,8 @@ jobs:
           cache: true
       - name: Mojo version
         run: pixi run mojo --version
+      - name: Fetch the real collector
+        run: bash scripts/fetch_otelcol.sh
       - name: Test suite
         env:
           TEST_FILE_TIMEOUT: ${{ inputs.file_timeout || '600' }}
