@@ -144,6 +144,11 @@
   "passed": 69,
   "total": 69
  },
+ "xml.yaml": {
+  "known_gaps": 2,
+  "passed": 950,
+  "total": 952
+ },
  "xxh.yaml": {
   "known_gaps": 0,
   "passed": 79,

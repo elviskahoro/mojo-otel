@@ -61,6 +61,16 @@ from mojo_otel.collector.histfuncs import (
     validate_explicit_args,
 )
 from mojo_otel.collector.logparsers import parse_cef, parse_clf, parse_elf, parse_leef
+from mojo_otel.collector.xmlfuncs import (
+    convert_attributes_to_elements_xml,
+    convert_text_to_elements_xml,
+    get_xml,
+    insert_xml,
+    parse_simplified_xml,
+    parse_xml,
+    remove_xml,
+)
+from mojo_otel.collector.xpath import xpath_compile
 from mojo_otel.collector.uaparser import parse_user_agent
 from mojo_otel.collector.xxh3 import xxh3_128, xxh3_64
 from mojo_otel.sdk.logger import now_unix_nano
@@ -723,13 +733,37 @@ struct _Parser(Movable):
                 var lk = self.arena.kids[n][li]
                 if self.arena.kind[lk] == _N_LIT and self.arena.lit[lk].kind != AnyValue.EMPTY:
                     raise self.err(name + ": expected a list of strings")
+        if _is_xml_fn(name):
+            var xi = 1
+            if name == "ConvertTextToElementsXML" or name == "ConvertAttributesToElementsXML":
+                xi = 1
+            for qi in range(1, len(self.arena.kids[n])):
+                if name == "InsertXML" and qi == 2:
+                    continue
+                var xa = self.arena.kids[n][qi]
+                if self.arena.kind[xa] != _N_LIT or (self.arena.lit[xa].kind != AnyValue.STR and not (self.arena.lit[xa].kind == AnyValue.EMPTY and (name == "ConvertTextToElementsXML" or name == "ConvertAttributesToElementsXML"))):
+                    raise self.err(name + ": argument " + String(qi) + " must be a string")
+                if qi == 1 and self.arena.lit[xa].kind == AnyValue.STR:
+                    var xp = self.arena.lit[xa].s
+                    if name == "ConvertTextToElementsXML" and xp.byte_length() == 0:
+                        xp = "/"
+                    elif name == "ConvertTextToElementsXML" and xp == "/":
+                        xp = "/"
+                    elif name == "ConvertAttributesToElementsXML" and xp.byte_length() == 0:
+                        xp = "//@*"
+                    if not (name == "ConvertTextToElementsXML" and xp == "/"):
+                        try:
+                            _ = xpath_compile(xp)
+                        except e:
+                            raise self.err(String(e))
+            _ = xi
         if name == "ParseCLF" and len(self.arena.kids[n]) > 1:
             var fa = self.arena.kids[n][1]
             if self.arena.kind[fa] != _N_LIT or self.arena.lit[fa].kind != AnyValue.STR:
                 raise self.err("ParseCLF: format must be a string literal")
             if self.arena.lit[fa].s != "clf" and self.arena.lit[fa].s != "combined":
                 raise self.err("invalid format " + self.arena.lit[fa].s + ": must be clf or combined")
-        if name == "Murmur3Hash" or name == "Murmur3Hash128" or name == "XXH3" or name == "XXH128" or name == "UserAgent" or name == "SliceToMap":
+        if name == "Murmur3Hash" or name == "Murmur3Hash128" or name == "XXH3" or name == "XXH128" or name == "UserAgent" or _is_xml_fn(name) or name == "SliceToMap":
             var ha0 = self.arena.kids[n][0]
             if self.arena.kind[ha0] == _N_LIST or self.arena.kind[ha0] == _N_MAP or (self.arena.kind[ha0] == _N_LIT and self.arena.lit[ha0].kind == AnyValue.EMPTY):
                 raise self.err(name + ": invalid argument")
@@ -1094,8 +1128,16 @@ def _sig(name: String) -> String:
         return "target"
     if name == "SliceToMap":
         return "target,key_path?,value_path?"
-    if name == "ParseCEF" or name == "ParseELF" or name == "ParseLEEF":
+    if name == "ParseCEF" or name == "ParseELF" or name == "ParseLEEF" or name == "ParseXML" or name == "ParseSimplifiedXML":
         return "target"
+    if name == "GetXML" or name == "RemoveXML":
+        return "target,x_path"
+    if name == "InsertXML":
+        return "target,x_path,sub_document"
+    if name == "ConvertAttributesToElementsXML":
+        return "target,x_path?"
+    if name == "ConvertTextToElementsXML":
+        return "target,x_path?,element_name?"
     if name == "ParseCLF":
         return "target,format?"
     if name == "CommunityID":
@@ -3039,6 +3081,29 @@ def _call(mut a: Arena, n: Int, mut env: OttlEnv) raises -> AnyValue:
         if f == "ParseLEEF":
             return parse_leef(pmsg)
         return parse_clf(pmsg, nk > 1 and _want_str(_opt(a, n, 1, env), "ParseCLF format") == "combined")
+    if _is_xml_fn(f):
+        var xt = _want_str(v, f + " target")
+        if f == "ParseXML":
+            return parse_xml(xt)
+        if f == "ParseSimplifiedXML":
+            return parse_simplified_xml(xt)
+        var xp = String("")
+        var xv = _opt(a, n, 1, env)
+        if xv.kind == AnyValue.STR:
+            xp = xv.s
+        if f == "GetXML":
+            return AnyValue(get_xml(xt, xp))
+        if f == "RemoveXML":
+            return AnyValue(remove_xml(xt, xp))
+        if f == "InsertXML":
+            return AnyValue(insert_xml(xt, xp, _want_str(_opt(a, n, 2, env), "InsertXML sub_document")))
+        if f == "ConvertAttributesToElementsXML":
+            return AnyValue(convert_attributes_to_elements_xml(xt, xp if xp.byte_length() > 0 else String("//@*")))
+        var en = String("")
+        var ev = _opt(a, n, 2, env)
+        if ev.kind == AnyValue.STR:
+            en = ev.s
+        return AnyValue(convert_text_to_elements_xml(xt, xp if xp.byte_length() > 0 else String("/"), en if en.byte_length() > 0 else String("value")))
     if f == "UserAgent":
         var uas = _want_str(v, "UserAgent target")
         var up = parse_user_agent(uas)
@@ -3493,6 +3558,13 @@ def _go_expand(tpl: String, mut rx: Regex, s: String) -> String:
         lit_start = i
     out += _bslice(tpl, lit_start, len(b))
     return out^
+
+
+def _is_xml_fn(name: String) -> Bool:
+    return (
+        name == "ParseXML" or name == "ParseSimplifiedXML" or name == "GetXML" or name == "InsertXML"
+        or name == "RemoveXML" or name == "ConvertAttributesToElementsXML" or name == "ConvertTextToElementsXML"
+    )
 
 
 def _is_str_fn(name: String) -> Bool:

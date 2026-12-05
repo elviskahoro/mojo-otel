@@ -127,13 +127,13 @@ PRIORITY = {  # missing functions: P1 = common in real configs, P2 = useful, P3 
     "ParseCEF": "P3", "ParseCLF": "P3", "ParseELF": "P3", "ParseLEEF": "P3", "set_semconv_span_name": "P3",
 }
 NOTES = {
-    "ParseXML": "deferred: needs an XML parser with the real library's output shape",
-    "ParseSimplifiedXML": "deferred: needs an XML parser",
-    "GetXML": "deferred: needs XPath",
-    "InsertXML": "deferred: needs XPath",
-    "RemoveXML": "deferred: needs XPath",
-    "ConvertAttributesToElementsXML": "deferred: needs an XML writer and XPath",
-    "ConvertTextToElementsXML": "deferred: needs an XML writer and XPath",
+    "ParseXML": "own tokenizer modelled on Go encoding/xml (strict mode; only UTF-8 documents; text is trimmed with ASCII whitespace); see the XML section below",
+    "ParseSimplifiedXML": "xmlquery tree builder port; see the XML section below",
+    "GetXML": "XPath 1.0 subset (antchfx/xpath semantics); see the XML section below",
+    "InsertXML": "XPath subset; the argument names are x_path and sub_document; see the XML section below",
+    "RemoveXML": "XPath subset; namespaced attributes are not removed (as the real function); see the XML section below",
+    "ConvertAttributesToElementsXML": "XPath subset; see the XML section below",
+    "ConvertTextToElementsXML": "XPath subset; see the XML section below",
     "set_semconv_span_name": "span context only; no lookup table is involved: the real function is a set of rules over the semconv v1.43 attribute names (http, rpc, db, messaging), ported as is; semconv versions 1.37.0 to 1.43.0 are accepted",
     "UserAgent": "uap-core user-agent and OS regexes as embedded by the real uap-go parser (scripts/gen_uaparser.py, no device parsers); see the UserAgent section below",
     "XXH3": "hex of the big-endian 64-bit hash (seed 0, default secret); checked against the real collector for lengths 0 to 3000",
@@ -320,6 +320,17 @@ def build():
     L.append("  corpus (about 60 browsers, operating systems, bots and HTTP libraries). What can still differ: the real parser compiles the")
     L.append("  regexes once, ours compiles them per call (about 4 ms per call), and a uap-core update changes both tables. The device")
     L.append("  parsers (device family, brand, model) are not included because the converter does not use them.")
+    L.append("- **XML** (ParseXML, ParseSimplifiedXML, GetXML, InsertXML, RemoveXML, ConvertAttributesToElementsXML, ConvertTextToElementsXML)")
+    L.append("  is a port of the pieces the real functions use: Go `encoding/xml` (strict mode) for tokens, `xmlquery` v1.5.2 for the tree and")
+    L.append("  its serializer, and `antchfx/xpath` v1.3.9 for XPath. XPath covers the 1.0 axes except `namespace`, name tests, `text()`,")
+    L.append("  `comment()`, `node()`, predicates, all operators and the core functions plus `ends-with`, `lower-case`, `matches` and `replace`;")
+    L.append("  variables, `id()`, `lang()`, `tokenize` and the other XPath 2.0 functions are rejected (`processing-instruction()` compiles and matches nothing)")
+    L.append("  at startup (the real library may accept some of them). Documents in an encoding other than UTF-8 are rejected (the real one converts")
+    L.append("  through `x/net/html/charset`), names are not checked against the XML name tables for non-ASCII characters, and text is trimmed")
+    L.append("  with ASCII whitespace only. Every divergence found by the corpus is listed as an `xfail` entry in `tests/pyref/ottl_corpus/xml.yaml`.")
+    L.append("  The real `GetXML` moves each selected node into its result, so an XPath that selects one node twice (for example")
+    L.append("  `/a/b/following-sibling::*` with two `b` elements) makes it loop forever and exhaust memory; node-sets are de-duplicated")
+    L.append("  here (a union keeps left-then-right order, other results are in document order), so we return a result instead. The corpus avoids those expressions.")
     L.append("- **Map order.** `ParseJSON` keeps insertion order; the real collector's order is random. The corpus compares attribute and")
     L.append("  kvlist entries sorted by key.")
     L.append("- **Regex dialect.** Go RE2 semantics are matched: leftmost-first, lazy quantifiers, `\\\\d \\\\w \\\\s \\\\b` ASCII only, `$` only at the")

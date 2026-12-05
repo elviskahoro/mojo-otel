@@ -11,15 +11,15 @@ through the real collector and mojo-otelcol and compares the exported JSON and t
 | | count |
 |---|---|
 | functions in the real processor (editors and converters, incl. metric functions) | 133 |
-| implemented here | 124 |
-| missing | 8 |
+| implemented here | 131 |
+| missing | 1 |
 | not planned | 1 |
 | context paths (all contexts, as listed in the context READMEs) | 167 |
 | paths implemented | 160 |
 | paths accepted but not modelled (partial) | 0 |
 | paths missing / not planned | 0 / 7 |
-| differential corpus entries passing (same output / same accept-reject as the real collector) | 2214 / 2252 (98.3%) |
-| of the failures, documented known gaps (`xfail`) | 38 |
+| differential corpus entries passing (same output / same accept-reject as the real collector) | 3164 / 3204 (98.8%) |
+| of the failures, documented known gaps (`xfail`) | 40 |
 
 ### Corpus by file
 
@@ -54,6 +54,7 @@ through the real collector and mojo-otelcol and compares the exported JSON and t
 | spanevent.yaml | 30 | 27 | 3 |
 | time_funcs.yaml | 53 | 51 | 2 |
 | useragent.yaml | 69 | 69 | 0 |
+| xml.yaml | 952 | 950 | 2 |
 | xxh.yaml | 79 | 79 | 0 |
 
 ## Functions
@@ -70,9 +71,9 @@ Priority applies to what is missing: P1 common in real configs, P2 useful, P3 ra
 | `CommunityID` | converter | done |  | Community ID v1 (SHA-1, base64); protocols ICMP TCP UDP RSVP ICMP6 SCTP; IPv4-mapped IPv6 addresses count as IPv4; argument names are source_i_p and destination_i_p as in the real function |
 | `Concat` | converter | done |  | nil elements print as `<nil>` |
 | `ContainsValue` | converter | done |  |  |
-| `ConvertAttributesToElementsXML` | converter | missing | P3 | deferred: needs an XML writer and XPath |
+| `ConvertAttributesToElementsXML` | converter | done |  | XPath subset; see the XML section below |
 | `ConvertCase` | converter | done |  |  |
-| `ConvertTextToElementsXML` | converter | missing | P3 | deferred: needs an XML writer and XPath |
+| `ConvertTextToElementsXML` | converter | done |  | XPath subset; see the XML section below |
 | `Day` | converter | done |  |  |
 | `Decode` | converter | done |  |  |
 | `delete_index` | editor | done |  |  |
@@ -86,14 +87,14 @@ Priority applies to what is missing: P1 common in real configs, P2 useful, P3 ra
 | `FNV` | converter | done |  |  |
 | `Format` | converter | done |  | Go fmt verbs `%s %v %d %f %t %x %q %%` with flags `- 0 +`, width and precision; bad verbs print `%!d(type=value)` |
 | `FormatTime` | converter | done |  | always UTC; the real `%L %f %s` print nines whatever the value and are copied; a layout may hold one fractional-second directive |
-| `GetXML` | converter | missing | P3 | deferred: needs XPath |
+| `GetXML` | converter | done |  | XPath 1.0 subset (antchfx/xpath semantics); see the XML section below |
 | `HasPrefix` | converter | done |  |  |
 | `HasSuffix` | converter | done |  |  |
 | `Hex` | converter | done |  |  |
 | `Hour` | converter | done |  |  |
 | `Hours` | converter | done |  |  |
 | `Index` | converter | done |  |  |
-| `InsertXML` | converter | missing | P3 | deferred: needs XPath |
+| `InsertXML` | converter | done |  | XPath subset; the argument names are x_path and sub_document; see the XML section below |
 | `Int` | converter | done |  |  |
 | `IsBool` | converter | done |  |  |
 | `IsDouble` | converter | done |  |  |
@@ -129,9 +130,9 @@ Priority applies to what is missing: P1 common in real configs, P2 useful, P3 ra
 | `ParseJSON` | converter | done |  | map key order is insertion order here, random in the real collector |
 | `ParseKeyValue` | converter | done |  | quotes and escapes as parseutils.SplitString |
 | `ParseSeverity` | converter | missing | P2 |  |
-| `ParseSimplifiedXML` | converter | missing | P3 | deferred: needs an XML parser |
-| `ParseXML` | converter | missing | P3 | deferred: needs an XML parser with the real library's output shape |
-| `RemoveXML` | converter | missing | P3 | deferred: needs XPath |
+| `ParseSimplifiedXML` | converter | done |  | xmlquery tree builder port; see the XML section below |
+| `ParseXML` | converter | done |  | own tokenizer modelled on Go encoding/xml (strict mode; only UTF-8 documents; text is trimmed with ASCII whitespace); see the XML section below |
+| `RemoveXML` | converter | done |  | XPath subset; namespaced attributes are not removed (as the real function); see the XML section below |
 | `replace_all_matches` | editor | done |  |  |
 | `replace_all_patterns` | editor | done |  |  |
 | `replace_match` | editor | done |  |  |
@@ -388,6 +389,17 @@ Paths are listed as in the context READMEs; `[""]` index forms fold into their b
   corpus (about 60 browsers, operating systems, bots and HTTP libraries). What can still differ: the real parser compiles the
   regexes once, ours compiles them per call (about 4 ms per call), and a uap-core update changes both tables. The device
   parsers (device family, brand, model) are not included because the converter does not use them.
+- **XML** (ParseXML, ParseSimplifiedXML, GetXML, InsertXML, RemoveXML, ConvertAttributesToElementsXML, ConvertTextToElementsXML)
+  is a port of the pieces the real functions use: Go `encoding/xml` (strict mode) for tokens, `xmlquery` v1.5.2 for the tree and
+  its serializer, and `antchfx/xpath` v1.3.9 for XPath. XPath covers the 1.0 axes except `namespace`, name tests, `text()`,
+  `comment()`, `node()`, predicates, all operators and the core functions plus `ends-with`, `lower-case`, `matches` and `replace`;
+  variables, `id()`, `lang()`, `tokenize` and the other XPath 2.0 functions are rejected (`processing-instruction()` compiles and matches nothing)
+  at startup (the real library may accept some of them). Documents in an encoding other than UTF-8 are rejected (the real one converts
+  through `x/net/html/charset`), names are not checked against the XML name tables for non-ASCII characters, and text is trimmed
+  with ASCII whitespace only. Every divergence found by the corpus is listed as an `xfail` entry in `tests/pyref/ottl_corpus/xml.yaml`.
+  The real `GetXML` moves each selected node into its result, so an XPath that selects one node twice (for example
+  `/a/b/following-sibling::*` with two `b` elements) makes it loop forever and exhaust memory; node-sets are de-duplicated
+  here (a union keeps left-then-right order, other results are in document order), so we return a result instead. The corpus avoids those expressions.
 - **Map order.** `ParseJSON` keeps insertion order; the real collector's order is random. The corpus compares attribute and
   kvlist entries sorted by key.
 - **Regex dialect.** Go RE2 semantics are matched: leftmost-first, lazy quantifiers, `\\d \\w \\s \\b` ASCII only, `$` only at the
