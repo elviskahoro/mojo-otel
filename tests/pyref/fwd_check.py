@@ -217,7 +217,7 @@ for i, (name, *_rest) in enumerate(CASES):
         check('/slow' in o[2].decode("latin1"), "502 body names the request: %r" % o[2][:100])
         continue
     if name.startswith("3 MB"):
-        check(r[0] in (413, 502) and o[0] in (413, "EXC"), "%s: real=%s ours=%s (documented: ours 413 / reset, the Collector 502)" % (name, r[0], o[0]))
+        check(r[0] in (413, 502, "EXC") and o[0] in (413, "EXC"), "%s: real=%s ours=%s (documented: ours 413 / reset, the Collector 502 or a reset, as on macOS)" % (name, r[0], o[0]))
         check(len(o[3]) == 0, "oversized body never reaches the upstream")
         continue
     check(r == o, "%s: real=%r | ours=%r" % (name, r, o) if r != o else name)
