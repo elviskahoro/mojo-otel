@@ -19,7 +19,7 @@ zstandard = ">=0.25.0,<0.26"
 
 [tasks]
 test = "bash scripts/test.sh"
-format = "git ls-files -z '*.mojo' | xargs -0 mojo format -l 88"
+format = "find . -name '*.mojo' -not -path './build/*' -not -path './.pixi/*' -print0 | xargs -0 mojo format -l 88"
 format-check = "bash scripts/format_check.sh"
 
 [pypi-dependencies]
