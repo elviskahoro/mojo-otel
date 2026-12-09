@@ -5,3 +5,5 @@ __pycache__/
 .context/
 .rwx/downloads/
 mojo-otelcol-state/
+access/
+preprocessed_configs/

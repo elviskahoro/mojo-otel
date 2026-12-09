@@ -121,7 +121,8 @@ def start_ch():
     subprocess.Popen([CH, "server", "--", "--path=" + TMP + "/ch/data/", "--http_port=%d" % CH_HTTP,
                       "--tcp_port=%d" % CH_TCP, "--listen_host=127.0.0.1", "--logger.console=0",
                       "--logger.log=" + TMP + "/ch/ch.log", "--logger.errorlog=" + TMP + "/ch/err.log"],
-                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                     cwd=TMP + "/ch")  # ClickHouse writes access/ and preprocessed_configs/ into its cwd
     for _ in range(300):
         try:
             urllib.request.urlopen("http://127.0.0.1:%d/ping" % CH_HTTP).read()

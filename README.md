@@ -1,26 +1,60 @@
 # mojo-otel
 
-An OpenTelemetry sender written in Mojo that speaks the
-[OpenTelemetry Arrow protocol (OTAP)](https://github.com/open-telemetry/otel-arrow)
-and OTLP/HTTP. No Mojo dependencies: sockets, TLS (the OpenSSL shipped with the
-Mojo toolchain), HTTP/1.1, HTTP/2 + HPACK, gRPC, protobuf and the Arrow IPC
-writer are all in this repo.
+OpenTelemetry in Mojo, in two parts:
 
-**Status: early.** Logs, traces and metrics work end to end over OTAP, and are
-checked against the real OpenTelemetry Collector's `otelarrow` receiver. Dictionary-encoded
-columns (Dict(u8) -> Dict(u16) -> plain, with schema resets) are used for
-attribute keys/values, scope, severity text, trace/span ids and names.
+- **An SDK and sender** for logs, traces and metrics that speaks the
+  [OpenTelemetry Arrow protocol (OTAP)](https://github.com/open-telemetry/otel-arrow)
+  and OTLP/HTTP.
+- **`mojo-otelcol`, a collector** configured with YAML like the real one: OTLP, OTAP, file and
+  Prometheus receivers, processors (including an OTTL implementation), a ClickHouse exporter that
+  writes ClickStack's schema, OpAMP remote configuration, and authentication extensions.
+
+There are no Mojo package dependencies. Sockets, TLS (the OpenSSL that ships with the Mojo
+toolchain), HTTP/1.1, HTTP/2 with HPACK, gRPC, protobuf, the Arrow IPC reader and writer, a regex
+engine and the OTTL interpreter all live in this repo.
+
+## Status
+
+Pre-1.0 and under active development. What "works" means here is concrete: every component is
+compared against the real OpenTelemetry Collector (contrib v0.166.0) or a real server, in CI, on
+the same inputs.
+
+- **Sender:** logs, traces and metrics over OTAP (dictionary encoding, schema resets, gzip/zstd,
+  pipelined batches, retries) and OTLP/HTTP, with a tracer, a meter and a one-call `Telemetry` setup.
+- **Collector:** receivers `otlp` (gRPC and HTTP), `otelarrow`, `filelog`, `prometheus`; processors
+  `batch`, `memory_limiter`, `resource`, `resourcedetection`, `attributes`, `filter`, `transform`;
+  exporters `clickhouse`, `otlphttp`, `otelarrow`, `file`, `debug`; extensions `health_check`,
+  `zpages`, `basicauth` (including bcrypt), `bearertokenauth`, `headers_setter`, `http_forwarder`,
+  `file_storage` (persistent queue) and `opamp`. OTTL: 131 of 133 functions and 3,164 of 3,204
+  differential test statements match the real transform processor
+  ([docs/ottl-coverage.md](docs/ottl-coverage.md)).
+- **Platforms:** Linux x86_64 and arm64, and macOS arm64 (where `--workers` runs one process,
+  because macOS does not balance connections across processes sharing a port).
+- **Toolchain:** the newest Mojo nightly (the 1.3 line), pinned in `pixi.lock`. A daily workflow
+  opens a PR when a newer nightly exists.
+- **Performance:** one process reaches roughly 40 to 70 percent of the real Collector's throughput
+  (depending on the scenario) while using several times less memory; `--workers N` scales across
+  cores and reaches about the real Collector's rate on 4 workers for OTLP gRPC logs. Numbers,
+  method and caveats: [bench/README.md](bench/README.md).
+- **Known limits:** delivery is at-least-once (a retry after a lost response can duplicate data);
+  there is no background export thread because threads are not safe in Mojo 1.3 here (use
+  `Telemetry.tick()`); a few OTTL functions are missing (`ParseSeverity`, `ExtractGrokPatterns`).
+  Design notes and decisions: [docs/decisions.md](docs/decisions.md).
 
 | Piece | Where | Verified against |
 | --- | --- | --- |
-| TCP + TLS 1.2+ (verified, SNI, ALPN) | `src/net.mojo` | Python HTTPS/gRPC servers, private CA |
-| HTTP/1.1 client | `src/http/` | Python `http.server` (plain + TLS) |
-| OTLP/HTTP JSON logs exporter (batching, retry) | `src/otlp/` | Python receiver, JSON parse |
-| Arrow IPC stream writer | `src/arrow/` | `pyarrow.ipc.open_stream` |
-| protobuf (Arrow service messages) | `src/proto/` | Python `protobuf`, byte for byte |
-| HPACK, HTTP/2, gRPC streaming client | `src/h2/`, `src/grpc/` | `grpcio` server, plain + TLS |
-| OTAP logs, traces, metrics (gauge, sum, histogram, exponential histogram, summary, exemplars, flags) + gRPC exporters | `src/otap/` | pyarrow, and the **real OpenTelemetry Collector** (`otelarrow` receiver) |
-| `Logger` facade over any log exporter | `src/sdk/logger.mojo` | OTLP/HTTP server |
+| TCP + TLS 1.2+ (verified, SNI, ALPN), non-blocking server TLS | `src/net.mojo`, `src/server/` | Python HTTPS/gRPC servers and clients, private CA |
+| HTTP/1.1 client (keep-alive, gzip, proxy) and server | `src/http/`, `src/server/` | Python `http.server`, `curl`, the real Collector's exporters |
+| HTTP/2, HPACK, gRPC client and server (streaming, concurrent streams, gzip, zstd) | `src/h2/`, `src/grpc/`, `src/server/` | `grpcio`, the real Collector's exporters |
+| Protobuf: OTLP and OTAP messages | `src/proto/`, `src/otlp/` | Python `protobuf` and `opentelemetry-proto`, byte for byte |
+| Arrow IPC writer and reader | `src/arrow/` | `pyarrow`, and the real Go encoder's output |
+| OTAP encoders and decoders (logs, traces, metrics) and gRPC exporters | `src/otap/` | `pyarrow` and the real `otelarrow` receiver and exporter |
+| OTLP/HTTP JSON and protobuf exporters (logs, traces, metrics) | `src/otlp/` | the real `otlp` receiver |
+| SDK: `Telemetry`, tracer, meter, views, exemplars, logger | `src/sdk/`, `src/telemetry.mojo` | the real Collector's file exporter output |
+| Collector `mojo-otelcol` | `src/collector/`, `cmd/mojo-otelcol/` | the real Collector in both directions; a real ClickHouse |
+| OpAMP agent | `src/opamp/` | the real `opamp` extension and `opampsupervisor` |
+
+Licensed under Apache-2.0 (see [LICENSE](LICENSE)).
 
 ## Use
 

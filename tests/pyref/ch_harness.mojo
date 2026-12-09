@@ -16,12 +16,16 @@ def start_clickhouse() raises:
         return  # developer convenience: keep using a running server
     _ = sh("pkill -x clickhouse; sleep 1")
     _ = sh("rm -rf " + CH_DIR + " && mkdir -p " + CH_DIR + "/data")
+    # Run from CH_DIR (ClickHouse writes access/ and preprocessed_configs/ into its
+    # working directory, which must not be the repo root); `exec` in a subshell
+    # keeps $! equal to the server's own pid.
     var cmd = (
-        "build/clickhouse/clickhouse server -- --path=" + CH_DIR + "/data/"
+        '( CH_BIN="$PWD/build/clickhouse/clickhouse"; cd ' + CH_DIR
+        + ' && exec "$CH_BIN" server -- --path=' + CH_DIR + "/data/"
         + " --http_port=" + String(CH_HTTP) + " --tcp_port=" + String(CH_TCP)
         + " --listen_host=127.0.0.1 --logger.console=0 --logger.log=" + CH_DIR
         + "/ch.log --logger.errorlog=" + CH_DIR + "/err.log"
-        + " > " + CH_DIR + "/out.log 2>&1 & echo $! > " + CH_DIR + "/pid"
+        + " ) > " + CH_DIR + "/out.log 2>&1 & echo $! > " + CH_DIR + "/pid"
     )
     _ = sh(cmd)
     var up = False
