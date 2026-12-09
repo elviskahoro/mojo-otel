@@ -21,7 +21,7 @@ reader is one Arrow IPC stream (OTAP: one per payload type and schema_id).
 from std.collections import Dict
 from std.memory import ArcPointer, bitcast
 
-from .zstd import zstd_decompress
+from .zstd import MAX_BATCH_OUT, zstd_decompress
 from .schema import (
     Field,
     Schema,
@@ -508,9 +508,11 @@ struct _Cursor(Movable):
     var ni: Int
     var bi: Int
     var codec: Int  # -1 none, 0 LZ4_FRAME, 1 ZSTD
+    var out_total: Int  # SEC-010: cumulative decompressed bytes in this batch
 
     def __init__(out self):
         self.codec = -1
+        self.out_total = 0
         self.node_len = List[Int]()
         self.node_nulls = List[Int]()
         self.buf_off = List[Int]()
@@ -548,6 +550,9 @@ struct _Cursor(Movable):
                 return raw^
             if self.codec != 1:
                 raise Error("record batch: LZ4 compressed bodies are not supported")
+            if ulen < 0 or ulen > MAX_BATCH_OUT - self.out_total:
+                raise Error("record batch: decompressed size exceeds limit")
+            self.out_total += ulen
             return zstd_decompress(body, off + 8, n - 8, ulen)
         var out = List[UInt8](capacity=n)
         for i in range(n):

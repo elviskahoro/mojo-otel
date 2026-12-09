@@ -23,6 +23,7 @@ runtime state, so the Mojo runtime threads cannot be a problem), then:
 Workers die with the supervisor (PR_SET_PDEATHSIG)."""
 
 from std.ffi import external_call
+from std.os import getenv
 from std.sys import CompilationTarget
 
 from mojo_otel.collector.config import CollectorConfig, Kind, parse_config
@@ -129,6 +130,23 @@ def _unlink(path: String):
     _ = p.byte_length()
 
 
+def _private_tmpdir() raises -> String:
+    """A fresh owner-only (0700) directory from mkdtemp(3)."""
+    var t = getenv("TMPDIR")
+    var base = t if t != "" else String("/tmp")
+    var tmpl = base + "/mojo-otelcol-XXXXXX"
+    var b = List[UInt8]()
+    for c in tmpl.as_bytes():
+        b.append(c)
+    b.append(0)
+    var r = external_call["mkdtemp", Int](b.unsafe_ptr())
+    var out = String(from_utf8_lossy=Span(b)[: len(b) - 1])
+    _ = b[0]
+    if r == 0:
+        raise Error("cannot create a private temporary directory under " + base)
+    return out^
+
+
 def write_text(path: String, text: String):
     try:
         with open(path, "w") as f:
@@ -224,9 +242,7 @@ def run_supervisor(
         and String(exe[byte = exe.byte_length() - 4 :]) == "/mojo"
     ):
         raise Error("--workers > 1 needs the built binary (mojo build), not `mojo run`")
-    var prefix = String("/tmp/mojo-otelcol-") + String(
-        Int(external_call["getpid", Int32]())
-    )
+    var prefix = _private_tmpdir() + "/w"  # SEC-051: not a predictable /tmp name
     var config = base_config  # config file path workers are started with
     var agents = List[OpampAgent]()
     var osettings = opamp_settings_of(cfg)
@@ -541,12 +557,7 @@ def run_supervisor(
                     begin = True
             if begin:
                 try:
-                    var dir = (
-                        sdir if sdir
-                        != "" else String("/tmp/mojo-otelcol-")
-                        + String(Int(external_call["getpid", Int32]()))
-                        + ".cfg"
-                    )
+                    var dir = sdir if sdir != "" else _private_tmpdir()
                     mkdir_p(dir)
                     if generation == 0:
                         write_atomic(dir + "/effective-0.yaml", cs.effective())

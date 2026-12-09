@@ -43,6 +43,9 @@ def _usage():
 
 
 def main() raises:
+    # SEC-050: files this process creates (file exporter output, queue/state files,
+    # effective configs) are owner-only, like the real collector (0600).
+    _ = external_call["umask", Int32](Int32(0o077))
     var args = argv()
     var config = String("")
     var validate = False

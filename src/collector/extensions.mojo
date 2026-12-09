@@ -2,7 +2,7 @@
 shared poll loop.
 
 `health_check`: `GET <path>` answers 200 `{"status":"Server available",...}`;
-    settings: `endpoint` (0.0.0.0:13133), `path` (/), `response_body`
+    settings: `endpoint` (127.0.0.1:13133; localhost since the real collector v0.104), `path` (/), `response_body`
     (`{healthy, unhealthy}` or one string), `check_collector_pipeline`
     (`enabled`, `interval` 5m, `exporter_failure_threshold` 5): 503
     `Server not available` while more than `threshold` exporter delivery
@@ -242,8 +242,13 @@ struct ExtHandler(HttpHandler):
 
     def _forward(mut self, req: HttpRequest, mut resp: HttpResponse) raises:
         var target = req.target
-        if not starts_with(target, "/"):
-            target = req.path + (("?" + req.query) if req.query != "" else "")
+        if not starts_with(target, "/") or starts_with(target, "//"):
+            # SEC-041: only origin-form targets are forwarded. `egress + "@h"` would
+            # re-point the request at another host (userinfo), and absolute-form /
+            # authority-form / `*` targets are not meaningful to relay.
+            resp.status = 400
+            resp.set_text("bad request target\n")
+            return
         var url = self.egress + target
         var via = "HTTP/1.1 " + req.header("host")
         # headers named by Connection are hop-by-hop too
@@ -680,7 +685,9 @@ struct HealthCheck(Movable):
 
     @staticmethod
     def from_config(n: Node) raises -> HealthCheck:
-        var hp = split_endpoint(n.str_("endpoint", "0.0.0.0:13133"), "0.0.0.0", 13133)
+        var hp = split_endpoint(
+            n.str_("endpoint", "127.0.0.1:13133"), "127.0.0.1", 13133
+        )
         var h = HealthCheck(hp[0], hp[1], n.str_("path", "/"))
         h.settings = n.copy()
         var cp = n.get("check_collector_pipeline")

@@ -50,6 +50,7 @@ comptime _N_GROUP = 7
 comptime _N_ASSERT = 8  # a = instruction op
 
 comptime _MAX_PROG = 200000
+comptime _MAX_MEMO = 256 * 1024 * 1024
 
 
 def decode_cp(b: Span[UInt8, _], i: Int) -> Tuple[Int, Int]:
@@ -1106,6 +1107,10 @@ struct Regex(Movable):
         """Leftmost-first search anywhere in `s`; groups via `group()`."""
         var b = s.as_bytes()
         var n = len(b)
+        # SEC-070: the failure memo is nsplit * (n + 1) bytes; a huge pattern on a
+        # huge input must not allocate gigabytes. Past the cap: no match.
+        if self.nsplit * (n + 1) > _MAX_MEMO:
+            return False
         var visited = List[UInt8](length=self.nsplit * (n + 1), fill=0)
         var i = start
         while i <= n:

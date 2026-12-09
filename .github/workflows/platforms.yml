@@ -2,6 +2,8 @@
 # Dispatch inputs let one OS (own run, so its logs are available early) and one
 # test file be exercised: gh workflow run platforms.yml -f os='["macos-latest"]' -f test_only=test_http1
 name: platforms
+permissions:
+  contents: read  # SEC-092: least privilege (no write token for test jobs)
 on:
   push:
     branches: [main]
@@ -33,8 +35,10 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v4
-      - uses: prefix-dev/setup-pixi@v0.8.1
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: prefix-dev/setup-pixi@ba3bb36eb2066252b2363392b7739741bb777659 # v0.8.1
         with:
           locked: true
           cache: true

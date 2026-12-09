@@ -63,7 +63,7 @@ def mkdir_p(path: String) raises:
         var z = _c(cur)
         comptime atcwd = -2 if CompilationTarget.is_macos() else -100  # AT_FDCWD
         _ = external_call["mkdirat", Int32](
-            Int32(atcwd), Int(z.unsafe_ptr()), Int32(0o755)
+            Int32(atcwd), Int(z.unsafe_ptr()), Int32(0o700)
         )
         _ = z[0]
     var z = _c(path)
@@ -214,13 +214,13 @@ struct PersistentQueue(Movable):
                     Int(0),
                     Int(0),
                     Int(0),
-                    Int(0o644),
+                    Int(0o600),
                 )
             )
         else:
             fd = Int(
                 external_call["open64", Int32](
-                    Int(z.unsafe_ptr()), Int32(flags), Int32(0o644)
+                    Int(z.unsafe_ptr()), Int32(flags), Int32(0o600)
                 )
             )
         _ = z[0]

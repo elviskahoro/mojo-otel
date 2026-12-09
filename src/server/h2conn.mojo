@@ -46,6 +46,8 @@ comptime H2_REFUSED_STREAM = 7
 comptime H2_CANCEL = 8
 comptime H2_COMPRESSION_ERROR = 9
 comptime H2_ENHANCE_YOUR_CALM = 11
+comptime _MAX_RST_PER_SEC = 400
+comptime _MAX_CTL_PER_SEC = 2000
 
 comptime _SETTINGS_MAX_HEADER_LIST_SIZE = 6
 comptime _PREFACE = "PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n"
@@ -162,6 +164,9 @@ struct H2Conn(Movable):
     var goaway_sent: Bool
     var settings_acked: Bool
     var last_activity: Int
+    var ctl_t0: Int  # SEC-020: start of the current 1 s flood-accounting window
+    var ctl_n: Int  # control frames (PING/SETTINGS/WINDOW_UPDATE/PRIORITY/empty DATA)
+    var rst_n: Int  # RST_STREAM frames and refused streams in the window
 
     def __init__(out self, var io: ConnIO, cfg: H2Config, serial: Int):
         self.io = io^
@@ -186,6 +191,9 @@ struct H2Conn(Movable):
         self.goaway_sent = False
         self.settings_acked = False
         self.last_activity = now_ms()
+        self.ctl_t0 = self.last_activity
+        self.ctl_n = 0
+        self.rst_n = 0
         # our SETTINGS, then widen the connection receive window
         var p = List[UInt8]()
         self._setting(p, SETTINGS_MAX_CONCURRENT_STREAMS, cfg.max_concurrent_streams)
@@ -388,7 +396,37 @@ struct H2Conn(Movable):
             self.streams[si].remote_closed = True
             self.events.append(H2Event(EV_RESET, sid))
 
+    def _flood(mut self, ftype: Int, flags: Int, length: Int) -> Bool:
+        """SEC-020: Rapid Reset / PING / SETTINGS / empty-DATA flood guard. Each of
+        these frames is cheap to send and costs us work or an output frame; past
+        the per-second budget the connection gets GOAWAY(ENHANCE_YOUR_CALM)."""
+        var now = now_ms()
+        if now - self.ctl_t0 >= 1000:
+            self.ctl_t0 = now
+            self.ctl_n = 0
+            self.rst_n = 0
+        var over = False
+        if ftype == FRAME_RST_STREAM:
+            self.rst_n += 1
+            over = self.rst_n > _MAX_RST_PER_SEC
+        elif (
+            ftype == FRAME_PING
+            or ftype == FRAME_SETTINGS
+            or ftype == FRAME_WINDOW_UPDATE
+            or ftype == 2
+            or (ftype == FRAME_DATA and length == 0 and (flags & FLAG_END_STREAM) == 0)
+        ):
+            self.ctl_n += 1
+            over = self.ctl_n > _MAX_CTL_PER_SEC
+        if self.io.pending_write() > self.cfg.max_wbuf * 4:
+            over = True  # peer is not reading our replies
+        if over:
+            self.conn_error(H2_ENHANCE_YOUR_CALM)
+        return over
+
     def _handle(mut self, ftype: Int, flags: Int, sid: Int, p: Int, length: Int):
+        if self._flood(ftype, flags, length):
+            return
         if self.in_continuation and (
             ftype != FRAME_CONTINUATION or sid != self.hdr_sid
         ):
@@ -420,6 +458,9 @@ struct H2Conn(Movable):
                     self.peer_initial_window = v
                     for si in range(len(self.streams)):
                         self.streams[si].send_window += delta
+                        if self.streams[si].send_window > 2147483647:
+                            self.conn_error(H2_FLOW_CONTROL_ERROR)
+                            return
                 elif id == SETTINGS_MAX_FRAME_SIZE:
                     if v < 16384 or v > 16777215:
                         self.conn_error(H2_PROTOCOL_ERROR)
@@ -575,6 +616,9 @@ struct H2Conn(Movable):
         self.last_peer_stream = sid
         if self.open_streams() >= self.cfg.max_concurrent_streams or self.goaway_sent:
             self.send_rst(sid, H2_REFUSED_STREAM)
+            self.rst_n += 1  # SEC-020: refused-stream floods count as resets
+            if self.rst_n > _MAX_RST_PER_SEC:
+                self.conn_error(H2_ENHANCE_YOUR_CALM)
             return
         var s = SrvStream(sid, self.peer_initial_window, self.cfg.initial_window)
         s.req_headers = hs^

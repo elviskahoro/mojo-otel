@@ -298,6 +298,20 @@ struct H1Conn(Movable):
         """Parse rbuf[rpos:end]; on a bad request queue the error, return False."""
         var buf = self.io.rbuf.unsafe_ptr()
         var pos = self.io.rpos
+        # SEC-001: bare CR / bare LF / NUL anywhere in the head is a framing
+        # ambiguity (proxies disagree on where a header ends): reject it.
+        for i in range(pos, min(end + 4, len(self.io.rbuf))):
+            var c = self.io.rbuf[i]
+            if (
+                c == 0
+                or (c == 10 and (i == pos or self.io.rbuf[i - 1] != 13))
+                or (
+                    c == 13
+                    and (i + 1 >= len(self.io.rbuf) or self.io.rbuf[i + 1] != 10)
+                )
+            ):
+                self.fail(400, "bad control character in request head")
+                return False
         # request line
         var e = pos
         while e < end and self.io.rbuf[e] != 13:
@@ -371,6 +385,13 @@ struct H1Conn(Movable):
     def _begin_body(mut self) -> Bool:
         """Decide body framing after the head; False if an error was queued."""
         var te = self.req.header("transfer-encoding")
+        var te_count = 0
+        for i in range(len(self.req.headers)):
+            if self.req.headers[i].name == "transfer-encoding":
+                te_count += 1
+        if te_count > 1:  # SEC-002: ambiguous framing
+            self.fail(400, "duplicate transfer-encoding")
+            return False
         var cl_seen = False
         var cl = -1
         for i in range(len(self.req.headers)):
@@ -516,6 +537,7 @@ struct H1Conn(Movable):
                 self.io.consume(le + 2 - self.io.rpos)
                 if n == 0:
                     self.state = _ST_TRAILERS
+                    self.remaining = 0
                 else:
                     self.body_total += n
                     if self.body_total > self.cfg.max_body_bytes:
@@ -554,6 +576,11 @@ struct H1Conn(Movable):
                         return STEP_FAILED
                     return STEP_NEED
                 var empty = le == self.io.rpos
+                # SEC-003: cap the total trailer size (remaining is unused here)
+                self.remaining += le + 2 - self.io.rpos
+                if self.remaining > self.cfg.max_header_bytes:
+                    self.fail(431, "trailers too large")
+                    return STEP_FAILED
                 self.io.consume(le + 2 - self.io.rpos)
                 if empty:
                     return self._finish_request()

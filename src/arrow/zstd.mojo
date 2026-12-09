@@ -8,7 +8,11 @@ from std.sys import CompilationTarget
 
 from mojo_otel.mem import Buf
 
-comptime MAX_OUT = 1 << 30
+# SEC-010: hard cap on one decompressed Arrow buffer (was 1 GiB: a ~32 KiB RLE
+# zstd frame could demand that from a 4 MiB request). The reader also keeps a
+# cumulative per-batch budget (MAX_BATCH_OUT).
+comptime MAX_OUT = 64 << 20
+comptime MAX_BATCH_OUT = 256 << 20
 
 
 def zstd_decompress(

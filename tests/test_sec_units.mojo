@@ -1,0 +1,164 @@
+"""SEC-010 (Arrow IPC zstd buffers: forged lengths and cumulative budget), SEC-040
+(CR/LF/NUL in request heads), SEC-060 (opamp `tls.insecure` alone keeps certificate
+verification), SEC-070 (regex: evil patterns/inputs stay linear and bounded)."""
+
+from mojo_otel.arrow.reader import IpcReader
+from mojo_otel.collector.regex import Regex
+from mojo_otel.collector.util import mono_ms
+from mojo_otel.collector.yaml import parse_yaml
+from mojo_otel.http.client import HttpClient
+from mojo_otel.opamp.agent import OpampSettings
+from tests.pyref.harness import check, sh
+
+
+def arrow_cases() raises:
+    check(sh("python3 -I tests/pyref/sec_arrow_gen.py") == 0, "generate arrow streams")
+    var names = List[String]()
+    names.append("huge")
+    names.append("cap")
+    names.append("sum")
+    names.append("neg")
+    var raw = List[UInt8]()
+    with open("/tmp/sec_arrow/ok.arrow", "r") as f:
+        raw = f.read_bytes()
+    var r0 = IpcReader()
+    var good = r0.read(raw)
+    check(
+        len(good) == 1 and good[0].num_rows == 1000,
+        "SEC-010 control: genuine zstd stream reads",
+    )
+    for n in names:
+        var data = List[UInt8]()
+        with open("/tmp/sec_arrow/" + n + ".arrow", "r") as f:
+            data = f.read_bytes()
+        var r = IpcReader()
+        var raised = False
+        try:
+            _ = r.read(data)
+        except:
+            raised = True
+        check(raised, "SEC-010 forged uncompressed length '" + n + "' is rejected")
+    print("SEC-010 ok")
+
+
+def http_head_cases() raises:
+    var c = HttpClient()
+    var bodies = List[UInt8]()
+    var bad = List[String]()
+    bad.append("x-a: b\r\nX-Injected: 1")
+    bad.append("x-a: b\nX-Injected: 1")
+    bad.append("x-a: b\x00")
+    for h in bad:
+        var hs = List[String]()
+        hs.append(h)
+        var raised = False
+        var msg = String("")
+        try:
+            _ = c.post("http://127.0.0.1:1/x", Span(bodies), "application/json", hs)
+        except e:
+            raised = True
+            msg = String(e)
+        check(
+            raised and "control character" in msg,
+            "SEC-040 post header rejected before connecting: " + msg,
+        )
+        raised = False
+        try:
+            _ = c.request("GET", "http://127.0.0.1:1/x", hs, Span(bodies))
+        except e:
+            msg = String(e)
+            raised = "control character" in msg
+        check(raised, "SEC-040 request header rejected: " + msg)
+        raised = False
+        try:
+            _ = c.get("http://127.0.0.1:1/x", hs)
+        except e:
+            msg = String(e)
+            raised = "control character" in msg
+        check(raised, "SEC-040 get header rejected: " + msg)
+    var raised = False
+    var msg = String("")
+    try:
+        _ = c.post(
+            "http://127.0.0.1:1/x\r\nX-Injected: 1", Span(bodies), "application/json"
+        )
+    except e:
+        msg = String(e)
+        raised = "control character" in msg
+    check(raised, "SEC-040 CRLF in the URL path rejected: " + msg)
+    print("SEC-040 ok")
+
+
+def opamp_tls() raises:
+    var s = OpampSettings.from_config(
+        parse_yaml(
+            (
+                "server:\n  ws:\n    endpoint: wss://h:8080/v1/opamp\n    tls:\n     "
+                " insecure: true\n"
+            ),
+            False,
+        )
+    )
+    check(
+        not s.insecure_skip_verify,
+        "SEC-060 tls.insecure alone must keep verification on",
+    )
+    var s2 = OpampSettings.from_config(
+        parse_yaml(
+            (
+                "server:\n  ws:\n    endpoint: wss://h:8080/v1/opamp\n    tls:\n     "
+                " insecure_skip_verify: true\n"
+            ),
+            False,
+        )
+    )
+    check(s2.insecure_skip_verify, "SEC-060 insecure_skip_verify still honoured")
+    print("SEC-060 ok")
+
+
+def regex_cases() raises:
+    var t0 = mono_ms()
+    var a = String("")
+    for _ in range(50000):
+        a += "a"
+    var evil = List[String]()
+    evil.append("(a*)*b")
+    evil.append("(a+)+$")
+    evil.append("(a|aa)+$")
+    evil.append("(.*a){20}x")
+    evil.append("((a*)*)*c")
+    for p in evil:
+        var rx = Regex(p)
+        var inp = a + "!"
+        var t1 = mono_ms()
+        var m = rx.search(inp)
+        var dt = mono_ms() - t1
+        check(dt < 20000, "SEC-070 '" + p + "' took " + String(dt) + " ms")
+        _ = m
+    # a huge program x huge input: refused (no match) instead of a multi-GB memo
+    var rx = Regex("(a|b|c|d|e|f|g|h)+x")
+    var big = String("")
+    for _ in range(1 << 18):
+        big += "abcdefgh"
+    var t2 = mono_ms()
+    _ = rx.search(big)
+    check(mono_ms() - t2 < 60000, "SEC-070 large input bounded")
+    # the pattern size limit
+    var raised = False
+    try:
+        var q = String("(")
+        for _ in range(300000):
+            q += "a?"
+        q += ")"
+        _ = Regex(q)
+    except:
+        raised = True
+    check(raised, "SEC-070 oversized program rejected")
+    print("SEC-070 ok in " + String(mono_ms() - t0) + " ms")
+
+
+def main() raises:
+    arrow_cases()
+    http_head_cases()
+    opamp_tls()
+    regex_cases()

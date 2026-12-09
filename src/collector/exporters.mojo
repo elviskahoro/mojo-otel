@@ -728,6 +728,18 @@ struct ChExporter(Exporter):
         if comp == "none":
             comp = ""
         var ttl = n.str_("ttl")
+        for b in ttl.as_bytes():  # SEC-042: the TTL is spliced into DDL
+            var ok = (
+                (b >= 48 and b <= 57)
+                or (b >= 65 and b <= 90)
+                or (b >= 97 and b <= 122)
+                or b == 32
+                or b == 46
+            )
+            if not ok:
+                raise Error(
+                    "clickhouse: ttl must be a duration or `INTERVAL <n> <UNIT>`"
+                )
         if ttl != "" and not starts_with(ttl, "INTERVAL"):
             ttl = "INTERVAL " + String(n.dur_ms("ttl") // 1000) + " SECOND"
         var timeout = n.dur_ms("timeout", 60000) // 1000

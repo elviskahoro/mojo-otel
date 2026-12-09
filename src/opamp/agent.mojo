@@ -160,9 +160,10 @@ struct OpampSettings(Copyable, Movable):
             _check_keys(
                 tls, "insecure insecure_skip_verify ca_file", "opamp.server.tls"
             )
-            s.insecure_skip_verify = tls.bool_(
-                "insecure_skip_verify", tls.bool_("insecure", False)
-            )
+            # SEC-060: `insecure` alone must NOT disable certificate checks (it
+            # meant exactly that here before); only insecure_skip_verify does,
+            # as in the real collector's configtls.
+            s.insecure_skip_verify = tls.bool_("insecure_skip_verify", False)
             s.ca_file = tls.str_("ca_file")
         s.polling_ms = t.dur_ms("polling_interval", 30000)
         if s.polling_ms <= 0:

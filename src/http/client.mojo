@@ -312,6 +312,15 @@ def _exchange(
     return resp^
 
 
+def check_head_text(s: String, what: String) raises:
+    """SEC-040: refuse CR, LF, NUL and other control bytes (tab excepted) in
+    anything written into a request head (configured headers, URL parts, the
+    method, proxy credentials): request-header injection / response splitting."""
+    for b in s.as_bytes():
+        if (b < 32 and b != 9) or b == 127:
+            raise Error("http: control character in " + what)
+
+
 def _connect_tunnel(
     host: String,
     port: Int,
@@ -425,6 +434,11 @@ struct HttpClient(Movable):
             ProxyConfig(proxy_url) if proxy_url.byte_length() > 0 else ProxyConfig()
         )
         var authority = u.host + ":" + String(u.port)
+        check_head_text(
+            authority + u.path + method + content_type + prx.auth, "request"
+        )
+        for h in extra_headers:
+            check_head_text(h, "header")
         var plain_proxy = proxy_url.byte_length() > 0 and not u.tls
         var key: String
         if proxy_url.byte_length() == 0:
@@ -501,6 +515,9 @@ struct HttpClient(Movable):
             ProxyConfig(proxy_url) if proxy_url.byte_length() > 0 else ProxyConfig()
         )
         var authority = u.host + ":" + String(u.port)
+        check_head_text(authority + u.path + method + prx.auth, "request")
+        for h in headers:
+            check_head_text(h, "header")
         var plain_proxy = proxy_url.byte_length() > 0 and not u.tls
         var key: String
         if proxy_url.byte_length() == 0:
@@ -574,6 +591,9 @@ struct HttpClient(Movable):
         entry of `extra_headers` is a full `Name: value` line."""
         var u = Url(url)
         var authority = u.host + ":" + String(u.port)
+        check_head_text(authority + u.path, "request")
+        for h in extra_headers:
+            check_head_text(h, "header")
         var key = String("https://") if u.tls else String("http://")
         key += authority
         var head = String()

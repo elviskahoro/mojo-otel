@@ -23,8 +23,17 @@ tasks:
       ref: ${{ init.commit-sha }}
   - key: pixi
     run: |
-      curl -fsSL --retry 3 https://pixi.sh/install.sh -o /tmp/pixi-install.sh
-      PIXI_VERSION=v0.84.2 PIXI_NO_PATH_UPDATE=1 DO_NOT_TRACK=1 bash /tmp/pixi-install.sh
+      # SEC-091: pinned pixi release tarball, SHA-256 verified (fails closed); no
+      # unauthenticated install script. Update: gh api repos/prefix-dev/pixi/releases/tags/vX
+      #   --jq '.assets[]|"\(.digest) \(.name)"' | grep linux-musl.tar.gz
+      case "$(uname -m)" in
+        x86_64) pa=x86_64; ph=6d2a576bde0a7b26533a068fec0aea6e4ee21c36668efc1dc73fce90110906ae ;;
+        aarch64) pa=aarch64; ph=0957b6352d077bb3ffcce913f90b1e6cfbc6b98888a45d59ee2910e8c4811110 ;;
+      esac
+      curl -fsSL --retry 3 -o /tmp/pixi.tgz "https://github.com/prefix-dev/pixi/releases/download/v0.84.2/pixi-$pa-unknown-linux-musl.tar.gz"
+      echo "$ph  /tmp/pixi.tgz" | sha256sum -c -
+      mkdir -p "$HOME/.pixi/bin"
+      tar xzf /tmp/pixi.tgz -C "$HOME/.pixi/bin" pixi
       echo "$HOME/.pixi/bin" >> "$RWX_ENV/PATH"
   - key: build-tools
     run: |
