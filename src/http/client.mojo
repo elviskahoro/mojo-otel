@@ -269,7 +269,9 @@ def _exchange(
     var cl = resp.header("content-length")
     if cl.byte_length() > 0:
         clen = Int(cl)
-    var no_body = head_only or resp.status < 200 or resp.status == 204 or resp.status == 304
+    var no_body = (
+        head_only or resp.status < 200 or resp.status == 204 or resp.status == 304
+    )
     if no_body:
         clen = 0
         chunked = False
@@ -301,7 +303,11 @@ def _exchange(
         and connection != "close"
         and (version == "HTTP/1.1" or connection == "keep-alive")
     )
-    if decode_gzip and resp.header("content-encoding").lower() == "gzip" and len(resp.body) > 0:
+    if (
+        decode_gzip
+        and resp.header("content-encoding").lower() == "gzip"
+        and len(resp.body) > 0
+    ):
         resp.body = gzip_decompress(Span(resp.body), MAX_RESPONSE_SIZE)
     return resp^
 
@@ -407,7 +413,8 @@ struct HttpClient(Movable):
         compression: String = "",
         method: String = "POST",
     ) raises -> Response:
-        """POST `body` (`method="PUT"` for e.g. the EC2 IMDSv2 token). `compression="gzip"` gzips it (Content-Encoding)."""
+        """POST `body` (`method="PUT"` for e.g. the EC2 IMDSv2 token). `compression="gzip"` gzips it (Content-Encoding).
+        """
         if compression != "" and compression != "gzip":
             raise Error("http: unsupported compression " + compression)
         var u = Url(url)
@@ -519,7 +526,9 @@ struct HttpClient(Movable):
             head += "Host: " + authority + "\r\n"
         for h in headers:
             head += h + "\r\n"
-        if not has_len and (len(body) > 0 or method == "POST" or method == "PUT" or method == "PATCH"):
+        if not has_len and (
+            len(body) > 0 or method == "POST" or method == "PUT" or method == "PATCH"
+        ):
             head += "Content-Length: " + String(len(body)) + "\r\n"
         if plain_proxy and prx.auth.byte_length() > 0:
             head += "Proxy-Authorization: " + prx.auth + "\r\n"

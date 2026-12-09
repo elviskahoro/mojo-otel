@@ -5,7 +5,14 @@ use the proto3 JSON strings "NaN", "Infinity", "-Infinity".
 """
 
 from std.math import isinf, isnan
-from mojo_otel.otlp.json import _attrs, _hex, json_string, resource_json, scope_json, schema_url_json
+from mojo_otel.otlp.json import (
+    _attrs,
+    _hex,
+    json_string,
+    resource_json,
+    scope_json,
+    schema_url_json,
+)
 from mojo_otel.sdk.metrics import (
     Exemplar,
     ExpHistogramBuckets,
@@ -59,11 +66,21 @@ def _exemplars(l: List[Exemplar]) -> String:
 
 
 def _times(start: UInt64, t: UInt64) -> String:
-    return ',"startTimeUnixNano":"' + String(start) + '","timeUnixNano":"' + String(t) + '"'
+    return (
+        ',"startTimeUnixNano":"'
+        + String(start)
+        + '","timeUnixNano":"'
+        + String(t)
+        + '"'
+    )
 
 
 def _number_dp(p: NumberDataPoint) -> String:
-    var o = String('{"attributes":') + _attrs(p.attributes) + _times(p.start_time_unix_nano, p.time_unix_nano)
+    var o = (
+        String('{"attributes":')
+        + _attrs(p.attributes)
+        + _times(p.start_time_unix_nano, p.time_unix_nano)
+    )
     if p.is_int:
         o += ',"asInt":"' + String(p.int_value) + '"'
     else:
@@ -73,7 +90,11 @@ def _number_dp(p: NumberDataPoint) -> String:
 
 
 def _hist_dp(p: HistogramDataPoint) -> String:
-    var o = String('{"attributes":') + _attrs(p.attributes) + _times(p.start_time_unix_nano, p.time_unix_nano)
+    var o = (
+        String('{"attributes":')
+        + _attrs(p.attributes)
+        + _times(p.start_time_unix_nano, p.time_unix_nano)
+    )
     o += ',"count":"' + String(p.count) + '"'
     if p.has_sum:
         o += ',"sum":' + _dbl(p.sum)
@@ -92,11 +113,21 @@ def _hist_dp(p: HistogramDataPoint) -> String:
 
 
 def _buckets(b: ExpHistogramBuckets) -> String:
-    return '{"offset":' + String(b.offset) + ',"bucketCounts":' + _u64s(b.bucket_counts) + "}"
+    return (
+        '{"offset":'
+        + String(b.offset)
+        + ',"bucketCounts":'
+        + _u64s(b.bucket_counts)
+        + "}"
+    )
 
 
 def _exp_dp(p: ExpHistogramDataPoint) -> String:
-    var o = String('{"attributes":') + _attrs(p.attributes) + _times(p.start_time_unix_nano, p.time_unix_nano)
+    var o = (
+        String('{"attributes":')
+        + _attrs(p.attributes)
+        + _times(p.start_time_unix_nano, p.time_unix_nano)
+    )
     o += ',"count":"' + String(p.count) + '"'
     if p.has_sum:
         o += ',"sum":' + _dbl(p.sum)
@@ -112,12 +143,28 @@ def _exp_dp(p: ExpHistogramDataPoint) -> String:
 
 
 def _summary_dp(p: SummaryDataPoint) -> String:
-    var o = String('{"attributes":') + _attrs(p.attributes) + _times(p.start_time_unix_nano, p.time_unix_nano)
-    o += ',"count":"' + String(p.count) + '","sum":' + _dbl(p.sum) + ',"quantileValues":['
+    var o = (
+        String('{"attributes":')
+        + _attrs(p.attributes)
+        + _times(p.start_time_unix_nano, p.time_unix_nano)
+    )
+    o += (
+        ',"count":"'
+        + String(p.count)
+        + '","sum":'
+        + _dbl(p.sum)
+        + ',"quantileValues":['
+    )
     for i in range(len(p.quantiles)):
         if i > 0:
             o += ","
-        o += '{"quantile":' + _dbl(p.quantiles[i].quantile) + ',"value":' + _dbl(p.quantiles[i].value) + "}"
+        o += (
+            '{"quantile":'
+            + _dbl(p.quantiles[i].quantile)
+            + ',"value":'
+            + _dbl(p.quantiles[i].value)
+            + "}"
+        )
     o += '],"flags":' + String(p.flags) + "}"
     return o^
 
@@ -146,7 +193,14 @@ def _metric(m: Metric) -> String:
     if m.kind == MetricKind.GAUGE:
         o += ',"gauge":{"dataPoints":' + dps + "}"
     elif m.kind == MetricKind.SUM:
-        o += ',"sum":{"dataPoints":' + dps + temp + ',"isMonotonic":' + ("true" if m.is_monotonic else "false") + "}"
+        o += (
+            ',"sum":{"dataPoints":'
+            + dps
+            + temp
+            + ',"isMonotonic":'
+            + ("true" if m.is_monotonic else "false")
+            + "}"
+        )
     elif m.kind == MetricKind.HISTOGRAM:
         o += ',"histogram":{"dataPoints":' + dps + temp + "}"
     elif m.kind == MetricKind.EXP_HISTOGRAM:

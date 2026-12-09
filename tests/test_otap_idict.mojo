@@ -78,9 +78,7 @@ def write_logs(prefix: String, wide: Bool, nb: Int, per: Int) raises:
         var recs = List[LogRecord]()
         for i in range(per):
             recs.append(int_log(b * per + i, wide))
-        write_file(
-            prefix + String(b) + ".pb", enc.encode(res, Scope(), recs).encode()
-        )
+        write_file(prefix + String(b) + ".pb", enc.encode(res, Scope(), recs).encode())
 
 
 def _isch(name: String, bits: Int, signed: Bool, ib: Int) -> Schema:

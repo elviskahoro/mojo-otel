@@ -51,7 +51,7 @@ struct TestHttp(HttpHandler):
             raise Error("boom")
         elif p.startswith("/status/"):
             var code = 0
-            for b in p[byte = 8 :].as_bytes():
+            for b in p[byte=8:].as_bytes():
                 code = code * 10 + Int(b) - 48
             resp.status = code
             resp.set_text("status " + String(code))
@@ -62,8 +62,14 @@ struct TestHttp(HttpHandler):
                     f.write_bytes(Span(req.body))
                 with open(self.save_prefix + String(self.saved) + ".meta", "w") as f:
                     f.write(
-                        p + " " + req.header("content-type") + " gz="
-                        + ("1" if req.was_gzip else "0") + " n=" + String(len(req.body)) + "\n"
+                        p
+                        + " "
+                        + req.header("content-type")
+                        + " gz="
+                        + ("1" if req.was_gzip else "0")
+                        + " n="
+                        + String(len(req.body))
+                        + "\n"
                     )
             self.saved += 1
             resp.set_header("content-type", req.header("content-type"))

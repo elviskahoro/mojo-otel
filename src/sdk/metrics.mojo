@@ -274,9 +274,7 @@ struct Metric(Copyable, Movable):
         return Metric(name, MetricKind.SUM, temporality, is_monotonic)
 
     @staticmethod
-    def histogram(
-        name: String, temporality: Int = Temporality.CUMULATIVE
-    ) -> Metric:
+    def histogram(name: String, temporality: Int = Temporality.CUMULATIVE) -> Metric:
         return Metric(name, MetricKind.HISTOGRAM, temporality)
 
     @staticmethod

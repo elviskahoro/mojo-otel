@@ -30,7 +30,16 @@ from std.math import sin
 from mojo_otel.collector.bcrypt import bcrypt_cost, bcrypt_hash
 from mojo_otel.collector.config import CollectorConfig, ComponentDef, Kind
 from mojo_otel.collector.sha256 import sha256_hex
-from mojo_otel.collector.util import find_at, from_bytes, lower, mono_ms, split_on, starts_with, sub, trim
+from mojo_otel.collector.util import (
+    find_at,
+    from_bytes,
+    lower,
+    mono_ms,
+    split_on,
+    starts_with,
+    sub,
+    trim,
+)
 from mojo_otel.collector.yaml import Node
 from mojo_otel.opamp.ws import sha1
 
@@ -163,11 +172,17 @@ def apr1_hash(pw: String, salt: String) -> String:
         else:
             _cat(c1, p)
         fin = md5(Span(c1))
-    var t = "./0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz".as_bytes()
+    var t = (
+        "./0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz".as_bytes()
+    )
     var o = List[UInt8]()
     var groups: List[Int] = [0, 6, 12, 1, 7, 13, 2, 8, 14, 3, 9, 15, 4, 10, 5]
     for gi in range(5):
-        var v = (Int(fin[groups[gi * 3]]) << 16) | (Int(fin[groups[gi * 3 + 1]]) << 8) | Int(fin[groups[gi * 3 + 2]])
+        var v = (
+            (Int(fin[groups[gi * 3]]) << 16)
+            | (Int(fin[groups[gi * 3 + 1]]) << 8)
+            | Int(fin[groups[gi * 3 + 2]])
+        )
         for _c in range(4):
             o.append(t[v & 63])
             v >>= 6
@@ -179,11 +194,17 @@ def apr1_hash(pw: String, salt: String) -> String:
 
 
 def b64_encode(d: List[UInt8]) -> String:
-    var t = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/".as_bytes()
+    var t = (
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/".as_bytes()
+    )
     var o = List[UInt8]()
     var i = 0
     while i < len(d):
-        var n = (Int(d[i]) << 16) | ((Int(d[i + 1]) << 8) if i + 1 < len(d) else 0) | (Int(d[i + 2]) if i + 2 < len(d) else 0)
+        var n = (
+            (Int(d[i]) << 16)
+            | ((Int(d[i + 1]) << 8) if i + 1 < len(d) else 0)
+            | (Int(d[i + 2]) if i + 2 < len(d) else 0)
+        )
         o.append(t[(n >> 18) & 63])
         o.append(t[(n >> 12) & 63])
         o.append(t[(n >> 6) & 63] if i + 1 < len(d) else 61)
@@ -310,9 +331,20 @@ struct AuthSpec(Copyable, Movable):
             if starts_with(secret, "$2"):
                 var cost = bcrypt_cost(secret)
                 if cost < 0:
-                    raise Error("basicauth: malformed or unsupported bcrypt hash for user '" + sub(line, 0, c) + "' (want $2a$/$2b$/$2y$, cost 4..31, 60 characters)")
+                    raise Error(
+                        "basicauth: malformed or unsupported bcrypt hash for user '"
+                        + sub(line, 0, c)
+                        + "' (want $2a$/$2b$/$2y$, cost 4..31, 60 characters)"
+                    )
                 if cost > self.max_cost:
-                    raise Error("basicauth: bcrypt cost " + String(cost) + " of user '" + sub(line, 0, c) + "' exceeds max_bcrypt_cost " + String(self.max_cost))
+                    raise Error(
+                        "basicauth: bcrypt cost "
+                        + String(cost)
+                        + " of user '"
+                        + sub(line, 0, c)
+                        + "' exceeds max_bcrypt_cost "
+                        + String(self.max_cost)
+                    )
             self.users.append(sub(line, 0, c))
             self.secrets.append(secret)
 
@@ -381,13 +413,18 @@ struct AuthSpec(Copyable, Movable):
         if starts_with(secret, "$2"):
             return self._verify_bcrypt(user, secret, pw)
         if starts_with(secret, "{SHA}"):
-            return _ct_eq(sub(secret, 5, secret.byte_length()), b64_encode(sha1(Span(List[UInt8](pw.as_bytes())))))
+            return _ct_eq(
+                sub(secret, 5, secret.byte_length()),
+                b64_encode(sha1(Span(List[UInt8](pw.as_bytes())))),
+            )
         if starts_with(secret, "$apr1$"):
             var rest = sub(secret, 6, secret.byte_length())
             var d = find_at(rest, "$")
             if d < 0:
                 return False
-            return _ct_eq(sub(rest, d + 1, rest.byte_length()), apr1_hash(pw, sub(rest, 0, d)))
+            return _ct_eq(
+                sub(rest, d + 1, rest.byte_length()), apr1_hash(pw, sub(rest, 0, d))
+            )
         return _ct_eq(secret, pw)
 
     def check(mut self, authorization: String) -> Bool:
@@ -396,7 +433,9 @@ struct AuthSpec(Copyable, Movable):
             var sp = find_at(authorization, " ")
             if sp < 0 or lower(sub(authorization, 0, sp)) != "basic":
                 return False
-            var raw = b64_decode(trim(sub(authorization, sp + 1, authorization.byte_length())))
+            var raw = b64_decode(
+                trim(sub(authorization, sp + 1, authorization.byte_length()))
+            )
             if not raw:
                 return False
             var cred = from_bytes(raw.value())
@@ -433,7 +472,12 @@ struct AuthSpec(Copyable, Movable):
         """`name: value` lines an exporter adds to each request (client mode)."""
         var out = List[String]()
         if self.kind == 1:
-            out.append("authorization: Basic " + b64_encode(List[UInt8]((self.client_user + ":" + self.client_pass).as_bytes())))
+            out.append(
+                "authorization: Basic "
+                + b64_encode(
+                    List[UInt8]((self.client_user + ":" + self.client_pass).as_bytes())
+                )
+            )
         elif self.kind == 2 and len(self.tokens) > 0:
             out.append("authorization: " + self.scheme + " " + self.tokens[0])
         elif self.kind == 3:
@@ -499,9 +543,17 @@ def build_auth(d: ComponentDef) raises -> AuthSpec:
             if key == "":
                 raise Error("headers_setter: every header needs a key")
             if h.has("from_context") or h.has("from_attribute"):
-                raise Error("headers_setter: from_context / from_attribute are not supported (static value only)")
+                raise Error(
+                    "headers_setter: from_context / from_attribute are not supported"
+                    " (static value only)"
+                )
             var action = h.str_("action", "upsert")
-            if action != "insert" and action != "update" and action != "upsert" and action != "delete":
+            if (
+                action != "insert"
+                and action != "update"
+                and action != "upsert"
+                and action != "delete"
+            ):
                 raise Error("headers_setter: unknown action '" + action + "'")
             var v = h.str_("value", h.str_("default_value"))
             if v == "" and action != "delete":
@@ -510,7 +562,9 @@ def build_auth(d: ComponentDef) raises -> AuthSpec:
             a.set_values.append(v)
             a.set_actions.append(action)
     else:
-        raise Error("extension '" + d.id + "' (" + d.type_name + ") is not an authenticator")
+        raise Error(
+            "extension '" + d.id + "' (" + d.type_name + ") is not an authenticator"
+        )
     return a^
 
 
@@ -518,20 +572,28 @@ def is_auth_type(t: String) -> Bool:
     return t == "basicauth" or t == "bearertokenauth" or t == "headers_setter"
 
 
-def resolve_auth(cfg: CollectorConfig, node: Node, what: String, server: Bool) raises -> AuthSpec:
+def resolve_auth(
+    cfg: CollectorConfig, node: Node, what: String, server: Bool
+) raises -> AuthSpec:
     """The authenticator named by `<node>.auth.authenticator` (none if absent)."""
     var id = node.get("auth").str_("authenticator")
     if id == "":
         return AuthSpec()
     var i = cfg.find(Kind.EXTENSION, id)
     if i < 0:
-        raise Error(what + ": auth.authenticator '" + id + "' is not defined in 'extensions'")
+        raise Error(
+            what + ": auth.authenticator '" + id + "' is not defined in 'extensions'"
+        )
     var d = cfg.extensions[i].copy()
     if not is_auth_type(d.type_name):
-        raise Error(what + ": auth.authenticator '" + id + "' is not an authenticator extension")
+        raise Error(
+            what + ": auth.authenticator '" + id + "' is not an authenticator extension"
+        )
     var a = build_auth(d)
     if server and a.kind == 1 and len(a.users) == 0:
-        raise Error(what + ": basicauth '" + id + "' has no htpasswd (server mode needs users)")
+        raise Error(
+            what + ": basicauth '" + id + "' has no htpasswd (server mode needs users)"
+        )
     if server and a.kind == 3:
         raise Error(what + ": headers_setter is a client-side authenticator")
     if not server and a.kind == 1 and a.client_user == "":

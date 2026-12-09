@@ -295,7 +295,9 @@ def _decode_resource_spans(
         groups.append(g^)
 
 
-def encode_traces_response(rejected: Int = 0, error_message: String = "") -> List[UInt8]:
+def encode_traces_response(
+    rejected: Int = 0, error_message: String = ""
+) -> List[UInt8]:
     """ExportTraceServiceResponse; `rejected` = rejected_spans."""
     return encode_export_response(rejected, error_message)
 

@@ -204,7 +204,9 @@ def _join(dir: String, name: String) -> String:
     return dir + "/" + name
 
 
-def _walk(dir: String, comps: List[String], idx: Int, depth: Int, mut out: List[String]):
+def _walk(
+    dir: String, comps: List[String], idx: Int, depth: Int, mut out: List[String]
+):
     if depth > 40:
         return
     if idx == len(comps):

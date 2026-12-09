@@ -60,11 +60,30 @@ def decode_cp(b: Span[UInt8, _], i: Int) -> Tuple[Int, Int]:
         return (c, 1)
     if c >= 0xC2 and c < 0xE0 and i + 1 < n and (Int(b[i + 1]) & 0xC0) == 0x80:
         return (((c & 0x1F) << 6) | (Int(b[i + 1]) & 0x3F), 2)
-    if c >= 0xE0 and c < 0xF0 and i + 2 < n and (Int(b[i + 1]) & 0xC0) == 0x80 and (Int(b[i + 2]) & 0xC0) == 0x80:
-        return (((c & 0x0F) << 12) | ((Int(b[i + 1]) & 0x3F) << 6) | (Int(b[i + 2]) & 0x3F), 3)
-    if c >= 0xF0 and c < 0xF5 and i + 3 < n and (Int(b[i + 1]) & 0xC0) == 0x80 and (Int(b[i + 2]) & 0xC0) == 0x80 and (Int(b[i + 3]) & 0xC0) == 0x80:
+    if (
+        c >= 0xE0
+        and c < 0xF0
+        and i + 2 < n
+        and (Int(b[i + 1]) & 0xC0) == 0x80
+        and (Int(b[i + 2]) & 0xC0) == 0x80
+    ):
         return (
-            ((c & 0x07) << 18) | ((Int(b[i + 1]) & 0x3F) << 12) | ((Int(b[i + 2]) & 0x3F) << 6) | (Int(b[i + 3]) & 0x3F),
+            ((c & 0x0F) << 12) | ((Int(b[i + 1]) & 0x3F) << 6) | (Int(b[i + 2]) & 0x3F),
+            3,
+        )
+    if (
+        c >= 0xF0
+        and c < 0xF5
+        and i + 3 < n
+        and (Int(b[i + 1]) & 0xC0) == 0x80
+        and (Int(b[i + 2]) & 0xC0) == 0x80
+        and (Int(b[i + 3]) & 0xC0) == 0x80
+    ):
+        return (
+            ((c & 0x07) << 18)
+            | ((Int(b[i + 1]) & 0x3F) << 12)
+            | ((Int(b[i + 2]) & 0x3F) << 6)
+            | (Int(b[i + 3]) & 0x3F),
             4,
         )
     return (c, 1)
@@ -84,7 +103,8 @@ def _sort_ranges(mut lo: List[Int], mut hi: List[Int]):
 
 
 def _prop_ranges(name: String, mut lo: List[Int], mut hi: List[Int]) -> Bool:
-    """Approximate range tables for the common Unicode classes (not the full database)."""
+    """Approximate range tables for the common Unicode classes (not the full database).
+    """
     var r = List[Int]()  # flat lo,hi pairs
     if name == "L" or name == "Letter":
         r = _R_L()
@@ -146,7 +166,9 @@ def _pairs(spec: String) -> List[Int]:
             cur = 0
             any_digit = False
         else:
-            var d = Int(c) - 48 if c <= 57 else (Int(c) - 55 if c <= 70 else Int(c) - 87)
+            var d = Int(c) - 48 if c <= 57 else (
+                Int(c) - 55 if c <= 70 else Int(c) - 87
+            )
             cur = cur * 16 + d
             any_digit = True
     if any_digit:
@@ -155,7 +177,9 @@ def _pairs(spec: String) -> List[Int]:
 
 
 def _R_L() -> List[Int]:
-    return _pairs("41,5A,61,7A,AA,AA,B5,B5,BA,BA,C0,D6,D8,F6,F8,2C1,370,373,376,377,37B,37D,386,386,388,3FF,400,481,48A,52F,531,556,561,587,5D0,5EA,620,64A,904,939,E01,E30,1E00,1FFF,3041,3096,30A1,30FA,3400,4DBF,4E00,9FFF,AC00,D7A3")
+    return _pairs(
+        "41,5A,61,7A,AA,AA,B5,B5,BA,BA,C0,D6,D8,F6,F8,2C1,370,373,376,377,37B,37D,386,386,388,3FF,400,481,48A,52F,531,556,561,587,5D0,5EA,620,64A,904,939,E01,E30,1E00,1FFF,3041,3096,30A1,30FA,3400,4DBF,4E00,9FFF,AC00,D7A3"
+    )
 
 
 def _R_LU() -> List[Int]:
@@ -171,7 +195,9 @@ def _R_ND() -> List[Int]:
 
 
 def _R_P() -> List[Int]:
-    return _pairs("21,23,25,2A,2C,2F,3A,3B,3F,40,5B,5D,5F,5F,7B,7B,7D,7D,A1,A1,A7,A7,AB,AB,B6,B7,BB,BB,BF,BF,2010,2027,3001,3003")
+    return _pairs(
+        "21,23,25,2A,2C,2F,3A,3B,3F,40,5B,5D,5F,5F,7B,7B,7D,7D,A1,A1,A7,A7,AB,AB,B6,B7,BB,BB,BF,BF,2010,2027,3001,3003"
+    )
 
 
 def _R_ZS() -> List[Int]:
@@ -179,7 +205,9 @@ def _R_ZS() -> List[Int]:
 
 
 def _R_HAN() -> List[Int]:
-    return _pairs("2E80,2FD5,3005,3005,3007,3007,3021,3029,3038,303B,3400,4DBF,4E00,9FFF,F900,FAFF,20000,2FA1F")
+    return _pairs(
+        "2E80,2FD5,3005,3005,3007,3007,3021,3029,3038,303B,3400,4DBF,4E00,9FFF,F900,FAFF,20000,2FA1F"
+    )
 
 
 def _R_LATIN() -> List[Int]:
@@ -187,7 +215,12 @@ def _R_LATIN() -> List[Int]:
 
 
 def _is_word(cp: Int) -> Bool:
-    return (cp >= 48 and cp <= 57) or (cp >= 65 and cp <= 90) or (cp >= 97 and cp <= 122) or cp == 95
+    return (
+        (cp >= 48 and cp <= 57)
+        or (cp >= 65 and cp <= 90)
+        or (cp >= 97 and cp <= 122)
+        or cp == 95
+    )
 
 
 def _fold(cp: Int) -> Int:
@@ -196,9 +229,17 @@ def _fold(cp: Int) -> Int:
         if cp >= 65 and cp <= 90:
             return cp + 32
         return cp
-    if (cp >= 0xC0 and cp <= 0xDE and cp != 0xD7):
+    if cp >= 0xC0 and cp <= 0xDE and cp != 0xD7:
         return cp + 32
-    if cp >= 0x100 and cp <= 0x17F and cp != 0x130 and cp != 0x131 and cp != 0x138 and cp != 0x149 and cp != 0x17F:
+    if (
+        cp >= 0x100
+        and cp <= 0x17F
+        and cp != 0x130
+        and cp != 0x131
+        and cp != 0x138
+        and cp != 0x149
+        and cp != 0x17F
+    ):
         if (cp >= 0x139 and cp <= 0x148) or (cp >= 0x179 and cp <= 0x17E):
             return cp + 1 if cp % 2 == 1 else cp
         return cp + 1 if cp % 2 == 0 else cp
@@ -407,7 +448,12 @@ struct Regex(Movable):
             if self._peek() == 63:
                 greedy = 0
                 self.p += 1
-            elif self._peek() == 43 or self._peek() == 42 or self._peek() == 123 and False:
+            elif (
+                self._peek() == 43
+                or self._peek() == 42
+                or self._peek() == 123
+                and False
+            ):
                 raise self._err("multiple repeat")
             var r = self._node(_N_REP, mn, mx, greedy)
             self.kids[r].append(node)
@@ -473,7 +519,8 @@ struct Regex(Movable):
                 self._class_add(idx, lo[i], hi[i])
 
     def _parse_prop(mut self, idx: Int, neg: Bool) raises:
-        """After `\\p` / `\\P`: `L` or `{Name}` / `{^Name}`; adds the ranges to class idx."""
+        """After `\\p` / `\\P`: `L` or `{Name}` / `{^Name}`; adds the ranges to class idx.
+        """
         var name = String("")
         var complement = neg
         if self._peek() == 123:
@@ -483,7 +530,7 @@ struct Regex(Movable):
                 self.p += 1
             if self.p >= len(self.src):
                 raise self._err("bad Unicode class")
-            name = from_bytes(List[UInt8](self.src[st:self.p]))
+            name = from_bytes(List[UInt8](self.src[st : self.p]))
             self.p += 1
             if name.byte_length() > 0 and name.as_bytes()[0] == 94:
                 complement = not complement
@@ -512,7 +559,7 @@ struct Regex(Movable):
             self.p += 1
         if self.p + 1 >= len(self.src) or self.src[self.p + 1] != 93:
             raise self._err("bad POSIX class")
-        var name = from_bytes(List[UInt8](self.src[st:self.p]))
+        var name = from_bytes(List[UInt8](self.src[st : self.p]))
         self.p += 2
         var lo = List[Int]()
         var hi = List[Int]()
@@ -613,7 +660,7 @@ struct Regex(Movable):
                 v = v * 16 + d
                 self.p += 1
             return v
-        if (c >= 48 and c <= 57):
+        if c >= 48 and c <= 57:
             raise self._err("backreferences are not supported")
         if (c >= 65 and c <= 90) or (c >= 97 and c <= 122):
             raise self._err("unsupported escape \\" + String(chr(c)))
@@ -660,14 +707,25 @@ struct Regex(Movable):
                 lo = d[0]
                 self.p += d[1]
             var hi = lo
-            if self._peek() == 45 and self.p + 1 < len(self.src) and self.src[self.p + 1] != 93:
+            if (
+                self._peek() == 45
+                and self.p + 1 < len(self.src)
+                and self.src[self.p + 1] != 93
+            ):
                 self.p += 1
                 var c2 = self._peek()
                 if c2 == 92:
                     self.p += 1
                     var e2 = self._peek()
                     self.p += 1
-                    if e2 == 100 or e2 == 68 or e2 == 119 or e2 == 87 or e2 == 115 or e2 == 83:
+                    if (
+                        e2 == 100
+                        or e2 == 68
+                        or e2 == 119
+                        or e2 == 87
+                        or e2 == 115
+                        or e2 == 83
+                    ):
                         raise self._err("bad character range")
                     hi = self._escape_char(e2)
                 else:
@@ -704,7 +762,7 @@ struct Regex(Movable):
                         self.p += 1
                     if self.p >= len(self.src) or self.p == s:
                         raise self._err("bad group name")
-                    name = from_bytes(List[UInt8](self.src[s:self.p]))
+                    name = from_bytes(List[UInt8](self.src[s : self.p]))
                     self.p += 1
                     self.ngroups += 1
                     cap = self.ngroups
@@ -822,7 +880,9 @@ struct Regex(Movable):
             return
         if k == _N_CHAR:
             var cp = self.na[node]
-            _ = self._emit(_CHAR, _fold(cp) if self.nb[node] == 1 else cp, self.nb[node])
+            _ = self._emit(
+                _CHAR, _fold(cp) if self.nb[node] == 1 else cp, self.nb[node]
+            )
         elif k == _N_ANY:
             _ = self._emit(_ANY, self.nb[node], 0)
         elif k == _N_CLASS:

@@ -23,7 +23,10 @@ def main() raises:
     print("OTLP-JSON-001 ok")
 
     sh("rm -rf /tmp/mo_otlp && mkdir -p /tmp/mo_otlp")
-    sh("python3 -I tests/pyref/otlp_http_server.py 18103 /tmp/mo_otlp/out >/tmp/mo_otlp/s.log 2>&1 & echo $! > /tmp/mo_otlp/s.pid")
+    sh(
+        "python3 -I tests/pyref/otlp_http_server.py 18103 /tmp/mo_otlp/out"
+        " >/tmp/mo_otlp/s.log 2>&1 & echo $! > /tmp/mo_otlp/s.pid"
+    )
     sh("sleep 2")
     var res = Resource()
     res.attributes.append(KeyValue("service.name", AnyValue("demo")))
@@ -47,4 +50,7 @@ def main() raises:
     if bad.dropped != 1:
         raise Error("OTLP-EXP-002: not dropped")
     print("OTLP-EXP-002 ok")
-    sh("kill $(cat /tmp/mo_http/*.pid /tmp/mo_otlp/*.pid 2>/dev/null) 2>/dev/null || true")
+    sh(
+        "kill $(cat /tmp/mo_http/*.pid /tmp/mo_otlp/*.pid 2>/dev/null) 2>/dev/null ||"
+        " true"
+    )

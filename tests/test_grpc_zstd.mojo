@@ -4,13 +4,22 @@ GrpcServer (separate process, tests/pyref/srv_main.mojo): `zstd` and
 requested codec, advertised grpc-accept-encoding, zip-bomb cap, bad names."""
 
 from mojo_otel.grpc.client import GrpcChannel, header_value
-from tests.pyref.harness import check, payload, read_text, same, sh, sleep_ms, file_exists
+from tests.pyref.harness import (
+    check,
+    payload,
+    read_text,
+    same,
+    sh,
+    sleep_ms,
+    file_exists,
+)
 
 
 def main() raises:
     _ = sh("rm -f /tmp/mojo_srv_zstd.*")
     _ = sh(
-        "mojo run -I build -I . tests/pyref/srv_main.mojo zstd - - > /tmp/mo_srv_zstd.log 2>&1 &"
+        "mojo run -I build -I . tests/pyref/srv_main.mojo zstd - - >"
+        " /tmp/mo_srv_zstd.log 2>&1 &"
     )
     var up = False
     for _i in range(900):
@@ -34,14 +43,21 @@ def main() raises:
                 var m = payload(sizes[k], k)
                 ch.send_message(Span(m))
                 var o = List[UInt8]()
-                check(ch.recv_message(o) and same(m, o), "ZSTD-010 bidi " + enc + " " + String(sizes[k]))
+                check(
+                    ch.recv_message(o) and same(m, o),
+                    "ZSTD-010 bidi " + enc + " " + String(sizes[k]),
+                )
             check(
                 header_value(ch.h2.resp_headers, "grpc-encoding") == enc,
-                "ZSTD-011 reply codec " + header_value(ch.h2.resp_headers, "grpc-encoding"),
+                "ZSTD-011 reply codec "
+                + header_value(ch.h2.resp_headers, "grpc-encoding"),
             )
             var acc = header_value(ch.h2.resp_headers, "grpc-accept-encoding")
             check(
-                "zstd" in acc and "zstdarrow5" in acc and "gzip" in acc and "identity" in acc,
+                "zstd" in acc
+                and "zstdarrow5" in acc
+                and "gzip" in acc
+                and "identity" in acc,
                 "ZSTD-012 accept-encoding " + acc,
             )
             ch.close_send()
@@ -56,7 +72,10 @@ def main() raises:
         c2.send_message(Span(m2), end=True)
         var o2 = List[UInt8]()
         check(c2.recv_message(o2) and same(m2, o2), "ZSTD-013 identity echo")
-        check(header_value(c2.h2.resp_headers, "grpc-encoding") == "", "ZSTD-013 identity reply")
+        check(
+            header_value(c2.h2.resp_headers, "grpc-encoding") == "",
+            "ZSTD-013 identity reply",
+        )
         c2.close()
 
         # ZSTD-014: a bomb (64 MiB of zeros compresses to a few KB) exceeds the
@@ -66,7 +85,10 @@ def main() raises:
         var big = List[UInt8](length=64 << 20, fill=0)
         c3.send_message(Span(big), end=True)
         var o3 = List[UInt8]()
-        check(not c3.recv_message(o3) and c3.status_code == 8, "ZSTD-014 bomb status " + String(c3.status_code))
+        check(
+            not c3.recv_message(o3) and c3.status_code == 8,
+            "ZSTD-014 bomb status " + String(c3.status_code),
+        )
         c3.close()
 
         var bad = False

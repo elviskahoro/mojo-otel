@@ -45,3 +45,8 @@ tasks:
   - key: empty-shard-guard
     use: [code]
     run: bash scripts/test_empty_shard.sh
+  # Formatting is enforced: `pixi run format` must leave the tree unchanged.
+  - key: format-check
+    use: [code, pixi, build-tools, pixi-install]
+    timeout: 10m
+    run: pixi run format-check

@@ -21,7 +21,7 @@ def parse_http_date(v: String) -> Int:
     """Epoch seconds of an IMF-fixdate (`Sun, 06 Nov 1994 08:49:37 GMT`),
     or -1 if `v` is not one."""
     var comma = v.find(",")
-    var rest = String(v[byte=comma.value() + 1 :]) if comma else v
+    var rest = String(v[byte = comma.value() + 1 :]) if comma else v
     var tok = List[String]()
     for t in rest.split(" "):
         if t.byte_length() > 0:
@@ -31,7 +31,7 @@ def parse_http_date(v: String) -> Int:
     var months = String("JanFebMarAprMayJunJulAugSepOctNovDec")
     var mon = -1
     for i in range(12):
-        if String(months[byte=i * 3 : i * 3 + 3]) == tok[1]:
+        if String(months[byte = i * 3 : i * 3 + 3]) == tok[1]:
             mon = i + 1
     var hms = tok[3].split(":")
     if mon < 0 or len(hms) != 3:
@@ -100,9 +100,7 @@ struct HttpSender(Movable):
         keep_alive: Bool = True,
         proxy: String = "",
     ):
-        self.client = HttpClient(
-            verify, ca_file, keep_alive=keep_alive, proxy=proxy
-        )
+        self.client = HttpClient(verify, ca_file, keep_alive=keep_alive, proxy=proxy)
         self.compression = compression
         self.endpoint = endpoint
         self.max_retries = max_retries
@@ -166,7 +164,12 @@ struct HttpSender(Movable):
                 )
                 if r.status >= 200 and r.status < 300:
                     ok = True
-                elif r.status == 429 or r.status == 502 or r.status == 503 or r.status == 504:
+                elif (
+                    r.status == 429
+                    or r.status == 502
+                    or r.status == 503
+                    or r.status == 504
+                ):
                     if r.status == 429 or r.status == 503:
                         retry_after = retry_after_seconds(
                             r.header("retry-after"), now_epoch_s()

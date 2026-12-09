@@ -89,9 +89,7 @@ def ident(n: Int, seed: Int) -> List[UInt8]:
     return out^
 
 
-def ex_int(
-    v: Int, t: UInt64, seed: Int = 0
-) -> Exemplar:
+def ex_int(v: Int, t: UInt64, seed: Int = 0) -> Exemplar:
     var e = Exemplar(v, t)
     if seed > 0:
         e.trace_id = ident(16, seed)

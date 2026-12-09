@@ -28,7 +28,9 @@ def rst_close(mut c: Conn):
     b.set_i32(4, 0)
     comptime sol = 0xFFFF if CompilationTarget.is_macos() else 1
     comptime solinger = 0x80 if CompilationTarget.is_macos() else 13
-    _ = external_call["setsockopt", Int32](c.fd, Int32(sol), Int32(solinger), b.addr(), Int32(8))
+    _ = external_call["setsockopt", Int32](
+        c.fd, Int32(sol), Int32(solinger), b.addr(), Int32(8)
+    )
     _ = b.get(0)  # keepalive
     c.close()
 
@@ -70,7 +72,10 @@ def main() raises:
         var buf = Buf(256)
         var n = c2.recv_some(buf.addr(), 256)
         check(n >= 12, "SRV-140 reply on a connection that reused a closed fd")
-        check(buf.get(9) == UInt8(ord("2")) and buf.get(10) == UInt8(ord("0")), "SRV-140 status 200")
+        check(
+            buf.get(9) == UInt8(ord("2")) and buf.get(10) == UInt8(ord("0")),
+            "SRV-140 status 200",
+        )
         c2.close()
         _ = external_call["close", Int32](Int32(hold))
         rounds(a, b, 3)
@@ -93,8 +98,14 @@ def main() raises:
     rounds(h, h2, 6)
     var gb = Buf(256)
     var gn = good.recv_some(gb.addr(), 256)
-    check(gn >= 12 and gb.get(9) == UInt8(ord("2")), "SRV-141 valid client served at max_conns")
-    check(h.evicted >= 1 and h.rejected == 0, "SRV-141 evicted a half-open conn, rejected none")
+    check(
+        gn >= 12 and gb.get(9) == UInt8(ord("2")),
+        "SRV-141 valid client served at max_conns",
+    )
+    check(
+        h.evicted >= 1 and h.rejected == 0,
+        "SRV-141 evicted a half-open conn, rejected none",
+    )
     good.close()
     for i in range(len(idle)):
         idle[i].close()
@@ -114,7 +125,10 @@ def main() raises:
             _ = poll_fds(fds, 20)
             g.service(fds)
     check(g.conn_count() == 2, "SRV-142 conn count capped at max_conns")
-    check(g.evicted == 1 and g.rejected == 0, "SRV-142 evicted a preface-less conn, rejected none")
+    check(
+        g.evicted == 1 and g.rejected == 0,
+        "SRV-142 evicted a preface-less conn, rejected none",
+    )
     for i in range(len(gi)):
         gi[i].close()
     g.close()

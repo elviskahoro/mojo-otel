@@ -421,7 +421,9 @@ def _parse_field(fb: FbBuf, tbl: Int, depth: Int) raises -> Field:
     elif tt == _T_LIST:
         f.kind = K_LIST
     else:
-        raise Error("arrow schema: unsupported type " + String(tt) + " in field " + name)
+        raise Error(
+            "arrow schema: unsupported type " + String(tt) + " in field " + name
+        )
 
     var dict = fb.sub(tbl, 4)
     if dict != 0:
@@ -726,13 +728,17 @@ def _read_array(
         a.data = d^
     elif f.kind == K_LIST:
         var raw = cur.buf(body)
-        var child = _read_array(f.children[0][], cur, body, dicts, dict_fields, depth + 1)
+        var child = _read_array(
+            f.children[0][], cur, body, dicts, dict_fields, depth + 1
+        )
         a.offs = _offsets(raw, length, child.length)
         a.children.append(ArcPointer(child^))
         a.names.append(f.children[0][].name)
     elif f.kind == K_STRUCT:
         for i in range(len(f.children)):
-            var c = _read_array(f.children[i][], cur, body, dicts, dict_fields, depth + 1)
+            var c = _read_array(
+                f.children[i][], cur, body, dicts, dict_fields, depth + 1
+            )
             if c.length != length:
                 raise Error("struct " + f.name + ": child length differs from parent")
             a.names.append(f.children[i][].name)

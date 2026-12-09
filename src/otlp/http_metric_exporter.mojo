@@ -8,7 +8,7 @@ from mojo_otel.sdk.metrics import Metric, MetricGroup
 from mojo_otel.sdk.types import Resource, Scope
 
 
-struct HttpMetricExporter(Movable, MetricExporter):
+struct HttpMetricExporter(MetricExporter, Movable):
     var sender: HttpSender
     var resource: Resource
     var scope: Scope
@@ -35,8 +35,16 @@ struct HttpMetricExporter(Movable, MetricExporter):
         proxy: String = "",
     ):
         self.sender = HttpSender(
-            endpoint, max_retries, ca_file, verify, backoff_base_us,
-            backoff_max_us, retry_after_cap_us, compression, keep_alive, proxy,
+            endpoint,
+            max_retries,
+            ca_file,
+            verify,
+            backoff_base_us,
+            backoff_max_us,
+            retry_after_cap_us,
+            compression,
+            keep_alive,
+            proxy,
         )
         self.resource = resource.copy()
         self.scope = Scope()

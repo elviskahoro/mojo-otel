@@ -46,7 +46,10 @@ def main() raises:
     check(count(js, '"scopeLogs"') == 2, "two non-empty groups")
     check(count(js, '"name":"empty"') == 0, "empty group skipped")
     check(js.find('"body":{}').__bool__(), "empty body is {}")
-    check(js.find('"attributes":[{"key":"k","value":{"intValue":"1"}}]').__bool__(), "scope attrs")
+    check(
+        js.find('"attributes":[{"key":"k","value":{"intValue":"1"}}]').__bool__(),
+        "scope attrs",
+    )
     check(js.find('"schemaUrl":"https://s"').__bool__(), "scope schema url")
     check(js.find('"schemaUrl":"https://r"').__bool__(), "resource schema url")
     print("OTLP-GROUP-001 / OTLP-EMPTY-001 ok")
@@ -87,5 +90,10 @@ def main() raises:
     var c = mp.meter("lib.m", "0.2").counter(mp, "c")
     _ = c.add(mp, 1)
     var ms = mp.collect()
-    check(ms[0].has_scope and ms[0].scope.name == "lib.m" and ms[0].scope.version == "0.2", "metric scope")
+    check(
+        ms[0].has_scope
+        and ms[0].scope.name == "lib.m"
+        and ms[0].scope.version == "0.2",
+        "metric scope",
+    )
     print("OTAP-SCOPE-001 ok")

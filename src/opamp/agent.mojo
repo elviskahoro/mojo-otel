@@ -62,7 +62,7 @@ def same_bytes(a: List[UInt8], b: List[UInt8]) -> Bool:
     return True
 
 
-def _check_keys(n: Node, allowed: String, where: String) raises:
+def _check_keys(n: Node, allowed: String, context: String) raises:
     """Reject unknown keys (typos) in a settings map. `allowed` is space separated."""
     if n.kind != Node.MAP:
         return
@@ -73,7 +73,9 @@ def _check_keys(n: Node, allowed: String, where: String) raises:
             if String(ok[k]) == n.keys[i]:
                 found = True
         if not found:
-            raise Error(where + ": unknown key '" + n.keys[i] + "' (allowed: " + allowed + ")")
+            raise Error(
+                context + ": unknown key '" + n.keys[i] + "' (allowed: " + allowed + ")"
+            )
 
 
 struct OpampSettings(Copyable, Movable):
@@ -119,13 +121,20 @@ struct OpampSettings(Copyable, Movable):
         var s = OpampSettings()
         _check_keys(
             n,
-            "server instance_uid capabilities agent_description state_dir heartbeat_interval backoff",
+            (
+                "server instance_uid capabilities agent_description state_dir"
+                " heartbeat_interval backoff"
+            ),
             "opamp",
         )
         var server = n.get("server")
         if server.kind != Node.MAP:
-            raise Error("opamp: 'server' is required (server: {ws|http: {endpoint: ...}})")
-        _check_keys(server, "ws http endpoint headers tls polling_interval", "opamp.server")
+            raise Error(
+                "opamp: 'server' is required (server: {ws|http: {endpoint: ...}})"
+            )
+        _check_keys(
+            server, "ws http endpoint headers tls polling_interval", "opamp.server"
+        )
         var t = server.copy()
         if server.has("ws") and server.has("http"):
             raise Error("opamp.server: set either 'ws' or 'http', not both")
@@ -148,8 +157,12 @@ struct OpampSettings(Copyable, Movable):
             raise Error("opamp.server.headers must be a map of header names to values")
         var tls = t.get("tls")
         if tls.kind == Node.MAP:
-            _check_keys(tls, "insecure insecure_skip_verify ca_file", "opamp.server.tls")
-            s.insecure_skip_verify = tls.bool_("insecure_skip_verify", tls.bool_("insecure", False))
+            _check_keys(
+                tls, "insecure insecure_skip_verify ca_file", "opamp.server.tls"
+            )
+            s.insecure_skip_verify = tls.bool_(
+                "insecure_skip_verify", tls.bool_("insecure", False)
+            )
             s.ca_file = tls.str_("ca_file")
         s.polling_ms = t.dur_ms("polling_interval", 30000)
         if s.polling_ms <= 0:
@@ -165,7 +178,10 @@ struct OpampSettings(Copyable, Movable):
         if caps.kind == Node.MAP:
             _check_keys(
                 caps,
-                "reports_effective_config reports_health accepts_remote_config reports_remote_config reports_heartbeat",
+                (
+                    "reports_effective_config reports_health accepts_remote_config"
+                    " reports_remote_config reports_heartbeat"
+                ),
                 "opamp.capabilities",
             )
         s.reports_effective_config = caps.bool_("reports_effective_config", True)
@@ -175,7 +191,11 @@ struct OpampSettings(Copyable, Movable):
         s.reports_heartbeat = caps.bool_("reports_heartbeat", True)
         var ad = n.get("agent_description")
         if ad.kind == Node.MAP:
-            _check_keys(ad, "identifying_attributes non_identifying_attributes", "opamp.agent_description")
+            _check_keys(
+                ad,
+                "identifying_attributes non_identifying_attributes",
+                "opamp.agent_description",
+            )
             var ia = ad.get("identifying_attributes")
             for i in range(len(ia.keys)):
                 s.identifying.append(KeyValue.str(ia.keys[i], ia.at(i).text))
@@ -215,13 +235,18 @@ def _read_one_line(path: String) -> String:
 
 
 def os_description() -> String:
-    """`PRETTY_NAME` of /etc/os-release (like the contrib collector's resource detection), or ''."""
+    """`PRETTY_NAME` of /etc/os-release (like the contrib collector's resource detection), or ''.
+    """
     comptime if CompilationTarget.is_macos():
         var out = Buf(64)
         var ln = Buf(8)
         ln.set_int(0, 63)
         var key = String("kern.osproductversion")
-        var rc = Int(external_call["sysctlbyname", Int32](Int(key.as_c_string_span().ptr()), out.addr(), ln.addr(), Int(0), Int(0)))
+        var rc = Int(
+            external_call["sysctlbyname", Int32](
+                Int(key.as_c_string_span().ptr()), out.addr(), ln.addr(), Int(0), Int(0)
+            )
+        )
         _ = ln.get(0)  # keepalive: C writes through these pointers
         _ = out.get(0)
         if rc == 0:
@@ -281,7 +306,9 @@ def build_description(s: OpampSettings, uid: List[UInt8]) -> AgentDescription:
     var h = hostname()
     if h != "":
         d.non_identifying.append(KeyValue.str("host.name", h))
-    d.non_identifying.append(KeyValue.str("host.arch", "amd64" if CompilationTarget.is_x86() else "arm64"))
+    d.non_identifying.append(
+        KeyValue.str("host.arch", "amd64" if CompilationTarget.is_x86() else "arm64")
+    )
     for i in range(len(s.identifying)):
         _set_attr(d.identifying, s.identifying[i])
     for i in range(len(s.non_identifying)):
@@ -418,7 +445,10 @@ struct OpampAgent(Movable):
         if not self.connected:
             return self.next_attempt_ms
         if self.ep.is_ws():
-            return self.last_send_ms + self.s.heartbeat_ms if self.s.reports_heartbeat else -1
+            return (
+                self.last_send_ms
+                + self.s.heartbeat_ms if self.s.reports_heartbeat else -1
+            )
         return self.next_poll_ms
 
     def service(mut self, ready: List[PollFd], now: Int):
@@ -443,7 +473,10 @@ struct OpampAgent(Movable):
                 self._connect(now)
             return
         if self.ep.is_ws():
-            if self.s.reports_heartbeat and now - self.last_send_ms >= self.s.heartbeat_ms:
+            if (
+                self.s.reports_heartbeat
+                and now - self.last_send_ms >= self.s.heartbeat_ms
+            ):
                 self._send(now)
         elif now >= self.next_poll_ms:
             self._send(now)
@@ -486,7 +519,12 @@ struct OpampAgent(Movable):
                     pass
             elif len(self.http) > 0:
                 try:
-                    _ = self.http[0].post(self.s.endpoint, Span(m.encode()), "application/x-protobuf", self._http_headers())
+                    _ = self.http[0].post(
+                        self.s.endpoint,
+                        Span(m.encode()),
+                        "application/x-protobuf",
+                        self._http_headers(),
+                    )
                 except:
                     pass
         self._close_transport()
@@ -514,7 +552,13 @@ struct OpampAgent(Movable):
         return ms + (ms * j) // 1024  # up to +25%
 
     def _drop(mut self, why: String, now: Int, retry_ms: Int = -1):
-        self._log("connection lost (" + why + "); retrying in " + String(self.backoff_ms) + " ms")
+        self._log(
+            "connection lost ("
+            + why
+            + "); retrying in "
+            + String(self.backoff_ms)
+            + " ms"
+        )
         self._close_transport()
         self.need_full = True
         var wait = retry_ms if retry_ms > 0 else self._jittered(self.backoff_ms)
@@ -525,13 +569,36 @@ struct OpampAgent(Movable):
         try:
             if self.ep.is_ws():
                 self.ws.append(
-                    WsClient(self.ep, self.s.headers, not self.s.insecure_skip_verify, self.s.ca_file, 5)
+                    WsClient(
+                        self.ep,
+                        self.s.headers,
+                        not self.s.insecure_skip_verify,
+                        self.s.ca_file,
+                        5,
+                    )
                 )
             else:
-                self.http.append(HttpClient(not self.s.insecure_skip_verify, self.s.ca_file, 5, True, "", False))
+                self.http.append(
+                    HttpClient(
+                        not self.s.insecure_skip_verify,
+                        self.s.ca_file,
+                        5,
+                        True,
+                        "",
+                        False,
+                    )
+                )
         except e:
             self.next_attempt_ms = now + self._jittered(self.backoff_ms)
-            self._log("cannot connect to " + self.s.endpoint + ": " + String(e) + "; retrying in " + String(self.backoff_ms) + " ms")
+            self._log(
+                "cannot connect to "
+                + self.s.endpoint
+                + ": "
+                + String(e)
+                + "; retrying in "
+                + String(self.backoff_ms)
+                + " ms"
+            )
             self.backoff_ms = min(self.backoff_ms * 2, self.s.backoff_max_ms)
             return
         self.connected = True
@@ -558,7 +625,9 @@ struct OpampAgent(Movable):
             m.health = self.health.copy()
         if (full or self.eff_dirty) and self.has_eff:
             m.has_effective_config = True
-            m.effective_config.append(AgentConfigFile("", List[UInt8](self.eff_text.as_bytes()), "text/yaml"))
+            m.effective_config.append(
+                AgentConfigFile("", List[UInt8](self.eff_text.as_bytes()), "text/yaml")
+            )
         if full or (self.rcs_dirty and self.rcs.status != 0):
             # a full report always carries the (possibly empty) status, as opamp-go does
             m.has_remote_config_status = True
@@ -584,7 +653,12 @@ struct OpampAgent(Movable):
             return
         self.next_poll_ms = now + self.s.polling_ms
         try:
-            var r = self.http[0].post(self.s.endpoint, Span(body), "application/x-protobuf", self._http_headers())
+            var r = self.http[0].post(
+                self.s.endpoint,
+                Span(body),
+                "application/x-protobuf",
+                self._http_headers(),
+            )
             if r.status != 200:
                 var wait = -1
                 var ra = r.header("retry-after")
@@ -630,8 +704,10 @@ struct OpampAgent(Movable):
         if s.has_remote_config:
             if not self.s.accepts_remote_config:
                 self._log("ignoring remote config (accepts_remote_config is off)")
-            elif len(s.remote_hash) > 0 and same_bytes(s.remote_hash, self.rcs.last_hash) and (
-                self.rcs.status == RCS_APPLIED or self.rcs.status == RCS_FAILED
+            elif (
+                len(s.remote_hash) > 0
+                and same_bytes(s.remote_hash, self.rcs.last_hash)
+                and (self.rcs.status == RCS_APPLIED or self.rcs.status == RCS_FAILED)
             ):
                 pass  # already processed this exact config
             else:

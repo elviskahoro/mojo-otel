@@ -19,16 +19,27 @@ from tests.pyref.harness import check, sh, sleep_ms
 
 def post_otlp(mut c: HttpClient, path: String, body: String) raises:
     var h = List[String]()
-    var r = c.post("http://127.0.0.1:14507" + path, body.as_bytes(), "application/json", h)
+    var r = c.post(
+        "http://127.0.0.1:14507" + path, body.as_bytes(), "application/json", h
+    )
     if r.status != 200:
-        raise Error("collector rejected " + path + ": " + String(r.status) + " " + String(from_utf8_lossy=Span(r.body)))
+        raise Error(
+            "collector rejected "
+            + path
+            + ": "
+            + String(r.status)
+            + " "
+            + String(from_utf8_lossy=Span(r.body))
+        )
 
 
 def tsv(mut ex: ClickHouseExporter, sql: String) raises -> String:
     return String(ex.query(sql + " FORMAT TSVRaw").strip())
 
 
-def compare_table(mut ex: ClickHouseExporter, table: String, skip: String) raises -> Int:
+def compare_table(
+    mut ex: ClickHouseExporter, table: String, skip: String
+) raises -> Int:
     """Compare mojo_cmp.<table> with contrib_cmp.<table>; returns row count."""
     var na = tsv(ex, "SELECT count() FROM contrib_cmp." + table)
     var nb = tsv(ex, "SELECT count() FROM mojo_cmp." + table)
@@ -37,47 +48,127 @@ def compare_table(mut ex: ClickHouseExporter, table: String, skip: String) raise
     check(na != "0", table + " has no rows")
     var cols = tsv(
         ex,
-        "SELECT arrayStringConcat(groupArray(name), ',') FROM (SELECT name FROM system.columns "
-        "WHERE database='contrib_cmp' AND table='" + table
+        "SELECT arrayStringConcat(groupArray(name), ',') FROM (SELECT name FROM"
+        " system.columns WHERE database='contrib_cmp' AND table='"
+        + table
         + "' AND default_kind NOT IN ('MATERIALIZED','ALIAS') ORDER BY position)",
     )
     var common = String()
     var bad = 0
     for c in cols.split(","):
         var col = String(c)
-        var inb = tsv(ex, "SELECT count() FROM system.columns WHERE database='mojo_cmp' AND table='" + table + "' AND name='" + col + "'")
+        var inb = tsv(
+            ex,
+            "SELECT count() FROM system.columns WHERE database='mojo_cmp' AND table='"
+            + table
+            + "' AND name='"
+            + col
+            + "'",
+        )
         if inb == "0":
             print("    MISSING in mojo table: " + col)
             bad += 1
             continue
         if col.find("Timestamp") and table.find("traces") and col == "Events.Timestamp":
             pass
-        var q = "SELECT (SELECT arraySort(groupArray(toString(`" + col + "`))) FROM contrib_cmp." + table + ") = (SELECT arraySort(groupArray(toString(`" + col + "`))) FROM mojo_cmp." + table + ")"
+        var q = (
+            "SELECT (SELECT arraySort(groupArray(toString(`"
+            + col
+            + "`))) FROM contrib_cmp."
+            + table
+            + ") = (SELECT arraySort(groupArray(toString(`"
+            + col
+            + "`))) FROM mojo_cmp."
+            + table
+            + ")"
+        )
         if tsv(ex, q) != "1":
             print("    DIFF column " + col)
-            var arr_a = "(SELECT groupArray(toString(`" + col + "`)) FROM contrib_cmp." + table + ")"
-            var arr_b = "(SELECT groupArray(toString(`" + col + "`)) FROM mojo_cmp." + table + ")"
-            print("      only in contrib: " + tsv(ex, "SELECT substring(toString(arrayFilter(x -> NOT has(" + arr_b + ", x), " + arr_a + ")[1]),1,500)"))
-            print("      only in mojo   : " + tsv(ex, "SELECT substring(toString(arrayFilter(x -> NOT has(" + arr_a + ", x), " + arr_b + ")[1]),1,500)"))
+            var arr_a = (
+                "(SELECT groupArray(toString(`"
+                + col
+                + "`)) FROM contrib_cmp."
+                + table
+                + ")"
+            )
+            var arr_b = (
+                "(SELECT groupArray(toString(`"
+                + col
+                + "`)) FROM mojo_cmp."
+                + table
+                + ")"
+            )
+            print(
+                "      only in contrib: "
+                + tsv(
+                    ex,
+                    "SELECT substring(toString(arrayFilter(x -> NOT has("
+                    + arr_b
+                    + ", x), "
+                    + arr_a
+                    + ")[1]),1,500)",
+                )
+            )
+            print(
+                "      only in mojo   : "
+                + tsv(
+                    ex,
+                    "SELECT substring(toString(arrayFilter(x -> NOT has("
+                    + arr_a
+                    + ", x), "
+                    + arr_b
+                    + ")[1]),1,500)",
+                )
+            )
             bad += 1
         else:
             if common.byte_length() > 0:
                 common += ","
             common += "`" + col + "`"
     check(bad == 0, table + ": " + String(bad) + " column(s) differ")
-    var ab = tsv(ex, "SELECT count() FROM (SELECT " + common + " FROM contrib_cmp." + table + " EXCEPT SELECT " + common + " FROM mojo_cmp." + table + ")")
-    var ba = tsv(ex, "SELECT count() FROM (SELECT " + common + " FROM mojo_cmp." + table + " EXCEPT SELECT " + common + " FROM contrib_cmp." + table + ")")
-    check(ab == "0" and ba == "0", table + ": row EXCEPT contrib-mojo=" + ab + " mojo-contrib=" + ba)
+    var ab = tsv(
+        ex,
+        "SELECT count() FROM (SELECT "
+        + common
+        + " FROM contrib_cmp."
+        + table
+        + " EXCEPT SELECT "
+        + common
+        + " FROM mojo_cmp."
+        + table
+        + ")",
+    )
+    var ba = tsv(
+        ex,
+        "SELECT count() FROM (SELECT "
+        + common
+        + " FROM mojo_cmp."
+        + table
+        + " EXCEPT SELECT "
+        + common
+        + " FROM contrib_cmp."
+        + table
+        + ")",
+    )
+    check(
+        ab == "0" and ba == "0",
+        table + ": row EXCEPT contrib-mojo=" + ab + " mojo-contrib=" + ba,
+    )
     return Int(atol(na))
 
 
 def main() raises:
     check(sh("bash scripts/fetch_otelcol.sh") == 0, "fetch collector")
     start_clickhouse()
-    var ex = ClickHouseExporter("http://127.0.0.1:" + String(CH_HTTP), database="mojo_cmp")
+    var ex = ClickHouseExporter(
+        "http://127.0.0.1:" + String(CH_HTTP), database="mojo_cmp"
+    )
     ex.exec("DROP DATABASE IF EXISTS contrib_cmp")
     ex.exec("DROP DATABASE IF EXISTS mojo_cmp")
-    _ = sh("build/otelcol/otelcol-contrib --config tests/pyref/otelcol_ch.yaml > /tmp/otelcol_ch.log 2>&1 & echo $! > /tmp/otelcol_ch.pid")
+    _ = sh(
+        "build/otelcol/otelcol-contrib --config tests/pyref/otelcol_ch.yaml >"
+        " /tmp/otelcol_ch.log 2>&1 & echo $! > /tmp/otelcol_ch.pid"
+    )
     var up = False
     for _i in range(100):
         if sh("curl -s -o /dev/null http://127.0.0.1:14507/") == 0:

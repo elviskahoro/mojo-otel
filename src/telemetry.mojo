@@ -43,14 +43,26 @@ struct Telemetry(Movable):
         res.attributes.append(KeyValue("service.name", AnyValue(service_name)))
         self.logger = Logger(
             OtapLogExporter(
-                host, port, res, use_tls, ca_file, verify, batch_size,
+                host,
+                port,
+                res,
+                use_tls,
+                ca_file,
+                verify,
+                batch_size,
                 max_inflight=max_inflight,
             ),
             min_log_severity,
         )
         self.traces = TracerProvider(
             OtapTraceExporter(
-                host, port, res, use_tls, ca_file, verify, batch_size,
+                host,
+                port,
+                res,
+                use_tls,
+                ca_file,
+                verify,
+                batch_size,
                 max_inflight=max_inflight,
             ),
             batch_size=batch_size,
@@ -58,13 +70,18 @@ struct Telemetry(Movable):
         self.meters = MeterProvider()
         self.reader = MetricReader(
             OtapMetricExporter(
-                host, port, res, use_tls, ca_file, verify, batch_size,
+                host,
+                port,
+                res,
+                use_tls,
+                ca_file,
+                verify,
+                batch_size,
                 max_inflight=max_inflight,
             ),
             NoCallbacks(),
-            UInt64(background_interval_ms) * 1_000_000
-            if background_interval_ms > 0
-            else UInt64(60_000_000_000),
+            UInt64(background_interval_ms) * 1_000_000 if background_interval_ms
+            > 0 else UInt64(60_000_000_000),
         )
         self.background_interval_ms = background_interval_ms
         self.last_tick = now_unix_nano()
@@ -85,7 +102,9 @@ struct Telemetry(Movable):
         _ = self.reader.maybe_collect(self.meters, t)
         return True
 
-    def tracer(mut self, name: String, version: String = "") -> Tracer[OtapTraceExporter]:
+    def tracer(
+        mut self, name: String, version: String = ""
+    ) -> Tracer[OtapTraceExporter]:
         return self.traces.tracer(name, version)
 
     def meter(self, name: String) -> Meter:

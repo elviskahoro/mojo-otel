@@ -12,7 +12,9 @@ the salt is 22 bcrypt-base64 characters (16 bytes), the hash 31 characters
 
 from mojo_otel.collector.blowfish_tables import blowfish_pi_hex
 
-comptime BCRYPT_ALPHABET = "./ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
+comptime BCRYPT_ALPHABET = (
+    "./ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
+)
 
 
 def _hexv(c: UInt8) -> UInt32:
@@ -48,10 +50,22 @@ struct _Blowfish(Movable):
         var xl = l ^ P[unsafe_offset=0]
         var xr = r
         for i in range(1, 17, 2):
-            var a = S[unsafe_offset=Int(xl >> 24)] + S[unsafe_offset=256 + Int((xl >> 16) & 255)]
-            xr ^= ((a ^ S[unsafe_offset=512 + Int((xl >> 8) & 255)]) + S[unsafe_offset=768 + Int(xl & 255)]) ^ P[unsafe_offset=i]
-            var c = S[unsafe_offset=Int(xr >> 24)] + S[unsafe_offset=256 + Int((xr >> 16) & 255)]
-            xl ^= ((c ^ S[unsafe_offset=512 + Int((xr >> 8) & 255)]) + S[unsafe_offset=768 + Int(xr & 255)]) ^ P[unsafe_offset=i + 1]
+            var a = (
+                S[unsafe_offset=Int(xl >> 24)]
+                + S[unsafe_offset=256 + Int((xl >> 16) & 255)]
+            )
+            xr ^= (
+                (a ^ S[unsafe_offset=512 + Int((xl >> 8) & 255)])
+                + S[unsafe_offset=768 + Int(xl & 255)]
+            ) ^ P[unsafe_offset=i]
+            var c = (
+                S[unsafe_offset=Int(xr >> 24)]
+                + S[unsafe_offset=256 + Int((xr >> 16) & 255)]
+            )
+            xl ^= (
+                (c ^ S[unsafe_offset=512 + Int((xr >> 8) & 255)])
+                + S[unsafe_offset=768 + Int(xr & 255)]
+            ) ^ P[unsafe_offset=i + 1]
         xr ^= P[unsafe_offset=17]
         l = xr
         r = xl
@@ -169,12 +183,21 @@ def bcrypt_hash(pw: String, hash: String) -> String:
     if cost < 0:
         return ""
     var hb = hash.as_bytes()
-    var sb = bcrypt_b64_decode(String(unsafe_from_utf8=List[UInt8](hb[7:29])), 16).value().copy()
+    var sb = (
+        bcrypt_b64_decode(String(unsafe_from_utf8=List[UInt8](hb[7:29])), 16)
+        .value()
+        .copy()
+    )
     var key = List[UInt8](pb[0:72] if len(pb) > 72 else pb)
     key.append(0)
     var salt = List[UInt32]()
     for i in range(4):
-        salt.append((UInt32(sb[4 * i]) << 24) | (UInt32(sb[4 * i + 1]) << 16) | (UInt32(sb[4 * i + 2]) << 8) | UInt32(sb[4 * i + 3]))
+        salt.append(
+            (UInt32(sb[4 * i]) << 24)
+            | (UInt32(sb[4 * i + 1]) << 16)
+            | (UInt32(sb[4 * i + 2]) << 8)
+            | UInt32(sb[4 * i + 3])
+        )
     var bf = _Blowfish()
     bf.expand(key, salt)
     var nosalt = List[UInt32]()
@@ -184,7 +207,12 @@ def bcrypt_hash(pw: String, hash: String) -> String:
     var ct = "OrpheanBeholderScryDoubt".as_bytes()
     var c = List[UInt32](length=6, fill=0)
     for i in range(6):
-        c[i] = (UInt32(ct[4 * i]) << 24) | (UInt32(ct[4 * i + 1]) << 16) | (UInt32(ct[4 * i + 2]) << 8) | UInt32(ct[4 * i + 3])
+        c[i] = (
+            (UInt32(ct[4 * i]) << 24)
+            | (UInt32(ct[4 * i + 1]) << 16)
+            | (UInt32(ct[4 * i + 2]) << 8)
+            | UInt32(ct[4 * i + 3])
+        )
     for _r in range(64):
         for j in range(0, 6, 2):
             var l = c[j]

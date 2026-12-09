@@ -255,7 +255,13 @@ def _number_point(p: _Point, scrape_ns: UInt64, honor_ts: Bool) -> NumberDataPoi
 
 
 def _synthetic(
-    mut g: MetricGroup, name: String, desc: String, unit: String, v: Float64, attrs: List[KeyValue], ts: UInt64
+    mut g: MetricGroup,
+    name: String,
+    desc: String,
+    unit: String,
+    v: Float64,
+    attrs: List[KeyValue],
+    ts: UInt64,
 ):
     var m = Metric(name, MetricKind.GAUGE)
     m.description = desc
@@ -282,7 +288,9 @@ def convert_scrape(
     var res = Resource()
     res.attributes.append(KeyValue("service.name", AnyValue(t.job_name())))
     res.attributes.append(KeyValue("service.instance.id", AnyValue(t.instance())))
-    res.attributes.append(KeyValue("server.port", AnyValue(_port_of(t.address, t.scheme))))
+    res.attributes.append(
+        KeyValue("server.port", AnyValue(_port_of(t.address, t.scheme)))
+    )
     res.attributes.append(KeyValue("url.scheme", AnyValue(t.scheme)))
 
     var scopes = List[Scope]()
@@ -347,7 +355,9 @@ def convert_scrape(
                 elif k == "otel_scope_schema_url":
                     sc.schema_url = s.vals[j]
                 elif k.startswith("otel_scope_"):
-                    sc.attributes.append(KeyValue(String(k[byte=11:]), AnyValue(s.vals[j])))
+                    sc.attributes.append(
+                        KeyValue(String(k[byte=11:]), AnyValue(s.vals[j]))
+                    )
             scopes.append(sc^)
             scope_keys.append(sk)
             sidx = len(scopes) - 1
@@ -415,12 +425,52 @@ def convert_scrape(
         groups.append(MetricGroup(res, scopes[i]))
     var target_attrs = _target_attrs(t)
     _sort_kv(target_attrs)
-    _synthetic(groups[0], "up", "The scraping was successful", "", 1.0 if up else 0.0, target_attrs, scrape_ns)
-    _synthetic(groups[0], "scrape_duration_seconds", "Duration of the scrape", "s", duration_s, target_attrs, scrape_ns)
+    _synthetic(
+        groups[0],
+        "up",
+        "The scraping was successful",
+        "",
+        1.0 if up else 0.0,
+        target_attrs,
+        scrape_ns,
+    )
+    _synthetic(
+        groups[0],
+        "scrape_duration_seconds",
+        "Duration of the scrape",
+        "s",
+        duration_s,
+        target_attrs,
+        scrape_ns,
+    )
     var nsamples = Float64(len(parsed.samples))
-    _synthetic(groups[0], "scrape_samples_scraped", "The number of samples the target exposed", "", nsamples, target_attrs, scrape_ns)
-    _synthetic(groups[0], "scrape_samples_post_metric_relabeling", "The number of samples remaining after metric relabeling was applied", "", nsamples, target_attrs, scrape_ns)
-    _synthetic(groups[0], "scrape_series_added", "The approximate number of new series in this scrape", "", Float64(new_series), target_attrs, scrape_ns)
+    _synthetic(
+        groups[0],
+        "scrape_samples_scraped",
+        "The number of samples the target exposed",
+        "",
+        nsamples,
+        target_attrs,
+        scrape_ns,
+    )
+    _synthetic(
+        groups[0],
+        "scrape_samples_post_metric_relabeling",
+        "The number of samples remaining after metric relabeling was applied",
+        "",
+        nsamples,
+        target_attrs,
+        scrape_ns,
+    )
+    _synthetic(
+        groups[0],
+        "scrape_series_added",
+        "The approximate number of new series in this scrape",
+        "",
+        Float64(new_series),
+        target_attrs,
+        scrape_ns,
+    )
 
     for fi in range(len(fams)):
         ref f = fams[fi]
@@ -463,7 +513,9 @@ def convert_scrape(
                 for k in range(len(order)):
                     var bound = p.bounds[order[k]]
                     var c = p.cum[order[k]]
-                    dp.bucket_counts.append(UInt64(Int(c - prev)) if c >= prev else UInt64(0))
+                    dp.bucket_counts.append(
+                        UInt64(Int(c - prev)) if c >= prev else UInt64(0)
+                    )
                     prev = c
                     total = c
                     if bound == Float64("inf"):
@@ -471,7 +523,10 @@ def convert_scrape(
                     else:
                         dp.explicit_bounds.append(bound)
                 if not has_inf:
-                    var rest = p.count - prev if p.has_count and p.count >= prev else Float64(0)
+                    var rest = (
+                        p.count - prev if p.has_count
+                        and p.count >= prev else Float64(0)
+                    )
                     dp.bucket_counts.append(UInt64(Int(rest)))
                 dp.count = UInt64(Int(p.count)) if p.has_count else UInt64(Int(total))
                 dp.sum = p.sum
@@ -537,14 +592,26 @@ struct PrometheusReceiver(Receiver):
             var sc = scs.at(i)
             var job = sc.str_("job_name")
             if job == "":
-                raise Error("prometheus receiver: scrape_configs[" + String(i) + "] needs job_name")
+                raise Error(
+                    "prometheus receiver: scrape_configs["
+                    + String(i)
+                    + "] needs job_name"
+                )
             var interval = sc.dur_ms("scrape_interval", 60000)
             var timeout = sc.dur_ms("scrape_timeout", 10000)
             if timeout > interval:
-                raise Error("prometheus receiver: job '" + job + "': scrape_timeout greater than scrape_interval")
+                raise Error(
+                    "prometheus receiver: job '"
+                    + job
+                    + "': scrape_timeout greater than scrape_interval"
+                )
             var scheme = sc.str_("scheme", "http")
             if scheme != "http" and scheme != "https":
-                raise Error("prometheus receiver: job '" + job + "': scheme must be http or https")
+                raise Error(
+                    "prometheus receiver: job '"
+                    + job
+                    + "': scheme must be http or https"
+                )
             var path = sc.str_("metrics_path", "/metrics")
             if not path.startswith("/"):
                 path = "/" + path
@@ -600,7 +667,10 @@ struct PrometheusReceiver(Receiver):
         var up = False
         var hdrs = self.targets[i].headers.copy()
         hdrs.append("Accept: text/plain;version=0.0.4;q=1,*/*;q=0.1")
-        hdrs.append("X-Prometheus-Scrape-Timeout-Seconds: " + String(self.targets[i].timeout_ms // 1000))
+        hdrs.append(
+            "X-Prometheus-Scrape-Timeout-Seconds: "
+            + String(self.targets[i].timeout_ms // 1000)
+        )
         try:
             var resp = self.targets[i].client.get(self.targets[i].url(), hdrs)
             if resp.status != 200:

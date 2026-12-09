@@ -13,13 +13,32 @@ def _closefds() -> String:
     extra fds (the `mojo run` crashpad socket is fd 250: a collector that outlives
     the test keeps `modular-crashpad-handler`, and with it the task's stdout
     pipe, alive). Runs in the child only; needs bash (fds > 9 in redirections)."""
-    return "for fd in $(ls /dev/fd/ 2>/dev/null); do if [ $fd -gt 2 ]; then eval \"exec $fd>&-\"; fi; done 2>/dev/null; "
+    return (
+        'for fd in $(ls /dev/fd/ 2>/dev/null); do if [ $fd -gt 2 ]; then eval "exec'
+        ' $fd>&-"; fi; done 2>/dev/null; '
+    )
 
 
 def collector_cmd(cfg: String, log: String, pid: String) -> String:
     if use_binary():
-        return "bash -c '" + _closefds() + "exec $MOJO_OTELCOL_BIN --config " + cfg + " --stats' > " + log + " 2>&1 & echo $! > " + pid
-    return "pixi run mojo run -I build -I . cmd/mojo-otelcol/main.mojo --config " + cfg + " --stats > " + log + " 2>&1 & echo $! > " + pid
+        return (
+            "bash -c '"
+            + _closefds()
+            + "exec $MOJO_OTELCOL_BIN --config "
+            + cfg
+            + " --stats' > "
+            + log
+            + " 2>&1 & echo $! > "
+            + pid
+        )
+    return (
+        "pixi run mojo run -I build -I . cmd/mojo-otelcol/main.mojo --config "
+        + cfg
+        + " --stats > "
+        + log
+        + " 2>&1 & echo $! > "
+        + pid
+    )
 
 
 def signal_collector(cfg: String, pid: String, sig: String) -> Int:
@@ -38,7 +57,14 @@ def collector_alive(cfg: String, pid: String) -> Bool:
 
 def wait_health(port: Int) -> Bool:
     for _i in range(300):
-        if sh("curl -s -o /dev/null -w '%{http_code}' --noproxy '*' http://127.0.0.1:" + String(port) + "/ | grep -q 200") == 0:
+        if (
+            sh(
+                "curl -s -o /dev/null -w '%{http_code}' --noproxy '*' http://127.0.0.1:"
+                + String(port)
+                + "/ | grep -q 200"
+            )
+            == 0
+        ):
             return True
         sleep_ms(1000)
     return False

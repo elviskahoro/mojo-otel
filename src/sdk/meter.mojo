@@ -21,7 +21,14 @@ from mojo_otel.sdk.logger import now_unix_nano
 from mojo_otel.mem import Buf
 from mojo_otel.sdk.exemplar import ExemplarFilter, ExemplarReservoir
 from mojo_otel.sdk.exphist import ExpHistState
-from mojo_otel.sdk.metrics import Exemplar, Metric, MetricKind, NumberDataPoint, HistogramDataPoint, Temporality
+from mojo_otel.sdk.metrics import (
+    Exemplar,
+    Metric,
+    MetricKind,
+    NumberDataPoint,
+    HistogramDataPoint,
+    Temporality,
+)
 from mojo_otel.sdk.propagation import SpanContext
 from mojo_otel.sdk.views import Aggregation, View
 from mojo_otel.sdk.types import AnyValue, KeyValue, Scope
@@ -91,7 +98,14 @@ def _value_key(v: AnyValue) -> String:
 def _series_key(canon: List[KeyValue]) -> String:
     var k = String("")
     for i in range(len(canon)):
-        k += String(canon[i].key.byte_length()) + ":" + canon[i].key + "=" + _value_key(canon[i].value) + ";"
+        k += (
+            String(canon[i].key.byte_length())
+            + ":"
+            + canon[i].key
+            + "="
+            + _value_key(canon[i].value)
+            + ";"
+        )
     return k^
 
 
@@ -110,7 +124,14 @@ struct _Series(Copyable, Movable):
     var eh: ExpHistState
     var res: ExemplarReservoir
 
-    def __init__(out self, var attrs: List[KeyValue], nbuckets: Int, max_size: Int = 160, max_scale: Int = 20, zero_threshold: Float64 = 0.0):
+    def __init__(
+        out self,
+        var attrs: List[KeyValue],
+        nbuckets: Int,
+        max_size: Int = 160,
+        max_scale: Int = 20,
+        zero_threshold: Float64 = 0.0,
+    ):
         self.attrs = attrs^
         self.ival = 0
         self.dval = 0.0
@@ -198,7 +219,9 @@ struct _Instrument(Copyable, Movable):
         return 0
 
     def _new_series(self, var attrs: List[KeyValue]) -> _Series:
-        return _Series(attrs^, self._nbuckets(), self.max_size, self.max_scale, self.zero_threshold)
+        return _Series(
+            attrs^, self._nbuckets(), self.max_size, self.max_scale, self.zero_threshold
+        )
 
     def find(mut self, attrs: List[KeyValue], limit: Int) -> Int:
         return self.find_canon(_canonical(attrs), limit)
@@ -240,27 +263,42 @@ struct Counter(Copyable, Movable):
     def __init__(out self, id: Int):
         self.id = id
 
-    def add(self, mut p: MeterProvider, value: Int, attrs: List[KeyValue] = List[KeyValue]()) -> Bool:
+    def add(
+        self, mut p: MeterProvider, value: Int, attrs: List[KeyValue] = List[KeyValue]()
+    ) -> Bool:
         """False (and ignored) if value is negative."""
         if value < 0:
             return False
         p._add(self.id, value, Float64(value), attrs)
         return True
 
-    def add(self, mut p: MeterProvider, value: Float64, attrs: List[KeyValue] = List[KeyValue]()) -> Bool:
+    def add(
+        self,
+        mut p: MeterProvider,
+        value: Float64,
+        attrs: List[KeyValue] = List[KeyValue](),
+    ) -> Bool:
         if not (value >= 0.0):
             return False
         p._add(self.id, Int(value), value, attrs)
         return True
 
-    def add(self, mut p: MeterProvider, value: Int, attrs: List[KeyValue], ctx: SpanContext) -> Bool:
+    def add(
+        self, mut p: MeterProvider, value: Int, attrs: List[KeyValue], ctx: SpanContext
+    ) -> Bool:
         """Like `add`, with the span context an exemplar is linked to."""
         if value < 0:
             return False
         p._add(self.id, value, Float64(value), attrs, ctx)
         return True
 
-    def add(self, mut p: MeterProvider, value: Float64, attrs: List[KeyValue], ctx: SpanContext) -> Bool:
+    def add(
+        self,
+        mut p: MeterProvider,
+        value: Float64,
+        attrs: List[KeyValue],
+        ctx: SpanContext,
+    ) -> Bool:
         if not (value >= 0.0):
             return False
         p._add(self.id, Int(value), value, attrs, ctx)
@@ -273,16 +311,31 @@ struct UpDownCounter(Copyable, Movable):
     def __init__(out self, id: Int):
         self.id = id
 
-    def add(self, mut p: MeterProvider, value: Int, attrs: List[KeyValue] = List[KeyValue]()):
+    def add(
+        self, mut p: MeterProvider, value: Int, attrs: List[KeyValue] = List[KeyValue]()
+    ):
         p._add(self.id, value, Float64(value), attrs)
 
-    def add(self, mut p: MeterProvider, value: Float64, attrs: List[KeyValue] = List[KeyValue]()):
+    def add(
+        self,
+        mut p: MeterProvider,
+        value: Float64,
+        attrs: List[KeyValue] = List[KeyValue](),
+    ):
         p._add(self.id, Int(value), value, attrs)
 
-    def add(self, mut p: MeterProvider, value: Int, attrs: List[KeyValue], ctx: SpanContext):
+    def add(
+        self, mut p: MeterProvider, value: Int, attrs: List[KeyValue], ctx: SpanContext
+    ):
         p._add(self.id, value, Float64(value), attrs, ctx)
 
-    def add(self, mut p: MeterProvider, value: Float64, attrs: List[KeyValue], ctx: SpanContext):
+    def add(
+        self,
+        mut p: MeterProvider,
+        value: Float64,
+        attrs: List[KeyValue],
+        ctx: SpanContext,
+    ):
         p._add(self.id, Int(value), value, attrs, ctx)
 
 
@@ -292,10 +345,21 @@ struct Histogram(Copyable, Movable):
     def __init__(out self, id: Int):
         self.id = id
 
-    def record(self, mut p: MeterProvider, value: Float64, attrs: List[KeyValue] = List[KeyValue]()):
+    def record(
+        self,
+        mut p: MeterProvider,
+        value: Float64,
+        attrs: List[KeyValue] = List[KeyValue](),
+    ):
         p._record_hist(self.id, value, attrs)
 
-    def record(self, mut p: MeterProvider, value: Float64, attrs: List[KeyValue], ctx: SpanContext):
+    def record(
+        self,
+        mut p: MeterProvider,
+        value: Float64,
+        attrs: List[KeyValue],
+        ctx: SpanContext,
+    ):
         p._record_hist(self.id, value, attrs, ctx)
 
 
@@ -305,16 +369,31 @@ struct Gauge(Copyable, Movable):
     def __init__(out self, id: Int):
         self.id = id
 
-    def record(self, mut p: MeterProvider, value: Int, attrs: List[KeyValue] = List[KeyValue]()):
+    def record(
+        self, mut p: MeterProvider, value: Int, attrs: List[KeyValue] = List[KeyValue]()
+    ):
         p._set(self.id, value, Float64(value), attrs)
 
-    def record(self, mut p: MeterProvider, value: Float64, attrs: List[KeyValue] = List[KeyValue]()):
+    def record(
+        self,
+        mut p: MeterProvider,
+        value: Float64,
+        attrs: List[KeyValue] = List[KeyValue](),
+    ):
         p._set(self.id, Int(value), value, attrs)
 
-    def record(self, mut p: MeterProvider, value: Int, attrs: List[KeyValue], ctx: SpanContext):
+    def record(
+        self, mut p: MeterProvider, value: Int, attrs: List[KeyValue], ctx: SpanContext
+    ):
         p._set(self.id, value, Float64(value), attrs, ctx)
 
-    def record(self, mut p: MeterProvider, value: Float64, attrs: List[KeyValue], ctx: SpanContext):
+    def record(
+        self,
+        mut p: MeterProvider,
+        value: Float64,
+        attrs: List[KeyValue],
+        ctx: SpanContext,
+    ):
         p._set(self.id, Int(value), value, attrs, ctx)
 
 
@@ -333,7 +412,9 @@ struct _Obs(Copyable, Movable):
     var dval: Float64
     var attrs: List[KeyValue]
 
-    def __init__(out self, id: Int, ival: Int, dval: Float64, var attrs: List[KeyValue]):
+    def __init__(
+        out self, id: Int, ival: Int, dval: Float64, var attrs: List[KeyValue]
+    ):
         self.id = id
         self.ival = ival
         self.dval = dval
@@ -348,14 +429,21 @@ struct Observer(Movable):
     def __init__(out self):
         self.obs = List[_Obs]()
 
-    def observe(mut self, inst: Observable, value: Int, attrs: List[KeyValue] = List[KeyValue]()):
+    def observe(
+        mut self, inst: Observable, value: Int, attrs: List[KeyValue] = List[KeyValue]()
+    ):
         self.obs.append(_Obs(inst.id, value, Float64(value), attrs.copy()))
 
-    def observe(mut self, inst: Observable, value: Float64, attrs: List[KeyValue] = List[KeyValue]()):
+    def observe(
+        mut self,
+        inst: Observable,
+        value: Float64,
+        attrs: List[KeyValue] = List[KeyValue](),
+    ):
         self.obs.append(_Obs(inst.id, Int(value), value, attrs.copy()))
 
 
-trait ObserveCallbacks(Movable, Deinitable):
+trait ObserveCallbacks(Deinitable, Movable):
     def observe(mut self, mut observer: Observer) raises:
         ...
 
@@ -368,7 +456,7 @@ struct NoCallbacks(ObserveCallbacks):
         pass
 
 
-trait MetricExporter(Movable, Deinitable):
+trait MetricExporter(Deinitable, Movable):
     def emit(mut self, var metric: Metric) raises:
         ...
 
@@ -389,26 +477,152 @@ struct Meter(Copyable, Movable):
         self.name = name
         self.version = version
 
-    def counter(self, mut p: MeterProvider, name: String, unit: String = "", description: String = "", is_int: Bool = True) -> Counter:
-        return Counter(p._create(name, unit, description, InstrumentKind.COUNTER, is_int, List[Float64](), self.name, self.version))
+    def counter(
+        self,
+        mut p: MeterProvider,
+        name: String,
+        unit: String = "",
+        description: String = "",
+        is_int: Bool = True,
+    ) -> Counter:
+        return Counter(
+            p._create(
+                name,
+                unit,
+                description,
+                InstrumentKind.COUNTER,
+                is_int,
+                List[Float64](),
+                self.name,
+                self.version,
+            )
+        )
 
-    def up_down_counter(self, mut p: MeterProvider, name: String, unit: String = "", description: String = "", is_int: Bool = True) -> UpDownCounter:
-        return UpDownCounter(p._create(name, unit, description, InstrumentKind.UP_DOWN_COUNTER, is_int, List[Float64](), self.name, self.version))
+    def up_down_counter(
+        self,
+        mut p: MeterProvider,
+        name: String,
+        unit: String = "",
+        description: String = "",
+        is_int: Bool = True,
+    ) -> UpDownCounter:
+        return UpDownCounter(
+            p._create(
+                name,
+                unit,
+                description,
+                InstrumentKind.UP_DOWN_COUNTER,
+                is_int,
+                List[Float64](),
+                self.name,
+                self.version,
+            )
+        )
 
-    def histogram(self, mut p: MeterProvider, name: String, unit: String = "", description: String = "", var bounds: List[Float64] = default_histogram_bounds()) -> Histogram:
-        return Histogram(p._create(name, unit, description, InstrumentKind.HISTOGRAM, False, bounds^, self.name, self.version))
+    def histogram(
+        self,
+        mut p: MeterProvider,
+        name: String,
+        unit: String = "",
+        description: String = "",
+        var bounds: List[Float64] = default_histogram_bounds(),
+    ) -> Histogram:
+        return Histogram(
+            p._create(
+                name,
+                unit,
+                description,
+                InstrumentKind.HISTOGRAM,
+                False,
+                bounds^,
+                self.name,
+                self.version,
+            )
+        )
 
-    def gauge(self, mut p: MeterProvider, name: String, unit: String = "", description: String = "", is_int: Bool = False) -> Gauge:
-        return Gauge(p._create(name, unit, description, InstrumentKind.GAUGE, is_int, List[Float64](), self.name, self.version))
+    def gauge(
+        self,
+        mut p: MeterProvider,
+        name: String,
+        unit: String = "",
+        description: String = "",
+        is_int: Bool = False,
+    ) -> Gauge:
+        return Gauge(
+            p._create(
+                name,
+                unit,
+                description,
+                InstrumentKind.GAUGE,
+                is_int,
+                List[Float64](),
+                self.name,
+                self.version,
+            )
+        )
 
-    def observable_counter(self, mut p: MeterProvider, name: String, unit: String = "", description: String = "", is_int: Bool = True) -> Observable:
-        return Observable(p._create(name, unit, description, InstrumentKind.OBSERVABLE_COUNTER, is_int, List[Float64](), self.name, self.version))
+    def observable_counter(
+        self,
+        mut p: MeterProvider,
+        name: String,
+        unit: String = "",
+        description: String = "",
+        is_int: Bool = True,
+    ) -> Observable:
+        return Observable(
+            p._create(
+                name,
+                unit,
+                description,
+                InstrumentKind.OBSERVABLE_COUNTER,
+                is_int,
+                List[Float64](),
+                self.name,
+                self.version,
+            )
+        )
 
-    def observable_up_down_counter(self, mut p: MeterProvider, name: String, unit: String = "", description: String = "", is_int: Bool = True) -> Observable:
-        return Observable(p._create(name, unit, description, InstrumentKind.OBSERVABLE_UP_DOWN_COUNTER, is_int, List[Float64](), self.name, self.version))
+    def observable_up_down_counter(
+        self,
+        mut p: MeterProvider,
+        name: String,
+        unit: String = "",
+        description: String = "",
+        is_int: Bool = True,
+    ) -> Observable:
+        return Observable(
+            p._create(
+                name,
+                unit,
+                description,
+                InstrumentKind.OBSERVABLE_UP_DOWN_COUNTER,
+                is_int,
+                List[Float64](),
+                self.name,
+                self.version,
+            )
+        )
 
-    def observable_gauge(self, mut p: MeterProvider, name: String, unit: String = "", description: String = "", is_int: Bool = False) -> Observable:
-        return Observable(p._create(name, unit, description, InstrumentKind.OBSERVABLE_GAUGE, is_int, List[Float64](), self.name, self.version))
+    def observable_gauge(
+        self,
+        mut p: MeterProvider,
+        name: String,
+        unit: String = "",
+        description: String = "",
+        is_int: Bool = False,
+    ) -> Observable:
+        return Observable(
+            p._create(
+                name,
+                unit,
+                description,
+                InstrumentKind.OBSERVABLE_GAUGE,
+                is_int,
+                List[Float64](),
+                self.name,
+                self.version,
+            )
+        )
 
 
 struct MeterProvider(Movable):
@@ -486,7 +700,18 @@ struct MeterProvider(Movable):
         scope_version: String,
         agg: Int,
     ) -> Int:
-        var inst = _Instrument(name, description, unit, kind, is_int, self.temporality[kind], bounds^, now_unix_nano(), scope_name, scope_version)
+        var inst = _Instrument(
+            name,
+            description,
+            unit,
+            kind,
+            is_int,
+            self.temporality[kind],
+            bounds^,
+            now_unix_nano(),
+            scope_name,
+            scope_version,
+        )
         inst.agg = agg
         if agg == Aggregation.SUM:
             inst.monotonic = (
@@ -500,7 +725,17 @@ struct MeterProvider(Movable):
         self.insts.append(inst^)
         return len(self.insts) - 1
 
-    def _create(mut self, name: String, unit: String, description: String, kind: Int, is_int: Bool, var bounds: List[Float64], scope_name: String = "", scope_version: String = "") -> Int:
+    def _create(
+        mut self,
+        name: String,
+        unit: String,
+        description: String,
+        kind: Int,
+        is_int: Bool,
+        var bounds: List[Float64],
+        scope_name: String = "",
+        scope_version: String = "",
+    ) -> Int:
         var route = List[Int]()
         var matched = False
         for v in range(len(self.views)):
@@ -526,7 +761,12 @@ struct MeterProvider(Movable):
                 nm,
                 view.unit if view.unit.byte_length() > 0 else unit,
                 view.description if view.description.byte_length() > 0 else description,
-                kind, is_int, b^, scope_name, scope_version, agg,
+                kind,
+                is_int,
+                b^,
+                scope_name,
+                scope_version,
+                agg,
             )
             ref st = self.insts[sid]
             st.has_keep = view.has_attribute_keys
@@ -536,7 +776,19 @@ struct MeterProvider(Movable):
             st.zero_threshold = view.zero_threshold
             route.append(sid)
         if not matched:
-            route.append(self._stream(name, unit, description, kind, is_int, bounds^, scope_name, scope_version, _default_agg(kind)))
+            route.append(
+                self._stream(
+                    name,
+                    unit,
+                    description,
+                    kind,
+                    is_int,
+                    bounds^,
+                    scope_name,
+                    scope_version,
+                    _default_agg(kind),
+                )
+            )
         self.routes.append(route^)
         return len(self.routes) - 1
 
@@ -545,24 +797,60 @@ struct MeterProvider(Movable):
     comptime _SET = 1
     comptime _REC = 2
 
-    def _add(mut self, id: Int, iv: Int, dv: Float64, attrs: List[KeyValue], ctx: SpanContext = SpanContext()):
+    def _add(
+        mut self,
+        id: Int,
+        iv: Int,
+        dv: Float64,
+        attrs: List[KeyValue],
+        ctx: SpanContext = SpanContext(),
+    ):
         self._apply(id, MeterProvider._ADD, iv, dv, attrs, ctx)
 
-    def _set(mut self, id: Int, iv: Int, dv: Float64, attrs: List[KeyValue], ctx: SpanContext = SpanContext()):
+    def _set(
+        mut self,
+        id: Int,
+        iv: Int,
+        dv: Float64,
+        attrs: List[KeyValue],
+        ctx: SpanContext = SpanContext(),
+    ):
         self._apply(id, MeterProvider._SET, iv, dv, attrs, ctx)
 
-    def _record_hist(mut self, id: Int, v: Float64, attrs: List[KeyValue], ctx: SpanContext = SpanContext()):
+    def _record_hist(
+        mut self,
+        id: Int,
+        v: Float64,
+        attrs: List[KeyValue],
+        ctx: SpanContext = SpanContext(),
+    ):
         if v != v:
             return
         self._apply(id, MeterProvider._REC, Int(v), v, attrs, ctx)
 
-    def _apply(mut self, id: Int, mode: Int, iv: Int, dv: Float64, attrs: List[KeyValue], ctx: SpanContext):
+    def _apply(
+        mut self,
+        id: Int,
+        mode: Int,
+        iv: Int,
+        dv: Float64,
+        attrs: List[KeyValue],
+        ctx: SpanContext,
+    ):
         var canon = _canonical(attrs)
         var route = self.routes[id].copy()
         for k in range(len(route)):
             self._apply_stream(route[k], mode, iv, dv, canon, ctx)
 
-    def _apply_stream(mut self, sid: Int, mode: Int, iv: Int, dv: Float64, canon: List[KeyValue], ctx: SpanContext):
+    def _apply_stream(
+        mut self,
+        sid: Int,
+        mode: Int,
+        iv: Int,
+        dv: Float64,
+        canon: List[KeyValue],
+        ctx: SpanContext,
+    ):
         var kept = List[KeyValue]()
         var filtered = List[KeyValue]()
         if self.insts[sid].has_keep:
@@ -616,7 +904,16 @@ struct MeterProvider(Movable):
         if self.insts[sid].ex_size > 0 and not observable:
             self._offer(sid, s, iv, dv, bucket, filtered^, ctx)
 
-    def _offer(mut self, sid: Int, s: Int, iv: Int, dv: Float64, bucket: Int, var filtered: List[KeyValue], ctx: SpanContext):
+    def _offer(
+        mut self,
+        sid: Int,
+        s: Int,
+        iv: Int,
+        dv: Float64,
+        bucket: Int,
+        var filtered: List[KeyValue],
+        ctx: SpanContext,
+    ):
         var c = ctx.copy()
         if not c.is_valid():
             c = self.ambient.copy()
@@ -637,7 +934,9 @@ struct MeterProvider(Movable):
         ref ser = self.insts[sid].series[s]
         if not ser.res.configured():
             var aligned = self.insts[sid].agg == Aggregation.EXPLICIT_HISTOGRAM
-            var size = len(self.insts[sid].bounds) + 1 if aligned else self.insts[sid].ex_size
+            var size = (
+                len(self.insts[sid].bounds) + 1 if aligned else self.insts[sid].ex_size
+            )
             ser.res.configure(aligned, size, self.insts[sid].ex_seed + UInt64(s))
         ser.res.offer(e^, bucket)
 
@@ -650,7 +949,9 @@ struct MeterProvider(Movable):
         var cb = NoCallbacks()
         return self.collect(cb, now)
 
-    def collect[C: ObserveCallbacks](mut self, mut cb: C, now: UInt64 = 0) raises -> List[Metric]:
+    def collect[
+        C: ObserveCallbacks
+    ](mut self, mut cb: C, now: UInt64 = 0) raises -> List[Metric]:
         """Run observable callbacks, then aggregate every instrument."""
         var t = now if now != 0 else now_unix_nano()
         var observer = Observer()
@@ -757,7 +1058,12 @@ struct MetricReader[E: MetricExporter, C: ObserveCallbacks](Movable):
     var last_collect: UInt64
     var is_shutdown: Bool
 
-    def __init__(out self, var exporter: Self.E, var callbacks: Self.C, interval_nanos: UInt64 = 60_000_000_000):
+    def __init__(
+        out self,
+        var exporter: Self.E,
+        var callbacks: Self.C,
+        interval_nanos: UInt64 = 60_000_000_000,
+    ):
         self.exporter = exporter^
         self.callbacks = callbacks^
         self.interval_nanos = interval_nanos

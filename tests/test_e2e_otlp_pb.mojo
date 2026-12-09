@@ -15,19 +15,23 @@ from tests.pyref.harness import check, sh, sleep_ms
 
 
 def send(path: String, body: List[UInt8]) raises -> Int:
-    var r = post(
-        "http://127.0.0.1:14487" + path, Span(body), "application/x-protobuf"
-    )
+    var r = post("http://127.0.0.1:14487" + path, Span(body), "application/x-protobuf")
     if r.status == 200:
         var resp = decode_export_response(Span(r.body))
-        check(resp.rejected == 0 and resp.error_message == "", "partial success reported: " + resp.error_message)
+        check(
+            resp.rejected == 0 and resp.error_message == "",
+            "partial success reported: " + resp.error_message,
+        )
     return r.status
 
 
 def main() raises:
     check(sh("bash scripts/fetch_otelcol.sh") == 0, "fetch collector")
     _ = sh("rm -rf /tmp/otelcol_pb && mkdir -p /tmp/otelcol_pb")
-    _ = sh("build/otelcol/otelcol-contrib --config tests/pyref/otelcol_pb.yaml > /tmp/otelcol_pb.log 2>&1 & echo $! > /tmp/otelcol_pb.pid")
+    _ = sh(
+        "build/otelcol/otelcol-contrib --config tests/pyref/otelcol_pb.yaml >"
+        " /tmp/otelcol_pb.log 2>&1 & echo $! > /tmp/otelcol_pb.pid"
+    )
     var up = False
     for _i in range(100):
         if sh("grep -q 'Everything is ready' /tmp/otelcol_pb.log") == 0:
@@ -57,7 +61,18 @@ def main() raises:
     sleep_ms(1500)
     var rc = sh("python3 -I tests/pyref/otlp_pb_ref.py collector /tmp/otelcol_pb")
     _ = sh("kill $(cat /tmp/otelcol_pb.pid) 2>/dev/null")
-    check(s_logs == 200 and s_traces == 200 and s_metrics == 200, "collector rejected a request: " + String(s_logs) + " " + String(s_traces) + " " + String(s_metrics) + "; see /tmp/otelcol_pb.log")
+    check(
+        s_logs == 200 and s_traces == 200 and s_metrics == 200,
+        "collector rejected a request: "
+        + String(s_logs)
+        + " "
+        + String(s_traces)
+        + " "
+        + String(s_metrics)
+        + "; see /tmp/otelcol_pb.log",
+    )
     check(s_bad == 400, "malformed body status " + String(s_bad))
-    check(rc == 0, "collector output differs from fixtures; see /tmp/otelcol_pb/*.jsonl")
+    check(
+        rc == 0, "collector output differs from fixtures; see /tmp/otelcol_pb/*.jsonl"
+    )
     print("E2E-OTLP-PB-001 ok")

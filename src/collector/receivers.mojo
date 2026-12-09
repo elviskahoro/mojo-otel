@@ -28,7 +28,13 @@ from mojo_otel.server.sock import PollFd
 from mojo_otel.collector.batch import Batch
 from mojo_otel.collector.filein import file_wall_ns, load_paths, rewrite_now
 from mojo_otel.collector.yaml import Node
-from mojo_otel.sdk.metrics import HistogramDataPoint, Metric, MetricGroup, MetricKind, NumberDataPoint
+from mojo_otel.sdk.metrics import (
+    HistogramDataPoint,
+    Metric,
+    MetricGroup,
+    MetricKind,
+    NumberDataPoint,
+)
 from mojo_otel.sdk.trace import Span, SpanGroup
 from mojo_otel.sdk.types import AnyValue, KeyValue, LogGroup, LogRecord, Resource, Scope
 
@@ -152,7 +158,14 @@ struct TestdataReceiver(Receiver):
     var rate: Int  # records per second (0 = unpaced)
     var rewrite: Bool
 
-    def __init__(out self, logs: Int, traces: Int, metrics: Int, per_batch: Int = 10, interval_ms: Int = 0):
+    def __init__(
+        out self,
+        logs: Int,
+        traces: Int,
+        metrics: Int,
+        per_batch: Int = 10,
+        interval_ms: Int = 0,
+    ):
         self.logs = logs
         self.traces = traces
         self.metrics = metrics
@@ -179,8 +192,11 @@ struct TestdataReceiver(Receiver):
     @staticmethod
     def from_config(n: Node) raises -> TestdataReceiver:
         var r = TestdataReceiver(
-            n.int_("logs", 0), n.int_("traces", 0), n.int_("metrics", 0),
-            n.int_("records_per_batch", 10), n.dur_ms("interval", 0),
+            n.int_("logs", 0),
+            n.int_("traces", 0),
+            n.int_("metrics", 0),
+            n.int_("records_per_batch", 10),
+            n.dur_ms("interval", 0),
         )
         if n.has("path"):
             r.paths.append(n.str_("path"))
@@ -190,7 +206,10 @@ struct TestdataReceiver(Receiver):
                 r.paths.append(l[i])
         if len(r.paths) > 0:
             if r.logs + r.traces + r.metrics > 0:
-                raise Error("testdata: generator counts (logs/traces/metrics) and file input (path/paths) are exclusive")
+                raise Error(
+                    "testdata: generator counts (logs/traces/metrics) and file input"
+                    " (path/paths) are exclusive"
+                )
             var sg = n.str_("signal", "auto")
             if sg == "logs":
                 r.file_signal = 0
@@ -199,12 +218,24 @@ struct TestdataReceiver(Receiver):
             elif sg == "metrics":
                 r.file_signal = 2
             elif sg != "auto":
-                raise Error("testdata: signal must be logs, traces, metrics or auto, got '" + sg + "'")
+                raise Error(
+                    "testdata: signal must be logs, traces, metrics or auto, got '"
+                    + sg
+                    + "'"
+                )
             r.file_format = n.str_("format", "auto")
-            if r.file_format != "auto" and r.file_format != "json" and r.file_format != "proto":
+            if (
+                r.file_format != "auto"
+                and r.file_format != "json"
+                and r.file_format != "proto"
+            ):
                 raise Error("testdata: format must be auto, json or proto")
             r.file_framing = n.str_("framing", "auto")
-            if r.file_framing != "auto" and r.file_framing != "single" and r.file_framing != "delimited":
+            if (
+                r.file_framing != "auto"
+                and r.file_framing != "single"
+                and r.file_framing != "delimited"
+            ):
                 raise Error("testdata: framing must be auto, single or delimited")
             var lp = n.str_("loop", "1")
             if lp == "forever":
@@ -224,7 +255,9 @@ struct TestdataReceiver(Receiver):
 
     def start(mut self) raises:
         if len(self.paths) > 0:
-            self.units = load_paths(self.paths, self.file_signal, self.file_format, self.file_framing)
+            self.units = load_paths(
+                self.paths, self.file_signal, self.file_format, self.file_framing
+            )
             if len(self.units) == 0:
                 self.loops_done = self.loop_limit if self.loop_limit > 0 else 1
 
@@ -281,7 +314,11 @@ struct TestdataReceiver(Receiver):
     def finished(self) -> Bool:
         if len(self.paths) > 0:
             return self.loop_limit > 0 and self.loops_done >= self.loop_limit
-        return self.emitted_logs >= self.logs and self.emitted_traces >= self.traces and self.emitted_metrics >= self.metrics
+        return (
+            self.emitted_logs >= self.logs
+            and self.emitted_traces >= self.traces
+            and self.emitted_metrics >= self.metrics
+        )
 
     def shutdown(mut self):
         pass

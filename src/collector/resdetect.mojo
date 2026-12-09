@@ -30,7 +30,14 @@ from std.ffi import external_call
 from std.sys import CompilationTarget
 
 from mojo_otel.collector.batch import Batch
-from mojo_otel.collector.util import find_at, getenv_opt, split_on, starts_with, sub, trim
+from mojo_otel.collector.util import (
+    find_at,
+    getenv_opt,
+    split_on,
+    starts_with,
+    sub,
+    trim,
+)
 from mojo_otel.collector.yaml import Node
 from mojo_otel.http.client import HttpClient
 from mojo_otel.mem import Buf, byte_at, peek_int
@@ -144,7 +151,11 @@ def detect_env(mut out: List[KeyValue]) raises:
                     continue
                 var eq = find_at(p, "=")
                 if eq <= 0:
-                    raise Error("env: missing key/value in OTEL_RESOURCE_ATTRIBUTES: '" + p + "'")
+                    raise Error(
+                        "env: missing key/value in OTEL_RESOURCE_ATTRIBUTES: '"
+                        + p
+                        + "'"
+                    )
                 var k = trim(sub(p, 0, eq))
                 var v = _percent_decode(trim(sub(p, eq + 1, p.byte_length())))
                 if _kv_find(out, k) < 0:
@@ -176,7 +187,9 @@ def _dns_hostname(host: String) -> String:
     var res = Buf(8)
     var z = List[UInt8](h.as_bytes())
     z.append(0)
-    var rc = external_call["getaddrinfo", Int32](Int(z.unsafe_ptr()), Int(0), hints.addr(), res.addr())
+    var rc = external_call["getaddrinfo", Int32](
+        Int(z.unsafe_ptr()), Int(0), hints.addr(), res.addr()
+    )
     _ = z[0]
     _ = hints.get(0)
     if rc != 0:
@@ -234,7 +247,20 @@ def _os_description() -> String:
     # the real detector prints NAME + " " + VERSION (checked on Ubuntu)
     if name != "" and ver != "":
         pretty = name + " " + ver
-    return pretty + " (" + sys_name + " " + node + " " + release + " " + version + " " + machine + ")"
+    return (
+        pretty
+        + " ("
+        + sys_name
+        + " "
+        + node
+        + " "
+        + release
+        + " "
+        + version
+        + " "
+        + machine
+        + ")"
+    )
 
 
 def _go_arch() -> String:
@@ -303,7 +329,11 @@ def _unix_get(path: String, req_path: String) -> String:
     if rc != 0:
         _ = external_call["close", Int32](Int32(fd))
         return ""
-    var req = "GET " + req_path + " HTTP/1.0\r\nHost: docker\r\nAccept: application/json\r\n\r\n"
+    var req = (
+        "GET "
+        + req_path
+        + " HTTP/1.0\r\nHost: docker\r\nAccept: application/json\r\n\r\n"
+    )
     var rb = List[UInt8](req.as_bytes())
     _ = external_call["send", Int](Int32(fd), Int(rb.unsafe_ptr()), len(rb), Int32(0))
     _ = rb[0]
@@ -322,7 +352,9 @@ def _unix_get(path: String, req_path: String) -> String:
 
 
 def detect_docker(n: Node, mut out: List[KeyValue]) raises:
-    var sock = n.str_("endpoint", "/var/run/docker.sock") if n.is_map() else String("/var/run/docker.sock")
+    var sock = n.str_("endpoint", "/var/run/docker.sock") if n.is_map() else String(
+        "/var/run/docker.sock"
+    )
     var body = _unix_get(sock, "/info")
     if body == "":
         return
@@ -336,13 +368,24 @@ def _cloud_client(timeout_ms: Int) -> HttpClient:
 
 
 def detect_ec2(n: Node, timeout_ms: Int, mut out: List[KeyValue]) raises:
-    var base = n.str_("endpoint", "http://169.254.169.254") if n.is_map() else String("http://169.254.169.254")
+    var base = n.str_("endpoint", "http://169.254.169.254") if n.is_map() else String(
+        "http://169.254.169.254"
+    )
     var c = _cloud_client(timeout_ms)
-    var tok = c.post(base + "/latest/api/token", Span(List[UInt8]()), "text/plain",
-                     List[String](["X-aws-ec2-metadata-token-ttl-seconds: 60"]), "", "PUT")
+    var tok = c.post(
+        base + "/latest/api/token",
+        Span(List[UInt8]()),
+        "text/plain",
+        List[String](["X-aws-ec2-metadata-token-ttl-seconds: 60"]),
+        "",
+        "PUT",
+    )
     var hdr = List[String]()
     if tok.status == 200:
-        hdr.append("X-aws-ec2-metadata-token: " + String(String(unsafe_from_utf8=tok.body).strip()))
+        hdr.append(
+            "X-aws-ec2-metadata-token: "
+            + String(String(unsafe_from_utf8=tok.body).strip())
+        )
     var doc = c.get(base + "/latest/dynamic/instance-identity/document", hdr)
     if doc.status != 200:
         raise Error("ec2: instance identity document: HTTP " + String(doc.status))
@@ -377,7 +420,11 @@ def detect_gcp(n: Node, timeout_ms: Int, mut out: List[KeyValue]) raises:
     var proj = c.get(base + "/project/project-id", hdr)
     if proj.status != 200:
         raise Error("gcp: metadata server: HTTP " + String(proj.status))
-    var zone = _last_segment(String(String(unsafe_from_utf8=c.get(base + "/instance/zone", hdr).body).strip()))
+    var zone = _last_segment(
+        String(
+            String(unsafe_from_utf8=c.get(base + "/instance/zone", hdr).body).strip()
+        )
+    )
     var region = zone
     var dash = zone.byte_length() - 1
     while dash > 0 and zone.as_bytes()[dash] != 45:
@@ -389,15 +436,40 @@ def detect_gcp(n: Node, timeout_ms: Int, mut out: List[KeyValue]) raises:
     _put(out, "cloud.account.id", String(String(unsafe_from_utf8=proj.body).strip()))
     _put(out, "cloud.availability_zone", zone)
     _put(out, "cloud.region", region)
-    _put(out, "host.id", String(String(unsafe_from_utf8=c.get(base + "/instance/id", hdr).body).strip()))
-    _put(out, "host.name", String(String(unsafe_from_utf8=c.get(base + "/instance/name", hdr).body).strip()))
-    _put(out, "host.type", _last_segment(String(String(unsafe_from_utf8=c.get(base + "/instance/machine-type", hdr).body).strip())))
+    _put(
+        out,
+        "host.id",
+        String(String(unsafe_from_utf8=c.get(base + "/instance/id", hdr).body).strip()),
+    )
+    _put(
+        out,
+        "host.name",
+        String(
+            String(unsafe_from_utf8=c.get(base + "/instance/name", hdr).body).strip()
+        ),
+    )
+    _put(
+        out,
+        "host.type",
+        _last_segment(
+            String(
+                String(
+                    unsafe_from_utf8=c.get(base + "/instance/machine-type", hdr).body
+                ).strip()
+            )
+        ),
+    )
 
 
 def detect_azure(n: Node, timeout_ms: Int, mut out: List[KeyValue]) raises:
-    var base = n.str_("endpoint", "http://169.254.169.254") if n.is_map() else String("http://169.254.169.254")
+    var base = n.str_("endpoint", "http://169.254.169.254") if n.is_map() else String(
+        "http://169.254.169.254"
+    )
     var c = _cloud_client(timeout_ms)
-    var r = c.get(base + "/metadata/instance/compute?api-version=2021-02-01&format=json", List[String](["Metadata: true"]))
+    var r = c.get(
+        base + "/metadata/instance/compute?api-version=2021-02-01&format=json",
+        List[String](["Metadata: true"]),
+    )
     if r.status != 200:
         raise Error("azure: metadata: HTTP " + String(r.status))
     var d = String(unsafe_from_utf8=r.body)
@@ -446,10 +518,19 @@ struct ResourceDetectionProcessor(Movable):
                 elif d == "azure":
                     detect_azure(n.get("azure"), timeout, got)
                 else:
-                    raise Error("unknown detector '" + d + "' (env, system, docker, ec2, gcp, azure)")
+                    raise Error(
+                        "unknown detector '"
+                        + d
+                        + "' (env, system, docker, ec2, gcp, azure)"
+                    )
             except e:
                 var m = String(e)
-                if starts_with(m, "unknown detector") or d == "env" or d == "system" or fail:
+                if (
+                    starts_with(m, "unknown detector")
+                    or d == "env"
+                    or d == "system"
+                    or fail
+                ):
                     raise Error("resourcedetection: " + m)
                 got = List[KeyValue]()  # unreachable metadata service: skipped
             for k in range(len(got)):  # earlier detectors win a key

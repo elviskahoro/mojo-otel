@@ -55,8 +55,17 @@ def main() raises:
     ref ex = dp.exemplars[0]
     check(ex.has_value and ex.is_int and ex.int_value == 5, "value")
     check(ex.time_unix_nano >= t0 and ex.time_unix_nano <= t1, "time")
-    check(ex.trace_id == sc.trace_id and ex.span_id == sc.span_id and len(ex.trace_id) == 16 and len(ex.span_id) == 8, "ids")
-    check(len(ex.filtered_attributes) == 1 and ex.filtered_attributes[0].key == "b", "filtered attrs")
+    check(
+        ex.trace_id == sc.trace_id
+        and ex.span_id == sc.span_id
+        and len(ex.trace_id) == 16
+        and len(ex.span_id) == 8,
+        "ids",
+    )
+    check(
+        len(ex.filtered_attributes) == 1 and ex.filtered_attributes[0].key == "b",
+        "filtered attrs",
+    )
     span.end()
     print("SDK-EXEM-002 ok")
     # 003
@@ -71,7 +80,12 @@ def main() raises:
     var m3 = p3.collect()
     ref ex3 = m3[0].histogram_points[0].exemplars
     check(len(ex3) == 3, "one per bucket")
-    check(ex3[0].double_value == 3.0 and ex3[1].double_value == 50.0 and ex3[2].double_value == 600.0, "latest per bucket")
+    check(
+        ex3[0].double_value == 3.0
+        and ex3[1].double_value == 50.0
+        and ex3[2].double_value == 600.0,
+        "latest per bucket",
+    )
     check(len(ex3[0].trace_id) == 0, "no ctx -> no ids")
     print("SDK-EXEM-003 ok")
     # 004
@@ -87,13 +101,20 @@ def main() raises:
     var unsampled = SpanContext(us.context().trace_id.copy(), sid^, 0)
     us.end()
     _ = c4.add(p4, 1, List[KeyValue](), unsampled)
-    check(len(p4.collect()[0].number_points[0].exemplars) == 0, "unsampled: filtered out")
+    check(
+        len(p4.collect()[0].number_points[0].exemplars) == 0, "unsampled: filtered out"
+    )
     var s4 = tr.start_span("outer")
     with tr.use_span(s4.context()):
         p4.set_span_context(tr.current())
         _ = c4.add(p4, 9)
     var e4 = p4.collect()[0].number_points[0].exemplars.copy()
-    check(len(e4) == 1 and e4[0].trace_id == s4.context().trace_id and e4[0].span_id == s4.context().span_id, "ambient ctx")
+    check(
+        len(e4) == 1
+        and e4[0].trace_id == s4.context().trace_id
+        and e4[0].span_id == s4.context().span_id,
+        "ambient ctx",
+    )
     p4.clear_span_context()
     _ = c4.add(p4, 9)
     check(len(p4.collect()[0].number_points[0].exemplars) == 0, "cleared")
@@ -112,7 +133,10 @@ def main() raises:
         for k in range(3):
             check(e5[k].int_value >= 1 and e5[k].int_value <= 1000, "from offered")
             firsts.append(e5[k].int_value)
-    check(firsts[0] == firsts[3] and firsts[1] == firsts[4] and firsts[2] == firsts[5], "deterministic")
+    check(
+        firsts[0] == firsts[3] and firsts[1] == firsts[4] and firsts[2] == firsts[5],
+        "deterministic",
+    )
     check(firsts[0] > 3 or firsts[1] > 3 or firsts[2] > 3, "replacement happened")
     print("SDK-EXEM-005 ok")
     # 006
@@ -124,7 +148,11 @@ def main() raises:
     var hx = p6.meter("t").histogram(p6, "x")
     hx.record(p6, 4.0)
     var m6 = p6.collect()
-    check(m6[0].kind == MetricKind.EXP_HISTOGRAM and len(m6[0].exp_histogram_points[0].exemplars) == 1, "exp exemplar")
+    check(
+        m6[0].kind == MetricKind.EXP_HISTOGRAM
+        and len(m6[0].exp_histogram_points[0].exemplars) == 1,
+        "exp exemplar",
+    )
     var m6b = p6.collect()
     check(len(m6b[0].exp_histogram_points[0].exemplars) == 0, "reset after collect")
     print("SDK-EXEM-006 ok")

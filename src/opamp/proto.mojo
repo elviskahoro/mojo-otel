@@ -325,7 +325,9 @@ struct ComponentHealth(Copyable, Movable):
         put_string_field(o, 4, self.status)
         put_fixed64_field(o, 5, self.status_time_unix_nano)
         for i in range(len(self.child_keys)):
-            put_message_field(o, 6, _map_entry(self.child_keys[i], self.children[i][].encode()))
+            put_message_field(
+                o, 6, _map_entry(self.child_keys[i], self.children[i][].encode())
+            )
         _put_kvs(o, 7, self.attributes)
         return o^
 
@@ -377,7 +379,13 @@ struct AgentConfigFile(Copyable, Movable):
     var content_type: String
     var role: String
 
-    def __init__(out self, name: String, body: List[UInt8], content_type: String = "", role: String = ""):
+    def __init__(
+        out self,
+        name: String,
+        body: List[UInt8],
+        content_type: String = "",
+        role: String = "",
+    ):
         self.name = name
         self.body = body.copy()
         self.content_type = content_type
@@ -524,7 +532,9 @@ struct AgentToServer(Copyable, Movable):
             if len(self.effective_config) == 0:
                 put_message_field(o, 6, List[UInt8]())
             else:
-                put_message_field(o, 6, _wrap_msg(1, encode_config_map(self.effective_config)))
+                put_message_field(
+                    o, 6, _wrap_msg(1, encode_config_map(self.effective_config))
+                )
         if self.has_remote_config_status:
             put_message_field(o, 7, self.remote_config_status.encode())
         if self.has_package_statuses:
@@ -592,7 +602,9 @@ struct AgentToServer(Copyable, Movable):
                 while not cr.at_end():
                     cr.read_tag(cf, cw)
                     if cf == 1 and cw == WT_LEN:
-                        m.custom_capabilities.append(bytes_to_string(cr.read_len_bytes()))
+                        m.custom_capabilities.append(
+                            bytes_to_string(cr.read_len_bytes())
+                        )
                     else:
                         cr.skip(cw)
             else:
@@ -774,7 +786,9 @@ struct ServerToAgent(Copyable, Movable):
                 while not cr.at_end():
                     cr.read_tag(cf, cw)
                     if cf == 1 and cw == WT_LEN:
-                        m.custom_capabilities.append(bytes_to_string(cr.read_len_bytes()))
+                        m.custom_capabilities.append(
+                            bytes_to_string(cr.read_len_bytes())
+                        )
                     else:
                         cr.skip(cw)
             else:

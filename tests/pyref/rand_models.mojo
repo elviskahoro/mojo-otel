@@ -76,7 +76,7 @@ struct Rng(Copyable, Movable):
 def _word(mut r: Rng, pool: Int = 12) -> String:
     var k = r.below(pool)
     if k == 11:
-        return "café ☃ \"q\" \\ \n"
+        return 'café ☃ "q" \\ \n'
     if k == 10:
         return ""
     return "w" + String(k)
@@ -113,7 +113,9 @@ def rand_value(mut r: Rng, depth: Int = 0) -> AnyValue:
         return AnyValue(r.pct(50))
     if k == 2:
         if r.pct(10):
-            return AnyValue(-9223372036854775807 - 1 if r.pct(50) else 9223372036854775807)
+            return AnyValue(
+                -9223372036854775807 - 1 if r.pct(50) else 9223372036854775807
+            )
         return AnyValue(r.below(2_000_000) - 1_000_000)
     if k == 3:
         return AnyValue(r.f64())

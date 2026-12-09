@@ -37,7 +37,9 @@ struct Node(Copyable, Movable):
     var keys: List[String]
     var items: List[ArcPointer[Node]]
 
-    def __init__(out self, kind: Int = 0, text: String = "", quoted: Bool = False, line: Int = 0):
+    def __init__(
+        out self, kind: Int = 0, text: String = "", quoted: Bool = False, line: Int = 0
+    ):
         self.kind = kind
         self.text = text
         self.quoted = quoted
@@ -105,7 +107,11 @@ struct Node(Copyable, Movable):
             return None
         if n.kind != Self.SCALAR:
             raise Error(
-                "line " + String(n.line) + ": '" + key + "' must be a scalar, got a "
+                "line "
+                + String(n.line)
+                + ": '"
+                + key
+                + "' must be a scalar, got a "
                 + n.kind_name()
             )
         return n^
@@ -150,13 +156,19 @@ struct Node(Copyable, Movable):
             return out^
         if n.kind != Self.SEQ:
             raise Error(
-                "line " + String(n.line) + ": '" + key + "' must be a list, got a "
+                "line "
+                + String(n.line)
+                + ": '"
+                + key
+                + "' must be a list, got a "
                 + n.kind_name()
             )
         for i in range(len(n.items)):
             ref c = n.items[i][]
             if c.kind != Self.SCALAR:
-                raise Error("line " + String(c.line) + ": '" + key + "' items must be strings")
+                raise Error(
+                    "line " + String(c.line) + ": '" + key + "' items must be strings"
+                )
             out.append(c.text)
         return out^
 
@@ -164,7 +176,15 @@ struct Node(Copyable, Movable):
 def scalar_int(n: Node, what: String) raises -> Int:
     var t = n.text
     if n.quoted or t.byte_length() == 0:
-        raise Error("line " + String(n.line) + ": '" + what + "' expects an integer, got '" + t + "'")
+        raise Error(
+            "line "
+            + String(n.line)
+            + ": '"
+            + what
+            + "' expects an integer, got '"
+            + t
+            + "'"
+        )
     var b = t.as_bytes()
     var i = 0
     var neg = False
@@ -172,11 +192,27 @@ def scalar_int(n: Node, what: String) raises -> Int:
         neg = b[0] == 45
         i = 1
     if i >= len(b):
-        raise Error("line " + String(n.line) + ": '" + what + "' expects an integer, got '" + t + "'")
+        raise Error(
+            "line "
+            + String(n.line)
+            + ": '"
+            + what
+            + "' expects an integer, got '"
+            + t
+            + "'"
+        )
     var v = 0
     while i < len(b):
         if b[i] < 48 or b[i] > 57:
-            raise Error("line " + String(n.line) + ": '" + what + "' expects an integer, got '" + t + "'")
+            raise Error(
+                "line "
+                + String(n.line)
+                + ": '"
+                + what
+                + "' expects an integer, got '"
+                + t
+                + "'"
+            )
         v = v * 10 + Int(b[i] - 48)
         i += 1
     return -v if neg else v
@@ -238,7 +274,15 @@ def parse_float(t: String) -> Optional[Float64]:
 def scalar_float(n: Node, what: String) raises -> Float64:
     var f = parse_float(n.text)
     if n.quoted or not f:
-        raise Error("line " + String(n.line) + ": '" + what + "' expects a number, got '" + n.text + "'")
+        raise Error(
+            "line "
+            + String(n.line)
+            + ": '"
+            + what
+            + "' expects a number, got '"
+            + n.text
+            + "'"
+        )
     return f.value()
 
 
@@ -248,14 +292,30 @@ def scalar_bool(n: Node, what: String) raises -> Bool:
         return True
     if not n.quoted and t == "false":
         return False
-    raise Error("line " + String(n.line) + ": '" + what + "' expects true or false, got '" + t + "'")
+    raise Error(
+        "line "
+        + String(n.line)
+        + ": '"
+        + what
+        + "' expects true or false, got '"
+        + t
+        + "'"
+    )
 
 
 def parse_duration_ms(text: String, what: String, line: Int = 0) raises -> Int:
     """Go duration -> ms: sequences of `<number><unit>` with ns/us/ms/s/m/h; a
     bare `0` is zero."""
     var t = trim(text)
-    var msg = "line " + String(line) + ": '" + what + "' expects a duration like 200ms or 5s, got '" + text + "'"
+    var msg = (
+        "line "
+        + String(line)
+        + ": '"
+        + what
+        + "' expects a duration like 200ms or 5s, got '"
+        + text
+        + "'"
+    )
     if t == "0":
         return 0
     var b = t.as_bytes()
@@ -391,7 +451,14 @@ def strip_comment(s: String) -> String:
                 skip = True
             continue
         var prev = b[i - 1] if i > 0 else UInt8(32)
-        if (c == 34 or c == 39) and (is_space(prev) or prev == 91 or prev == 123 or prev == 44 or prev == 58 and False):
+        if (c == 34 or c == 39) and (
+            is_space(prev)
+            or prev == 91
+            or prev == 123
+            or prev == 44
+            or prev == 58
+            and False
+        ):
             q = c
         elif c == 35 and (i == 0 or is_space(prev)):
             return sub(s, 0, i)
@@ -428,7 +495,13 @@ def _find_key_split(s: String) -> Int:
         if q != 0:
             if c == q:
                 q = 0
-        elif (c == 34 or c == 39) and i > 0 and (is_space(b[i - 1]) or b[i - 1] == 40 or b[i - 1] == 91 or b[i - 1] == 44):
+        elif (
+            (c == 34 or c == 39)
+            and i > 0
+            and (
+                is_space(b[i - 1]) or b[i - 1] == 40 or b[i - 1] == 91 or b[i - 1] == 44
+            )
+        ):
             q = c
         elif c == 40 or c == 91 or c == 123:
             depth += 1
@@ -453,7 +526,9 @@ def _unescape_double(s: String, line: Int) raises -> String:
             continue
         i += 1
         if i >= n:
-            raise Error("line " + String(line) + ": dangling backslash in quoted string")
+            raise Error(
+                "line " + String(line) + ": dangling backslash in quoted string"
+            )
         var e = b[i]
         i += 1
         if e == 110:
@@ -469,7 +544,13 @@ def _unescape_double(s: String, line: Int) raises -> String:
         elif e == 120 or e == 117 or e == 85:
             var cnt = 2 if e == 120 else (4 if e == 117 else 8)
             if i + cnt > n:
-                raise Error("line " + String(line) + ": bad \\" + String(chr(Int(e))) + " escape")
+                raise Error(
+                    "line "
+                    + String(line)
+                    + ": bad \\"
+                    + String(chr(Int(e)))
+                    + " escape"
+                )
             var cp = 0
             for k in range(cnt):
                 var h = b[i + k]
@@ -510,7 +591,9 @@ def _unescape_double(s: String, line: Int) raises -> String:
             for c2 in String(chr(cp)).as_bytes():
                 out.append(c2)
         else:
-            raise Error("line " + String(line) + ": unknown escape \\" + String(chr(Int(e))))
+            raise Error(
+                "line " + String(line) + ": unknown escape \\" + String(chr(Int(e)))
+            )
     return from_bytes(out)
 
 
@@ -542,11 +625,15 @@ struct _Parser(Movable):
                 if starts_with(t, "%"):
                     continue
             if t == "---" or t == "...":
-                raise Error("line " + String(k + 1) + ": multiple documents are not supported")
+                raise Error(
+                    "line " + String(k + 1) + ": multiple documents are not supported"
+                )
             self.lines.append(_Line(ind, t, raw, k + 1))
 
     def skip_blank(mut self):
-        while self.pos < len(self.lines) and self.lines[self.pos].text.byte_length() == 0:
+        while (
+            self.pos < len(self.lines) and self.lines[self.pos].text.byte_length() == 0
+        ):
             self.pos += 1
 
     def peek_indent(mut self) -> Int:
@@ -618,7 +705,13 @@ struct _Parser(Movable):
             if split < 0:
                 if l.text == "-" or starts_with(l.text, "- "):
                     break
-                raise Error("line " + String(l.no) + ": expected 'key: value', got '" + l.text + "'")
+                raise Error(
+                    "line "
+                    + String(l.no)
+                    + ": expected 'key: value', got '"
+                    + l.text
+                    + "'"
+                )
             var key = trim(sub(l.text, 0, split))
             var kb = key.as_bytes()
             if len(kb) >= 2 and kb[0] == 34:
@@ -633,17 +726,37 @@ struct _Parser(Movable):
                 var ni = self.peek_indent()
                 if ni > ind:
                     m.put(key, self.parse_block(ni))
-                elif ni == ind and self.lines[self.pos].text.byte_length() > 0 and (
-                    self.lines[self.pos].text == "-" or starts_with(self.lines[self.pos].text, "- ")
+                elif (
+                    ni == ind
+                    and self.lines[self.pos].text.byte_length() > 0
+                    and (
+                        self.lines[self.pos].text == "-"
+                        or starts_with(self.lines[self.pos].text, "- ")
+                    )
                 ):
                     m.put(key, self.parse_seq(ind))
                 else:
                     m.put(key, Node(Node.NULL, line=l.no))
-            elif rest == "|" or rest == ">" or rest == "|-" or rest == ">-" or rest == "|+" or rest == ">+":
+            elif (
+                rest == "|"
+                or rest == ">"
+                or rest == "|-"
+                or rest == ">-"
+                or rest == "|+"
+                or rest == ">+"
+            ):
                 m.put(key, self.parse_block_scalar(rest, ind, l.no))
             else:
-                if starts_with(rest, "&") or starts_with(rest, "*") or starts_with(rest, "!"):
-                    raise Error("line " + String(l.no) + ": anchors, aliases and tags are not supported")
+                if (
+                    starts_with(rest, "&")
+                    or starts_with(rest, "*")
+                    or starts_with(rest, "!")
+                ):
+                    raise Error(
+                        "line "
+                        + String(l.no)
+                        + ": anchors, aliases and tags are not supported"
+                    )
                 m.put(key, self.parse_value(rest, l.no, ind))
         return m^
 
@@ -669,7 +782,11 @@ struct _Parser(Movable):
         var out = String("")
         for i in range(len(parts)):
             if i > 0:
-                out += " " if (folded and parts[i].byte_length() > 0 and parts[i - 1].byte_length() > 0) else "\n"
+                out += " " if (
+                    folded
+                    and parts[i].byte_length() > 0
+                    and parts[i - 1].byte_length() > 0
+                ) else "\n"
             out += parts[i]
         if not strip and len(parts) > 0:
             out += "\n"
@@ -692,7 +809,9 @@ struct _Parser(Movable):
                 d -= 1
         return d
 
-    def parse_value(mut self, first: String, no: Int, parent_indent: Int) raises -> Node:
+    def parse_value(
+        mut self, first: String, no: Int, parent_indent: Int
+    ) raises -> Node:
         """A scalar or flow value starting with `first` (its line consumed);
         deeper-indented following lines continue it."""
         var text = first
@@ -708,7 +827,9 @@ struct _Parser(Movable):
             var n = f.parse()
             f.skip_ws()
             if f.i < len(f.s):
-                raise Error("line " + String(no) + ": unexpected text after flow collection")
+                raise Error(
+                    "line " + String(no) + ": unexpected text after flow collection"
+                )
             return n^
         if b[0] == 34 or b[0] == 39:
             var q = b[0]
@@ -717,7 +838,11 @@ struct _Parser(Movable):
                 if close >= 0:
                     var after = trim(sub(text, close + 1, text.byte_length()))
                     if after.byte_length() > 0:
-                        raise Error("line " + String(no) + ": unexpected text after quoted string")
+                        raise Error(
+                            "line "
+                            + String(no)
+                            + ": unexpected text after quoted string"
+                        )
                     var inner = sub(text, 1, close)
                     if q == 34:
                         return Node(Node.SCALAR, _unescape_double(inner, no), True, no)
@@ -727,7 +852,9 @@ struct _Parser(Movable):
                 text += " " + self.lines[self.pos].text
                 self.pos += 1
         if b[0] == 38 or b[0] == 42 or b[0] == 33:
-            raise Error("line " + String(no) + ": anchors, aliases and tags are not supported")
+            raise Error(
+                "line " + String(no) + ": anchors, aliases and tags are not supported"
+            )
         # plain scalar with continuation lines
         while True:
             var ni = self.peek_indent()
@@ -809,7 +936,13 @@ struct _Flow(Movable):
                 seq.push(self.parse())
                 if self.i == before:
                     # `[1}`: no progress would loop (and grow `seq`) forever
-                    raise Error("line " + String(self.no) + ": unexpected '" + String(chr(Int(self.s[self.i]))) + "' in a list")
+                    raise Error(
+                        "line "
+                        + String(self.no)
+                        + ": unexpected '"
+                        + String(chr(Int(self.s[self.i])))
+                        + "' in a list"
+                    )
                 self.skip_ws()
                 if self.i < len(self.s) and self.s[self.i] == 44:
                     self.i += 1
@@ -834,10 +967,16 @@ struct _Flow(Movable):
                 if self.i < len(self.s) and self.s[self.i] == 58:
                     self.i += 1
                     self.skip_ws()
-                    if self.i < len(self.s) and self.s[self.i] != 44 and self.s[self.i] != 125:
+                    if (
+                        self.i < len(self.s)
+                        and self.s[self.i] != 44
+                        and self.s[self.i] != 125
+                    ):
                         v = self.parse()
                 if m.find(k.text) >= 0:
-                    raise Error("line " + String(self.no) + ": duplicate key '" + k.text + "'")
+                    raise Error(
+                        "line " + String(self.no) + ": duplicate key '" + k.text + "'"
+                    )
                 m.put(k.text, v^)
                 self.skip_ws()
                 if self.i < len(self.s) and self.s[self.i] == 44:
@@ -878,12 +1017,16 @@ struct _Flow(Movable):
             var ch = self.s[self.i]
             if ch == 44 or ch == 93 or ch == 125:
                 break
-            if is_key and ch == 58 and (self.i + 1 >= len(self.s) or is_space(self.s[self.i + 1])):
+            if (
+                is_key
+                and ch == 58
+                and (self.i + 1 >= len(self.s) or is_space(self.s[self.i + 1]))
+            ):
                 break
             if ch == 58 and not is_key and False:
                 break
             self.i += 1
-        var t = trim(from_bytes(List[UInt8](self.s[start:self.i])))
+        var t = trim(from_bytes(List[UInt8](self.s[start : self.i])))
         if t == "~" or t == "null":
             return Node(Node.NULL, line=self.no)
         return Node(Node.SCALAR, t, False, self.no)
@@ -895,7 +1038,13 @@ def parse_yaml(text: String, expand: Bool = True) raises -> Node:
     var n = p.parse_block(0)
     p.skip_blank()
     if p.pos < len(p.lines):
-        raise Error("line " + String(p.lines[p.pos].no) + ": unexpected content '" + p.lines[p.pos].text + "'")
+        raise Error(
+            "line "
+            + String(p.lines[p.pos].no)
+            + ": unexpected content '"
+            + p.lines[p.pos].text
+            + "'"
+        )
     if expand:
         _expand_node(n)
     return n^

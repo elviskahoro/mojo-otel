@@ -191,9 +191,7 @@ def encode_int(
     out.append(UInt8(v))
 
 
-def decode_int(
-    data: Span[UInt8, _], mut pos: Int, prefix_bits: Int
-) raises -> Int:
+def decode_int(data: Span[UInt8, _], mut pos: Int, prefix_bits: Int) raises -> Int:
     if pos >= len(data):
         raise Error("hpack: truncated integer")
     var maxp = (1 << prefix_bits) - 1
@@ -305,7 +303,11 @@ struct HpackDecoder(Movable):
             if (b & 0x80) != 0:
                 var idx = decode_int(data, pos, 7)
                 out.append(self._lookup(idx))
-                total += out[len(out) - 1].name.byte_length() + out[len(out) - 1].value.byte_length() + 32
+                total += (
+                    out[len(out) - 1].name.byte_length()
+                    + out[len(out) - 1].value.byte_length()
+                    + 32
+                )
             elif (b & 0x40) != 0:
                 var idx = decode_int(data, pos, 6)
                 var name: String

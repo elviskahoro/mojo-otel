@@ -49,6 +49,7 @@ def _trim(s: String) -> String:
 
 # ---------------------------------------------------------------- ParseXML
 
+
 struct _El(Copyable, Movable):
     var tag: String
     var attrs: List[XAttr]
@@ -125,6 +126,7 @@ def parse_xml(text: String) raises -> AnyValue:
 
 # ---------------------------------------------------------------- shared tree helpers
 
+
 def parse_nodes_xml(target: String) raises -> XTree:
     var preserve = len(target.as_bytes()) >= 5 and sub(target, 0, 5) == "<?xml"
     var t = xml_parse_tree(target)
@@ -140,6 +142,7 @@ def _attr_text_node(mut t: XTree, ref_: Int) -> Int:
 
 
 # ---------------------------------------------------------------- ParseSimplifiedXML
+
 
 def _leaf_value(t: XTree, n: Int) -> String:
     var c = t.first[n]
@@ -240,6 +243,7 @@ def parse_simplified_xml(text: String) raises -> AnyValue:
 
 
 # ---------------------------------------------------------------- XPath based functions
+
 
 def get_xml(target: String, xpath: String) raises -> String:
     if target.byte_length() == 0:
@@ -374,7 +378,9 @@ def _convert_text(mut t: XTree, parent: Int, name: String, depth: Int) raises:
         child = t.nxt[child]
 
 
-def convert_text_to_elements_xml(target: String, xpath: String, element_name: String) raises -> String:
+def convert_text_to_elements_xml(
+    target: String, xpath: String, element_name: String
+) raises -> String:
     var t = parse_nodes_xml(target)
     var e = xpath_compile(xpath)
     var c = XCtx(t^)

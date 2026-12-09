@@ -37,7 +37,7 @@ from mojo_otel.server.tls import ALPN_HTTP1, TlsCtx
 from mojo_otel.zlib import gzip_compress, gzip_decompress
 
 
-trait HttpHandler(Movable, Deinitable):
+trait HttpHandler(Deinitable, Movable):
     def handle(mut self, req: HttpRequest, mut resp: HttpResponse) raises:
         ...
 
@@ -428,7 +428,9 @@ struct H1Conn(Movable):
         self.sent_continue = False
         if self.req.header("content-encoding").lower() == "gzip":
             try:
-                var out = gzip_decompress(Span(self.req.body), self.cfg.max_decoded_bytes)
+                var out = gzip_decompress(
+                    Span(self.req.body), self.cfg.max_decoded_bytes
+                )
                 self.req.body = out^
                 self.req.was_gzip = True
             except e:
@@ -447,9 +449,8 @@ struct H1Conn(Movable):
                 return STEP_FAILED
             if self.state == _ST_HEAD:
                 # skip stray CRLFs between requests
-                while (
-                    self.io.unread() > 0
-                    and (self.io.rbuf[self.io.rpos] == 13 or self.io.rbuf[self.io.rpos] == 10)
+                while self.io.unread() > 0 and (
+                    self.io.rbuf[self.io.rpos] == 13 or self.io.rbuf[self.io.rpos] == 10
                 ):
                     self.io.consume(1)
                 if self.io.unread() == 0:
@@ -478,7 +479,10 @@ struct H1Conn(Movable):
             elif self.state == _ST_BODY:
                 var k = min(self.remaining, self.io.unread())
                 if k > 0:
-                    append_bytes(self.req.body, Span(self.io.rbuf)[self.io.rpos : self.io.rpos + k])
+                    append_bytes(
+                        self.req.body,
+                        Span(self.io.rbuf)[self.io.rpos : self.io.rpos + k],
+                    )
                     self.io.consume(k)
                     self.remaining -= k
                 if self.remaining > 0:
@@ -504,7 +508,9 @@ struct H1Conn(Movable):
                         self.fail(400, "bad chunk size")
                         return STEP_FAILED
                     i += 1
-                if digits == 0 or (i < le and self.io.rbuf[i] != 59 and not _is_ws(self.io.rbuf[i])):
+                if digits == 0 or (
+                    i < le and self.io.rbuf[i] != 59 and not _is_ws(self.io.rbuf[i])
+                ):
                     self.fail(400, "bad chunk size")
                     return STEP_FAILED
                 self.io.consume(le + 2 - self.io.rpos)
@@ -520,7 +526,10 @@ struct H1Conn(Movable):
             elif self.state == _ST_CHUNK_DATA:
                 var k = min(self.remaining, self.io.unread())
                 if k > 0:
-                    append_bytes(self.req.body, Span(self.io.rbuf)[self.io.rpos : self.io.rpos + k])
+                    append_bytes(
+                        self.req.body,
+                        Span(self.io.rbuf)[self.io.rpos : self.io.rpos + k],
+                    )
                     self.io.consume(k)
                     self.remaining -= k
                 if self.remaining > 0:
@@ -529,7 +538,10 @@ struct H1Conn(Movable):
             elif self.state == _ST_CHUNK_CRLF:
                 if self.io.unread() < 2:
                     return STEP_NEED
-                if self.io.rbuf[self.io.rpos] != 13 or self.io.rbuf[self.io.rpos + 1] != 10:
+                if (
+                    self.io.rbuf[self.io.rpos] != 13
+                    or self.io.rbuf[self.io.rpos + 1] != 10
+                ):
                     self.fail(400, "bad chunk terminator")
                     return STEP_FAILED
                 self.io.consume(2)
@@ -559,7 +571,10 @@ struct H1Conn(Movable):
     def send_response(mut self, mut resp: HttpResponse, extra_close: Bool):
         self.served += 1
         var keep = self.wants_keep_alive() and not resp.close and not extra_close
-        if self.cfg.max_requests_per_conn > 0 and self.served >= self.cfg.max_requests_per_conn:
+        if (
+            self.cfg.max_requests_per_conn > 0
+            and self.served >= self.cfg.max_requests_per_conn
+        ):
             keep = False
         var is_head = self.req.method == "HEAD"
         var no_body = resp.status == 204 or resp.status == 304 or resp.status < 200
@@ -576,7 +591,13 @@ struct H1Conn(Movable):
                 gz = True
             except:
                 gz = False
-        var o = String("HTTP/1.1 ") + String(resp.status) + " " + reason_phrase(resp.status) + "\r\n"
+        var o = (
+            String("HTTP/1.1 ")
+            + String(resp.status)
+            + " "
+            + reason_phrase(resp.status)
+            + "\r\n"
+        )
         for i in range(len(resp.headers)):
             var n = resp.headers[i].name
             if n == "content-length" or n == "connection" or n == "transfer-encoding":
@@ -692,7 +713,12 @@ struct HttpServer[H: HttpHandler](Movable):
             ref c = self.conns[i]
             # only connections that never completed a request (half-open,
             # silent): a keep-alive client that has been served is kept
-            if c.served > 0 or c.req_started > 0 or c.io.pending_write() > 0 or c.io.handshaking:
+            if (
+                c.served > 0
+                or c.req_started > 0
+                or c.io.pending_write() > 0
+                or c.io.handshaking
+            ):
                 continue
             if best < 0 or c.io.last_active < best_t:
                 best = i
@@ -751,7 +777,11 @@ struct HttpServer[H: HttpHandler](Movable):
         if (rev & (POLLERR | POLLNVAL)) != 0:
             self.conns[i].io.dead = True
             return
-        if self.conns[i].io.handshaking or (rev & (POLLIN | POLLHUP)) != 0 or self.conns[i].io.has_backlog():
+        if (
+            self.conns[i].io.handshaking
+            or (rev & (POLLIN | POLLHUP)) != 0
+            or self.conns[i].io.has_backlog()
+        ):
             self.conns[i].io.pump_read()
         for _ in range(8):
             var blocked = self._drive(i)
@@ -782,10 +812,7 @@ struct HttpServer[H: HttpHandler](Movable):
         # See GrpcServer.service: fds accepted this turn may reuse the number of
         # a connection closed by another server, so they get no stale revents.
         var n_polled = len(self.conns)
-        if (
-            self.listen_fd >= 0
-            and (ready_events(ready, self.listen_fd) & POLLIN) != 0
-        ):
+        if self.listen_fd >= 0 and (ready_events(ready, self.listen_fd) & POLLIN) != 0:
             self._accept_all(n_polled)
         var now = now_ms()
         var rmap = ready_map(ready)
@@ -795,7 +822,11 @@ struct HttpServer[H: HttpHandler](Movable):
             var rev = rmap.get(self.conns[i].io.fd, 0) if visited < n_polled else 0
             visited += 1
             self._expire(i, now)
-            if rev != 0 or self.conns[i].io.has_backlog() or self.conns[i].io.close_after_flush:
+            if (
+                rev != 0
+                or self.conns[i].io.has_backlog()
+                or self.conns[i].io.close_after_flush
+            ):
                 self._service_conn(i, rev)
             elif self.conns[i].io.pending_write() > 0:
                 self.conns[i].io.pump_write()

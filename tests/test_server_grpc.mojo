@@ -15,15 +15,24 @@ def main() raises:
     var cfg = GrpcConfig()
     var g = GrpcServer[TestGrpc](TestGrpc(), "127.0.0.1", 0, cfg)
     var gt = GrpcServer[TestGrpc](
-        TestGrpc(), "127.0.0.1", 0,
+        TestGrpc(),
+        "127.0.0.1",
+        0,
         TlsCtx("/tmp/mo_srv_grpc/server.pem", "/tmp/mo_srv_grpc/server.key", ALPN_H2),
     )
     var h = HttpServer[TestHttp](TestHttp(), "127.0.0.1", 0)
     var cmd = (
-        "python3 -I tests/pyref/srv_grpc_client.py " + String(g.port()) + " "
-        + String(gt.port()) + " /tmp/mo_srv_grpc/ca.pem"
+        "python3 -I tests/pyref/srv_grpc_client.py "
+        + String(g.port())
+        + " "
+        + String(gt.port())
+        + " /tmp/mo_srv_grpc/ca.pem"
     )
-    _ = sh("(" + cmd + " > /tmp/mo_srv_grpc/client.log 2>&1; echo $? > /tmp/mo_srv_grpc/rc) &")
+    _ = sh(
+        "("
+        + cmd
+        + " > /tmp/mo_srv_grpc/client.log 2>&1; echo $? > /tmp/mo_srv_grpc/rc) &"
+    )
     var t0 = now_ms()
     while not file_exists("/tmp/mo_srv_grpc/rc"):
         check(now_ms() - t0 < 180000, "client did not finish")

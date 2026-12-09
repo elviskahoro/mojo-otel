@@ -105,7 +105,9 @@ def test_004_rst_one(port: Int) raises:
     ch.call_send(x, Span(m))
     var r = List[UInt8]()
     check(not ch.call_recv(x, r), "cancelled call has no message")
-    check(x.status_code != 0 and x.status_code != -1, "non-OK: " + String(x.status_code))
+    check(
+        x.status_code != 0 and x.status_code != -1, "non-OK: " + String(x.status_code)
+    )
     check(ch.call_recv(a, r) and same(r, m), "other call echo")
     ch.call_close_send(a)
     ch.call_wait(a)
@@ -131,11 +133,21 @@ def test_005_max_concurrent_streams() raises:
             maxopen = max(maxopen, ch.h2.active_calls())
             var m = payload(80000 + i, i)
             ch.call_send(calls[i], Span(m), True)
-        check(ch.h2.peer_max_streams == 2, "peer limit " + String(ch.h2.peer_max_streams))
+        check(
+            ch.h2.peer_max_streams == 2, "peer limit " + String(ch.h2.peer_max_streams)
+        )
         check(maxopen <= 2, "never above 2 open: " + String(maxopen))
         var r = List[UInt8]()
         for i in range(6):
-            check(ch.call_recv(calls[i], r), "reply " + String(i) + " st=" + String(calls[i].status_code) + " " + calls[i].status_message)
+            check(
+                ch.call_recv(calls[i], r),
+                "reply "
+                + String(i)
+                + " st="
+                + String(calls[i].status_code)
+                + " "
+                + calls[i].status_message,
+            )
             check(String(unsafe_from_utf8=Span(r)) == String(80000 + i), "len reply")
             ch.call_wait(calls[i])
             check(calls[i].status_code == 0, "ok " + String(i))

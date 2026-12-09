@@ -95,9 +95,7 @@ def _is_digit(c: Int) -> Bool:
 
 def _is_key_tail(c: Int) -> Bool:
     # lcalpha / DIGIT / "_" / "-" / "*" / "/"
-    return (
-        _is_lcalpha(c) or _is_digit(c) or c == 95 or c == 45 or c == 42 or c == 47
-    )
+    return _is_lcalpha(c) or _is_digit(c) or c == 95 or c == 45 or c == 42 or c == 47
 
 
 def _valid_key(s: Span[UInt8, _], a: Int, b: Int) -> Bool:
@@ -231,9 +229,7 @@ def parse_traceparent(
         return None
     # An invalid tracestate is discarded (W3C); the traceparent still applies.
     var ts = normalize_tracestate(trace_state).or_else("")
-    var ctx = SpanContext(
-        tid.take(), sid.take(), Int(fl.value()[0]), ts, True
-    )
+    var ctx = SpanContext(tid.take(), sid.take(), Int(fl.value()[0]), ts, True)
     if not ctx.is_valid():
         return None
     return ctx^

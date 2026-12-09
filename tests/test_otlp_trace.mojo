@@ -30,7 +30,10 @@ def seq(start: Int, n: Int) -> List[UInt8]:
 
 def main() raises:
     _ = sh("rm -rf /tmp/mo_otr && mkdir -p /tmp/mo_otr")
-    _ = sh("python3 -I tests/pyref/otlp_http_server.py 18301 /tmp/mo_otr/out >/tmp/mo_otr/s.log 2>&1 & echo $! > /tmp/mo_otr/s.pid")
+    _ = sh(
+        "python3 -I tests/pyref/otlp_http_server.py 18301 /tmp/mo_otr/out"
+        " >/tmp/mo_otr/s.log 2>&1 & echo $! > /tmp/mo_otr/s.pid"
+    )
     sleep_ms(1500)
     var res = Resource()
     res.attributes.append(KeyValue("service.name", AnyValue("tr")))
@@ -58,7 +61,10 @@ def main() raises:
     ex.emit(c^)
     check(ex.exported == 2 and ex.dropped == 0, "TRACE-002 flushed at batch_size")
     print("OTLP-TRACE-002 ok")
-    check(sh("python3 -I tests/pyref/check_otlp_trace.py /tmp/mo_otr/out") == 0, "TRACE-001 body mismatch")
+    check(
+        sh("python3 -I tests/pyref/check_otlp_trace.py /tmp/mo_otr/out") == 0,
+        "TRACE-001 body mismatch",
+    )
     print("OTLP-TRACE-001 ok")
 
     var bad = HttpTraceExporter("http://127.0.0.1:18301/nope", res, batch_size=1)
@@ -66,14 +72,24 @@ def main() raises:
     check(bad.dropped == 1 and bad.exported == 0, "TRACE-003 dropped")
     print("OTLP-TRACE-003 ok")
 
-    _ = sh("python3 -I tests/pyref/otlp_http_retry_server.py 18302 /tmp/mo_otr/rt '429:1,503,200' >/tmp/mo_otr/r.log 2>&1 & echo $! > /tmp/mo_otr/r.pid")
+    _ = sh(
+        "python3 -I tests/pyref/otlp_http_retry_server.py 18302 /tmp/mo_otr/rt"
+        " '429:1,503,200' >/tmp/mo_otr/r.log 2>&1 & echo $! > /tmp/mo_otr/r.pid"
+    )
     sleep_ms(1500)
-    var rt = HttpTraceExporter("http://127.0.0.1:18302", res, batch_size=10, retry_after_cap_us=50000)
+    var rt = HttpTraceExporter(
+        "http://127.0.0.1:18302", res, batch_size=10, retry_after_cap_us=50000
+    )
     rt.emit(Span("x", ids(16, 1), ids(8, 1)))
     rt.flush()
     check(rt.exported == 1 and rt.dropped == 0, "TRACE-004 exported once")
-    check(sh("test \"$(cat /tmp/mo_otr/rt/requests)\" = 3") == 0, "TRACE-004 three requests")
-    check(sh("test -f /tmp/mo_otr/rt/0.body && ! test -f /tmp/mo_otr/rt/1.body") == 0, "TRACE-004 one accepted body")
+    check(
+        sh('test "$(cat /tmp/mo_otr/rt/requests)" = 3') == 0, "TRACE-004 three requests"
+    )
+    check(
+        sh("test -f /tmp/mo_otr/rt/0.body && ! test -f /tmp/mo_otr/rt/1.body") == 0,
+        "TRACE-004 one accepted body",
+    )
     print("OTLP-TRACE-004 ok")
 
     var g = HttpTraceExporter("http://127.0.0.1:18301", res, batch_size=100)
@@ -84,16 +100,36 @@ def main() raises:
     g.emit_to(gi, Span("b", ids(16, 2), ids(8, 2)))
     g.flush()
     check(g.exported == 2, "TRACE-005 exported")
-    check(sh("python3 -I -c \"import json;r=json.load(open('/tmp/mo_otr/out/2.body'))['resourceSpans'];assert [x['scopeSpans'][0]['scope']['name'] for x in r]==['mojo-otel','lib2'];assert r[1]['scopeSpans'][0]['spans'][0]['name']=='b'\"") == 0, "TRACE-005 body")
+    check(
+        sh(
+            'python3 -I -c "import'
+            " json;r=json.load(open('/tmp/mo_otr/out/2.body'))['resourceSpans'];assert"
+            " [x['scopeSpans'][0]['scope']['name'] for x in"
+            " r]==['mojo-otel','lib2'];assert"
+            " r[1]['scopeSpans'][0]['spans'][0]['name']=='b'\""
+        )
+        == 0,
+        "TRACE-005 body",
+    )
     print("OTLP-TRACE-005 ok")
 
-    var tp = TracerProvider(HttpTraceExporter("http://127.0.0.1:18301", res), batch_size=2)
+    var tp = TracerProvider(
+        HttpTraceExporter("http://127.0.0.1:18301", res), batch_size=2
+    )
     var tr = tp.tracer("t")
     var s1 = tr.start_span("one", SpanKind.SERVER)
     s1.end()
     with tr.start_span("two", SpanKind.CLIENT) as s2:
         s2.set_attribute("n", 1)
     tp.shutdown()
-    check(sh("python3 -I -c \"import json;r=json.load(open('/tmp/mo_otr/out/3.body'));assert [s['name'] for s in r['resourceSpans'][0]['scopeSpans'][0]['spans']]==['one','two']\"") == 0, "TRACE-006 body")
+    check(
+        sh(
+            'python3 -I -c "import'
+            " json;r=json.load(open('/tmp/mo_otr/out/3.body'));assert [s['name'] for s"
+            " in r['resourceSpans'][0]['scopeSpans'][0]['spans']]==['one','two']\""
+        )
+        == 0,
+        "TRACE-006 body",
+    )
     print("OTLP-TRACE-006 ok")
     _ = sh("kill $(cat /tmp/mo_otr/s.pid /tmp/mo_otr/r.pid) 2>/dev/null")

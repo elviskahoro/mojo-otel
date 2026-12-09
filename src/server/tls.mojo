@@ -73,7 +73,10 @@ struct TlsCtx(Movable):
         self.ctx = 0
 
     def __init__(
-        out self, cert_file: String, key_file: String, alpn_mask: Int = ALPN_H2 | ALPN_HTTP1
+        out self,
+        cert_file: String,
+        key_file: String,
+        alpn_mask: Int = ALPN_H2 | ALPN_HTTP1,
     ) raises:
         self.enabled = True
         self.lib = OwnedDLHandle(ssl_lib_path())

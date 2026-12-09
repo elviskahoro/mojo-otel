@@ -110,7 +110,19 @@ def _fcntl(fd: Int, cmd: Int, arg: Int) -> Int:
     (so F_SETFL silently got garbage). Six dummy register arguments push `arg`
     to the 9th slot, i.e. onto the stack, where the callee looks for it."""
     comptime if CompilationTarget.is_macos():
-        return Int(external_call["fcntl", Int32](Int32(fd), Int32(cmd), Int(0), Int(0), Int(0), Int(0), Int(0), Int(0), arg))
+        return Int(
+            external_call["fcntl", Int32](
+                Int32(fd),
+                Int32(cmd),
+                Int(0),
+                Int(0),
+                Int(0),
+                Int(0),
+                Int(0),
+                Int(0),
+                arg,
+            )
+        )
     else:
         return Int(external_call["fcntl", Int32](Int32(fd), Int32(cmd), Int32(arg)))
 
@@ -224,7 +236,9 @@ def recv_tail(fd: Int, mut buf: List[UInt8], want: Int) -> Int:
     var old = len(buf)
     buf.resize(old + want, 0)
     var r = Int(
-        external_call["recv", Int](Int32(fd), Int(buf.unsafe_ptr()) + old, want, Int32(0))
+        external_call["recv", Int](
+            Int32(fd), Int(buf.unsafe_ptr()) + old, want, Int32(0)
+        )
     )
     if r < 0:
         var e = _errno()
@@ -243,7 +257,10 @@ def send_from(fd: Int, buf: List[UInt8], pos: Int) -> Int:
         return 0
     var r = Int(
         external_call["send", Int](
-            Int32(fd), Int(buf.unsafe_ptr()) + pos, n, Int32(0x4000 if not CompilationTarget.is_macos() else 0)
+            Int32(fd),
+            Int(buf.unsafe_ptr()) + pos,
+            n,
+            Int32(0x4000 if not CompilationTarget.is_macos() else 0),
         )
     )
     if r < 0:
@@ -260,7 +277,9 @@ def append_bytes(mut dst: List[UInt8], src: Span[UInt8, _]):
     if n == 0:
         return
     dst.resize(old + n, 0)
-    _ = external_call["memcpy", Int](Int(dst.unsafe_ptr()) + old, Int(src.unsafe_ptr()), n)
+    _ = external_call["memcpy", Int](
+        Int(dst.unsafe_ptr()) + old, Int(src.unsafe_ptr()), n
+    )
 
 
 def append_str(mut dst: List[UInt8], s: String):

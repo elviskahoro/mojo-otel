@@ -9,7 +9,10 @@ from tests.pyref.harness import check, sh, sleep_ms
 def main() raises:
     check(sh("bash scripts/fetch_otelcol.sh") == 0, "fetch collector")
     _ = sh("rm -f /tmp/otelcol_tel_*.jsonl")
-    _ = sh("build/otelcol/otelcol-contrib --config tests/pyref/otelcol_telemetry.yaml > /tmp/otelcol_tel.log 2>&1 & echo $! > /tmp/otelcol_tel.pid")
+    _ = sh(
+        "build/otelcol/otelcol-contrib --config tests/pyref/otelcol_telemetry.yaml >"
+        " /tmp/otelcol_tel.log 2>&1 & echo $! > /tmp/otelcol_tel.pid"
+    )
     var up = False
     for _i in range(100):
         if sh("grep -q 'Everything is ready' /tmp/otelcol_tel.log") == 0:

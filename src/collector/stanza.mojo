@@ -278,7 +278,10 @@ def _days_from_civil(y0: Int, m: Int, d: Int) -> Int:
     return era * 146097 + doe - 719468
 
 
-comptime _MONTHS = "january february march april may june july august september october november december"
+comptime _MONTHS = (
+    "january february march april may june july august september october november"
+    " december"
+)
 comptime _DAYS = "sunday monday tuesday wednesday thursday friday saturday"
 
 
@@ -366,7 +369,9 @@ def _frac_nanos(v: List[UInt8], mut pos: Int, maxd: Int) -> Int:
     return n
 
 
-def _strptime_into(layout: List[UInt8], v: List[UInt8], mut tm: _Tm, mut vp: Int) -> Bool:
+def _strptime_into(
+    layout: List[UInt8], v: List[UInt8], mut tm: _Tm, mut vp: Int
+) -> Bool:
     var li = 0
     while li < len(layout):
         var c = layout[li]
@@ -494,7 +499,9 @@ def _strptime_into(layout: List[UInt8], v: List[UInt8], mut tm: _Tm, mut vp: Int
                 tm.off = sign * (hh * 3600 + mm * 60)
         elif d == 90:  # Z
             var st = vp
-            while vp < len(v) and ((v[vp] >= 65 and v[vp] <= 90) or (v[vp] >= 97 and v[vp] <= 122)):
+            while vp < len(v) and (
+                (v[vp] >= 65 and v[vp] <= 90) or (v[vp] >= 97 and v[vp] <= 122)
+            ):
                 vp += 1
             if vp == st:
                 return False
@@ -524,7 +531,11 @@ def _strptime_into(layout: List[UInt8], v: List[UInt8], mut tm: _Tm, mut vp: Int
             if not _strptime_into(sl, v, tm, vp):
                 return False
         elif d == 33:  # %! (internal): optional fraction of a second
-            if vp + 1 < len(v) and (v[vp] == 46 or v[vp] == 44) and _is_digit(v[vp + 1]):
+            if (
+                vp + 1 < len(v)
+                and (v[vp] == 46 or v[vp] == 44)
+                and _is_digit(v[vp + 1])
+            ):
                 vp += 1
                 var n = _frac_nanos(v, vp, 9)
                 if n >= 0:
@@ -576,35 +587,63 @@ def gotime_to_strptime(layout: String) -> String:
     """Translate a Go reference-time layout to strptime directives."""
     var toks = List[String]()
     var outs = List[String]()
-    toks.append("January"); outs.append("%B")
-    toks.append("Jan"); outs.append("%b")
-    toks.append("Monday"); outs.append("%A")
-    toks.append("Mon"); outs.append("%a")
-    toks.append("2006"); outs.append("%Y")
-    toks.append("-07:00"); outs.append("%z")
-    toks.append("-0700"); outs.append("%z")
-    toks.append("Z07:00"); outs.append("%z")
-    toks.append("Z0700"); outs.append("%z")
-    toks.append("MST"); outs.append("%Z")
-    toks.append("01"); outs.append("%m")
-    toks.append("02"); outs.append("%d")
-    toks.append("03"); outs.append("%I")
-    toks.append("04"); outs.append("%M")
-    toks.append("05"); outs.append("%S")
-    toks.append("06"); outs.append("%y")
-    toks.append("15"); outs.append("%H")
-    toks.append("PM"); outs.append("%p")
-    toks.append("_2"); outs.append("%e")
-    toks.append("1"); outs.append("%m")
-    toks.append("2"); outs.append("%d")
-    toks.append("3"); outs.append("%I")
-    toks.append("4"); outs.append("%M")
-    toks.append("5"); outs.append("%S")
+    toks.append("January")
+    outs.append("%B")
+    toks.append("Jan")
+    outs.append("%b")
+    toks.append("Monday")
+    outs.append("%A")
+    toks.append("Mon")
+    outs.append("%a")
+    toks.append("2006")
+    outs.append("%Y")
+    toks.append("-07:00")
+    outs.append("%z")
+    toks.append("-0700")
+    outs.append("%z")
+    toks.append("Z07:00")
+    outs.append("%z")
+    toks.append("Z0700")
+    outs.append("%z")
+    toks.append("MST")
+    outs.append("%Z")
+    toks.append("01")
+    outs.append("%m")
+    toks.append("02")
+    outs.append("%d")
+    toks.append("03")
+    outs.append("%I")
+    toks.append("04")
+    outs.append("%M")
+    toks.append("05")
+    outs.append("%S")
+    toks.append("06")
+    outs.append("%y")
+    toks.append("15")
+    outs.append("%H")
+    toks.append("PM")
+    outs.append("%p")
+    toks.append("_2")
+    outs.append("%e")
+    toks.append("1")
+    outs.append("%m")
+    toks.append("2")
+    outs.append("%d")
+    toks.append("3")
+    outs.append("%I")
+    toks.append("4")
+    outs.append("%M")
+    toks.append("5")
+    outs.append("%S")
     var b = layout.as_bytes()
     var out = String()
     var i = 0
     while i < len(b):
-        if (b[i] == 46 or b[i] == 44) and i + 1 < len(b) and (b[i + 1] == 48 or b[i + 1] == 57):
+        if (
+            (b[i] == 46 or b[i] == 44)
+            and i + 1 < len(b)
+            and (b[i + 1] == 48 or b[i + 1] == 57)
+        ):
             var j = i + 1
             while j < len(b) and b[j] == b[i + 1]:
                 j += 1
@@ -623,7 +662,9 @@ def gotime_to_strptime(layout: String) -> String:
                 if ok:
                     out += outs[t]
                     i += len(tb)
-                    if outs[t] == "%S" and not (i < len(b) and (b[i] == 46 or b[i] == 44)):
+                    if outs[t] == "%S" and not (
+                        i < len(b) and (b[i] == 46 or b[i] == 44)
+                    ):
                         out += "%!"
                     hit = True
                     break
@@ -685,7 +726,9 @@ struct TimestampCfg(Copyable, Movable):
                 mult = 1000
             elif self.layout == "ns":
                 mult = 1
-            elif self.layout == "s.ns" or self.layout == "s.us" or self.layout == "s.ms":
+            elif (
+                self.layout == "s.ns" or self.layout == "s.us" or self.layout == "s.ms"
+            ):
                 mult = 1000000000
             else:
                 raise Error("timestamp: unsupported epoch layout")
@@ -748,7 +791,11 @@ struct SevMap(Copyable, Movable):
         for i in range(len(self.names)):
             if self.names[i] == key:
                 return self.name_sev[i]
-        if v.kind == AnyValue.INT or v.kind == AnyValue.DOUBLE or v.kind == AnyValue.STR:
+        if (
+            v.kind == AnyValue.INT
+            or v.kind == AnyValue.DOUBLE
+            or v.kind == AnyValue.STR
+        ):
             var n = -1
             var ok = s.byte_length() > 0
             var acc = 0
@@ -769,11 +816,19 @@ struct SevMap(Copyable, Movable):
 def _sev_name_number(name: String) -> Int:
     var n = lower(name)
     var base = List[String]()
-    base.append("trace"); base.append("debug"); base.append("info")
-    base.append("warn"); base.append("error"); base.append("fatal")
+    base.append("trace")
+    base.append("debug")
+    base.append("info")
+    base.append("warn")
+    base.append("error")
+    base.append("fatal")
     var first = List[Int]()
-    first.append(1); first.append(5); first.append(9)
-    first.append(13); first.append(17); first.append(21)
+    first.append(1)
+    first.append(5)
+    first.append(9)
+    first.append(13)
+    first.append(17)
+    first.append(21)
     for i in range(6):
         if n == base[i]:
             return first[i]
@@ -790,8 +845,12 @@ def _sev_name_number(name: String) -> Int:
 def default_sev_map() -> SevMap:
     var m = SevMap()
     var base = List[String]()
-    base.append("trace"); base.append("debug"); base.append("info")
-    base.append("warn"); base.append("error"); base.append("fatal")
+    base.append("trace")
+    base.append("debug")
+    base.append("info")
+    base.append("warn")
+    base.append("error")
+    base.append("fatal")
     for i in range(6):
         var first = _sev_name_number(base[i])
         m.add_name(base[i], first)
@@ -838,7 +897,9 @@ struct SeverityCfg(Copyable, Movable):
         if pf == "":
             raise Error("severity: parse_from is required")
         s.from_ = parse_field(pf)
-        var preset = SevMap() if n.str_("preset", "default") == "none" else default_sev_map()
+        var preset = (
+            SevMap() if n.str_("preset", "default") == "none" else default_sev_map()
+        )
         var mp = n.get("mapping")
         if mp.is_map():
             var custom = SevMap()
@@ -1032,7 +1093,9 @@ struct Operator(Movable):
                 if self.regex.names[g] == "":
                     continue
                 var gv = self.regex.group(text, g)
-                parsed.put(self.regex.names[g], AnyValue(gv.value() if gv else String("")))
+                parsed.put(
+                    self.regex.names[g], AnyValue(gv.value() if gv else String(""))
+                )
             self._store_parsed(e, parsed)
             self._finish(e)
         elif self.kind == Op.JSON:

@@ -234,9 +234,7 @@ def _exemplar_into(
     xs.append(_dec_exemplar(data, a, b))
 
 
-def _dec_number_dp(
-    data: Span[UInt8, _], s: Int, e: Int
-) raises -> NumberDataPoint:
+def _dec_number_dp(data: Span[UInt8, _], s: Int, e: Int) raises -> NumberDataPoint:
     var p = NumberDataPoint(0.0)
     var pos = s
     while pos < e:
@@ -266,9 +264,7 @@ def _dec_number_dp(
     return p^
 
 
-def _dec_hist_dp(
-    data: Span[UInt8, _], s: Int, e: Int
-) raises -> HistogramDataPoint:
+def _dec_hist_dp(data: Span[UInt8, _], s: Int, e: Int) raises -> HistogramDataPoint:
     var p = HistogramDataPoint()
     p.has_sum = False
     var pos = s
@@ -306,9 +302,7 @@ def _dec_hist_dp(
     return p^
 
 
-def _dec_buckets(
-    data: Span[UInt8, _], s: Int, e: Int
-) raises -> ExpHistogramBuckets:
+def _dec_buckets(data: Span[UInt8, _], s: Int, e: Int) raises -> ExpHistogramBuckets:
     var b = ExpHistogramBuckets()
     var pos = s
     while pos < e:
@@ -324,9 +318,7 @@ def _dec_buckets(
     return b^
 
 
-def _dec_exp_dp(
-    data: Span[UInt8, _], s: Int, e: Int
-) raises -> ExpHistogramDataPoint:
+def _dec_exp_dp(data: Span[UInt8, _], s: Int, e: Int) raises -> ExpHistogramDataPoint:
     var p = ExpHistogramDataPoint()
     p.has_sum = False
     var pos = s
@@ -376,9 +368,7 @@ def _dec_exp_dp(
     return p^
 
 
-def _dec_quantile(
-    data: Span[UInt8, _], s: Int, e: Int
-) raises -> ValueAtQuantile:
+def _dec_quantile(data: Span[UInt8, _], s: Int, e: Int) raises -> ValueAtQuantile:
     var q = ValueAtQuantile(0.0, 0.0)
     var pos = s
     while pos < e:
@@ -394,9 +384,7 @@ def _dec_quantile(
     return q^
 
 
-def _dec_summary_dp(
-    data: Span[UInt8, _], s: Int, e: Int
-) raises -> SummaryDataPoint:
+def _dec_summary_dp(data: Span[UInt8, _], s: Int, e: Int) raises -> SummaryDataPoint:
     var p = SummaryDataPoint()
     var pos = s
     while pos < e:
@@ -425,9 +413,7 @@ def _dec_summary_dp(
     return p^
 
 
-def _dec_data(
-    data: Span[UInt8, _], s: Int, e: Int, kind: Int, mut m: Metric
-) raises:
+def _dec_data(data: Span[UInt8, _], s: Int, e: Int, kind: Int, mut m: Metric) raises:
     """Gauge / Sum / Histogram / ExponentialHistogram / Summary body."""
     m.kind = kind
     var pos = s
@@ -590,7 +576,9 @@ def _decode_resource_metrics(
         groups.append(g^)
 
 
-def encode_metrics_response(rejected: Int = 0, error_message: String = "") -> List[UInt8]:
+def encode_metrics_response(
+    rejected: Int = 0, error_message: String = ""
+) -> List[UInt8]:
     """ExportMetricsServiceResponse; `rejected` = rejected_data_points."""
     return encode_export_response(rejected, error_message)
 

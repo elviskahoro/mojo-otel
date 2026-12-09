@@ -5,15 +5,24 @@ from tests.pyref.harness import check, file_exists, read_text, sh, sleep_ms
 from tests.pyref.colproc import collector_alive, collector_cmd, signal_collector
 
 
-def srv_start(tag: String, port: Int, extra: String = "", fresh: Bool = True) raises -> String:
+def srv_start(
+    tag: String, port: Int, extra: String = "", fresh: Bool = True
+) raises -> String:
     """Start the reference OpAMP server; returns the log path."""
     var log = "/tmp/opamp_" + tag + ".jsonl"
     if fresh:
         _ = sh("rm -f " + log + " " + log + ".fullstate")
     _ = sh("rm -f " + log + ".ready")
     _ = sh(
-        "python3 tests/pyref/opamp_server.py --port " + String(port) + " --log " + log
-        + " --max-secs 280 " + extra + " > " + log + ".out 2>&1 &"
+        "python3 tests/pyref/opamp_server.py --port "
+        + String(port)
+        + " --log "
+        + log
+        + " --max-secs 280 "
+        + extra
+        + " > "
+        + log
+        + ".out 2>&1 &"
     )
     for _i in range(100):
         if file_exists(log + ".ready"):
@@ -29,15 +38,42 @@ def srv_stop(log: String):
 
 def qwait(log: String, cond: String, secs: Int = 30) -> Bool:
     """Wait until the python expression `cond` over the log holds (see opamp_log.py)."""
-    return sh("python3 tests/pyref/opamp_log.py " + log + " wait '" + cond + "' " + String(secs)) == 0
+    return (
+        sh(
+            "python3 tests/pyref/opamp_log.py "
+            + log
+            + " wait '"
+            + cond
+            + "' "
+            + String(secs)
+        )
+        == 0
+    )
 
 
 def qok(log: String, expr: String) -> Bool:
-    return sh("python3 tests/pyref/opamp_log.py " + log + " eval '" + expr + "' > /dev/null") == 0
+    return (
+        sh(
+            "python3 tests/pyref/opamp_log.py "
+            + log
+            + " eval '"
+            + expr
+            + "' > /dev/null"
+        )
+        == 0
+    )
 
 
 def qshow(log: String, expr: String) -> String:
-    _ = sh("python3 tests/pyref/opamp_log.py " + log + " eval '" + expr + "' > " + log + ".q 2>&1")
+    _ = sh(
+        "python3 tests/pyref/opamp_log.py "
+        + log
+        + " eval '"
+        + expr
+        + "' > "
+        + log
+        + ".q 2>&1"
+    )
     try:
         return read_text(log + ".q")
     except:
@@ -58,27 +94,52 @@ def collector_cfg(
     workers: Int = 1,
 ) -> String:
     """A collector config with one OTLP/HTTP receiver and the opamp extension."""
-    var c = String("receivers:\n  otlp:\n    protocols:\n      http:\n        endpoint: 127.0.0.1:") + String(rx_port) + "\n"
-    c += "exporters:\n  nop:\nextensions:\n  opamp:\n    server:\n      " + transport_key(endpoint) + ":\n"
+    var c = (
+        String(
+            "receivers:\n  otlp:\n    protocols:\n      http:\n        endpoint:"
+            " 127.0.0.1:"
+        )
+        + String(rx_port)
+        + "\n"
+    )
+    c += (
+        "exporters:\n  nop:\nextensions:\n  opamp:\n    server:\n      "
+        + transport_key(endpoint)
+        + ":\n"
+    )
     c += "        endpoint: " + endpoint + "\n" + transport_extra
     c += "    state_dir: " + state_dir + "\n"
     c += "    heartbeat_interval: 1s\n"
     c += "    backoff:\n      initial_interval: 200ms\n      max_interval: 1s\n"
     if accept:
-        c += "    capabilities:\n      accepts_remote_config: true\n      reports_remote_config: true\n"
+        c += (
+            "    capabilities:\n      accepts_remote_config: true\n     "
+            " reports_remote_config: true\n"
+        )
     c += ext_extra
     c += "service:\n"
     if workers > 1:
         c += "  workers: " + String(workers) + "\n"
-    c += "  extensions: [opamp]\n  pipelines:\n    logs:\n      receivers: [otlp]\n      exporters: [nop]\n"
+    c += (
+        "  extensions: [opamp]\n  pipelines:\n    logs:\n      receivers: [otlp]\n     "
+        " exporters: [nop]\n"
+    )
     return c^
 
 
 def remote_rx(name: String, port: Int, also: String = "otlp") -> String:
-    """A remote config body adding OTLP/HTTP receiver `otlp/<name>` on `port` to the logs pipeline."""
+    """A remote config body adding OTLP/HTTP receiver `otlp/<name>` on `port` to the logs pipeline.
+    """
     return (
-        "receivers:\n  otlp/" + name + ":\n    protocols:\n      http:\n        endpoint: 127.0.0.1:" + String(port)
-        + "\nservice:\n  pipelines:\n    logs:\n      receivers: [" + also + ", otlp/" + name + "]\n"
+        "receivers:\n  otlp/"
+        + name
+        + ":\n    protocols:\n      http:\n        endpoint: 127.0.0.1:"
+        + String(port)
+        + "\nservice:\n  pipelines:\n    logs:\n      receivers: ["
+        + also
+        + ", otlp/"
+        + name
+        + "]\n"
     )
 
 
@@ -92,8 +153,11 @@ def write(path: String, text: String) raises:
 def serves(port: Int) -> Bool:
     return (
         sh(
-            "curl -s -o /dev/null -w '%{http_code}' --noproxy '*' -X POST -H 'content-type: application/json' "
-            + "-d '{\"resourceLogs\":[]}' http://127.0.0.1:" + String(port) + "/v1/logs | grep -q 200"
+            "curl -s -o /dev/null -w '%{http_code}' --noproxy '*' -X POST -H"
+            " 'content-type: application/json' "
+            + "-d '{\"resourceLogs\":[]}' http://127.0.0.1:"
+            + String(port)
+            + "/v1/logs | grep -q 200"
         )
         == 0
     )
@@ -117,7 +181,11 @@ def wait_not_serves(port: Int, secs: Int = 30) -> Bool:
 
 def col_start(cfg: String, tag: String):
     _ = sh("rm -f /tmp/opamp_col_" + tag + ".log")
-    _ = sh(collector_cmd(cfg, "/tmp/opamp_col_" + tag + ".log", "/tmp/opamp_col_" + tag + ".pid"))
+    _ = sh(
+        collector_cmd(
+            cfg, "/tmp/opamp_col_" + tag + ".log", "/tmp/opamp_col_" + tag + ".pid"
+        )
+    )
 
 
 def col_signal(cfg: String, tag: String, sig: String) -> Int:
@@ -145,14 +213,17 @@ def col_log(tag: String) -> String:
 def wait_log(tag: String, text: String, secs: Int = 30) -> Bool:
     """Poll the collector's output until it contains `text`."""
     for _i in range(secs * 10):
-        if (text in col_log(tag)):
+        if text in col_log(tag):
             return True
         sleep_ms(100)
     return False
 
 
 def http_up(port: Int) -> Bool:
-    return sh("curl -s -o /dev/null --noproxy '*' http://127.0.0.1:" + String(port) + "/") == 0
+    return (
+        sh("curl -s -o /dev/null --noproxy '*' http://127.0.0.1:" + String(port) + "/")
+        == 0
+    )
 
 
 def wait_http(port: Int, secs: Int = 30) -> Bool:

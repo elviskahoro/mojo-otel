@@ -16,7 +16,12 @@ from mojo_otel.otlp.json import encode_log_groups
 from mojo_otel.otlp.json_metrics import encode_metric_groups
 from mojo_otel.otlp.json_traces import encode_trace_groups
 from mojo_otel.sdk.meter import MeterProvider, MetricExporter, MetricReader, NoCallbacks
-from mojo_otel.sdk.metrics import Metric, MetricGroup, NumberDataPoint, HistogramDataPoint
+from mojo_otel.sdk.metrics import (
+    Metric,
+    MetricGroup,
+    NumberDataPoint,
+    HistogramDataPoint,
+)
 from mojo_otel.sdk.trace import Span, SpanGroup, SpanKind
 from mojo_otel.sdk.tracer import SpanExporter, SpanLimits, TracerProvider
 from mojo_otel.sdk.types import AnyValue, KeyValue, LogRecord, Resource, Scope, LogGroup
@@ -73,7 +78,9 @@ def logs_part() raises -> String:
         var n = 0
         for g in range(3):
             for i in range(3 if g != 1 else 2):
-                var r = LogRecord("b" + String(batch) + "g" + String(g) + "r" + String(i))
+                var r = LogRecord(
+                    "b" + String(batch) + "g" + String(g) + "r" + String(i)
+                )
                 r.time_unix_nano = UInt64(1_700_000_000_000_000_000 + n)
                 r.severity_text = "INFO"
                 r.attributes.append(KeyValue("k", AnyValue(g)))
@@ -90,7 +97,9 @@ def logs_part() raises -> String:
                     m.put("n", AnyValue.empty())
                     arr.append(m.copy())
                     r.set_body(arr)
-                    r.attributes.append(KeyValue("u", AnyValue.from_u64(UInt64(18446744073709551615))))
+                    r.attributes.append(
+                        KeyValue("u", AnyValue.from_u64(UInt64(18446744073709551615)))
+                    )
                 ex.emit_to(g, r^)
                 n += 1
         exp += encode_log_groups(ex.groups) + "\n"
@@ -102,7 +111,9 @@ def logs_part() raises -> String:
 
 
 def traces_part() raises -> String:
-    var ex = OtapTraceExporter("127.0.0.1", PORT, res("traces-a", True), batch_size=1000)
+    var ex = OtapTraceExporter(
+        "127.0.0.1", PORT, res("traces-a", True), batch_size=1000
+    )
     var g1 = ex.add_group(res("traces-b"), scope("lib.b", "2", True))
     var g2 = ex.add_group(res("traces-a", True), scope("lib.c", "3", True))
     var exp = String()
@@ -189,9 +200,7 @@ def sdk_traces_part() raises -> String:
 
 
 def split_part() raises:
-    var ex = OtapTraceExporter(
-        "127.0.0.1", PORT, res("split"), batch_size=100000
-    )
+    var ex = OtapTraceExporter("127.0.0.1", PORT, res("split"), batch_size=100000)
     for i in range(70000):
         ex.emit(mk_span(i))
     ex.shutdown()
@@ -199,7 +208,9 @@ def split_part() raises:
 
 
 def metrics_part() raises -> String:
-    var ex = OtapMetricExporter("127.0.0.1", PORT, res("metrics-a", True), batch_size=1000)
+    var ex = OtapMetricExporter(
+        "127.0.0.1", PORT, res("metrics-a", True), batch_size=1000
+    )
     var g1 = ex.add_group(res("metrics-b"), scope("lib.b", "2", True))
     var g2 = ex.add_group(res("metrics-a", True), scope("lib.c", "3", True))
     var exp = String()
@@ -208,10 +219,14 @@ def metrics_part() raises -> String:
             for i in range(2 if g != 1 else 1):
                 var m = Metric.gauge("m" + String(g) + String(i))
                 m.unit = "1"
-                var p = NumberDataPoint(g * 10 + i + batch, UInt64(1_700_000_000_000_000_000))
+                var p = NumberDataPoint(
+                    g * 10 + i + batch, UInt64(1_700_000_000_000_000_000)
+                )
                 p.attributes.append(KeyValue("e", AnyValue.empty()))
                 m.number_points.append(p^)
-                m.number_points.append(NumberDataPoint(Float64(g) + 0.5, UInt64(1_700_000_000_000_000_001)))
+                m.number_points.append(
+                    NumberDataPoint(Float64(g) + 0.5, UInt64(1_700_000_000_000_000_001))
+                )
                 ex.emit_to(g, m^)
         var h = Metric.histogram("h")
         var hp = HistogramDataPoint(UInt64(1_700_000_000_000_000_009))
@@ -230,11 +245,13 @@ def metrics_part() raises -> String:
     return exp^
 
 
-struct MetricTee(Movable, MetricExporter):
+struct MetricTee(MetricExporter, Movable):
     var inner: OtapMetricExporter
     var seen: ArcPointer[List[Metric]]
 
-    def __init__(out self, var inner: OtapMetricExporter, seen: ArcPointer[List[Metric]]):
+    def __init__(
+        out self, var inner: OtapMetricExporter, seen: ArcPointer[List[Metric]]
+    ):
         self.inner = inner^
         self.seen = seen
 
@@ -272,14 +289,19 @@ def sdk_metrics_part() raises -> String:
         check(seen[][i].has_scope, "metric tagged with scope")
         var g = 0 if seen[][i].scope.name == "sdk.meter.a" else 1
         groups[g].metrics.append(seen[][i].copy())
-    check(len(groups[0].metrics) == 1 and len(groups[1].metrics) == 2, "metrics per meter")
+    check(
+        len(groups[0].metrics) == 1 and len(groups[1].metrics) == 2, "metrics per meter"
+    )
     return encode_metric_groups(groups) + "\n"
 
 
 def main() raises:
     check(sh("bash scripts/fetch_otelcol.sh") == 0, "fetch collector")
     _ = sh("rm -f /tmp/otelcol_scopes_*.jsonl /tmp/otelcol_scopes_exp_*")
-    _ = sh("build/otelcol/otelcol-contrib --config tests/pyref/otelcol_scopes.yaml > /tmp/otelcol_scopes.log 2>&1 & echo $! > /tmp/otelcol_scopes.pid")
+    _ = sh(
+        "build/otelcol/otelcol-contrib --config tests/pyref/otelcol_scopes.yaml >"
+        " /tmp/otelcol_scopes.log 2>&1 & echo $! > /tmp/otelcol_scopes.pid"
+    )
     var up = False
     for _i in range(100):
         if sh("grep -q 'Everything is ready' /tmp/otelcol_scopes.log") == 0:

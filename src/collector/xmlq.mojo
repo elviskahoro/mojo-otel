@@ -37,7 +37,9 @@ struct XAttr(Copyable, Movable):
     var value: String
     var ns: String
 
-    def __init__(out self, space: String, local: String, value: String, ns: String = ""):
+    def __init__(
+        out self, space: String, local: String, value: String, ns: String = ""
+    ):
         self.space = space
         self.local = local
         self.value = value
@@ -64,15 +66,36 @@ struct Tok(Copyable, Movable):
 
 
 def _is_name_byte(c: UInt8) -> Bool:
-    return (c >= 97 and c <= 122) or (c >= 65 and c <= 90) or (c >= 48 and c <= 57) or c == 95 or c == 58 or c == 45 or c == 46
+    return (
+        (c >= 97 and c <= 122)
+        or (c >= 65 and c <= 90)
+        or (c >= 48 and c <= 57)
+        or c == 95
+        or c == 58
+        or c == 45
+        or c == 46
+    )
 
 
 def _name_start(c: UInt8) -> Bool:
-    return (c >= 97 and c <= 122) or (c >= 65 and c <= 90) or c == 95 or c == 58 or c >= 128
+    return (
+        (c >= 97 and c <= 122)
+        or (c >= 65 and c <= 90)
+        or c == 95
+        or c == 58
+        or c >= 128
+    )
 
 
 def _in_char_range(r: Int) -> Bool:
-    return r == 9 or r == 10 or r == 13 or (r >= 32 and r <= 0xD7FF) or (r >= 0xE000 and r <= 0xFFFD) or (r >= 0x10000 and r <= 0x10FFFF)
+    return (
+        r == 9
+        or r == 10
+        or r == 13
+        or (r >= 32 and r <= 0xD7FF)
+        or (r >= 0xE000 and r <= 0xFFFD)
+        or (r >= 0x10000 and r <= 0x10FFFF)
+    )
 
 
 def _utf8(r: Int, mut out: List[UInt8]):
@@ -162,7 +185,9 @@ struct Decoder(Movable):
         if c < 128 and not _name_start(c):
             return None
         var st = self.pos
-        while self.pos < len(self.b) and (_is_name_byte(self.b[self.pos]) or self.b[self.pos] >= 128):
+        while self.pos < len(self.b) and (
+            _is_name_byte(self.b[self.pos]) or self.b[self.pos] >= 128
+        ):
             self.pos += 1
         var s = String(from_utf8_lossy=Span(self.b)[st : self.pos])
         var sb = s.as_bytes()
@@ -224,11 +249,16 @@ struct Decoder(Movable):
                         base = 16
                         c3 = self._mustgetc()
                     var digs = List[UInt8]()
-                    while (c3 >= 48 and c3 <= 57) or (base == 16 and ((c3 >= 97 and c3 <= 102) or (c3 >= 65 and c3 <= 70))):
+                    while (c3 >= 48 and c3 <= 57) or (
+                        base == 16
+                        and ((c3 >= 97 and c3 <= 102) or (c3 >= 65 and c3 <= 70))
+                    ):
                         digs.append(UInt8(c3))
                         c3 = self._mustgetc()
                     if c3 != 59:
-                        raise Error("XML syntax error: invalid character entity (no semicolon)")
+                        raise Error(
+                            "XML syntax error: invalid character entity (no semicolon)"
+                        )
                     if len(digs) == 0 or len(digs) > 8:
                         raise Error("XML syntax error: invalid character entity")
                     var v = 0
@@ -252,7 +282,9 @@ struct Decoder(Movable):
                         raise Error("XML syntax error: invalid character entity")
                     var c3 = self._mustgetc()
                     if c3 != 59:
-                        raise Error("XML syntax error: invalid character entity (no semicolon)")
+                        raise Error(
+                            "XML syntax error: invalid character entity (no semicolon)"
+                        )
                     var name = nm.value()
                     if name == "lt":
                         rep.append(60)
@@ -265,7 +297,9 @@ struct Decoder(Movable):
                     elif name == "quot":
                         rep.append(34)
                     else:
-                        raise Error("XML syntax error: invalid character entity &" + name + ";")
+                        raise Error(
+                            "XML syntax error: invalid character entity &" + name + ";"
+                        )
                     done = True
                 for r in rep:
                     out.append(r)
@@ -312,7 +346,16 @@ struct Decoder(Movable):
                 if (cc & 0xC0) != 0x80:
                     raise Error("XML syntax error: invalid UTF-8")
                 r = (r << 6) | (cc & 0x3F)
-            if size == 2 and r < 0x80 or size == 3 and r < 0x800 or size == 4 and r < 0x10000 or r > 0x10FFFF or (r >= 0xD800 and r <= 0xDFFF):
+            if (
+                size == 2
+                and r < 0x80
+                or size == 3
+                and r < 0x800
+                or size == 4
+                and r < 0x10000
+                or r > 0x10FFFF
+                or (r >= 0xD800 and r <= 0xDFFF)
+            ):
                 raise Error("XML syntax error: invalid UTF-8")
             if not _in_char_range(r):
                 raise Error("XML syntax error: illegal character code")
@@ -397,14 +440,24 @@ struct Decoder(Movable):
             if nm.value() == "xml":
                 var ver = self._proc_inst_param("version", content)
                 if ver != "" and ver != "1.0":
-                    raise Error("xml: unsupported version: " + ver + "; only version 1.0 is supported")
+                    raise Error(
+                        "xml: unsupported version: "
+                        + ver
+                        + "; only version 1.0 is supported"
+                    )
                 var enc = self._proc_inst_param("encoding", content)
                 if enc != "" and enc != "utf-8" and enc != "UTF-8":
                     var low = String("")
                     for ch in enc.as_bytes():
-                        low += chr(Int(ch) + 32) if ch >= 65 and ch <= 90 else chr(Int(ch))
+                        low += chr(Int(ch) + 32) if ch >= 65 and ch <= 90 else chr(
+                            Int(ch)
+                        )
                     if low != "utf-8":
-                        raise Error("xml: encoding \"" + enc + "\" declared but Decoder.CharsetReader is nil")
+                        raise Error(
+                            'xml: encoding "'
+                            + enc
+                            + '" declared but Decoder.CharsetReader is nil'
+                        )
             var t = Tok(K_PROCINST)
             t.target = nm.value()
             t.text = content
@@ -414,7 +467,9 @@ struct Decoder(Movable):
             if c2 == 45:
                 var c3 = self._mustgetc()
                 if c3 != 45:
-                    raise Error("XML syntax error: invalid sequence <!- not part of <!--")
+                    raise Error(
+                        "XML syntax error: invalid sequence <!- not part of <!--"
+                    )
                 var data = List[UInt8]()
                 var b0 = 0
                 var b1 = 0
@@ -423,7 +478,10 @@ struct Decoder(Movable):
                     data.append(UInt8(c4))
                     if b0 == 45 and b1 == 45:
                         if c4 != 62:
-                            raise Error("XML syntax error: invalid sequence \"--\" not allowed in comments")
+                            raise Error(
+                                'XML syntax error: invalid sequence "--" not allowed in'
+                                " comments"
+                            )
                         break
                     b0 = b1
                     b1 = c4
@@ -458,7 +516,12 @@ struct Decoder(Movable):
                     depth -= 1
                 elif c3 == 60:
                     # a comment inside the directive is replaced by a space
-                    var is_comment = self.pos + 2 < len(self.b) and self.b[self.pos] == 33 and self.b[self.pos + 1] == 45 and self.b[self.pos + 2] == 45
+                    var is_comment = (
+                        self.pos + 2 < len(self.b)
+                        and self.b[self.pos] == 33
+                        and self.b[self.pos + 1] == 45
+                        and self.b[self.pos + 2] == 45
+                    )
                     if is_comment:
                         self.pos += 3
                         var b0 = 0
@@ -508,7 +571,9 @@ struct Decoder(Movable):
             self._space()
             var q = self._mustgetc()
             if q != 34 and q != 39:
-                raise Error("XML syntax error: unquoted or missing attribute value in element")
+                raise Error(
+                    "XML syntax error: unquoted or missing attribute value in element"
+                )
             var v = self._text(q, False)
             t.attrs.append(XAttr(an.value()[0], an.value()[1], v))
         if empty:
@@ -562,12 +627,29 @@ struct Decoder(Movable):
                 self._translate(t.attrs[i].space, t.attrs[i].local, False)
         elif t.kind == K_END:
             if len(self.stack_local) == 0:
-                raise Error("XML syntax error: unexpected end element </" + t.local + ">")
+                raise Error(
+                    "XML syntax error: unexpected end element </" + t.local + ">"
+                )
             var top = len(self.stack_local) - 1
             if self.stack_local[top] != t.local:
-                raise Error("XML syntax error: element <" + self.stack_local[top] + "> closed by </" + t.local + ">")
+                raise Error(
+                    "XML syntax error: element <"
+                    + self.stack_local[top]
+                    + "> closed by </"
+                    + t.local
+                    + ">"
+                )
             if self.stack_space[top] != t.space:
-                raise Error("XML syntax error: element <" + self.stack_local[top] + "> in space " + self.stack_space[top] + " closed by </" + t.local + "> in space " + t.space)
+                raise Error(
+                    "XML syntax error: element <"
+                    + self.stack_local[top]
+                    + "> in space "
+                    + self.stack_space[top]
+                    + " closed by </"
+                    + t.local
+                    + "> in space "
+                    + t.space
+                )
             self._translate(t.space, t.local, True)
             var n = self.stack_nsn[top]
             for _ in range(n):
@@ -579,6 +661,7 @@ struct Decoder(Movable):
 
 
 # ---------------------------------------------------------------- tree (xmlquery)
+
 
 struct XTree(Copyable, Movable):
     var typ: List[Int]
@@ -698,7 +781,11 @@ struct XTree(Copyable, Movable):
         var na = List[XAttr]()
         var removed = False
         for i in range(len(self.attrs[n])):
-            if (not removed) and self.attrs[n][i].space == space and self.attrs[n][i].local == local:
+            if (
+                (not removed)
+                and self.attrs[n][i].space == space
+                and self.attrs[n][i].local == local
+            ):
                 removed = True
                 continue
             na.append(self.attrs[n][i].copy())
@@ -814,7 +901,11 @@ def xml_parse_tree(text: String) raises -> XTree:
                     _set_prefix(ps, tok.attrs[i].value, tok.attrs[i].local, level)
             if tok.space != "":
                 if _find_prefix(ps, tok.space) < 0:
-                    raise Error("xmlquery: invalid XML document, namespace " + tok.space + " is missing")
+                    raise Error(
+                        "xmlquery: invalid XML document, namespace "
+                        + tok.space
+                        + " is missing"
+                    )
             var node = t.new_node(T_ELEM, tok.local, level)
             t.ns[node] = tok.space
             for i in range(len(tok.attrs)):
@@ -822,7 +913,11 @@ def xml_parse_tree(text: String) raises -> XTree:
                 var pi = _find_prefix(ps, sp)
                 if pi >= 0:
                     sp = ps[pi].name
-                t.attrs[node].append(XAttr(sp, tok.attrs[i].local, tok.attrs[i].value, tok.attrs[i].space))
+                t.attrs[node].append(
+                    XAttr(
+                        sp, tok.attrs[i].local, tok.attrs[i].value, tok.attrs[i].space
+                    )
+                )
             _place(t, prev, node, level)
             if tok.space != "":
                 var pi = _find_prefix(ps, tok.space)
@@ -833,7 +928,9 @@ def xml_parse_tree(text: String) raises -> XTree:
         elif tok.kind == K_END:
             level -= 1
         elif tok.kind == K_CHARDATA or tok.kind == K_CDATA:
-            var node = t.new_node(T_CDATA if tok.kind == K_CDATA else T_TEXT, tok.text, level)
+            var node = t.new_node(
+                T_CDATA if tok.kind == K_CDATA else T_TEXT, tok.text, level
+            )
             _place(t, prev, node, level)
         elif tok.kind == K_COMMENT:
             var node = t.new_node(T_COMMENT, tok.text, level)
@@ -855,10 +952,15 @@ def xml_parse_tree(text: String) raises -> XTree:
                     var key = sub(p, 0, eq)
                     var dup = False
                     for q in range(len(t.attrs[node])):
-                        if t.attrs[node][q].space == "" and t.attrs[node][q].local == key:
+                        if (
+                            t.attrs[node][q].space == ""
+                            and t.attrs[node][q].local == key
+                        ):
                             dup = True
                     if not dup:
-                        t.attrs[node].append(XAttr("", key, _trim_quotes(sub(p, eq + 1, len(pb)))))
+                        t.attrs[node].append(
+                            XAttr("", key, _trim_quotes(sub(p, eq + 1, len(pb))))
+                        )
             if tok.target != "xml":
                 t.typ[node] = T_PI
                 t.data[node] = tok.target
@@ -947,7 +1049,7 @@ def _output(t: XTree, n: Int, preserve0: Bool, mut out: String):
             out += " " + a.space + ":" + a.local + "="
         else:
             out += " " + a.local + "="
-        out += "\"" + _escape(a.value) + "\""
+        out += '"' + _escape(a.value) + '"'
     if ty == T_DECL:
         out += "?>"
     else:

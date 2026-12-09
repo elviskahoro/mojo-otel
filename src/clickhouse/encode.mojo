@@ -154,7 +154,12 @@ def go_json_string(s: String) -> String:
                 out.append(q)
             out.append(digits.as_bytes()[Int(c >> 4)])
             out.append(digits.as_bytes()[Int(c & 15)])
-        elif c == 0xE2 and i + 2 < n and b[i + 1] == 0x80 and (b[i + 2] == 0xA8 or b[i + 2] == 0xA9):
+        elif (
+            c == 0xE2
+            and i + 2 < n
+            and b[i + 1] == 0x80
+            and (b[i + 2] == 0xA8 or b[i + 2] == 0xA9)
+        ):
             for q in ("\\u2028" if b[i + 2] == 0xA8 else "\\u2029").as_bytes():
                 out.append(q)
             i += 2
@@ -162,7 +167,9 @@ def go_json_string(s: String) -> String:
             out.append(c)
         i += 1
     out.append(34)
-    return String(unsafe_from_utf8=Span(out))  # input was valid UTF-8; escapes are ASCII
+    return String(
+        unsafe_from_utf8=Span(out)
+    )  # input was valid UTF-8; escapes are ASCII
 
 
 def _go_json(v: AnyValue, mut out: String):
@@ -234,7 +241,9 @@ def any_to_string(v: AnyValue) -> String:
     if k == AnyValue.INT:
         return String(v.i)
     if k == AnyValue.DOUBLE:
-        return format_float_go_json(v.d) if not (_is_nan(v.d) or _is_inf(v.d)) else format_float_f(v.d)
+        return format_float_go_json(v.d) if not (
+            _is_nan(v.d) or _is_inf(v.d)
+        ) else format_float_f(v.d)
     if k == AnyValue.BYTES:
         return _b64(v.b)
     if k == AnyValue.EMPTY:
@@ -549,7 +558,13 @@ def number_row(
     monotonic: Bool,
 ) -> String:
     var o = _metric_head(
-        c, name, description, unit, p.attributes, p.start_time_unix_nano, p.time_unix_nano
+        c,
+        name,
+        description,
+        unit,
+        p.attributes,
+        p.start_time_unix_nano,
+        p.time_unix_nano,
     )
     o += ',"Value":' + json_float(_number_value(p))
     o += ',"Flags":' + String(Int(p.flags))
@@ -570,7 +585,13 @@ def histogram_row(
     temporality: Int,
 ) -> String:
     var o = _metric_head(
-        c, name, description, unit, p.attributes, p.start_time_unix_nano, p.time_unix_nano
+        c,
+        name,
+        description,
+        unit,
+        p.attributes,
+        p.start_time_unix_nano,
+        p.time_unix_nano,
     )
     o += ',"Count":' + String(p.count)
     o += ',"Sum":' + json_float(p.sum)
@@ -594,7 +615,13 @@ def exp_histogram_row(
     temporality: Int,
 ) -> String:
     var o = _metric_head(
-        c, name, description, unit, p.attributes, p.start_time_unix_nano, p.time_unix_nano
+        c,
+        name,
+        description,
+        unit,
+        p.attributes,
+        p.start_time_unix_nano,
+        p.time_unix_nano,
     )
     o += ',"Count":' + String(p.count)
     o += ',"Sum":' + json_float(p.sum)
@@ -621,7 +648,13 @@ def summary_row(
     p: SummaryDataPoint,
 ) -> String:
     var o = _metric_head(
-        c, name, description, unit, p.attributes, p.start_time_unix_nano, p.time_unix_nano
+        c,
+        name,
+        description,
+        unit,
+        p.attributes,
+        p.start_time_unix_nano,
+        p.time_unix_nano,
     )
     o += ',"Count":' + String(p.count)
     o += ',"Sum":' + json_float(p.sum)

@@ -17,9 +17,13 @@ def fails(text: String, needle: String) raises -> Bool:
 
 def main() raises:
     # an escaped quote inside a double-quoted scalar must not end the quote (a following ` #` is not a comment)
-    var esc = parse_yaml("k: \"say \\\"hi\\\"  #tag\"  # real comment\n")
-    check(esc.get("k").text == "say \"hi\"  #tag", "COL-022 escaped quote before ` #`: " + esc.get("k").text)
-    var n = parse_yaml("""
+    var esc = parse_yaml('k: "say \\"hi\\"  #tag"  # real comment\n')
+    check(
+        esc.get("k").text == 'say "hi"  #tag',
+        "COL-022 escaped quote before ` #`: " + esc.get("k").text,
+    )
+    var n = parse_yaml(
+        """
 # comment
 a: 1
 b:
@@ -40,15 +44,24 @@ f: >-
 g: :13133
 "quoted key": v
 empty:
-""")
+"""
+    )
     check(n.int_("a") == 1, "COL-010 int")
     check(n.get("b").size() == 3, "COL-010 seq")
     check(n.get("b").at(1).str_("z") == "q\n#x", "COL-011 escapes and # in quotes")
-    check(n.get("b").at(2).at(1).text == "it's" and n.get("b").at(2).at(1).quoted, "COL-011 single quotes")
+    check(
+        n.get("b").at(2).at(1).text == "it's" and n.get("b").at(2).at(1).quoted,
+        "COL-011 single quotes",
+    )
     check(n.get("b").at(2).at(2).str_("k") == "v", "COL-012 flow map")
     check(n.get("b").at(2).at(3).is_null(), "COL-012 null")
-    check(n.get("c").at(1).text == 'set(a["b"], c) where d == 1', "COL-013 folded plain scalar")
-    check(n.str_("e") == "l1\nl2\n" and n.str_("f") == "fold ed", "COL-014 block scalars")
+    check(
+        n.get("c").at(1).text == 'set(a["b"], c) where d == 1',
+        "COL-013 folded plain scalar",
+    )
+    check(
+        n.str_("e") == "l1\nl2\n" and n.str_("f") == "fold ed", "COL-014 block scalars"
+    )
     check(n.str_("g") == ":13133" and n.str_("quoted key") == "v", "COL-010 scalars")
     check(n.get("empty").is_null() and n.int_("missing", 7) == 7, "COL-010 defaults")
     print("COL-010 ok")
@@ -72,13 +85,34 @@ empty:
 
     setenv("COL_T_A", "alpha")
     setenv("COL_T_N", "42")
-    check(expand_env("x-${env:COL_T_A}-${COL_T_A}-$${COL_T_A}") == "x-alpha-alpha-${COL_T_A}", "COL-016 expand")
-    check(expand_env("${env:COL_T_UNSET:-5s}|${COL_T_UNSET:-a:b}|${COL_T_UNSET}") == "5s|a:b|", "COL-016 defaults")
-    var e2 = parse_yaml("x: ${env:COL_T_N}\ny: ${env:COL_T_UNSET:-10000}\nz: \"${COL_T_A}\"\n")
-    check(e2.int_("x") == 42 and e2.int_("y") == 10000 and e2.str_("z") == "alpha", "COL-016 in yaml")
+    check(
+        expand_env("x-${env:COL_T_A}-${COL_T_A}-$${COL_T_A}")
+        == "x-alpha-alpha-${COL_T_A}",
+        "COL-016 expand",
+    )
+    check(
+        expand_env("${env:COL_T_UNSET:-5s}|${COL_T_UNSET:-a:b}|${COL_T_UNSET}")
+        == "5s|a:b|",
+        "COL-016 defaults",
+    )
+    var e2 = parse_yaml(
+        'x: ${env:COL_T_N}\ny: ${env:COL_T_UNSET:-10000}\nz: "${COL_T_A}"\n'
+    )
+    check(
+        e2.int_("x") == 42 and e2.int_("y") == 10000 and e2.str_("z") == "alpha",
+        "COL-016 in yaml",
+    )
     check(fails("a: ${oops\n", "unterminated"), "COL-016 unterminated")
-    check(parse_duration_ms("200ms", "d") == 200 and parse_duration_ms("5s", "d") == 5000, "COL-017 dur")
-    check(parse_duration_ms("1m30s", "d") == 90000 and parse_duration_ms("0", "d") == 0 and parse_duration_ms("1.5s", "d") == 1500, "COL-017 dur2")
+    check(
+        parse_duration_ms("200ms", "d") == 200 and parse_duration_ms("5s", "d") == 5000,
+        "COL-017 dur",
+    )
+    check(
+        parse_duration_ms("1m30s", "d") == 90000
+        and parse_duration_ms("0", "d") == 0
+        and parse_duration_ms("1.5s", "d") == 1500,
+        "COL-017 dur2",
+    )
     raised = False
     try:
         _ = parse_duration_ms("5", "timeout")
@@ -124,27 +158,109 @@ service:
 """
     var c = parse_config(good)
     check(len(c.errors) == 0, "COL-020 valid config: " + c.error_text())
-    check(len(c.pipelines) == 3 and c.pipelines[1].id == "logs/out-default" and len(c.pipelines[1].receivers) == 2, "COL-020 pipelines")
-    check(c.exporters[1].type_name == "file" and c.exporters[1].name == "x", "COL-021 component ids")
-    check(len(c.warnings) == 1 and find_at(c.warnings[0], "otlp/2") >= 0, "COL-024 unused warning")
+    check(
+        len(c.pipelines) == 3
+        and c.pipelines[1].id == "logs/out-default"
+        and len(c.pipelines[1].receivers) == 2,
+        "COL-020 pipelines",
+    )
+    check(
+        c.exporters[1].type_name == "file" and c.exporters[1].name == "x",
+        "COL-021 component ids",
+    )
+    check(
+        len(c.warnings) == 1 and find_at(c.warnings[0], "otlp/2") >= 0,
+        "COL-024 unused warning",
+    )
 
     var cases = List[List[String]]()
-    def_case(cases, "receivers:\n  bogus:\nservice:\n  pipelines:\n    logs:\n      receivers: [bogus]\n      exporters: [x]\n", "unknown receiver type 'bogus'")
-    def_case(cases, "receivers:\n  testdata:\nexporters:\n  debug:\nservice:\n  pipelines:\n    logs:\n      receivers: [nope]\n      exporters: [debug]\n", "receiver 'nope' is not defined")
-    def_case(cases, "receivers:\n  testdata:\nexporters:\n  debug:\nservice:\n  pipelines:\n    logs:\n      receivers: [testdata]\n      exporters: [debug]\n      processors: [batch]\n", "processor 'batch' is not defined")
-    def_case(cases, "receivers:\n  testdata:\nexporters:\n  debug:\nservice:\n  pipelines:\n    foo:\n      receivers: [testdata]\n      exporters: [debug]\n", "unknown pipeline signal 'foo'")
-    def_case(cases, "receivers: 5\nservice:\n  pipelines:\n    logs: {}\n", "'receivers' must be a map")
-    def_case(cases, "receivers:\n  testdata: 3\nservice:\n  pipelines:\n    logs: {}\n", "settings of receiver 'testdata' must be a map")
-    def_case(cases, "receivers:\n  testdata:\nexporters:\n  debug:\nservice:\n  pipelines:\n    logs:\n      receivers: testdata\n      exporters: [debug]\n", "must be a list")
-    def_case(cases, "receivers:\n  testdata:\nexporters:\n  debug:\nservice:\n  pipelines:\n    logs:\n      receivers: [testdata, testdata]\n      exporters: [debug]\n", "listed twice")
-    def_case(cases, "receivers:\n  testdata:\nservice:\n  pipelines:\n    logs:\n      receivers: [testdata]\n", "must list at least one exporter")
-    def_case(cases, "foo: 1\nservice:\n  pipelines: {}\n", "unknown top-level key 'foo'")
-    def_case(cases, "receivers:\n  testdata/:\nservice:\n  pipelines:\n    logs: {}\n", "bad receiver id")
-    def_case(cases, "service:\n  pipelines:\n    logs: {}\n  bad: 1\n", "unknown key 'service.bad'")
+    def_case(
+        cases,
+        (
+            "receivers:\n  bogus:\nservice:\n  pipelines:\n    logs:\n      receivers:"
+            " [bogus]\n      exporters: [x]\n"
+        ),
+        "unknown receiver type 'bogus'",
+    )
+    def_case(
+        cases,
+        (
+            "receivers:\n  testdata:\nexporters:\n  debug:\nservice:\n  pipelines:\n   "
+            " logs:\n      receivers: [nope]\n      exporters: [debug]\n"
+        ),
+        "receiver 'nope' is not defined",
+    )
+    def_case(
+        cases,
+        (
+            "receivers:\n  testdata:\nexporters:\n  debug:\nservice:\n  pipelines:\n   "
+            " logs:\n      receivers: [testdata]\n      exporters: [debug]\n     "
+            " processors: [batch]\n"
+        ),
+        "processor 'batch' is not defined",
+    )
+    def_case(
+        cases,
+        (
+            "receivers:\n  testdata:\nexporters:\n  debug:\nservice:\n  pipelines:\n   "
+            " foo:\n      receivers: [testdata]\n      exporters: [debug]\n"
+        ),
+        "unknown pipeline signal 'foo'",
+    )
+    def_case(
+        cases,
+        "receivers: 5\nservice:\n  pipelines:\n    logs: {}\n",
+        "'receivers' must be a map",
+    )
+    def_case(
+        cases,
+        "receivers:\n  testdata: 3\nservice:\n  pipelines:\n    logs: {}\n",
+        "settings of receiver 'testdata' must be a map",
+    )
+    def_case(
+        cases,
+        (
+            "receivers:\n  testdata:\nexporters:\n  debug:\nservice:\n  pipelines:\n   "
+            " logs:\n      receivers: testdata\n      exporters: [debug]\n"
+        ),
+        "must be a list",
+    )
+    def_case(
+        cases,
+        (
+            "receivers:\n  testdata:\nexporters:\n  debug:\nservice:\n  pipelines:\n   "
+            " logs:\n      receivers: [testdata, testdata]\n      exporters: [debug]\n"
+        ),
+        "listed twice",
+    )
+    def_case(
+        cases,
+        (
+            "receivers:\n  testdata:\nservice:\n  pipelines:\n    logs:\n     "
+            " receivers: [testdata]\n"
+        ),
+        "must list at least one exporter",
+    )
+    def_case(
+        cases, "foo: 1\nservice:\n  pipelines: {}\n", "unknown top-level key 'foo'"
+    )
+    def_case(
+        cases,
+        "receivers:\n  testdata/:\nservice:\n  pipelines:\n    logs: {}\n",
+        "bad receiver id",
+    )
+    def_case(
+        cases,
+        "service:\n  pipelines:\n    logs: {}\n  bad: 1\n",
+        "unknown key 'service.bad'",
+    )
     def_case(cases, "receivers:\n  testdata:\n", "missing 'service'")
     for i in range(len(cases)):
         var cc = parse_config(cases[i][0])
-        check(find_at(cc.error_text(), cases[i][1]) >= 0, "COL-022 expected '" + cases[i][1] + "' in: " + cc.error_text())
+        check(
+            find_at(cc.error_text(), cases[i][1]) >= 0,
+            "COL-022 expected '" + cases[i][1] + "' in: " + cc.error_text(),
+        )
     print("COL-022 ok")
 
 

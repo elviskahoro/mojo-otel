@@ -8,5 +8,12 @@ from tests.pyref.ottl_corpus_run import run_corpus
 
 
 def main() raises:
-    run_corpus(" tests/pyref/ottl_corpus/hist_funcs.yaml tests/pyref/ottl_corpus/hist_merge.yaml tests/pyref/ottl_corpus/datapoint_types.yaml", "hist")
+    run_corpus(
+        (
+            " tests/pyref/ottl_corpus/hist_funcs.yaml"
+            " tests/pyref/ottl_corpus/hist_merge.yaml"
+            " tests/pyref/ottl_corpus/datapoint_types.yaml"
+        ),
+        "hist",
+    )
     print("COL-1390 hist ok")

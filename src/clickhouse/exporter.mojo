@@ -96,7 +96,13 @@ def is_retryable(status: Int, code: Int) -> Bool:
     KEEPER_EXCEPTION 999, UNKNOWN_STATUS_OF_INSERT 319, SERVER_OVERLOADED 427
     ...); every other 4xx/5xx with a code (syntax, unknown table/column, parse,
     auth, access) is permanent. A 5xx without a code (proxy) is retryable."""
-    if status == 408 or status == 429 or status == 502 or status == 503 or status == 504:
+    if (
+        status == 408
+        or status == 429
+        or status == 502
+        or status == 503
+        or status == 504
+    ):
         return True
     if code >= 0:
         return (
@@ -237,7 +243,8 @@ struct ClickHouseExporter(Movable):
                     body.as_bytes(),
                     "text/plain; charset=UTF-8",
                     headers,
-                    compression="gzip" if compress and self.sender.compression == "gzip" else "",
+                    compression="gzip" if compress
+                    and self.sender.compression == "gzip" else "",
                 )
                 var text = String(from_utf8_lossy=Span(r.body))
                 self.last_status = r.status
@@ -297,9 +304,7 @@ struct ClickHouseExporter(Movable):
         self.exec(metrics_gauge_ddl(db, self.tables[T_GAUGE], self.ttl))
         self.exec(metrics_sum_ddl(db, self.tables[T_SUM], self.ttl))
         self.exec(metrics_histogram_ddl(db, self.tables[T_HISTOGRAM], self.ttl))
-        self.exec(
-            metrics_exp_histogram_ddl(db, self.tables[T_EXP_HISTOGRAM], self.ttl)
-        )
+        self.exec(metrics_exp_histogram_ddl(db, self.tables[T_EXP_HISTOGRAM], self.ttl))
         self.exec(metrics_summary_ddl(db, self.tables[T_SUMMARY], self.ttl))
         self.schema_ready = True
 
@@ -426,8 +431,14 @@ struct ClickHouseExporter(Movable):
                         self._add(
                             T_GAUGE,
                             number_row(
-                                c, met.name, met.description, met.unit,
-                                met.number_points[i], False, 0, False,
+                                c,
+                                met.name,
+                                met.description,
+                                met.unit,
+                                met.number_points[i],
+                                False,
+                                0,
+                                False,
                             ),
                         )
                 elif met.kind == MetricKind.SUM:
@@ -435,8 +446,13 @@ struct ClickHouseExporter(Movable):
                         self._add(
                             T_SUM,
                             number_row(
-                                c, met.name, met.description, met.unit,
-                                met.number_points[i], True, met.temporality,
+                                c,
+                                met.name,
+                                met.description,
+                                met.unit,
+                                met.number_points[i],
+                                True,
+                                met.temporality,
                                 met.is_monotonic,
                             ),
                         )
@@ -445,8 +461,12 @@ struct ClickHouseExporter(Movable):
                         self._add(
                             T_HISTOGRAM,
                             histogram_row(
-                                c, met.name, met.description, met.unit,
-                                met.histogram_points[i], met.temporality,
+                                c,
+                                met.name,
+                                met.description,
+                                met.unit,
+                                met.histogram_points[i],
+                                met.temporality,
                             ),
                         )
                 elif met.kind == MetricKind.EXP_HISTOGRAM:
@@ -454,8 +474,12 @@ struct ClickHouseExporter(Movable):
                         self._add(
                             T_EXP_HISTOGRAM,
                             exp_histogram_row(
-                                c, met.name, met.description, met.unit,
-                                met.exp_histogram_points[i], met.temporality,
+                                c,
+                                met.name,
+                                met.description,
+                                met.unit,
+                                met.exp_histogram_points[i],
+                                met.temporality,
                             ),
                         )
                 elif met.kind == MetricKind.SUMMARY:
@@ -463,7 +487,10 @@ struct ClickHouseExporter(Movable):
                         self._add(
                             T_SUMMARY,
                             summary_row(
-                                c, met.name, met.description, met.unit,
+                                c,
+                                met.name,
+                                met.description,
+                                met.unit,
                                 met.summary_points[i],
                             ),
                         )

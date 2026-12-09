@@ -35,7 +35,9 @@ def drop_prefix(mut buf: List[UInt8], n: Int):
     if n >= total:
         buf.resize(0, 0)
         return
-    _ = external_call["memmove", Int](Int(buf.unsafe_ptr()), Int(buf.unsafe_ptr()) + n, total - n)
+    _ = external_call["memmove", Int](
+        Int(buf.unsafe_ptr()), Int(buf.unsafe_ptr()) + n, total - n
+    )
     buf.resize(total - n, 0)
 
 

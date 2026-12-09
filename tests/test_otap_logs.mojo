@@ -29,5 +29,7 @@ def main() raises:
         var bar = enc.encode(res, Scope(), recs)
         var path = "/tmp/otap_logs_bar" + String(batch) + ".pb"
         write_file(path, bar.encode())
-    run_checker("check_otap_logs.py", "/tmp/otap_logs_bar0.pb", "/tmp/otap_logs_bar1.pb")
+    run_checker(
+        "check_otap_logs.py", "/tmp/otap_logs_bar0.pb", "/tmp/otap_logs_bar1.pb"
+    )
     print("OTAP-LOGS-001/002 ok")

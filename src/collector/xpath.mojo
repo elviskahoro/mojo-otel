@@ -10,7 +10,18 @@ from std.math import ceil, floor, isinf, isnan, nan
 from mojo_otel.collector.regex import Regex
 from mojo_otel.collector.uaparser import go_expand
 from mojo_otel.collector.util import from_bytes, sub
-from mojo_otel.collector.xmlq import T_CDATA, T_COMMENT, T_DECL, T_DOC, T_ELEM, T_NOTATION, T_PI, T_TEXT, XAttr, XTree
+from mojo_otel.collector.xmlq import (
+    T_CDATA,
+    T_COMMENT,
+    T_DECL,
+    T_DOC,
+    T_ELEM,
+    T_NOTATION,
+    T_PI,
+    T_TEXT,
+    XAttr,
+    XTree,
+)
 
 comptime ATTR_BASE = 1 << 24
 
@@ -122,7 +133,9 @@ struct XExpr(Copyable, Movable):
         self.kids = List[List[Int]]()
         self.root = -1
 
-    def add(mut self, kind: Int, s: String = "", n: Float64 = 0.0, a: Int = 0, b: Int = 0) -> Int:
+    def add(
+        mut self, kind: Int, s: String = "", n: Float64 = 0.0, a: Int = 0, b: Int = 0
+    ) -> Int:
         self.kind.append(kind)
         self.s.append(s)
         self.s2.append("")
@@ -171,10 +184,14 @@ def _lex(src: String) raises -> List[Tk]:
             out.append(Tk(TK_STR, sub(src, i + 1, j)))
             i = j + 1
             continue
-        if (c >= 48 and c <= 57) or (c == 46 and i + 1 < n and b[i + 1] >= 48 and b[i + 1] <= 57):
+        if (c >= 48 and c <= 57) or (
+            c == 46 and i + 1 < n and b[i + 1] >= 48 and b[i + 1] <= 57
+        ):
             var j = i
             var seen_dot = False
-            while j < n and ((b[j] >= 48 and b[j] <= 57) or (b[j] == 46 and not seen_dot)):
+            while j < n and (
+                (b[j] >= 48 and b[j] <= 57) or (b[j] == 46 and not seen_dot)
+            ):
                 if b[j] == 46:
                     seen_dot = True
                 j += 1
@@ -184,7 +201,15 @@ def _lex(src: String) raises -> List[Tk]:
             continue
         if _is_name_start(c):
             var j = i
-            while j < n and (_is_name_char(b[j]) or (b[j] == 58 and j + 1 < n and b[j + 1] != 58 and _is_name_start(b[j + 1]))):
+            while j < n and (
+                _is_name_char(b[j])
+                or (
+                    b[j] == 58
+                    and j + 1 < n
+                    and b[j + 1] != 58
+                    and _is_name_start(b[j + 1])
+                )
+            ):
                 j += 1
             out.append(Tk(TK_NAME, sub(src, i, j)))
             i = j
@@ -205,7 +230,23 @@ def _lex(src: String) raises -> List[Tk]:
             out.append(Tk(TK_OP, sub(src, i, i + 2)))
             i += 2
             continue
-        if c == 47 or c == 40 or c == 41 or c == 91 or c == 93 or c == 64 or c == 44 or c == 124 or c == 61 or c == 60 or c == 62 or c == 43 or c == 45 or c == 42 or c == 46:
+        if (
+            c == 47
+            or c == 40
+            or c == 41
+            or c == 91
+            or c == 93
+            or c == 64
+            or c == 44
+            or c == 124
+            or c == 61
+            or c == 60
+            or c == 62
+            or c == 43
+            or c == 45
+            or c == 42
+            or c == 46
+        ):
             out.append(Tk(TK_OP, sub(src, i, i + 1)))
             i += 1
             continue
@@ -228,7 +269,8 @@ struct XParser(Movable):
         return self.t[self.i].kind == TK_OP and self.t[self.i].text == s
 
     def _prev_allows_operator(self) -> Bool:
-        """An operator name or `*` is an operator when something that ends an operand precedes it."""
+        """An operator name or `*` is an operator when something that ends an operand precedes it.
+        """
         if self.i == 0:
             return False
         var p = self.t[self.i - 1].copy()
@@ -237,11 +279,17 @@ struct XParser(Movable):
         return True
 
     def _is_word_op(self, w: String) -> Bool:
-        return self.t[self.i].kind == TK_NAME and self.t[self.i].text == w and self._prev_allows_operator()
+        return (
+            self.t[self.i].kind == TK_NAME
+            and self.t[self.i].text == w
+            and self._prev_allows_operator()
+        )
 
     def parse(mut self) raises -> Int:
         var r = self.or_expr()
-        self.e.root = r  # tokens after a complete expression are ignored, as in antchfx/xpath
+        self.e.root = (
+            r  # tokens after a complete expression are ignored, as in antchfx/xpath
+        )
         return r
 
     def or_expr(mut self) raises -> Int:
@@ -359,10 +407,21 @@ struct XParser(Movable):
     def path_expr(mut self) raises -> Int:
         var t = self.t[self.i].copy()
         # filter expression: primary expression with predicates
-        var is_primary = t.kind == TK_NUM or t.kind == TK_STR or (t.kind == TK_OP and t.text == "(")
-        if t.kind == TK_NAME and self.t[self.i + 1].kind == TK_OP and self.t[self.i + 1].text == "(":
+        var is_primary = (
+            t.kind == TK_NUM or t.kind == TK_STR or (t.kind == TK_OP and t.text == "(")
+        )
+        if (
+            t.kind == TK_NAME
+            and self.t[self.i + 1].kind == TK_OP
+            and self.t[self.i + 1].text == "("
+        ):
             var w = t.text
-            if not (w == "text" or w == "comment" or w == "node" or w == "processing-instruction"):
+            if not (
+                w == "text"
+                or w == "comment"
+                or w == "node"
+                or w == "processing-instruction"
+            ):
                 is_primary = True
         if is_primary:
             var p = self.primary()
@@ -373,7 +432,9 @@ struct XParser(Movable):
                 return p
             var path = self.e.add(E_PATH, "", 0.0, 3)
             var fs = self.e.add(E_STEP, "", 0.0, A_SELF, NT_NODE)
-            self.e.kids[fs].append(p)  # kid 0 of a filter step is the primary expression
+            self.e.kids[fs].append(
+                p
+            )  # kid 0 of a filter step is the primary expression
             for q in preds:
                 self.e.kids[fs].append(q)
             self.e.b[fs] = -1  # marks a filter step
@@ -473,7 +534,11 @@ struct XParser(Movable):
         if t.kind == TK_OP and t.text == "@":
             self.i += 1
             axis = A_ATTR
-        elif t.kind == TK_NAME and self.t[self.i + 1].kind == TK_OP and self.t[self.i + 1].text == "::":
+        elif (
+            t.kind == TK_NAME
+            and self.t[self.i + 1].kind == TK_OP
+            and self.t[self.i + 1].text == "::"
+        ):
             var an = t.text
             if an == "child":
                 axis = A_CHILD
@@ -552,13 +617,35 @@ def _func_arity(name: String, mut lo: Int, mut hi: Int) -> Bool:
     if name == "last" or name == "position" or name == "true" or name == "false":
         lo = 0
         hi = 0
-    elif name == "count" or name == "boolean" or name == "not" or name == "sum" or name == "floor" or name == "ceiling" or name == "round":
+    elif (
+        name == "count"
+        or name == "boolean"
+        or name == "not"
+        or name == "sum"
+        or name == "floor"
+        or name == "ceiling"
+        or name == "round"
+    ):
         lo = 1
         hi = 1
-    elif name == "string" or name == "number" or name == "string-length" or name == "normalize-space" or name == "name" or name == "local-name" or name == "namespace-uri":
+    elif (
+        name == "string"
+        or name == "number"
+        or name == "string-length"
+        or name == "normalize-space"
+        or name == "name"
+        or name == "local-name"
+        or name == "namespace-uri"
+    ):
         lo = 0
         hi = 1
-    elif name == "contains" or name == "starts-with" or name == "ends-with" or name == "substring-before" or name == "substring-after":
+    elif (
+        name == "contains"
+        or name == "starts-with"
+        or name == "ends-with"
+        or name == "substring-before"
+        or name == "substring-after"
+    ):
         lo = 2
         hi = 2
     elif name == "substring":
@@ -591,6 +678,7 @@ def xpath_compile(src: String) raises -> XExpr:
 
 
 # ---------------------------------------------------------------- evaluation
+
 
 struct XCtx(Movable):
     var t: XTree
@@ -662,7 +750,9 @@ def _node_children(c: XCtx, n: Int) -> List[Int]:
     return out^
 
 
-def _match_test(c: XCtx, r: Int, nt: Int, name: String, prefix: String, axis: Int) -> Bool:
+def _match_test(
+    c: XCtx, r: Int, nt: Int, name: String, prefix: String, axis: Int
+) -> Bool:
     if nt == NT_NODE:
         return True
     if nt == NT_PI:
@@ -898,7 +988,9 @@ def _compare(c: XCtx, op: Int, l: XVal, r: XVal) -> Bool:
         if l.kind == V_NODES and r.kind == V_NODES:
             for a in l.nodes:
                 for b in r.nodes:
-                    if _cmp_scalar(c, op, _vstr(c.string_value(a)), _vstr(c.string_value(b))):
+                    if _cmp_scalar(
+                        c, op, _vstr(c.string_value(a)), _vstr(c.string_value(b))
+                    ):
                         return True
             return False
         if l.kind == V_NODES:
@@ -1029,7 +1121,9 @@ def _eval(e: XExpr, c: XCtx, id: Int, node: Int, pos: Int, size: Int) raises -> 
     return out^
 
 
-def _apply_step_axis(c: XCtx, cur: List[Int], axis: Int, nt: Int, name: String, prefix: String) -> List[Int]:
+def _apply_step_axis(
+    c: XCtx, cur: List[Int], axis: Int, nt: Int, name: String, prefix: String
+) -> List[Int]:
     var next = List[Int]()
     for x in cur:
         for y in _axis_nodes(c, x, axis):
@@ -1042,7 +1136,9 @@ def _filter_preds(e: XExpr, c: XCtx, nodes: List[Int], pred: Int) raises -> List
     return _filter_preds_dir(e, c, nodes, pred)
 
 
-def _filter_preds_dir(e: XExpr, c: XCtx, nodes: List[Int], pred: Int) raises -> List[Int]:
+def _filter_preds_dir(
+    e: XExpr, c: XCtx, nodes: List[Int], pred: Int
+) raises -> List[Int]:
     var out = List[Int]()
     var size = len(nodes)
     for i in range(size):
@@ -1057,7 +1153,9 @@ def _filter_preds_dir(e: XExpr, c: XCtx, nodes: List[Int], pred: Int) raises -> 
     return out^
 
 
-def _arg_str(e: XExpr, c: XCtx, id: Int, i: Int, node: Int, pos: Int, size: Int) raises -> String:
+def _arg_str(
+    e: XExpr, c: XCtx, id: Int, i: Int, node: Int, pos: Int, size: Int
+) raises -> String:
     if i < len(e.kids[id]):
         return _to_str(c, _eval(e, c, e.kids[id][i], node, pos, size))
     return c.string_value(node)
@@ -1126,7 +1224,9 @@ def _call(e: XExpr, c: XCtx, id: Int, node: Int, pos: Int, size: Int) raises -> 
         if name == "starts-with":
             return _vbool(len(bb) <= len(ab) and sub(a, 0, len(bb)) == b)
         if name == "ends-with":
-            return _vbool(len(bb) <= len(ab) and sub(a, len(ab) - len(bb), len(ab)) == b)
+            return _vbool(
+                len(bb) <= len(ab) and sub(a, len(ab) - len(bb), len(ab)) == b
+            )
         return _vbool(_index_of(a, b) >= 0)
     if name == "substring-before" or name == "substring-after":
         var a = _to_str(c, _eval(e, c, e.kids[id][0], node, pos, size))

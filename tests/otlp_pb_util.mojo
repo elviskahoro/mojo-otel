@@ -13,7 +13,13 @@ from mojo_otel.sdk.metrics import (
     SummaryDataPoint,
     ValueAtQuantile,
 )
-from mojo_otel.sdk.trace import Span as TraceSpan, SpanEvent, SpanGroup, SpanLink, Status
+from mojo_otel.sdk.trace import (
+    Span as TraceSpan,
+    SpanEvent,
+    SpanGroup,
+    SpanLink,
+    Status,
+)
 from mojo_otel.sdk.types import (
     AnyValue,
     KeyValue,
@@ -103,15 +109,29 @@ def d_attrs(a: List[KeyValue]) -> String:
 
 def d_res(r: Resource) -> String:
     return (
-        "R{" + d_attrs(r.attributes) + " " + r.schema_url + " "
-        + String(r.dropped_attributes_count) + "}"
+        "R{"
+        + d_attrs(r.attributes)
+        + " "
+        + r.schema_url
+        + " "
+        + String(r.dropped_attributes_count)
+        + "}"
     )
 
 
 def d_scope(s: Scope) -> String:
     return (
-        "S{" + s.name + " " + s.version + " " + d_attrs(s.attributes) + " "
-        + s.schema_url + " " + String(s.dropped_attributes_count) + "}"
+        "S{"
+        + s.name
+        + " "
+        + s.version
+        + " "
+        + d_attrs(s.attributes)
+        + " "
+        + s.schema_url
+        + " "
+        + String(s.dropped_attributes_count)
+        + "}"
     )
 
 
@@ -121,13 +141,29 @@ def d_logs(gs: List[LogGroup]) -> String:
         o += d_res(g.resource) + d_scope(g.scope) + "\n"
         for r in g.records:
             o += (
-                " L " + String(r.time_unix_nano) + " "
-                + String(r.observed_time_unix_nano) + " "
-                + String(r.severity_number) + " " + r.severity_text + " "
-                + d_any(r.body_any()) + " " + d_attrs(r.attributes) + " "
-                + d_bytes(r.trace_id) + " " + d_bytes(r.span_id) + " "
-                + String(r.flags) + " " + r.event_name + " "
-                + String(r.dropped_attributes_count) + "\n"
+                " L "
+                + String(r.time_unix_nano)
+                + " "
+                + String(r.observed_time_unix_nano)
+                + " "
+                + String(r.severity_number)
+                + " "
+                + r.severity_text
+                + " "
+                + d_any(r.body_any())
+                + " "
+                + d_attrs(r.attributes)
+                + " "
+                + d_bytes(r.trace_id)
+                + " "
+                + d_bytes(r.span_id)
+                + " "
+                + String(r.flags)
+                + " "
+                + r.event_name
+                + " "
+                + String(r.dropped_attributes_count)
+                + "\n"
             )
     return o
 
@@ -138,28 +174,65 @@ def d_traces(gs: List[SpanGroup]) -> String:
         o += d_res(g.resource) + d_scope(g.scope) + "\n"
         for s in g.spans:
             o += (
-                " P " + d_bytes(s.trace_id) + " " + d_bytes(s.span_id) + " "
-                + d_bytes(s.parent_span_id) + " " + s.trace_state + " "
-                + s.name + " " + String(s.kind) + " "
-                + String(s.start_time_unix_nano) + " "
-                + String(s.end_time_unix_nano) + " " + d_attrs(s.attributes)
-                + " " + String(s.dropped_attributes_count) + " "
-                + String(s.dropped_events_count) + " "
-                + String(s.dropped_links_count) + " " + String(s.flags) + " "
-                + String(s.status.code) + "/" + s.status.message + "\n"
+                " P "
+                + d_bytes(s.trace_id)
+                + " "
+                + d_bytes(s.span_id)
+                + " "
+                + d_bytes(s.parent_span_id)
+                + " "
+                + s.trace_state
+                + " "
+                + s.name
+                + " "
+                + String(s.kind)
+                + " "
+                + String(s.start_time_unix_nano)
+                + " "
+                + String(s.end_time_unix_nano)
+                + " "
+                + d_attrs(s.attributes)
+                + " "
+                + String(s.dropped_attributes_count)
+                + " "
+                + String(s.dropped_events_count)
+                + " "
+                + String(s.dropped_links_count)
+                + " "
+                + String(s.flags)
+                + " "
+                + String(s.status.code)
+                + "/"
+                + s.status.message
+                + "\n"
             )
             for e in s.events:
                 o += (
-                    "   E " + String(e.time_unix_nano) + " " + e.name + " "
-                    + d_attrs(e.attributes) + " "
-                    + String(e.dropped_attributes_count) + "\n"
+                    "   E "
+                    + String(e.time_unix_nano)
+                    + " "
+                    + e.name
+                    + " "
+                    + d_attrs(e.attributes)
+                    + " "
+                    + String(e.dropped_attributes_count)
+                    + "\n"
                 )
             for l in s.links:
                 o += (
-                    "   K " + d_bytes(l.trace_id) + " " + d_bytes(l.span_id)
-                    + " " + l.trace_state + " " + d_attrs(l.attributes) + " "
-                    + String(l.dropped_attributes_count) + " "
-                    + String(l.flags) + "\n"
+                    "   K "
+                    + d_bytes(l.trace_id)
+                    + " "
+                    + d_bytes(l.span_id)
+                    + " "
+                    + l.trace_state
+                    + " "
+                    + d_attrs(l.attributes)
+                    + " "
+                    + String(l.dropped_attributes_count)
+                    + " "
+                    + String(l.flags)
+                    + "\n"
                 )
     return o
 
@@ -169,8 +242,17 @@ def d_ex(x: Exemplar) -> String:
     if x.has_value:
         v = ("i" + String(x.int_value)) if x.is_int else ("d" + String(x.double_value))
     return (
-        "{" + String(x.time_unix_nano) + " " + v + " " + d_bytes(x.trace_id)
-        + " " + d_bytes(x.span_id) + " " + d_attrs(x.filtered_attributes) + "}"
+        "{"
+        + String(x.time_unix_nano)
+        + " "
+        + v
+        + " "
+        + d_bytes(x.trace_id)
+        + " "
+        + d_bytes(x.span_id)
+        + " "
+        + d_attrs(x.filtered_attributes)
+        + "}"
     )
 
 
@@ -194,8 +276,16 @@ def d_metrics(gs: List[MetricGroup]) -> String:
         o += d_res(g.resource) + d_scope(g.scope) + "\n"
         for m in g.metrics:
             o += (
-                " M " + m.name + " " + m.description + " " + m.unit + " k"
-                + String(m.kind) + " " + d_attrs(m.metadata)
+                " M "
+                + m.name
+                + " "
+                + m.description
+                + " "
+                + m.unit
+                + " k"
+                + String(m.kind)
+                + " "
+                + d_attrs(m.metadata)
             )
             if (
                 m.kind == MetricKind.SUM
@@ -208,42 +298,95 @@ def d_metrics(gs: List[MetricGroup]) -> String:
             o += "\n"
             for p in m.number_points:
                 o += (
-                    "   N " + String(p.start_time_unix_nano) + " "
-                    + String(p.time_unix_nano) + " "
-                    + (("i" + String(p.int_value)) if p.is_int else ("d" + String(p.double_value)))
-                    + " " + d_attrs(p.attributes) + " " + String(p.flags)
-                    + " " + d_exs(p.exemplars) + "\n"
+                    "   N "
+                    + String(p.start_time_unix_nano)
+                    + " "
+                    + String(p.time_unix_nano)
+                    + " "
+                    + (
+                        ("i" + String(p.int_value)) if p.is_int else (
+                            "d" + String(p.double_value)
+                        )
+                    )
+                    + " "
+                    + d_attrs(p.attributes)
+                    + " "
+                    + String(p.flags)
+                    + " "
+                    + d_exs(p.exemplars)
+                    + "\n"
                 )
             for p in m.histogram_points:
                 o += (
-                    "   H " + String(p.start_time_unix_nano) + " "
-                    + String(p.time_unix_nano) + " " + String(p.count) + " "
-                    + String(p.sum) + " " + d_u64s(p.bucket_counts) + " "
-                    + d_floats(p.explicit_bounds) + " "
-                    + d_opt(p.has_min, p.min) + " " + d_opt(p.has_max, p.max)
-                    + " " + d_attrs(p.attributes) + " " + String(p.flags)
-                    + " " + d_exs(p.exemplars) + "\n"
+                    "   H "
+                    + String(p.start_time_unix_nano)
+                    + " "
+                    + String(p.time_unix_nano)
+                    + " "
+                    + String(p.count)
+                    + " "
+                    + String(p.sum)
+                    + " "
+                    + d_u64s(p.bucket_counts)
+                    + " "
+                    + d_floats(p.explicit_bounds)
+                    + " "
+                    + d_opt(p.has_min, p.min)
+                    + " "
+                    + d_opt(p.has_max, p.max)
+                    + " "
+                    + d_attrs(p.attributes)
+                    + " "
+                    + String(p.flags)
+                    + " "
+                    + d_exs(p.exemplars)
+                    + "\n"
                 )
             for p in m.exp_histogram_points:
                 o += (
-                    "   X " + String(p.start_time_unix_nano) + " "
-                    + String(p.time_unix_nano) + " " + String(p.count) + " "
-                    + String(p.sum) + " " + String(p.scale) + " "
-                    + String(p.zero_count) + " " + String(p.zero_threshold)
-                    + " +" + String(p.positive.offset)
-                    + d_u64s(p.positive.bucket_counts) + " -"
+                    "   X "
+                    + String(p.start_time_unix_nano)
+                    + " "
+                    + String(p.time_unix_nano)
+                    + " "
+                    + String(p.count)
+                    + " "
+                    + String(p.sum)
+                    + " "
+                    + String(p.scale)
+                    + " "
+                    + String(p.zero_count)
+                    + " "
+                    + String(p.zero_threshold)
+                    + " +"
+                    + String(p.positive.offset)
+                    + d_u64s(p.positive.bucket_counts)
+                    + " -"
                     + String(p.negative.offset)
-                    + d_u64s(p.negative.bucket_counts) + " "
-                    + d_opt(p.has_min, p.min) + " "
-                    + d_opt(p.has_max, p.max) + " "
-                    + d_attrs(p.attributes) + " " + String(p.flags) + " "
-                    + d_exs(p.exemplars) + "\n"
+                    + d_u64s(p.negative.bucket_counts)
+                    + " "
+                    + d_opt(p.has_min, p.min)
+                    + " "
+                    + d_opt(p.has_max, p.max)
+                    + " "
+                    + d_attrs(p.attributes)
+                    + " "
+                    + String(p.flags)
+                    + " "
+                    + d_exs(p.exemplars)
+                    + "\n"
                 )
             for p in m.summary_points:
                 o += (
-                    "   Q " + String(p.start_time_unix_nano) + " "
-                    + String(p.time_unix_nano) + " " + String(p.count) + " "
-                    + String(p.sum) + " ["
+                    "   Q "
+                    + String(p.start_time_unix_nano)
+                    + " "
+                    + String(p.time_unix_nano)
+                    + " "
+                    + String(p.count)
+                    + " "
+                    + String(p.sum)
+                    + " ["
                 )
                 for q in p.quantiles:
                     o += String(q.quantile) + "=" + String(q.value) + ","
@@ -316,9 +459,7 @@ def all_attrs() -> List[KeyValue]:
     return a^
 
 
-def mk_res(
-    attrs: List[KeyValue], dropped: Int, schema: String
-) -> Resource:
+def mk_res(attrs: List[KeyValue], dropped: Int, schema: String) -> Resource:
     var r = Resource()
     r.attributes = attrs.copy()
     r.dropped_attributes_count = dropped
@@ -661,7 +802,9 @@ def gen_res(mut r: Rng) -> Resource:
 
 
 def gen_scope(mut r: Rng) -> Scope:
-    return mk_scope(r.maybe_str(), r.maybe_str(), gen_attrs(r), r.next(3), r.maybe_str())
+    return mk_scope(
+        r.maybe_str(), r.maybe_str(), gen_attrs(r), r.next(3), r.maybe_str()
+    )
 
 
 def gen_logs(mut r: Rng) -> List[LogGroup]:

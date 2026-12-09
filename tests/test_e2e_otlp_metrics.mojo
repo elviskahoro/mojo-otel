@@ -21,7 +21,10 @@ def route(v: String) -> List[KeyValue]:
 def main() raises:
     check(sh("bash scripts/fetch_otelcol.sh") == 0, "fetch collector")
     _ = sh("rm -f /tmp/otelcol_otlp_metrics.jsonl")
-    _ = sh("build/otelcol/otelcol-contrib --config tests/pyref/otelcol_otlp.yaml > /tmp/otelcol_otlp_m.log 2>&1 & echo $! > /tmp/otelcol_otlp_m.pid")
+    _ = sh(
+        "build/otelcol/otelcol-contrib --config tests/pyref/otelcol_otlp.yaml >"
+        " /tmp/otelcol_otlp_m.log 2>&1 & echo $! > /tmp/otelcol_otlp_m.pid"
+    )
     var up = False
     for _i in range(100):
         if sh("grep -q 'Everything is ready' /tmp/otelcol_otlp_m.log") == 0:
@@ -43,7 +46,9 @@ def main() raises:
     b.append(100.0)
     var lat = m.histogram(p, "meter.latency", "ms", "", b^)
     var temp = m.gauge(p, "meter.temp", "Cel")
-    var rd = MetricReader(HttpMetricExporter("http://127.0.0.1:14397", res), NoCallbacks(), 1)
+    var rd = MetricReader(
+        HttpMetricExporter("http://127.0.0.1:14397", res), NoCallbacks(), 1
+    )
 
     var t0 = now_unix_nano()
     _ = reqs.add(p, 5, route("x"))
@@ -68,12 +73,32 @@ def main() raises:
     for m in all_kinds():
         hx.emit(m.copy())
     hx.shutdown()
-    var good = rd.exporter.exported == 10 and rd.exporter.dropped == 0 and hx.exported == 5 and hx.dropped == 0
+    var good = (
+        rd.exporter.exported == 10
+        and rd.exporter.dropped == 0
+        and hx.exported == 5
+        and hx.dropped == 0
+    )
     sleep_ms(1500)
-    _ = sh("grep meter-demo /tmp/otelcol_otlp_metrics.jsonl > /tmp/otelcol_otlp_metrics_a.jsonl")
-    _ = sh("grep '\"mt\"' /tmp/otelcol_otlp_metrics.jsonl > /tmp/otelcol_otlp_metrics_b.jsonl")
-    var rc2 = sh("python3 -I tests/pyref/check_otlp_metric.py /tmp/otelcol_otlp_metrics_b.jsonl --e2e")
-    var rc = sh("python3 -I tests/pyref/check_meter_collector.py /tmp/otelcol_otlp_metrics_a.jsonl " + String(t0) + " " + String(t1))
+    _ = sh(
+        "grep meter-demo /tmp/otelcol_otlp_metrics.jsonl >"
+        " /tmp/otelcol_otlp_metrics_a.jsonl"
+    )
+    _ = sh(
+        "grep '\"mt\"' /tmp/otelcol_otlp_metrics.jsonl >"
+        " /tmp/otelcol_otlp_metrics_b.jsonl"
+    )
+    var rc2 = sh(
+        "python3 -I tests/pyref/check_otlp_metric.py /tmp/otelcol_otlp_metrics_b.jsonl"
+        " --e2e"
+    )
+    var rc = sh(
+        "python3 -I tests/pyref/check_meter_collector.py"
+        " /tmp/otelcol_otlp_metrics_a.jsonl "
+        + String(t0)
+        + " "
+        + String(t1)
+    )
     _ = sh("kill $(cat /tmp/otelcol_otlp_m.pid) 2>/dev/null")
     check(good, "exporter counters")
     check(rc2 == 0, "all-kinds collector output mismatch")

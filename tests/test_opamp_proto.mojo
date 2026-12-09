@@ -92,11 +92,15 @@ def test_001_agent_to_server(refs: String) raises:
     var st = AgentToServer()
     st.instance_uid = uid()
     st.sequence_num = 2
-    st.capabilities = UInt64(CAP_REPORTS_STATUS | CAP_REPORTS_HEALTH | CAP_REPORTS_REMOTE_CONFIG)
+    st.capabilities = UInt64(
+        CAP_REPORTS_STATUS | CAP_REPORTS_HEALTH | CAP_REPORTS_REMOTE_CONFIG
+    )
     st.has_remote_config_status = True
     st.remote_config_status.last_hash = body("h")
     st.remote_config_status.status = RCS_APPLYING
-    check(hexs(st.encode()) == lookup(refs, "a2s_status_applying"), "a2s_status_applying")
+    check(
+        hexs(st.encode()) == lookup(refs, "a2s_status_applying"), "a2s_status_applying"
+    )
     var dc = AgentToServer()
     dc.instance_uid = uid()
     dc.sequence_num = 9
@@ -107,11 +111,15 @@ def test_001_agent_to_server(refs: String) raises:
     em.has_health = True
     em.has_effective_config = True
     em.has_remote_config_status = True
-    check(hexs(em.encode()) == lookup(refs, "a2s_empty_msgs"), "present-but-empty sub-messages are written")
+    check(
+        hexs(em.encode()) == lookup(refs, "a2s_empty_msgs"),
+        "present-but-empty sub-messages are written",
+    )
 
 
 def test_002_description_health_config(refs: String) raises:
-    """OPAMP-002: AgentDescription (all AnyValue kinds), ComponentHealth (nested map), EffectiveConfig."""
+    """OPAMP-002: AgentDescription (all AnyValue kinds), ComponentHealth (nested map), EffectiveConfig.
+    """
     var d = desc()
     var m = AgentToServer()
     m.has_description = True
@@ -138,16 +146,25 @@ def test_002_description_health_config(refs: String) raises:
     cfg.instance_uid = uid()
     cfg.sequence_num = 3
     cfg.has_effective_config = True
-    cfg.effective_config.append(AgentConfigFile("", body("receivers:\n  otlp:\n"), "text/yaml"))
-    check(hexs(cfg.encode()) == lookup(refs, "a2s_cfg1"), "effective config with the empty key")
+    cfg.effective_config.append(
+        AgentConfigFile("", body("receivers:\n  otlp:\n"), "text/yaml")
+    )
+    check(
+        hexs(cfg.encode()) == lookup(refs, "a2s_cfg1"),
+        "effective config with the empty key",
+    )
     var e2 = AgentToServer()
     e2.has_effective_config = True
     e2.effective_config.append(AgentConfigFile("empty", List[UInt8]()))
-    check(hexs(e2.encode()) == lookup(refs, "a2s_cfg_empty_obj"), "empty AgentConfigObject entry")
+    check(
+        hexs(e2.encode()) == lookup(refs, "a2s_cfg_empty_obj"),
+        "empty AgentConfigObject entry",
+    )
 
 
 def test_003_server_to_agent(refs: String) raises:
-    """OPAMP-003: ServerToAgent encodes like protobuf (remote config, error, identification, command)."""
+    """OPAMP-003: ServerToAgent encodes like protobuf (remote config, error, identification, command).
+    """
     var a = ServerToAgent()
     a.instance_uid = uid()
     check(hexs(a.encode()) == lookup(refs, "s2a_min"), "s2a_min")
@@ -195,12 +212,23 @@ def test_003_server_to_agent(refs: String) raises:
 
 
 def test_004_decode_python_bytes(refs: String) raises:
-    """OPAMP-004: decoding Python-produced bytes recovers every field and re-encodes identically."""
+    """OPAMP-004: decoding Python-produced bytes recovers every field and re-encodes identically.
+    """
     var raw = unhex(lookup(refs, "a2s_full"))
     var m = AgentToServer.decode(Span(raw))
     check(hexs(m.instance_uid) == "0102030405060708090a0b0c0d0e0f10", "uid")
     check(m.sequence_num == 7 and m.flags == 1, "seq/flags")
-    check(m.capabilities == UInt64(CAP_REPORTS_STATUS | CAP_ACCEPTS_REMOTE_CONFIG | CAP_REPORTS_EFFECTIVE_CONFIG | CAP_REPORTS_HEALTH | CAP_REPORTS_REMOTE_CONFIG), "caps")
+    check(
+        m.capabilities
+        == UInt64(
+            CAP_REPORTS_STATUS
+            | CAP_ACCEPTS_REMOTE_CONFIG
+            | CAP_REPORTS_EFFECTIVE_CONFIG
+            | CAP_REPORTS_HEALTH
+            | CAP_REPORTS_REMOTE_CONFIG
+        ),
+        "caps",
+    )
     check(m.description.find("service.name") == "mojo-otelcol", "description")
     check(len(m.description.non_identifying) == 6, "non-identifying count")
     check(m.description.non_identifying[1].value.i == -5, "negative int")
@@ -209,13 +237,25 @@ def test_004_decode_python_bytes(refs: String) raises:
     check(m.health.start_time_unix_nano == 1700000000123456789, "fixed64 start time")
     check(len(m.health.children) == 2, "health children")
     check(len(m.effective_config) == 3, "effective config files")
-    check(m.remote_config_status.status == RCS_FAILED and m.remote_config_status.error_message == "bad: config", "rcs")
+    check(
+        m.remote_config_status.status == RCS_FAILED
+        and m.remote_config_status.error_message == "bad: config",
+        "rcs",
+    )
     check(len(m.remote_config_status.last_hash) == 32, "rcs hash")
-    check(len(m.custom_capabilities) == 2 and m.custom_capabilities[1] == "b", "custom capabilities")
-    check(hexs(m.encode()) == lookup(refs, "a2s_full"), "a2s_full re-encodes identically")
+    check(
+        len(m.custom_capabilities) == 2 and m.custom_capabilities[1] == "b",
+        "custom capabilities",
+    )
+    check(
+        hexs(m.encode()) == lookup(refs, "a2s_full"), "a2s_full re-encodes identically"
+    )
 
     var h = ComponentHealth.decode(Span(unhex(lookup(refs, "health"))))
-    check(h.child_keys[0] == "pipeline:logs" or h.child_keys[1] == "pipeline:logs", "map keys")
+    check(
+        h.child_keys[0] == "pipeline:logs" or h.child_keys[1] == "pipeline:logs",
+        "map keys",
+    )
     check(hexs(h.encode()) == lookup(refs, "health"), "health re-encodes identically")
 
     var s = ServerToAgent.decode(Span(unhex(lookup(refs, "s2a_remote"))))
@@ -227,29 +267,48 @@ def test_004_decode_python_bytes(refs: String) raises:
         if s.remote_files[i].name == "":
             found = True
             check(s.remote_files[i].content_type == "text/yaml", "content type")
-            check(String(unsafe_from_utf8=Span(s.remote_files[i].body)).startswith("receivers:"), "body")
+            check(
+                String(unsafe_from_utf8=Span(s.remote_files[i].body)).startswith(
+                    "receivers:"
+                ),
+                "body",
+            )
     check(found, "default (empty-name) file")
-    check(hexs(s.encode()) == lookup(refs, "s2a_remote"), "s2a_remote re-encodes identically")
+    check(
+        hexs(s.encode()) == lookup(refs, "s2a_remote"),
+        "s2a_remote re-encodes identically",
+    )
 
     var e = ServerToAgent.decode(Span(unhex(lookup(refs, "s2a_error"))))
-    check(e.has_error and e.error_type == ERR_UNAVAILABLE and e.error_message == "busy", "error")
+    check(
+        e.has_error and e.error_type == ERR_UNAVAILABLE and e.error_message == "busy",
+        "error",
+    )
     check(e.has_retry_info and e.retry_after_ns == 5000000000, "retry")
     var id = ServerToAgent.decode(Span(unhex(lookup(refs, "s2a_ident"))))
-    check(id.has_agent_identification and id.new_instance_uid[0] == 16, "agent identification")
+    check(
+        id.has_agent_identification and id.new_instance_uid[0] == 16,
+        "agent identification",
+    )
     var cm = ServerToAgent.decode(Span(unhex(lookup(refs, "s2a_cmd"))))
     check(cm.has_command and cm.command == 0, "command")
 
 
 def test_005_ignored_messages(refs: String) raises:
-    """OPAMP-005: connection settings offers, packages, custom messages are parsed and ignored safely."""
+    """OPAMP-005: connection settings offers, packages, custom messages are parsed and ignored safely.
+    """
     var s = ServerToAgent.decode(Span(unhex(lookup(refs, "s2a_ignored"))))
     check(s.has_connection_settings and s.has_packages_available, "presence noted")
-    check(hexs(s.instance_uid) == "0102030405060708090a0b0c0d0e0f10", "known fields survive")
+    check(
+        hexs(s.instance_uid) == "0102030405060708090a0b0c0d0e0f10",
+        "known fields survive",
+    )
     check(not s.has_remote_config and not s.has_error, "no spurious fields")
 
 
 def test_006_robustness() raises:
-    """OPAMP-006: truncated and garbage input raises; unknown fields of every wire type are skipped."""
+    """OPAMP-006: truncated and garbage input raises; unknown fields of every wire type are skipped.
+    """
     var raw = unhex(lookup(String("a2s_min 0a100102"), "a2s_min"))  # truncated uid
     var raised = False
     try:
@@ -268,15 +327,22 @@ def test_006_robustness() raises:
     s.instance_uid = uid()
     s.flags = 1
     var ok = s.encode()
-    var extra = unhex("7801" + "75" + "01020304" + "69" + "0102030405060708" + "620201ff")
+    var extra = unhex(
+        "7801" + "75" + "01020304" + "69" + "0102030405060708" + "620201ff"
+    )
     for i in range(len(extra)):
         ok.append(extra[i])
     var d = ServerToAgent.decode(Span(ok))
-    check(d.flags == 1 and len(d.instance_uid) == 16, "known fields survive unknown ones")
+    check(
+        d.flags == 1 and len(d.instance_uid) == 16, "known fields survive unknown ones"
+    )
 
 
 def main() raises:
-    check(sh("python3 tests/pyref/opamp_ref.py > /tmp/mojo_otel_opamp_ref.txt") == 0, "run opamp_ref.py")
+    check(
+        sh("python3 tests/pyref/opamp_ref.py > /tmp/mojo_otel_opamp_ref.txt") == 0,
+        "run opamp_ref.py",
+    )
     var refs = read_text("/tmp/mojo_otel_opamp_ref.txt")
     test_001_agent_to_server(refs)
     test_002_description_health_config(refs)

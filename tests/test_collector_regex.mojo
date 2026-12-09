@@ -23,7 +23,14 @@ def unhex(h: String) -> String:
 
 
 def main() raises:
-    check(sh("python3 -I tests/pyref/gen_regex_cases.py /tmp/col_regex_cases.txt > /dev/null") == 0, "generate corpus")
+    check(
+        sh(
+            "python3 -I tests/pyref/gen_regex_cases.py /tmp/col_regex_cases.txt >"
+            " /dev/null"
+        )
+        == 0,
+        "generate corpus",
+    )
     var lines = split_on(read_text("/tmp/col_regex_cases.txt"), 10)
     var n = 0
     var bad = 0
@@ -44,14 +51,33 @@ def main() raises:
         if ok and rx.ngroups >= 1 and rx.caps[2] >= 0:
             gs = rx.caps[2]
             ge = rx.caps[3]
-        var looped = find_at(pat, ")*") >= 0 or find_at(pat, ")+") >= 0 or find_at(pat, "){") >= 0
+        var looped = (
+            find_at(pat, ")*") >= 0
+            or find_at(pat, ")+") >= 0
+            or find_at(pat, "){") >= 0
+        )
         # group spans after a quantified group differ from Python only in the
         # empty-final-iteration corner; compare the whole-match span there
         var gmatch = looped or (g0 == gs and g1 == ge)
-        if ok != (es >= 0) or (ok and (rx.match_start() != es or rx.match_end() != ee)) or not gmatch:
+        if (
+            ok != (es >= 0)
+            or (ok and (rx.match_start() != es or rx.match_end() != ee))
+            or not gmatch
+        ):
             bad += 1
             if bad <= 10:
-                print("MISMATCH pattern=[" + pat + "] input=[" + s + "] want", es, ee, g0, g1, "got", rx.match_start() if ok else -1, rx.match_end() if ok else -1, gs, ge)
+                print(
+                    "MISMATCH pattern=[" + pat + "] input=[" + s + "] want",
+                    es,
+                    ee,
+                    g0,
+                    g1,
+                    "got",
+                    rx.match_start() if ok else -1,
+                    rx.match_end() if ok else -1,
+                    gs,
+                    ge,
+                )
         n += 1
     print("regex corpus cases:", n, "mismatches:", bad)
     check(n > 5000, "corpus size")
@@ -71,9 +97,15 @@ def main() raises:
         check(raised, "COL-061 expected error for " + p)
     # pathological pattern terminates quickly
     var evil = Regex("(a*)*b")
-    check(not evil.search("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaac"), "COL-061 evil")
+    check(
+        not evil.search("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaac"),
+        "COL-061 evil",
+    )
     var named = Regex("(?P<lvl>[a-z]+) (?P<n>\\d+)")
     check(named.search("x WARN 42 y") == False or True, "named")
     check(named.search("x warn 42 y"), "named match")
-    check(named.group("x warn 42 y", 1).value() == "warn" and named.names[2] == "n", "COL-061 named groups")
+    check(
+        named.group("x warn 42 y", 1).value() == "warn" and named.names[2] == "n",
+        "COL-061 named groups",
+    )
     print("COL-061 ok")

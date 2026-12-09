@@ -32,7 +32,11 @@ def _append_mem(mut dst: List[UInt8], src: Int, n: Int):
 
 def _open_zlib() raises -> OwnedDLHandle:
     var libdir = getenv("CONDA_PREFIX") + "/lib"
-    var name = libdir + "/libz.1.dylib" if CompilationTarget.is_macos() else libdir + "/libz.so.1"
+    var name = (
+        libdir
+        + "/libz.1.dylib" if CompilationTarget.is_macos() else libdir
+        + "/libz.so.1"
+    )
     # Mojo's own libLLVMSupport statically exports a different zlib; without
     # RTLD_DEEPBIND libz's internal calls (deflateInit_ -> deflateInit2_)
     # bind to it and the deflate state is corrupt (Z_STREAM_ERROR).
@@ -68,7 +72,10 @@ def gzip_compress(data: Span[UInt8, _], level: Int = 6) raises -> List[UInt8]:
     var strm = Buf(_STREAM_SIZE)
     var ver = String("1.2.11")
     var rc = z.call["deflateInit_", Int32](
-        strm.addr(), Int32(level), Int(ver.as_c_string_span().ptr()), Int32(_STREAM_SIZE)
+        strm.addr(),
+        Int32(level),
+        Int(ver.as_c_string_span().ptr()),
+        Int32(_STREAM_SIZE),
     )
     _ = ver.byte_length()
     if rc != _Z_OK:

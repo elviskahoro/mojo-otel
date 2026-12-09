@@ -11,7 +11,12 @@ from mojo_otel.arrow.testing import write_file, run_checker
 from mojo_otel.otap.logs import OtapLogsEncoder
 from mojo_otel.otap.metrics import OtapMetricsEncoder
 from mojo_otel.otap.traces import OtapTracesEncoder, split_span_groups
-from mojo_otel.sdk.metrics import Metric, MetricGroup, NumberDataPoint, HistogramDataPoint
+from mojo_otel.sdk.metrics import (
+    Metric,
+    MetricGroup,
+    NumberDataPoint,
+    HistogramDataPoint,
+)
 from mojo_otel.sdk.trace import Span, SpanGroup
 from mojo_otel.sdk.types import AnyValue, KeyValue, LogGroup, LogRecord, Resource, Scope
 from tests.pyref.harness import check

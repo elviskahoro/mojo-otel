@@ -15,7 +15,12 @@ from std.os import getenv
 
 from mojo_otel.otap.exporter import OtapLogExporter
 from mojo_otel.sdk.types import AnyValue, KeyValue, LogRecord, Resource
-from tests.pyref.colproc import collector_alive, collector_cmd, signal_collector, wait_health
+from tests.pyref.colproc import (
+    collector_alive,
+    collector_cmd,
+    signal_collector,
+    wait_health,
+)
 from tests.pyref.harness import check, read_text, sh, sleep_ms
 
 comptime CFG = """
@@ -71,7 +76,15 @@ def run() raises:
     with open("/tmp/col_fuzz.yaml", "w") as f:
         f.write(String(CFG))
     _ = sh("rm -f /tmp/col_fuzz.log /tmp/col_fuzz.pid")
-    check(sh(collector_cmd("/tmp/col_fuzz.yaml", "/tmp/col_fuzz.log", "/tmp/col_fuzz.pid")) == 0, "start")
+    check(
+        sh(
+            collector_cmd(
+                "/tmp/col_fuzz.yaml", "/tmp/col_fuzz.log", "/tmp/col_fuzz.pid"
+            )
+        )
+        == 0,
+        "start",
+    )
     var ok = wait_health(14733)
     if not ok:
         _ = signal_collector("/tmp/col_fuzz.yaml", "/tmp/col_fuzz.pid", "TERM")
@@ -80,17 +93,26 @@ def run() raises:
     # the pid of the collector process (with `mojo run` it is the wrapper's child)
     var pid_cmd = String("$(cat /tmp/col_fuzz.pid)")
     if getenv("MOJO_OTELCOL_BIN") == "":
-        pid_cmd = String("$(pgrep -f 'main.mojo --config /tmp/col_fuzz.yaml' | tail -1)")
+        pid_cmd = String(
+            "$(pgrep -f 'main.mojo --config /tmp/col_fuzz.yaml' | tail -1)"
+        )
     var only = getenv("FUZZ_ONLY")
     var cmd = (
-        "python3 tests/pyref/fuzz_driver.py --pid " + pid_cmd
+        "python3 tests/pyref/fuzz_driver.py --pid "
+        + pid_cmd
         + " --grpc 14730 --http 14731 --otap 14732 --health 14733"
     )
     if only != "":
         cmd += " --only " + only
     var rc = sh(cmd)
-    check(collector_alive("/tmp/col_fuzz.yaml", "/tmp/col_fuzz.pid"), "FUZZ-200 collector process is gone; see /tmp/col_fuzz.log")
-    check(rc == 0, "FUZZ-200..211 chaos driver reported failures (exit " + String(rc) + ")")
+    check(
+        collector_alive("/tmp/col_fuzz.yaml", "/tmp/col_fuzz.pid"),
+        "FUZZ-200 collector process is gone; see /tmp/col_fuzz.log",
+    )
+    check(
+        rc == 0,
+        "FUZZ-200..211 chaos driver reported failures (exit " + String(rc) + ")",
+    )
 
     # a real OTAP stream still works after the abuse
     var res = Resource()
@@ -101,7 +123,10 @@ def run() raises:
         lr.attributes.append(KeyValue("n", AnyValue(i)))
         ax.emit(lr^)
     ax.shutdown()
-    check(ax.exported == 100 and ax.dropped == 0, "FUZZ-211 valid OTAP after fuzzing: exported " + String(ax.exported))
+    check(
+        ax.exported == 100 and ax.dropped == 0,
+        "FUZZ-211 valid OTAP after fuzzing: exported " + String(ax.exported),
+    )
     print("FUZZ-211 valid OTAP stream accepted after fuzzing")
 
     # graceful shutdown still works

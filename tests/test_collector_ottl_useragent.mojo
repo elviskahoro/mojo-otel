@@ -12,7 +12,10 @@ from tests.pyref.harness import check
 
 def expect(ua: String, fam: String, ver: String, osn: String, osv: String) raises:
     var r = parse_user_agent(ua)
-    check(r[0] == fam and r[1] == ver and r[2] == osn and r[3] == osv, "UserAgent " + ua + " -> " + r[0] + "|" + r[1] + "|" + r[2] + "|" + r[3])
+    check(
+        r[0] == fam and r[1] == ver and r[2] == osn and r[3] == osv,
+        "UserAgent " + ua + " -> " + r[0] + "|" + r[1] + "|" + r[2] + "|" + r[3],
+    )
 
 
 def main() raises:
@@ -25,8 +28,25 @@ def main() raises:
             var rx = Regex(pat)
             _ = rx.search("Mozilla/5.0")
         except e:
-            check(False, "COL-1392 record " + String(i) + " does not compile: " + pat + ": " + String(e))
+            check(
+                False,
+                "COL-1392 record "
+                + String(i)
+                + " does not compile: "
+                + pat
+                + ": "
+                + String(e),
+            )
     expect("curl/7.81.0", "curl", "7.81.0", "Other", "")
-    expect("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36", "Chrome", "120.0.0", "Windows", "10")
+    expect(
+        (
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like"
+            " Gecko) Chrome/120.0.0.0 Safari/537.36"
+        ),
+        "Chrome",
+        "120.0.0",
+        "Windows",
+        "10",
+    )
     expect("", "Other", "", "Other", "")
     print("COL-1392 ok")

@@ -17,7 +17,12 @@ from std.ffi import external_call
 from mojo_otel.collector.config import parse_config, parse_workers
 from mojo_otel.collector.pipeline import Collector, open_hup_fd, open_stop_signalfd
 from mojo_otel.opamp.manager import run_managed
-from mojo_otel.collector.supervisor import EXIT_STARTUP, cpu_count, run_supervisor, write_text
+from mojo_otel.collector.supervisor import (
+    EXIT_STARTUP,
+    cpu_count,
+    run_supervisor,
+    write_text,
+)
 from mojo_otel.collector.util import mono_ms, setenv
 
 comptime VERSION = "0.1.0"
@@ -31,7 +36,10 @@ def _read(path: String) raises -> String:
 
 
 def _usage():
-    print("usage: mojo-otelcol [validate] --config <file> [--workers N|auto] [--exit-when-done] [--stats] | --version")
+    print(
+        "usage: mojo-otelcol [validate] --config <file> [--workers N|auto]"
+        " [--exit-when-done] [--stats] | --version"
+    )
 
 
 def main() raises:
@@ -95,7 +103,10 @@ def main() raises:
         # SO_REUSEPORT does not load-balance on macOS (the kernel hands every
         # connection to one socket) and workers lean on Linux PR_SET_PDEATHSIG.
         if workers > 1 and worker_id < 0:
-            print("warning: --workers > 1 is Linux-only; running a single process on macOS")
+            print(
+                "warning: --workers > 1 is Linux-only; running a single process on"
+                " macOS"
+            )
             workers = 1
     if validate:
         _ = Collector.build(cfg)
@@ -114,7 +125,9 @@ def main() raises:
         setenv("MOJO_OTELCOL_WORKER_ID", String(worker_id))
         setenv("MOJO_OTELCOL_WORKERS", String(workers))
         comptime if not CompilationTarget.is_macos():
-            _ = external_call["prctl", Int32](Int32(1), Int(15))  # PR_SET_PDEATHSIG, SIGTERM
+            _ = external_call["prctl", Int32](
+                Int32(1), Int(15)
+            )  # PR_SET_PDEATHSIG, SIGTERM
     if worker_id < 0:
         # single process: managed loop (SIGHUP reload, opamp extension)
         var sfd = open_stop_signalfd()

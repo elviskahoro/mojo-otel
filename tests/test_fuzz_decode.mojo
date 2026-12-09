@@ -11,9 +11,18 @@ A crash prints the last `iter` line: rerun with FUZZ_ONLY and FUZZ_SEED."""
 
 from std.os import getenv
 
-from mojo_otel.collector.otlp_json_in import decode_logs_json, decode_metrics_json, decode_traces_json
+from mojo_otel.collector.otlp_json_in import (
+    decode_logs_json,
+    decode_metrics_json,
+    decode_traces_json,
+)
 from mojo_otel.h2.hpack import HpackDecoder
-from mojo_otel.otap.decode import OtapDecodeState, decode_logs, decode_metrics, decode_traces
+from mojo_otel.otap.decode import (
+    OtapDecodeState,
+    decode_logs,
+    decode_metrics,
+    decode_traces,
+)
 from mojo_otel.otap.logs import OtapLogsEncoder
 from mojo_otel.otap.metrics import OtapMetricsEncoder
 from mojo_otel.otap.traces import OtapTracesEncoder
@@ -215,7 +224,15 @@ def run_otap(kind: Int, iters: Int, seed: Int) raises:
             _ = _dec(kind, corpus[len(corpus) - 1], st)
         except:
             pass
-    print("FUZZ-10" + String(kind), "otap kind", kind, "decoded", decoded, "rejected", rejected)
+    print(
+        "FUZZ-10" + String(kind),
+        "otap kind",
+        kind,
+        "decoded",
+        decoded,
+        "rejected",
+        rejected,
+    )
 
 
 def _dec(kind: Int, bar: BatchArrowRecords, mut st: OtapDecodeState) raises -> Int:
@@ -438,7 +455,10 @@ def run_depth() raises:
             _ = decode_logs_request(Span(deep_pb(depth, True)))
         except:
             rejected += 1
-    check(rejected >= 1, "FUZZ-108 deep AnyValue protobuf must be rejected beyond the limit")
+    check(
+        rejected >= 1,
+        "FUZZ-108 deep AnyValue protobuf must be rejected beyond the limit",
+    )
     # JSON: nested arrays in an attribute value and in the body
     for depth in [10, 100, 1000, 20000]:
         var s = String("")
@@ -449,7 +469,9 @@ def run_depth() raises:
             s += "]"
         var doc = (
             '{"resourceLogs":[{"scopeLogs":[{"logRecords":[{"body":{"arrayValue":{"values":[]}},'
-            + '"attributes":[{"key":"k","value":{"stringValue":"' + s + '"}}]}]}]}]}'
+            + '"attributes":[{"key":"k","value":{"stringValue":"'
+            + s
+            + '"}}]}]}]}]}'
         )
         try:
             _ = decode_logs_json(doc)
@@ -464,7 +486,8 @@ def run_depth() raises:
             nest += "]}}"
         var doc2 = (
             '{"resourceLogs":[{"scopeLogs":[{"logRecords":[{"attributes":[{"key":"k","value":'
-            + nest + "}]}]}]}]}"
+            + nest
+            + "}]}]}]}]}"
         )
         try:
             _ = decode_logs_json(doc2)
@@ -518,7 +541,9 @@ def run_regressions() raises:
     ok.append(0x82)  # :method GET
     ok.append(0x86)  # :scheme http
     var hs = d.decode(Span(ok))
-    check(len(hs) == 2 and hs[0].name == ":method", "FUZZ-121 plain HPACK still decodes")
+    check(
+        len(hs) == 2 and hs[0].name == ":method", "FUZZ-121 plain HPACK still decodes"
+    )
     # FUZZ-105: `[1}` made the flow parser loop (and allocate) forever
     var raised = False
     try:
@@ -536,14 +561,23 @@ def run_regressions() raises:
         raised = True
     check(raised, "FUZZ-105 5000 nested brackets must be rejected")
     # FUZZ-130: \u surrogates (chr() aborts the process on them)
-    var doc = (
-        '{"resourceLogs":[{"scopeLogs":[{"logRecords":[{"body":{"stringValue":"a\\ud83d\\ude00b\\ud800c\\udfffd"}}]}]}]}'
-    )
+    var doc = '{"resourceLogs":[{"scopeLogs":[{"logRecords":[{"body":{"stringValue":"a\\ud83d\\ude00b\\ud800c\\udfffd"}}]}]}]}'
     var g = decode_logs_json(doc)
     check(len(g) == 1 and len(g[0].records) == 1, "FUZZ-130 surrogate escapes decode")
     var body = g[0].records[0].body
-    var want = "a" + String(chr(0x1F600)) + "b" + String(chr(0xFFFD)) + "c" + String(chr(0xFFFD)) + "d"
-    check(body == want, "FUZZ-130 surrogate pair joined, lone surrogates replaced: " + body)
+    var want = (
+        "a"
+        + String(chr(0x1F600))
+        + "b"
+        + String(chr(0xFFFD))
+        + "c"
+        + String(chr(0xFFFD))
+        + "d"
+    )
+    check(
+        body == want,
+        "FUZZ-130 surrogate pair joined, lone surrogates replaced: " + body,
+    )
     print("FUZZ regressions ok")
 
 
@@ -560,7 +594,9 @@ def main() raises:
     if only == "" or only == "regress":
         run_regressions()
     if getenv("FUZZ_REPRO") != "":
-        repro_otap(Int(getenv("FUZZ_KIND")), Int(getenv("FUZZ_UPTO")), getenv("FUZZ_REPRO"))
+        repro_otap(
+            Int(getenv("FUZZ_KIND")), Int(getenv("FUZZ_UPTO")), getenv("FUZZ_REPRO")
+        )
         return
     if only == "" or only == "logs":
         run_otap(0, iters, seed)

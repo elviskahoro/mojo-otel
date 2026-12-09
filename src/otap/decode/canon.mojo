@@ -110,8 +110,13 @@ def dump_any(v: AnyValue) -> String:
     var entries = List[String]()
     for i in range(len(v.items)):
         entries.append(
-            "(" + String(v.keys[i].byte_length()) + ":" + v.keys[i] + ")="
-            + dump_any(v.items[i][]) + ","
+            "("
+            + String(v.keys[i].byte_length())
+            + ":"
+            + v.keys[i]
+            + ")="
+            + dump_any(v.items[i][])
+            + ","
         )
     sort_strings(entries)
     var out = String("{")
@@ -125,7 +130,11 @@ def dump_attrs(kvs: List[KeyValue]) -> String:
     var l = List[String]()
     for i in range(len(kvs)):
         l.append(
-            "(" + String(kvs[i].key.byte_length()) + ":" + kvs[i].key + ")="
+            "("
+            + String(kvs[i].key.byte_length())
+            + ":"
+            + kvs[i].key
+            + ")="
             + dump_any(kvs[i].value)
         )
     sort_strings(l)
@@ -138,10 +147,23 @@ def dump_attrs(kvs: List[KeyValue]) -> String:
 
 def _head(r: Resource, s: Scope) -> String:
     return (
-        "R" + dump_attrs(r.attributes) + "|" + r.schema_url + "|"
-        + String(r.dropped_attributes_count) + " S(" + s.name + ")(" + s.version + ")"
-        + dump_attrs(s.attributes) + "|" + s.schema_url + "|"
-        + String(s.dropped_attributes_count) + " "
+        "R"
+        + dump_attrs(r.attributes)
+        + "|"
+        + r.schema_url
+        + "|"
+        + String(r.dropped_attributes_count)
+        + " S("
+        + s.name
+        + ")("
+        + s.version
+        + ")"
+        + dump_attrs(s.attributes)
+        + "|"
+        + s.schema_url
+        + "|"
+        + String(s.dropped_attributes_count)
+        + " "
     )
 
 
@@ -153,12 +175,30 @@ def canon_logs(groups: List[LogGroup]) -> List[String]:
         for i in range(len(grp.records)):
             ref r = grp.records[i]
             out.append(
-                head + "L t" + String(r.time_unix_nano) + " o"
-                + String(r.observed_time_unix_nano) + " sev" + String(r.severity_number)
-                + " " + r.severity_text + " body" + dump_any(r.body_any()) + " "
-                + dump_attrs(r.attributes) + " tid" + idhex(r.trace_id) + " sid"
-                + idhex(r.span_id) + " f" + String(r.flags) + " dr"
-                + String(r.dropped_attributes_count) + " ev(" + r.event_name + ")"
+                head
+                + "L t"
+                + String(r.time_unix_nano)
+                + " o"
+                + String(r.observed_time_unix_nano)
+                + " sev"
+                + String(r.severity_number)
+                + " "
+                + r.severity_text
+                + " body"
+                + dump_any(r.body_any())
+                + " "
+                + dump_attrs(r.attributes)
+                + " tid"
+                + idhex(r.trace_id)
+                + " sid"
+                + idhex(r.span_id)
+                + " f"
+                + String(r.flags)
+                + " dr"
+                + String(r.dropped_attributes_count)
+                + " ev("
+                + r.event_name
+                + ")"
             )
     sort_strings(out)
     return out^
@@ -175,29 +215,63 @@ def canon_spans(groups: List[SpanGroup]) -> List[String]:
             var evs = List[String]()
             for e in range(len(s.events)):
                 evs.append(
-                    "E" + String(s.events[e].time_unix_nano) + " " + s.events[e].name
-                    + dump_attrs(s.events[e].attributes) + "d"
+                    "E"
+                    + String(s.events[e].time_unix_nano)
+                    + " "
+                    + s.events[e].name
+                    + dump_attrs(s.events[e].attributes)
+                    + "d"
                     + String(s.events[e].dropped_attributes_count)
                 )
             sort_strings(evs)
             var lks = List[String]()
             for e in range(len(s.links)):
                 lks.append(
-                    "K" + idhex(s.links[e].trace_id) + "/" + idhex(s.links[e].span_id)
-                    + " " + s.links[e].trace_state + dump_attrs(s.links[e].attributes)
-                    + "d" + String(s.links[e].dropped_attributes_count) + "f"
+                    "K"
+                    + idhex(s.links[e].trace_id)
+                    + "/"
+                    + idhex(s.links[e].span_id)
+                    + " "
+                    + s.links[e].trace_state
+                    + dump_attrs(s.links[e].attributes)
+                    + "d"
+                    + String(s.links[e].dropped_attributes_count)
+                    + "f"
                     + String(s.links[e].flags)
                 )
             sort_strings(lks)
             var line = (
-                head + "T tid" + idhex(s.trace_id) + " sid" + idhex(s.span_id) + " p"
-                + idhex(s.parent_span_id) + " ts(" + s.trace_state + ") " + s.name
-                + " k" + String(s.kind) + " " + String(s.start_time_unix_nano) + "-"
-                + String(end) + " " + dump_attrs(s.attributes) + " st"
-                + String(s.status.code) + "(" + s.status.message + ") da"
-                + String(s.dropped_attributes_count) + " de"
-                + String(s.dropped_events_count) + " dl"
-                + String(s.dropped_links_count) + " f" + String(s.flags)
+                head
+                + "T tid"
+                + idhex(s.trace_id)
+                + " sid"
+                + idhex(s.span_id)
+                + " p"
+                + idhex(s.parent_span_id)
+                + " ts("
+                + s.trace_state
+                + ") "
+                + s.name
+                + " k"
+                + String(s.kind)
+                + " "
+                + String(s.start_time_unix_nano)
+                + "-"
+                + String(end)
+                + " "
+                + dump_attrs(s.attributes)
+                + " st"
+                + String(s.status.code)
+                + "("
+                + s.status.message
+                + ") da"
+                + String(s.dropped_attributes_count)
+                + " de"
+                + String(s.dropped_events_count)
+                + " dl"
+                + String(s.dropped_links_count)
+                + " f"
+                + String(s.flags)
             )
             for e in range(len(evs)):
                 line += " " + evs[e]
@@ -218,8 +292,15 @@ def _exemplars(l: List[Exemplar]) -> String:
         elif e.has_value:
             v = dbl(e.double_value)
         xs.append(
-            "X" + String(e.time_unix_nano) + " " + v + " " + idhex(e.trace_id) + "/"
-            + idhex(e.span_id) + dump_attrs(e.filtered_attributes)
+            "X"
+            + String(e.time_unix_nano)
+            + " "
+            + v
+            + " "
+            + idhex(e.trace_id)
+            + "/"
+            + idhex(e.span_id)
+            + dump_attrs(e.filtered_attributes)
         )
     sort_strings(xs)
     var out = String("[")
@@ -245,15 +326,29 @@ def _points(m: Metric) -> List[String]:
         ref p = m.number_points[i]
         var v = "i" + String(p.int_value) if p.is_int else dbl(p.double_value)
         l.append(
-            "N" + String(p.start_time_unix_nano) + " " + String(p.time_unix_nano)
-            + " " + v + " f" + String(p.flags) + dump_attrs(p.attributes)
+            "N"
+            + String(p.start_time_unix_nano)
+            + " "
+            + String(p.time_unix_nano)
+            + " "
+            + v
+            + " f"
+            + String(p.flags)
+            + dump_attrs(p.attributes)
             + _exemplars(p.exemplars)
         )
     for i in range(len(m.histogram_points)):
         ref p = m.histogram_points[i]
         var s = (
-            "H" + String(p.start_time_unix_nano) + " " + String(p.time_unix_nano)
-            + " c" + String(p.count) + " " + _sum(p.has_sum, p.sum) + " b["
+            "H"
+            + String(p.start_time_unix_nano)
+            + " "
+            + String(p.time_unix_nano)
+            + " c"
+            + String(p.count)
+            + " "
+            + _sum(p.has_sum, p.sum)
+            + " b["
         )
         for k in range(len(p.bucket_counts)):
             s += String(p.bucket_counts[k]) + ","
@@ -268,10 +363,24 @@ def _points(m: Metric) -> List[String]:
     for i in range(len(m.exp_histogram_points)):
         ref p = m.exp_histogram_points[i]
         var s = (
-            "P" + String(p.start_time_unix_nano) + " " + String(p.time_unix_nano)
-            + " c" + String(p.count) + " " + _sum(p.has_sum, p.sum) + " sc" + String(p.scale)
-            + " z" + String(p.zero_count) + " zt" + dbl(p.zero_threshold) + " +"
-            + _buckets(p.positive) + " -" + _buckets(p.negative)
+            "P"
+            + String(p.start_time_unix_nano)
+            + " "
+            + String(p.time_unix_nano)
+            + " c"
+            + String(p.count)
+            + " "
+            + _sum(p.has_sum, p.sum)
+            + " sc"
+            + String(p.scale)
+            + " z"
+            + String(p.zero_count)
+            + " zt"
+            + dbl(p.zero_threshold)
+            + " +"
+            + _buckets(p.positive)
+            + " -"
+            + _buckets(p.negative)
         )
         s += " min" + (dbl(p.min) if p.has_min else String("-"))
         s += " max" + (dbl(p.max) if p.has_max else String("-"))
@@ -280,8 +389,15 @@ def _points(m: Metric) -> List[String]:
     for i in range(len(m.summary_points)):
         ref p = m.summary_points[i]
         var s = (
-            "Q" + String(p.start_time_unix_nano) + " " + String(p.time_unix_nano)
-            + " c" + String(p.count) + " " + dbl(p.sum) + " ["
+            "Q"
+            + String(p.start_time_unix_nano)
+            + " "
+            + String(p.time_unix_nano)
+            + " c"
+            + String(p.count)
+            + " "
+            + dbl(p.sum)
+            + " ["
         )
         for k in range(len(p.quantiles)):
             s += dbl(p.quantiles[k].quantile) + ":" + dbl(p.quantiles[k].value) + ","
@@ -299,7 +415,14 @@ def canon_metrics(groups: List[MetricGroup]) -> List[String]:
         for i in range(len(grp.metrics)):
             ref m = grp.metrics[i]
             var line = (
-                head + "M " + m.name + " (" + m.description + ") (" + m.unit + ") k"
+                head
+                + "M "
+                + m.name
+                + " ("
+                + m.description
+                + ") ("
+                + m.unit
+                + ") k"
                 + String(m.kind)
             )
             if (
@@ -320,7 +443,7 @@ def canon_metrics(groups: List[MetricGroup]) -> List[String]:
 
 
 def first_diff(a: List[String], b: List[String]) -> String:
-    """"" when equal, else a description of the first difference."""
+    """ "" when equal, else a description of the first difference."""
     if len(a) != len(b):
         return "count " + String(len(a)) + " != " + String(len(b))
     for i in range(len(a)):

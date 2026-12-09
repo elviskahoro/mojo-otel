@@ -8,8 +8,18 @@ are decoded in Mojo (one `OtapDecodeState` per captured gRPC stream) and
 compared canonically with what was sent (030 logs, 031 traces, 032 metrics)."""
 
 from mojo_otel.http.client import HttpClient
-from mojo_otel.otap.decode import OtapDecodeState, decode_logs, decode_metrics, decode_traces
-from mojo_otel.otap.decode.canon import canon_logs, canon_metrics, canon_spans, first_diff
+from mojo_otel.otap.decode import (
+    OtapDecodeState,
+    decode_logs,
+    decode_metrics,
+    decode_traces,
+)
+from mojo_otel.otap.decode.canon import (
+    canon_logs,
+    canon_metrics,
+    canon_spans,
+    first_diff,
+)
 from mojo_otel.otlp.json import encode_log_groups
 from mojo_otel.otlp.json_metrics import encode_metric_groups
 from mojo_otel.otlp.json_traces import encode_trace_groups
@@ -29,7 +39,9 @@ comptime OUT = "/tmp/otapdec_out"
 
 def post(mut c: HttpClient, path: String, body: String) raises:
     var h = List[String]()
-    var r = c.post("http://127.0.0.1:14498" + path, body.as_bytes(), "application/json", h)
+    var r = c.post(
+        "http://127.0.0.1:14498" + path, body.as_bytes(), "application/json", h
+    )
     check(r.status == 200, "POST " + path + " status " + String(r.status))
 
 
@@ -88,13 +100,20 @@ def diff(label: String, want: List[String], got: List[String]) raises:
 def main() raises:
     check(sh("bash scripts/fetch_otelcol.sh") == 0, "fetch collector")
     _ = sh("rm -rf " + OUT + " && mkdir -p " + OUT)
-    _ = sh("mojo run -I build -I . tests/pyref/zstd_capture.mojo " + OUT + " 14497 280 > /tmp/otapdec_server.log 2>&1 &")
+    _ = sh(
+        "mojo run -I build -I . tests/pyref/zstd_capture.mojo "
+        + OUT
+        + " 14497 280 > /tmp/otapdec_server.log 2>&1 &"
+    )
     for _ in range(900):
         if sh("test -f " + OUT + "/ready") == 0:
             break
         sleep_ms(100)
     check(sh("test -f " + OUT + "/ready") == 0, "capture server did not start")
-    _ = sh("build/otelcol/otelcol-contrib --config tests/pyref/otelcol_otapdec.yaml > /tmp/otapdec_col.log 2>&1 & echo $! > /tmp/otapdec_col.pid")
+    _ = sh(
+        "build/otelcol/otelcol-contrib --config tests/pyref/otelcol_otapdec.yaml >"
+        " /tmp/otapdec_col.log 2>&1 & echo $! > /tmp/otapdec_col.pid"
+    )
     var up = False
     for _ in range(100):
         if sh("grep -q 'Everything is ready' /tmp/otapdec_col.log") == 0:
@@ -202,7 +221,13 @@ def main() raises:
         for g in range(len(gs)):
             got_logs.append(gs[g].copy())
     diff("logs", canon_logs(sent_logs), canon_logs(got_logs))
-    print("OTAP-DEC-030 ok: logs from", len(bars), "captured batches,", len(sids), "stream(s)")
+    print(
+        "OTAP-DEC-030 ok: logs from",
+        len(bars),
+        "captured batches,",
+        len(sids),
+        "stream(s)",
+    )
 
     var got_spans = List[SpanGroup]()
     bars = captured("traces")

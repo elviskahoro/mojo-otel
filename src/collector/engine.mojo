@@ -66,7 +66,9 @@ struct ExporterSlot(Movable):
     var pq: List[PersistentQueue]  # 0 or 1 element: sending_queue.storage
     var storage_id: String
 
-    def __init__(out self, id: String, var exp: ExporterVariant, settings: Node, stat: Int) raises:
+    def __init__(
+        out self, id: String, var exp: ExporterVariant, settings: Node, stat: Int
+    ) raises:
         self.id = id
         self.exp = exp^
         self.stat = stat
@@ -80,8 +82,17 @@ struct ExporterSlot(Movable):
         self.max_elapsed_ms = rt.dur_ms("max_elapsed_time", 300000)
         self.multiplier = rt.float_("multiplier", 1.5)
         self.randomization = rt.float_("randomization_factor", 0.5)
-        if self.multiplier < 1.0 or self.randomization < 0.0 or self.randomization > 1.0:
-            raise Error("exporter '" + id + "': retry_on_failure multiplier must be >= 1 and randomization_factor in [0,1]")
+        if (
+            self.multiplier < 1.0
+            or self.randomization < 0.0
+            or self.randomization > 1.0
+        ):
+            raise Error(
+                "exporter '"
+                + id
+                + "': retry_on_failure multiplier must be >= 1 and randomization_factor"
+                " in [0,1]"
+            )
         self.rng = 88172645463325252
         self.pq = List[PersistentQueue]()
         self.storage_id = sq.str_("storage")
@@ -107,7 +118,9 @@ struct ExporterSlot(Movable):
         var r = Int(d)
         return r if r > 0 else 1
 
-    def attach_storage(mut self, dir: String, fsync: Bool, max_bytes: Int, now: Int) raises:
+    def attach_storage(
+        mut self, dir: String, fsync: Bool, max_bytes: Int, now: Int
+    ) raises:
         """Open the persistent queue and replay unacked batches (in order)."""
         var q = PersistentQueue(dir, self.id, fsync, max_bytes)
         var rec = q.recover()
@@ -133,7 +146,10 @@ struct ExporterSlot(Movable):
             if len(self.queue) >= self.queue_size:
                 metrics.stats[self.stat].refused += items
                 metrics.add_sig(self.stat, 1, nl, ns, nm)
-                metrics.log.warn("Dropping data because the sending queue is full", [kv_s("exporter", self.id), kv_i("dropped_items", items)])
+                metrics.log.warn(
+                    "Dropping data because the sending queue is full",
+                    [kv_s("exporter", self.id), kv_i("dropped_items", items)],
+                )
                 return False
             var seq = -1
             if len(self.pq) > 0:
@@ -160,9 +176,15 @@ struct ExporterSlot(Movable):
             except e:
                 attempts += 1
                 metrics.stats[self.stat].attempt_fail += 1
-                metrics.log.error("Exporting failed", [kv_s("exporter", self.id), kv_s("error", String(e))])
+                metrics.log.error(
+                    "Exporting failed",
+                    [kv_s("exporter", self.id), kv_s("error", String(e))],
+                )
                 var wait = self._backoff(attempts)
-                if not self.retry_enabled or (mono_ms() - start) + wait > self.max_elapsed_ms:
+                if (
+                    not self.retry_enabled
+                    or (mono_ms() - start) + wait > self.max_elapsed_ms
+                ):
                     metrics.stats[self.stat].failed += items
                     metrics.add_sig(self.stat, 3, nl, ns, nm)
                     return True
@@ -196,8 +218,13 @@ struct ExporterSlot(Movable):
             self.queue[0].attempts += 1
             metrics.stats[self.stat].attempt_fail += 1
             metrics.log.error(
-                "Exporting failed. Will retry the request after interval." if self.retry_enabled and not force else "Exporting failed. Dropping data.",
-                [kv_s("exporter", self.id), kv_s("error", err), kv_i("dropped_items", items)],
+                "Exporting failed. Will retry the request after interval." if self.retry_enabled
+                and not force else "Exporting failed. Dropping data.",
+                [
+                    kv_s("exporter", self.id),
+                    kv_s("error", err),
+                    kv_i("dropped_items", items),
+                ],
             )
             var wait = self._backoff(self.queue[0].attempts)
             var elapsed = now - self.queue[0].first_at
@@ -285,8 +312,9 @@ struct Engine(Movable):
         if accepted == 0 and n > 0:
             raise Error("all exporters refused the data (sending queues full)")
 
-
-    def _run_from(mut self, pi: Int, stage: Int, var batches: List[Batch], now: Int) raises:
+    def _run_from(
+        mut self, pi: Int, stage: Int, var batches: List[Batch], now: Int
+    ) raises:
         var cur = batches^
         var n = len(self.pipelines[pi].processors)
         for s in range(stage, n):
@@ -304,7 +332,10 @@ struct Engine(Movable):
                     proc_process(self.pipelines[pi].processors[s], owned^, now, next)
                     self.metrics.stats[st].accepted += items
                     self.metrics.add_sig(st, 0, nl, ns, nm)
-                    if s < len(self.pipelines[pi].proc_types) and self.pipelines[pi].proc_types[s] == "batch":
+                    if (
+                        s < len(self.pipelines[pi].proc_types)
+                        and self.pipelines[pi].proc_types[s] == "batch"
+                    ):
                         for k in range(before, len(next)):
                             self.metrics.observe_batch(st, next[k].item_count(), False)
                 except e:
@@ -318,8 +349,9 @@ struct Engine(Movable):
                 swap(owned, cur[i])
                 self._fanout(pi, owned^, now)
 
-
-    def dispatch(mut self, rx: Int, var b: Batch, now: Int, transport: Int = 0) -> Tuple[Bool, String]:
+    def dispatch(
+        mut self, rx: Int, var b: Batch, now: Int, transport: Int = 0
+    ) -> Tuple[Bool, String]:
         """Run a received batch through every pipeline listing receiver `rx`
         (the batch is consumed; only a second matching pipeline pays a copy).
         Returns (accepted, message)."""
@@ -366,9 +398,15 @@ struct Engine(Movable):
             self.metrics.stats[st].refused += items
             self.metrics.add_sig(st, 1, nl, ns, nm)
             self.metrics.add_tr(st, transport, True, nl, ns, nm)
-            self.metrics.log.warn("Data refused by the pipeline", [kv_s("receiver", self.metrics.stats[st].id), kv_i("refused_items", items), kv_s("reason", msg)])
+            self.metrics.log.warn(
+                "Data refused by the pipeline",
+                [
+                    kv_s("receiver", self.metrics.stats[st].id),
+                    kv_i("refused_items", items),
+                    kv_s("reason", msg),
+                ],
+            )
         return (ok, msg)
-
 
     def next_deadline(self) -> Int:
         var best = -1
@@ -388,9 +426,15 @@ struct Engine(Movable):
             for s in range(len(self.pipelines[pi].processors)):
                 var out = List[Batch]()
                 proc_tick(self.pipelines[pi].processors[s], now, out)
-                if len(out) > 0 and s < len(self.pipelines[pi].proc_types) and self.pipelines[pi].proc_types[s] == "batch":
+                if (
+                    len(out) > 0
+                    and s < len(self.pipelines[pi].proc_types)
+                    and self.pipelines[pi].proc_types[s] == "batch"
+                ):
                     for k in range(len(out)):
-                        self.metrics.observe_batch(self.pipelines[pi].proc_stats[s], out[k].item_count(), True)
+                        self.metrics.observe_batch(
+                            self.pipelines[pi].proc_stats[s], out[k].item_count(), True
+                        )
                 if len(out) > 0:
                     try:
                         self._run_from(pi, s + 1, out^, now)
@@ -419,4 +463,3 @@ struct Engine(Movable):
                 exp_shutdown(self.exporters[i].exp)
             except:
                 pass
-

@@ -11,7 +11,10 @@ from tests.pyref.harness import check, sh, sleep_ms
 def main() raises:
     check(sh("bash scripts/fetch_otelcol.sh") == 0, "fetch collector")
     _ = sh("rm -f /tmp/col_real_*.jsonl /tmp/col_real_ours.jsonl")
-    _ = sh("build/otelcol/otelcol-contrib --config tests/pyref/otelcol_core.yaml > /tmp/col_real.log 2>&1 & echo $! > /tmp/col_real.pid")
+    _ = sh(
+        "build/otelcol/otelcol-contrib --config tests/pyref/otelcol_core.yaml >"
+        " /tmp/col_real.log 2>&1 & echo $! > /tmp/col_real.pid"
+    )
     var up = False
     for _i in range(100):
         if sh("grep -q 'Everything is ready' /tmp/col_real.log") == 0:
@@ -22,7 +25,8 @@ def main() raises:
     var rc = 1
     var err = String("")
     try:
-        var cfg = parse_config("""
+        var cfg = parse_config(
+            """
 receivers:
   testdata:
     logs: 10
@@ -54,16 +58,27 @@ service:
     metrics:
       receivers: [testdata]
       exporters: [otelarrow, otlphttp, file]
-""")
+"""
+        )
         check(len(cfg.errors) == 0, cfg.error_text())
         var c = Collector.build(cfg)
         c.run(-1, True)
         print(c.engine.metrics.dump())
         for i in range(len(c.engine.metrics.stats)):
             if c.engine.metrics.stats[i].kind == 2:
-                check(c.engine.metrics.stats[i].failed == 0 and c.engine.metrics.stats[i].sent == 17, "exporter " + c.engine.metrics.stats[i].id + " sent all: " + c.engine.metrics.dump())
+                check(
+                    c.engine.metrics.stats[i].failed == 0
+                    and c.engine.metrics.stats[i].sent == 17,
+                    "exporter "
+                    + c.engine.metrics.stats[i].id
+                    + " sent all: "
+                    + c.engine.metrics.dump(),
+                )
         sleep_ms(1500)
-        rc = sh("python3 -I tests/pyref/check_collector_core.py /tmp/col_real_ours.jsonl x 10 4 3")
+        rc = sh(
+            "python3 -I tests/pyref/check_collector_core.py /tmp/col_real_ours.jsonl x"
+            " 10 4 3"
+        )
     except e:
         err = String(e)
     _ = sh("kill $(cat /tmp/col_real.pid) 2>/dev/null")

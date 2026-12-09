@@ -105,7 +105,9 @@ struct ComponentDef(Copyable, Movable):
     var name: String
     var settings: Node  # MAP or NULL
 
-    def __init__(out self, id: String, type_name: String, name: String, var settings: Node):
+    def __init__(
+        out self, id: String, type_name: String, name: String, var settings: Node
+    ):
         self.id = id
         self.type_name = type_name
         self.name = name
@@ -201,7 +203,13 @@ def _load_section(mut cfg: CollectorConfig, root: Node, kind: Int):
     if n.kind == Node.NULL:
         return
     if n.kind != Node.MAP:
-        cfg.errors.append(_where(n) + "'" + sec + "' must be a map of component ids, got a " + n.kind_name())
+        cfg.errors.append(
+            _where(n)
+            + "'"
+            + sec
+            + "' must be a map of component ids, got a "
+            + n.kind_name()
+        )
         return
     var known = known_types(kind)
     for i in range(len(n.keys)):
@@ -209,8 +217,17 @@ def _load_section(mut cfg: CollectorConfig, root: Node, kind: Int):
         var parts = split_id(id)
         var ty = parts[0]
         var settings = n.at(i)
-        if ty.byte_length() == 0 or (find_at(id, "/") >= 0 and parts[1].byte_length() == 0):
-            cfg.errors.append(_where(settings) + "bad " + Kind.name(kind) + " id '" + id + "' (want 'type' or 'type/name')")
+        if ty.byte_length() == 0 or (
+            find_at(id, "/") >= 0 and parts[1].byte_length() == 0
+        ):
+            cfg.errors.append(
+                _where(settings)
+                + "bad "
+                + Kind.name(kind)
+                + " id '"
+                + id
+                + "' (want 'type' or 'type/name')"
+            )
             continue
         var ok = False
         for k in range(len(known)):
@@ -221,13 +238,25 @@ def _load_section(mut cfg: CollectorConfig, root: Node, kind: Int):
             for k in range(len(known)):
                 sup += (", " if k > 0 else "") + known[k]
             cfg.errors.append(
-                _where(settings) + "unknown " + Kind.name(kind) + " type '" + ty + "' (id '" + id
-                + "'); supported: " + sup
+                _where(settings)
+                + "unknown "
+                + Kind.name(kind)
+                + " type '"
+                + ty
+                + "' (id '"
+                + id
+                + "'); supported: "
+                + sup
             )
             continue
         if settings.kind != Node.NULL and settings.kind != Node.MAP:
             cfg.errors.append(
-                _where(settings) + "settings of " + Kind.name(kind) + " '" + id + "' must be a map, got a "
+                _where(settings)
+                + "settings of "
+                + Kind.name(kind)
+                + " '"
+                + id
+                + "' must be a map, got a "
                 + settings.kind_name()
             )
             continue
@@ -242,34 +271,90 @@ def _load_section(mut cfg: CollectorConfig, root: Node, kind: Int):
             cfg.extensions.append(d^)
 
 
-def _ref_list(cfg: CollectorConfig, mut errors: List[String], p: Node, key: String, pid: String, kind: Int, required: Bool) -> List[String]:
+def _ref_list(
+    cfg: CollectorConfig,
+    mut errors: List[String],
+    p: Node,
+    key: String,
+    pid: String,
+    kind: Int,
+    required: Bool,
+) -> List[String]:
     var out = List[String]()
     var n = p.get(key)
     if n.kind == Node.NULL:
         if required:
-            errors.append(_where(p) + "pipeline '" + pid + "': '" + key + "' must list at least one " + Kind.name(kind))
+            errors.append(
+                _where(p)
+                + "pipeline '"
+                + pid
+                + "': '"
+                + key
+                + "' must list at least one "
+                + Kind.name(kind)
+            )
         return out^
     if n.kind != Node.SEQ:
-        errors.append(_where(n) + "pipeline '" + pid + "': '" + key + "' must be a list, got a " + n.kind_name())
+        errors.append(
+            _where(n)
+            + "pipeline '"
+            + pid
+            + "': '"
+            + key
+            + "' must be a list, got a "
+            + n.kind_name()
+        )
         return out^
     if required and n.size() == 0:
-        errors.append(_where(n) + "pipeline '" + pid + "': '" + key + "' must list at least one " + Kind.name(kind))
+        errors.append(
+            _where(n)
+            + "pipeline '"
+            + pid
+            + "': '"
+            + key
+            + "' must list at least one "
+            + Kind.name(kind)
+        )
     for i in range(n.size()):
         var c = n.at(i)
         if c.kind != Node.SCALAR:
-            errors.append(_where(c) + "pipeline '" + pid + "': '" + key + "' entries must be component ids")
+            errors.append(
+                _where(c)
+                + "pipeline '"
+                + pid
+                + "': '"
+                + key
+                + "' entries must be component ids"
+            )
             continue
         var dup = False
         for k in range(len(out)):
             if out[k] == c.text:
                 dup = True
         if dup:
-            errors.append(_where(c) + "pipeline '" + pid + "': " + Kind.name(kind) + " '" + c.text + "' listed twice")
+            errors.append(
+                _where(c)
+                + "pipeline '"
+                + pid
+                + "': "
+                + Kind.name(kind)
+                + " '"
+                + c.text
+                + "' listed twice"
+            )
             continue
         if cfg.find(kind, c.text) < 0:
             errors.append(
-                _where(c) + "pipeline '" + pid + "': " + Kind.name(kind) + " '" + c.text + "' is not defined in '"
-                + Kind.section(kind) + "'"
+                _where(c)
+                + "pipeline '"
+                + pid
+                + "': "
+                + Kind.name(kind)
+                + " '"
+                + c.text
+                + "' is not defined in '"
+                + Kind.section(kind)
+                + "'"
             )
         out.append(c.text)
     return out^
@@ -330,10 +415,23 @@ def _parse_telemetry(mut cfg: CollectorConfig, t: Node) raises:
         elif lv == "detailed":
             cfg.tel_metrics_level = 3
         else:
-            cfg.errors.append(_where(m) + "service.telemetry.metrics.level must be none, basic, normal or detailed, got '" + lv + "'")
+            cfg.errors.append(
+                _where(m)
+                + "service.telemetry.metrics.level must be none, basic, normal or"
+                " detailed, got '"
+                + lv
+                + "'"
+            )
         if m.has("address"):
-            if not _parse_hostport(m.str_("address"), cfg.tel_metrics_host, cfg.tel_metrics_port):
-                cfg.errors.append(_where(m) + "service.telemetry.metrics.address must be host:port, got '" + m.str_("address") + "'")
+            if not _parse_hostport(
+                m.str_("address"), cfg.tel_metrics_host, cfg.tel_metrics_port
+            ):
+                cfg.errors.append(
+                    _where(m)
+                    + "service.telemetry.metrics.address must be host:port, got '"
+                    + m.str_("address")
+                    + "'"
+                )
         var rd = m.get("readers")
         if rd.kind == Node.SEQ:
             for i in range(rd.size()):
@@ -349,10 +447,26 @@ def _parse_telemetry(mut cfg: CollectorConfig, t: Node) raises:
         cfg.tel_log_level = l.str_("level", "info")
         cfg.tel_log_encoding = l.str_("encoding", "console")
         cfg.tel_log_outputs = l.str_list("output_paths")
-        if not (cfg.tel_log_level == "debug" or cfg.tel_log_level == "info" or cfg.tel_log_level == "warn" or cfg.tel_log_level == "error"):
-            cfg.errors.append(_where(l) + "service.telemetry.logs.level must be debug, info, warn or error, got '" + cfg.tel_log_level + "'")
+        if not (
+            cfg.tel_log_level == "debug"
+            or cfg.tel_log_level == "info"
+            or cfg.tel_log_level == "warn"
+            or cfg.tel_log_level == "error"
+        ):
+            cfg.errors.append(
+                _where(l)
+                + "service.telemetry.logs.level must be debug, info, warn or error,"
+                " got '"
+                + cfg.tel_log_level
+                + "'"
+            )
         if cfg.tel_log_encoding != "console" and cfg.tel_log_encoding != "json":
-            cfg.errors.append(_where(l) + "service.telemetry.logs.encoding must be console or json, got '" + cfg.tel_log_encoding + "'")
+            cfg.errors.append(
+                _where(l)
+                + "service.telemetry.logs.encoding must be console or json, got '"
+                + cfg.tel_log_encoding
+                + "'"
+            )
     elif l.kind != Node.NULL:
         cfg.errors.append(_where(l) + "'service.telemetry.logs' must be a map")
 
@@ -370,7 +484,13 @@ def parse_config(text: String, expand: Bool = True) raises -> CollectorConfig:
         return cfg^
     for i in range(len(root.keys)):
         var k = root.keys[i]
-        if not (k == "receivers" or k == "processors" or k == "exporters" or k == "extensions" or k == "service"):
+        if not (
+            k == "receivers"
+            or k == "processors"
+            or k == "exporters"
+            or k == "extensions"
+            or k == "service"
+        ):
             var msg = "unknown top-level key '" + k + "'"
             if k == "connectors":
                 msg = "connectors are not supported"
@@ -382,20 +502,28 @@ def parse_config(text: String, expand: Bool = True) raises -> CollectorConfig:
         cfg.errors.append("missing 'service' section")
         return cfg^
     if svc.kind != Node.MAP:
-        cfg.errors.append(_where(svc) + "'service' must be a map, got a " + svc.kind_name())
+        cfg.errors.append(
+            _where(svc) + "'service' must be a map, got a " + svc.kind_name()
+        )
         return cfg^
     for i in range(len(svc.keys)):
         var k = svc.keys[i]
-        if not (k == "pipelines" or k == "extensions" or k == "telemetry" or k == "workers"):
+        if not (
+            k == "pipelines" or k == "extensions" or k == "telemetry" or k == "workers"
+        ):
             cfg.errors.append(_where(svc.at(i)) + "unknown key 'service." + k + "'")
     if svc.has("workers"):
         try:
             cfg.workers = parse_workers(svc.get("workers").text)
         except e:
-            cfg.errors.append(_where(svc.get("workers")) + "service.workers: " + String(e))
+            cfg.errors.append(
+                _where(svc.get("workers")) + "service.workers: " + String(e)
+            )
     _parse_telemetry(cfg, svc.get("telemetry"))
     var errs = List[String]()
-    cfg.service_extensions = _ref_list(cfg, errs, svc, "extensions", "service", Kind.EXTENSION, False)
+    cfg.service_extensions = _ref_list(
+        cfg, errs, svc, "extensions", "service", Kind.EXTENSION, False
+    )
     for e in errs:
         cfg.errors.append(e)
     var pl = svc.get("pipelines")
@@ -414,19 +542,41 @@ def parse_config(text: String, expand: Bool = True) raises -> CollectorConfig:
             s = Signal.METRICS
         var pn = pl.at(i)
         if s < 0:
-            cfg.errors.append(_where(pn) + "unknown pipeline signal '" + sig + "' in '" + pid + "' (use logs, traces or metrics)")
+            cfg.errors.append(
+                _where(pn)
+                + "unknown pipeline signal '"
+                + sig
+                + "' in '"
+                + pid
+                + "' (use logs, traces or metrics)"
+            )
             continue
         if pn.kind != Node.MAP:
-            cfg.errors.append(_where(pn) + "pipeline '" + pid + "' must be a map, got a " + pn.kind_name())
+            cfg.errors.append(
+                _where(pn)
+                + "pipeline '"
+                + pid
+                + "' must be a map, got a "
+                + pn.kind_name()
+            )
             continue
         for k in range(len(pn.keys)):
             var kk = pn.keys[k]
             if not (kk == "receivers" or kk == "processors" or kk == "exporters"):
-                cfg.errors.append(_where(pn.at(k)) + "pipeline '" + pid + "': unknown key '" + kk + "'")
+                cfg.errors.append(
+                    _where(pn.at(k))
+                    + "pipeline '"
+                    + pid
+                    + "': unknown key '"
+                    + kk
+                    + "'"
+                )
         var pd = PipelineDef(pid, s)
         var perrs = List[String]()
         pd.receivers = _ref_list(cfg, perrs, pn, "receivers", pid, Kind.RECEIVER, True)
-        pd.processors = _ref_list(cfg, perrs, pn, "processors", pid, Kind.PROCESSOR, False)
+        pd.processors = _ref_list(
+            cfg, perrs, pn, "processors", pid, Kind.PROCESSOR, False
+        )
         pd.exporters = _ref_list(cfg, perrs, pn, "exporters", pid, Kind.EXPORTER, True)
         for e in perrs:
             cfg.errors.append(e)
@@ -452,7 +602,13 @@ def parse_config(text: String, expand: Bool = True) raises -> CollectorConfig:
                     if lst[k] == d[i].id:
                         used = True
             if not used:
-                cfg.warnings.append("unused " + Kind.name(kind) + " '" + d[i].id + "' is defined but not used in any pipeline")
+                cfg.warnings.append(
+                    "unused "
+                    + Kind.name(kind)
+                    + " '"
+                    + d[i].id
+                    + "' is defined but not used in any pipeline"
+                )
     return cfg^
 
 

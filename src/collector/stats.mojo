@@ -16,7 +16,30 @@ comptime N_BOUNDS = 22
 
 
 def batch_bounds() -> List[Int]:
-    return [10, 25, 50, 75, 100, 250, 500, 750, 1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000, 10000, 20000, 30000, 50000, 100000]
+    return [
+        10,
+        25,
+        50,
+        75,
+        100,
+        250,
+        500,
+        750,
+        1000,
+        2000,
+        3000,
+        4000,
+        5000,
+        6000,
+        7000,
+        8000,
+        9000,
+        10000,
+        20000,
+        30000,
+        50000,
+        100000,
+    ]
 
 
 struct ComponentStats(Copyable, Movable):
@@ -71,7 +94,15 @@ struct SelfMetrics(Copyable, Movable):
         self.stats[idx].sig[which * 3 + 1] += spans
         self.stats[idx].sig[which * 3 + 2] += points
 
-    def add_tr(mut self, idx: Int, transport: Int, refused: Bool, logs: Int, spans: Int, points: Int):
+    def add_tr(
+        mut self,
+        idx: Int,
+        transport: Int,
+        refused: Bool,
+        logs: Int,
+        spans: Int,
+        points: Int,
+    ):
         var o = transport * 6 + (1 if refused else 0)
         self.stats[idx].tr[o] += logs
         self.stats[idx].tr[o + 2] += spans
@@ -105,8 +136,15 @@ struct SelfMetrics(Copyable, Movable):
             ref s = self.stats[i]
             if i > 0:
                 out += ","
-            out += '{"kind":' + json_string(Kind.name(s.kind)) + ',"id":' + json_string(s.id)
-            out += ',"accepted":' + String(s.accepted) + ',"refused":' + String(s.refused)
+            out += (
+                '{"kind":'
+                + json_string(Kind.name(s.kind))
+                + ',"id":'
+                + json_string(s.id)
+            )
+            out += (
+                ',"accepted":' + String(s.accepted) + ',"refused":' + String(s.refused)
+            )
             out += ',"sent":' + String(s.sent) + ',"failed":' + String(s.failed)
             out += ',"queued":' + String(s.queued) + "}"
         out += "]}"
@@ -118,8 +156,24 @@ struct SelfMetrics(Copyable, Movable):
         var out = String("")
         for i in range(len(self.stats)):
             ref s = self.stats[i]
-            out += String(s.kind) + "\t" + s.id + "\t" + String(s.accepted) + "\t" + String(s.refused)
-            out += "\t" + String(s.sent) + "\t" + String(s.failed) + "\t" + String(s.queued) + "\n"
+            out += (
+                String(s.kind)
+                + "\t"
+                + s.id
+                + "\t"
+                + String(s.accepted)
+                + "\t"
+                + String(s.refused)
+            )
+            out += (
+                "\t"
+                + String(s.sent)
+                + "\t"
+                + String(s.failed)
+                + "\t"
+                + String(s.queued)
+                + "\n"
+            )
         return out^
 
     def merge_lines(mut self, text: String) raises:

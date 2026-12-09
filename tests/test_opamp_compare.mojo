@@ -9,8 +9,14 @@ from tests.pyref.harness import check, sh
 
 
 def main() raises:
-    if sh("bash scripts/fetch_otelcol.sh && bash scripts/fetch_opampsupervisor.sh") != 0:
-        print("test_opamp_compare: skipped (cannot fetch the real collector / opampsupervisor)")
+    if (
+        sh("bash scripts/fetch_otelcol.sh && bash scripts/fetch_opampsupervisor.sh")
+        != 0
+    ):
+        print(
+            "test_opamp_compare: skipped (cannot fetch the real collector /"
+            " opampsupervisor)"
+        )
         return
     var rc = sh("python3 tests/pyref/opamp_compare.py > /tmp/opamp_compare.out 2>&1")
     _ = sh("cat /tmp/opamp_compare.out")

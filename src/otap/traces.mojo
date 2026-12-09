@@ -462,7 +462,9 @@ struct OtapTracesEncoder(Movable):
                 start.append_int(Int(sp.start_time_unix_nano))
                 # Duration is a signed Int64: end before start is a negative
                 # duration and decodes back to the same end (wrapping sum).
-                dur.append_int(Int(sp.end_time_unix_nano) - Int(sp.start_time_unix_nano))
+                dur.append_int(
+                    Int(sp.end_time_unix_nano) - Int(sp.start_time_unix_nano)
+                )
                 _req_id(tid, sp.trace_id, 16)
                 _req_id(sid, sp.span_id, 8)
                 if sp.trace_state.byte_length() > 0:

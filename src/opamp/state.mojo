@@ -57,7 +57,17 @@ def uuid_string(u: List[UInt8]) -> String:
     var h = hex_of(u)
     if len(u) != 16:
         return h
-    return String(h[byte=0:8]) + "-" + String(h[byte=8:12]) + "-" + String(h[byte=12:16]) + "-" + String(h[byte=16:20]) + "-" + String(h[byte=20:32])
+    return (
+        String(h[byte=0:8])
+        + "-"
+        + String(h[byte=8:12])
+        + "-"
+        + String(h[byte=12:16])
+        + "-"
+        + String(h[byte=16:20])
+        + "-"
+        + String(h[byte=20:32])
+    )
 
 
 def _nibble(c: UInt8) -> Int:

@@ -17,7 +17,11 @@ from std.ffi import external_call
 
 from mojo_otel.collector.batch import Batch
 from mojo_otel.collector.fileglob import expand_glob, sort_strings
-from mojo_otel.collector.otlp_json_in import decode_logs_json, decode_metrics_json, decode_traces_json
+from mojo_otel.collector.otlp_json_in import (
+    decode_logs_json,
+    decode_metrics_json,
+    decode_traces_json,
+)
 from mojo_otel.collector.util import find_at, from_bytes, sub, trim
 from mojo_otel.mem import Buf
 from mojo_otel.otlp.proto_logs import decode_logs_request
@@ -79,14 +83,21 @@ def _ends_with(s: String, suf: String) -> Bool:
     return n >= m and sub(s, n - m, n) == suf
 
 
-def load_file(path: String, signal: Int, format: String, framing: String, mut out: List[Batch]) raises:
+def load_file(
+    path: String, signal: Int, format: String, framing: String, mut out: List[Batch]
+) raises:
     """Decode `path` and append its requests to `out`. `signal` (-1 auto) selects
     the signal: required for protobuf, a filter for JSON. `format`: auto|json|proto."""
     var data = _read_all(path)
     var fmt = format
     if fmt == "auto":
         fmt = "json"
-        if _ends_with(path, ".pb") or _ends_with(path, ".pbd") or _ends_with(path, ".bin") or _ends_with(path, ".delimited"):
+        if (
+            _ends_with(path, ".pb")
+            or _ends_with(path, ".pbd")
+            or _ends_with(path, ".bin")
+            or _ends_with(path, ".delimited")
+        ):
             fmt = "proto"
         else:
             var first = -1
@@ -100,7 +111,10 @@ def load_file(path: String, signal: Int, format: String, framing: String, mut ou
     if fmt == "proto":
         if signal < 0:
             raise Error(path + ": protobuf input needs `signal: logs|traces|metrics`")
-        var delim = framing == "delimited" or (framing == "auto" and (_ends_with(path, ".pbd") or _ends_with(path, ".delimited")))
+        var delim = framing == "delimited" or (
+            framing == "auto"
+            and (_ends_with(path, ".pbd") or _ends_with(path, ".delimited"))
+        )
         if not delim:
             out.append(_pb_batch(Span(data), signal))
             return
@@ -159,7 +173,9 @@ def load_file(path: String, signal: Int, format: String, framing: String, mut ou
         out.append(parsed[k].copy())
 
 
-def load_paths(patterns: List[String], signal: Int, format: String, framing: String) raises -> List[Batch]:
+def load_paths(
+    patterns: List[String], signal: Int, format: String, framing: String
+) raises -> List[Batch]:
     var files = List[String]()
     for p in range(len(patterns)):
         var m = expand_glob(patterns[p])
@@ -167,7 +183,12 @@ def load_paths(patterns: List[String], signal: Int, format: String, framing: Str
         for k in range(len(m)):
             files.append(m[k])
     if len(files) == 0:
-        raise Error("no file matches " + String(len(patterns)) + " path pattern(s): " + patterns[0])
+        raise Error(
+            "no file matches "
+            + String(len(patterns))
+            + " path pattern(s): "
+            + patterns[0]
+        )
     var out = List[Batch]()
     for i in range(len(files)):
         load_file(files[i], signal, format, framing, out)
@@ -186,10 +207,14 @@ def rewrite_now(mut b: Batch, now_ns: UInt64):
             var s_t = b.spans[g].spans[i].start_time_unix_nano
             var e_t = b.spans[g].spans[i].end_time_unix_nano
             b.spans[g].spans[i].start_time_unix_nano = now_ns
-            b.spans[g].spans[i].end_time_unix_nano = now_ns + (e_t - s_t if e_t >= s_t else UInt64(0))
+            b.spans[g].spans[i].end_time_unix_nano = now_ns + (
+                e_t - s_t if e_t >= s_t else UInt64(0)
+            )
             for k in range(len(b.spans[g].spans[i].events)):
                 var et = b.spans[g].spans[i].events[k].time_unix_nano
-                b.spans[g].spans[i].events[k].time_unix_nano = now_ns + (et - s_t if et >= s_t else UInt64(0))
+                b.spans[g].spans[i].events[k].time_unix_nano = now_ns + (
+                    et - s_t if et >= s_t else UInt64(0)
+                )
     for g in range(len(b.metrics)):
         for m in range(len(b.metrics[g].metrics)):
             ref mm = b.metrics[g].metrics[m]
@@ -198,22 +223,30 @@ def rewrite_now(mut b: Batch, now_ns: UInt64):
                 var tt = mm.number_points[i].time_unix_nano
                 mm.number_points[i].time_unix_nano = now_ns
                 if st != 0:
-                    mm.number_points[i].start_time_unix_nano = now_ns - (tt - st if tt >= st else UInt64(0))
+                    mm.number_points[i].start_time_unix_nano = now_ns - (
+                        tt - st if tt >= st else UInt64(0)
+                    )
             for i in range(len(mm.histogram_points)):
                 var st = mm.histogram_points[i].start_time_unix_nano
                 var tt = mm.histogram_points[i].time_unix_nano
                 mm.histogram_points[i].time_unix_nano = now_ns
                 if st != 0:
-                    mm.histogram_points[i].start_time_unix_nano = now_ns - (tt - st if tt >= st else UInt64(0))
+                    mm.histogram_points[i].start_time_unix_nano = now_ns - (
+                        tt - st if tt >= st else UInt64(0)
+                    )
             for i in range(len(mm.exp_histogram_points)):
                 var st = mm.exp_histogram_points[i].start_time_unix_nano
                 var tt = mm.exp_histogram_points[i].time_unix_nano
                 mm.exp_histogram_points[i].time_unix_nano = now_ns
                 if st != 0:
-                    mm.exp_histogram_points[i].start_time_unix_nano = now_ns - (tt - st if tt >= st else UInt64(0))
+                    mm.exp_histogram_points[i].start_time_unix_nano = now_ns - (
+                        tt - st if tt >= st else UInt64(0)
+                    )
             for i in range(len(mm.summary_points)):
                 var st = mm.summary_points[i].start_time_unix_nano
                 var tt = mm.summary_points[i].time_unix_nano
                 mm.summary_points[i].time_unix_nano = now_ns
                 if st != 0:
-                    mm.summary_points[i].start_time_unix_nano = now_ns - (tt - st if tt >= st else UInt64(0))
+                    mm.summary_points[i].start_time_unix_nano = now_ns - (
+                        tt - st if tt >= st else UInt64(0)
+                    )

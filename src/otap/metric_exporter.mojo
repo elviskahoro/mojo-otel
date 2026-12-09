@@ -16,7 +16,9 @@ from mojo_otel.sdk.meter import MetricExporter
 from mojo_otel.sdk.metrics import Metric, MetricGroup
 from mojo_otel.sdk.types import Resource, Scope
 
-comptime METRICS_PATH = "/opentelemetry.proto.experimental.arrow.v1.ArrowMetricsService/ArrowMetrics"
+comptime METRICS_PATH = (
+    "/opentelemetry.proto.experimental.arrow.v1.ArrowMetricsService/ArrowMetrics"
+)
 
 
 struct _MetricSource(Movable, OtapSource):
@@ -34,7 +36,7 @@ struct _MetricSource(Movable, OtapSource):
         return self.encoder.encode_groups(self.batches[idx])
 
 
-struct OtapMetricExporter(Movable, MetricExporter):
+struct OtapMetricExporter(MetricExporter, Movable):
     var host: String
     var port: Int
     var use_tls: Bool
@@ -87,8 +89,17 @@ struct OtapMetricExporter(Movable, MetricExporter):
         self.scoped = List[Int]()
         self.pending = 0
         self.stream = OtapStream(
-            host, port, METRICS_PATH, use_tls, ca_file, verify, max_retries,
-            max_inflight, backoff_base_us, backoff_max_us, compression,
+            host,
+            port,
+            METRICS_PATH,
+            use_tls,
+            ca_file,
+            verify,
+            max_retries,
+            max_inflight,
+            backoff_base_us,
+            backoff_max_us,
+            compression,
             at_most_once,
         )
         self.src = _MetricSource()

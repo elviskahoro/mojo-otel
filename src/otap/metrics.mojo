@@ -511,9 +511,7 @@ struct OtapMetricsEncoder(Movable):
         gs.append(g^)
         return self.encode_groups(gs)
 
-    def encode_groups(
-        mut self, groups: List[MetricGroup]
-    ) raises -> BatchArrowRecords:
+    def encode_groups(mut self, groups: List[MetricGroup]) raises -> BatchArrowRecords:
         """Encode the metrics of `groups` into one BatchArrowRecords. Each
         non-empty group gets its own resource id and scope id (delta encoded),
         RESOURCE_ATTRS / SCOPE_ATTRS rows keyed by them.

@@ -44,7 +44,10 @@ def send(codec: String, port: Int) raises:
     for i in range(10):
         lx.emit(make_log(i))
     lx.shutdown()
-    check(lx.exported == 10 and lx.dropped == 0 and lx.reconnects == 0, "logs counters " + codec)
+    check(
+        lx.exported == 10 and lx.dropped == 0 and lx.reconnects == 0,
+        "logs counters " + codec,
+    )
 
     var mx = OtapMetricExporter("127.0.0.1", port, res, batch_size=5, compression=codec)
     for b in range(3):
@@ -54,7 +57,10 @@ def send(codec: String, port: Int) raises:
         for m in make_rich_metrics(b):
             mx.emit(m.copy())
     mx.shutdown()
-    check(mx.exported == 15 + 12 and mx.dropped == 0 and mx.reconnects == 0, "metrics counters " + codec)
+    check(
+        mx.exported == 15 + 12 and mx.dropped == 0 and mx.reconnects == 0,
+        "metrics counters " + codec,
+    )
 
     var ra = Resource()
     ra.attributes.append(KeyValue("service.name", AnyValue("mojo-a")))
@@ -70,13 +76,19 @@ def send(codec: String, port: Int) raises:
         tx.emit(make_span(b * 3 + 1))
         tx.emit_to(gb, make_span(b * 3 + 2))
     tx.shutdown()
-    check(tx.exported == 9 and tx.dropped == 0 and tx.reconnects == 0, "traces counters " + codec)
+    check(
+        tx.exported == 9 and tx.dropped == 0 and tx.reconnects == 0,
+        "traces counters " + codec,
+    )
 
 
 def main() raises:
     check(sh("bash scripts/fetch_otelcol.sh") == 0, "fetch collector")
     _ = sh("rm -f /tmp/otelcol_zstd_*.jsonl")
-    _ = sh("build/otelcol/otelcol-contrib --config tests/pyref/otelcol_zstd.yaml > /tmp/otelcol_zstd.log 2>&1 & echo $! > /tmp/otelcol_zstd.pid")
+    _ = sh(
+        "build/otelcol/otelcol-contrib --config tests/pyref/otelcol_zstd.yaml >"
+        " /tmp/otelcol_zstd.log 2>&1 & echo $! > /tmp/otelcol_zstd.pid"
+    )
     var up = False
     for _i in range(100):
         if sh("grep -q 'Everything is ready' /tmp/otelcol_zstd.log") == 0:
@@ -103,7 +115,10 @@ def main() raises:
         var o = List[UInt8]()
         _ = ch.recv_message(o)
         _ = ch.recv_message(o)  # end of stream: trailers
-        check(ch.status_code == 0, "ZSTD-025 unary status " + String(ch.status_code) + " " + ch.status_message)
+        check(
+            ch.status_code == 0,
+            "ZSTD-025 unary status " + String(ch.status_code) + " " + ch.status_message,
+        )
         ch.close()
     except e:
         _ = sh("pkill -x otelcol-contrib")
@@ -112,14 +127,48 @@ def main() raises:
     var rc = 0
     for k in ["z", "a"]:
         var kk = String(k)
-        if sh("python3 -I tests/pyref/check_collector_out.py /tmp/otelcol_zstd_logs_" + kk + ".jsonl 10") != 0:
+        if (
+            sh(
+                "python3 -I tests/pyref/check_collector_out.py /tmp/otelcol_zstd_logs_"
+                + kk
+                + ".jsonl 10"
+            )
+            != 0
+        ):
             rc += 1
-        if sh("python3 -I tests/pyref/check_otap_metrics_collector.py /tmp/otelcol_zstd_metrics_" + kk + ".jsonl 3 2") != 0:
+        if (
+            sh(
+                "python3 -I tests/pyref/check_otap_metrics_collector.py"
+                " /tmp/otelcol_zstd_metrics_"
+                + kk
+                + ".jsonl 3 2"
+            )
+            != 0
+        ):
             rc += 1
-        if sh("python3 -I tests/pyref/check_otap_traces_collector.py /tmp/otelcol_zstd_traces_" + kk + ".jsonl 3") != 0:
+        if (
+            sh(
+                "python3 -I tests/pyref/check_otap_traces_collector.py"
+                " /tmp/otelcol_zstd_traces_"
+                + kk
+                + ".jsonl 3"
+            )
+            != 0
+        ):
             rc += 1
-    if sh("python3 -I tests/pyref/check_collector_out.py /tmp/otelcol_zstd_unary.jsonl 10") != 0:
+    if (
+        sh(
+            "python3 -I tests/pyref/check_collector_out.py"
+            " /tmp/otelcol_zstd_unary.jsonl 10"
+        )
+        != 0
+    ):
         rc += 1
     _ = sh("kill $(cat /tmp/otelcol_zstd.pid) 2>/dev/null")
-    check(rc == 0, "collector output mismatch (" + String(rc) + " failures); see /tmp/otelcol_zstd.log")
+    check(
+        rc == 0,
+        "collector output mismatch ("
+        + String(rc)
+        + " failures); see /tmp/otelcol_zstd.log",
+    )
     print("ZSTD-020..025 ok")

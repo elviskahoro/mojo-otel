@@ -19,8 +19,12 @@ comptime PATH = "/opentelemetry.proto.experimental.arrow.v1.ArrowLogsService/Arr
 def batch(id: Int, record_bytes: Int) -> BatchArrowRecords:
     var b = BatchArrowRecords()
     b.batch_id = Int64(id)
-    b.arrow_payloads.append(ArrowPayload("logs-schema", PAYLOAD_LOGS, payload(record_bytes, id)))
-    b.arrow_payloads.append(ArrowPayload("attrs-schema", PAYLOAD_LOG_ATTRS, payload(50, id)))
+    b.arrow_payloads.append(
+        ArrowPayload("logs-schema", PAYLOAD_LOGS, payload(record_bytes, id))
+    )
+    b.arrow_payloads.append(
+        ArrowPayload("attrs-schema", PAYLOAD_LOG_ATTRS, payload(50, id))
+    )
     return b^
 
 
@@ -38,7 +42,10 @@ def test_030_send_recv_acks(port: Int) raises:
         var st = BatchStatus.decode(Span(r))
         check(Int(st.batch_id) == i + 1, "batch id echoed")
         check(st.status_code == STATUS_OK, "status OK")
-        check(st.status_message == "ok:2:" + String(sizes[i] + 50), "msg " + st.status_message)
+        check(
+            st.status_message == "ok:2:" + String(sizes[i] + 50),
+            "msg " + st.status_message,
+        )
     ch.close_send()
     var r = List[UInt8]()
     check(not ch.recv_message(r), "end")

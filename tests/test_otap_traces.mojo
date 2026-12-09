@@ -85,5 +85,7 @@ def main() raises:
         var groups = make_groups(batch)
         var bar = enc.encode(groups)
         write_file("/tmp/otap_traces_bar" + String(batch) + ".pb", bar.encode())
-    run_checker("check_otap_traces.py", "/tmp/otap_traces_bar0.pb", "/tmp/otap_traces_bar1.pb")
+    run_checker(
+        "check_otap_traces.py", "/tmp/otap_traces_bar0.pb", "/tmp/otap_traces_bar1.pb"
+    )
     print("OTAP-TRACE-001/002 ok")

@@ -26,7 +26,15 @@ from mojo_otel.sdk.metrics import (
     ValueAtQuantile,
 )
 from mojo_otel.sdk.trace import Span, SpanEvent, SpanGroup, SpanLink
-from mojo_otel.sdk.types import AnyValue, KeyValue, LogGroup, LogRecord, Resource, Scope, norm_id
+from mojo_otel.sdk.types import (
+    AnyValue,
+    KeyValue,
+    LogGroup,
+    LogRecord,
+    Resource,
+    Scope,
+    norm_id,
+)
 
 
 def _u64(n: Node) raises -> UInt64:
@@ -185,7 +193,11 @@ def _enum(n: Node, prefix: String) raises -> Int:
     """An enum given as a number or as its (prefixed) name."""
     if n.is_null():
         return 0
-    if n.quoted and not (n.text.byte_length() > 0 and n.text.as_bytes()[0] >= 48 and n.text.as_bytes()[0] <= 57):
+    if n.quoted and not (
+        n.text.byte_length() > 0
+        and n.text.as_bytes()[0] >= 48
+        and n.text.as_bytes()[0] <= 57
+    ):
         var name = n.text
         if starts_with(name, prefix):
             name = sub(name, prefix.byte_length(), name.byte_length())
@@ -258,7 +270,12 @@ def decode_traces_json(text: String) raises -> List[SpanGroup]:
             var sps = ss.get("spans")
             for k in range(sps.size()):
                 var sn = sps.at(k)
-                var s = Span(sn.str_("name"), _hex(sn.get("traceId")), _hex(sn.get("spanId")), _enum(sn.get("kind"), "SPAN_KIND_"))
+                var s = Span(
+                    sn.str_("name"),
+                    _hex(sn.get("traceId")),
+                    _hex(sn.get("spanId")),
+                    _enum(sn.get("kind"), "SPAN_KIND_"),
+                )
                 s.parent_span_id = _hex(sn.get("parentSpanId"))
                 s.trace_state = sn.str_("traceState")
                 s.start_time_unix_nano = _u64(sn.get("startTimeUnixNano"))
@@ -266,16 +283,24 @@ def decode_traces_json(text: String) raises -> List[SpanGroup]:
                 s.attributes = attrs(sn.get("attributes"))
                 var evs = sn.get("events")
                 for e in range(evs.size()):
-                    var ev = SpanEvent(evs.at(e).str_("name"), _u64(evs.at(e).get("timeUnixNano")))
+                    var ev = SpanEvent(
+                        evs.at(e).str_("name"), _u64(evs.at(e).get("timeUnixNano"))
+                    )
                     ev.attributes = attrs(evs.at(e).get("attributes"))
-                    ev.dropped_attributes_count = _i(evs.at(e).get("droppedAttributesCount"))
+                    ev.dropped_attributes_count = _i(
+                        evs.at(e).get("droppedAttributesCount")
+                    )
                     s.events.append(ev^)
                 var lks = sn.get("links")
                 for e in range(lks.size()):
-                    var lk = SpanLink(_hex(lks.at(e).get("traceId")), _hex(lks.at(e).get("spanId")))
+                    var lk = SpanLink(
+                        _hex(lks.at(e).get("traceId")), _hex(lks.at(e).get("spanId"))
+                    )
                     lk.trace_state = lks.at(e).str_("traceState")
                     lk.attributes = attrs(lks.at(e).get("attributes"))
-                    lk.dropped_attributes_count = _i(lks.at(e).get("droppedAttributesCount"))
+                    lk.dropped_attributes_count = _i(
+                        lks.at(e).get("droppedAttributesCount")
+                    )
                     lk.flags = UInt32(_i(lks.at(e).get("flags")))
                     s.links.append(lk^)
                 var st = sn.get("status")
@@ -364,13 +389,17 @@ def decode_metrics_json(text: String) raises -> List[MetricGroup]:
                 elif mn.has("sum"):
                     var sn = mn.get("sum")
                     m.kind = MetricKind.SUM
-                    m.temporality = _enum(sn.get("aggregationTemporality"), "AGGREGATION_TEMPORALITY_")
+                    m.temporality = _enum(
+                        sn.get("aggregationTemporality"), "AGGREGATION_TEMPORALITY_"
+                    )
                     m.is_monotonic = sn.get("isMonotonic").text == "true"
                     _number_points(sn.get("dataPoints"), m)
                 elif mn.has("histogram"):
                     var hn = mn.get("histogram")
                     m.kind = MetricKind.HISTOGRAM
-                    m.temporality = _enum(hn.get("aggregationTemporality"), "AGGREGATION_TEMPORALITY_")
+                    m.temporality = _enum(
+                        hn.get("aggregationTemporality"), "AGGREGATION_TEMPORALITY_"
+                    )
                     var dps = hn.get("dataPoints")
                     for e in range(dps.size()):
                         var d = dps.at(e)
@@ -397,7 +426,9 @@ def decode_metrics_json(text: String) raises -> List[MetricGroup]:
                 elif mn.has("exponentialHistogram"):
                     var hn = mn.get("exponentialHistogram")
                     m.kind = MetricKind.EXP_HISTOGRAM
-                    m.temporality = _enum(hn.get("aggregationTemporality"), "AGGREGATION_TEMPORALITY_")
+                    m.temporality = _enum(
+                        hn.get("aggregationTemporality"), "AGGREGATION_TEMPORALITY_"
+                    )
                     var dps = hn.get("dataPoints")
                     for e in range(dps.size()):
                         var d = dps.at(e)
@@ -435,12 +466,22 @@ def decode_metrics_json(text: String) raises -> List[MetricGroup]:
                             p.sum = _f(d.get("sum"))
                         var qv = d.get("quantileValues")
                         for x in range(qv.size()):
-                            p.quantiles.append(ValueAtQuantile(_f(qv.at(x).get("quantile")), _f(qv.at(x).get("value"))))
+                            p.quantiles.append(
+                                ValueAtQuantile(
+                                    _f(qv.at(x).get("quantile")),
+                                    _f(qv.at(x).get("value")),
+                                )
+                            )
                         p.attributes = attrs(d.get("attributes"))
                         p.flags = UInt32(_i(d.get("flags")))
                         m.summary_points.append(p^)
                 else:
-                    raise Error("json: metric '" + m.name + "' has no gauge, sum, histogram, exponentialHistogram or summary")
+                    raise Error(
+                        "json: metric '"
+                        + m.name
+                        + "' has no gauge, sum, histogram, exponentialHistogram or"
+                        " summary"
+                    )
                 g.metrics.append(m^)
             out.append(g^)
     return out^

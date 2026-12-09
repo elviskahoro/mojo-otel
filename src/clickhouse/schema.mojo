@@ -72,9 +72,7 @@ def _assemble(
     return sql^
 
 
-def logs_ddl(
-    database: String, table: String, ttl: String, text_index: Bool
-) -> String:
+def logs_ddl(database: String, table: String, ttl: String, text_index: Bool) -> String:
     return _assemble(
         qualified(database, table),
         String(_LOGS_COLS),
@@ -179,9 +177,7 @@ def metrics_histogram_ddl(database: String, table: String, ttl: String) -> Strin
     return _metrics_ddl(qualified(database, table), mid, True, ttl)
 
 
-def metrics_exp_histogram_ddl(
-    database: String, table: String, ttl: String
-) -> String:
+def metrics_exp_histogram_ddl(database: String, table: String, ttl: String) -> String:
     var mid = String("    `Count` UInt64 CODEC(Delta, ZSTD(3)),\n")
     mid += "    `Sum` Float64 CODEC(ZSTD(3)),\n"
     mid += "    `Scale` Int32 CODEC(ZSTD(3)),\n"

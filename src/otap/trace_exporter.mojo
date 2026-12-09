@@ -18,7 +18,9 @@ from mojo_otel.sdk.trace import Span as TraceSpan, SpanGroup
 from mojo_otel.sdk.tracer import SpanExporter
 from mojo_otel.sdk.types import Resource, Scope
 
-comptime TRACES_PATH = "/opentelemetry.proto.experimental.arrow.v1.ArrowTracesService/ArrowTraces"
+comptime TRACES_PATH = (
+    "/opentelemetry.proto.experimental.arrow.v1.ArrowTracesService/ArrowTraces"
+)
 
 
 struct _TraceSource(Movable, OtapSource):
@@ -85,8 +87,17 @@ struct OtapTraceExporter(Movable, SpanExporter):
         self.scoped = List[Int]()
         self.pending = 0
         self.stream = OtapStream(
-            host, port, TRACES_PATH, use_tls, ca_file, verify, max_retries,
-            max_inflight, backoff_base_us, backoff_max_us, compression,
+            host,
+            port,
+            TRACES_PATH,
+            use_tls,
+            ca_file,
+            verify,
+            max_retries,
+            max_inflight,
+            backoff_base_us,
+            backoff_max_us,
+            compression,
             at_most_once,
         )
         self.src = _TraceSource()

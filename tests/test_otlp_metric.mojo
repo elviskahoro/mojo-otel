@@ -93,8 +93,14 @@ def all_kinds() -> List[Metric]:
 
 def main() raises:
     _ = sh("rm -rf /tmp/mo_otm && mkdir -p /tmp/mo_otm")
-    _ = sh("python3 -I tests/pyref/otlp_http_server.py 18311 /tmp/mo_otm/out >/tmp/mo_otm/s.log 2>&1 & echo $! > /tmp/mo_otm/s.pid")
-    _ = sh("python3 -I tests/pyref/otlp_http_retry_server.py 18312 /tmp/mo_otm/rt '503:1,200' >/tmp/mo_otm/r.log 2>&1 & echo $! > /tmp/mo_otm/r.pid")
+    _ = sh(
+        "python3 -I tests/pyref/otlp_http_server.py 18311 /tmp/mo_otm/out"
+        " >/tmp/mo_otm/s.log 2>&1 & echo $! > /tmp/mo_otm/s.pid"
+    )
+    _ = sh(
+        "python3 -I tests/pyref/otlp_http_retry_server.py 18312 /tmp/mo_otm/rt"
+        " '503:1,200' >/tmp/mo_otm/r.log 2>&1 & echo $! > /tmp/mo_otm/r.pid"
+    )
     sleep_ms(1500)
     var res = Resource()
     res.attributes.append(KeyValue("service.name", AnyValue("mt")))
@@ -108,8 +114,13 @@ def main() raises:
     ex.emit(ms[4].copy())
     check(ex.exported == 5 and ex.dropped == 0, "METRIC-002 flushed")
     print("OTLP-METRIC-002 ok")
-    check(sh("test \"$(cat /tmp/mo_otm/out/0.path)\" = /v1/metrics") == 0, "METRIC-001 path")
-    check(sh("python3 -I tests/pyref/check_otlp_metric.py /tmp/mo_otm/out/0.body") == 0, "METRIC-001 body")
+    check(
+        sh('test "$(cat /tmp/mo_otm/out/0.path)" = /v1/metrics') == 0, "METRIC-001 path"
+    )
+    check(
+        sh("python3 -I tests/pyref/check_otlp_metric.py /tmp/mo_otm/out/0.body") == 0,
+        "METRIC-001 body",
+    )
     print("OTLP-METRIC-001 ok")
 
     var bad = HttpMetricExporter("http://127.0.0.1:18311/nope", res, batch_size=1)
@@ -123,7 +134,7 @@ def main() raises:
     rt.emit(gm^)
     rt.flush()
     check(rt.exported == 1 and rt.dropped == 0, "METRIC-004 counters")
-    check(sh("test \"$(cat /tmp/mo_otm/rt/requests)\" = 2") == 0, "METRIC-004 requests")
+    check(sh('test "$(cat /tmp/mo_otm/rt/requests)" = 2') == 0, "METRIC-004 requests")
     print("OTLP-METRIC-004 ok")
 
     var big = Float64(1e308)
@@ -133,6 +144,9 @@ def main() raises:
     var l = List[Metric]()
     l.append(nf^)
     var body = encode_metrics(res, Scope(), l)
-    check('"asDouble":"Infinity"' in body and '"asDouble":"-Infinity"' in body, "METRIC-005 " + body)
+    check(
+        '"asDouble":"Infinity"' in body and '"asDouble":"-Infinity"' in body,
+        "METRIC-005 " + body,
+    )
     print("OTLP-METRIC-005 ok")
     _ = sh("kill $(cat /tmp/mo_otm/s.pid /tmp/mo_otm/r.pid) 2>/dev/null")

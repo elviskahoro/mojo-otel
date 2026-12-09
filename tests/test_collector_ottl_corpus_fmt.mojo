@@ -7,5 +7,13 @@ from tests.pyref.ottl_corpus_run import run_corpus
 
 
 def main() raises:
-    run_corpus(" tests/pyref/ottl_corpus/xxh.yaml tests/pyref/ottl_corpus/community_id.yaml tests/pyref/ottl_corpus/useragent.yaml tests/pyref/ottl_corpus/logparse.yaml", "fmt")
+    run_corpus(
+        (
+            " tests/pyref/ottl_corpus/xxh.yaml"
+            " tests/pyref/ottl_corpus/community_id.yaml"
+            " tests/pyref/ottl_corpus/useragent.yaml"
+            " tests/pyref/ottl_corpus/logparse.yaml"
+        ),
+        "fmt",
+    )
     print("COL-1390 fmt ok")

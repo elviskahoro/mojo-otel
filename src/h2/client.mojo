@@ -139,7 +139,11 @@ struct H2Stream(Movable):
 
     def on_headers(mut self, var hs: List[Header], end_stream: Bool):
         if not self.got_headers:
-            if len(hs) > 0 and hs[0].name == ":status" and hs[0].value.byte_length() == 3:
+            if (
+                len(hs) > 0
+                and hs[0].name == ":status"
+                and hs[0].value.byte_length() == 3
+            ):
                 if hs[0].value.as_bytes()[0] == UInt8(ord("1")):
                     return
             self.resp_headers = hs^
@@ -381,7 +385,9 @@ struct H2Client(Movable):
                     self.stream_send_window += val - self.peer_initial_window
                     for k in range(len(self.streams)):
                         if self.streams[k].used:
-                            self.streams[k].send_window += val - self.peer_initial_window
+                            self.streams[k].send_window += (
+                                val - self.peer_initial_window
+                            )
                     self.peer_initial_window = val
                 elif ident == SETTINGS_MAX_CONCURRENT_STREAMS:
                     self.peer_max_streams = val
@@ -515,7 +521,11 @@ struct H2Client(Movable):
     def _on_header_block(mut self, var hs: List[Header], end_stream: Bool):
         if not self.got_headers:
             # Skip 1xx informational responses.
-            if len(hs) > 0 and hs[0].name == ":status" and hs[0].value.byte_length() == 3:
+            if (
+                len(hs) > 0
+                and hs[0].name == ":status"
+                and hs[0].value.byte_length() == 3
+            ):
                 if hs[0].value.as_bytes()[0] == UInt8(ord("1")):
                     return
             self.resp_headers = hs^
@@ -584,11 +594,15 @@ struct H2Client(Movable):
         var n = len(data)
         while True:
             if self.reset_code >= 0:
-                raise Error("h2: stream reset by peer (code " + String(self.reset_code) + ")")
+                raise Error(
+                    "h2: stream reset by peer (code " + String(self.reset_code) + ")"
+                )
             var remaining = n - off
             if remaining == 0 and not end_stream:
                 return
-            var avail = min(min(self.conn_send_window, self.stream_send_window), self.peer_max_frame)
+            var avail = min(
+                min(self.conn_send_window, self.stream_send_window), self.peer_max_frame
+            )
             if remaining > 0 and avail <= 0:
                 self.pump()
                 continue
@@ -646,7 +660,9 @@ struct H2Client(Movable):
                 n += 1
         return n
 
-    def open_call(mut self, headers: List[Header], end_stream: Bool = False) raises -> Int:
+    def open_call(
+        mut self, headers: List[Header], end_stream: Bool = False
+    ) raises -> Int:
         """Open a stream and return its handle. Blocks (pumping frames) while
         the peer's MAX_CONCURRENT_STREAMS is reached."""
         while not self.got_settings:
@@ -744,7 +760,9 @@ struct H2Client(Movable):
             try:
                 var p = List[UInt8]()
                 _put32(p, code)
-                self._write(make_frame(FRAME_RST_STREAM, 0, self.streams[slot].id, Span(p)))
+                self._write(
+                    make_frame(FRAME_RST_STREAM, 0, self.streams[slot].id, Span(p))
+                )
             except:
                 pass
         self.streams[slot].local_closed = True

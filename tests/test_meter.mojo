@@ -80,7 +80,10 @@ def main() raises:
     ud.add(p, 3)
     ud.add(p, -5)
     r = p.collect()
-    check(len(r) == 2 and not r[1].is_monotonic and r[1].number_points[0].int_value == -2, "updown")
+    check(
+        len(r) == 2 and not r[1].is_monotonic and r[1].number_points[0].int_value == -2,
+        "updown",
+    )
     print("SDK-METER-001 ok")
 
     # 002
@@ -107,7 +110,12 @@ def main() raises:
     check(hp.count == 6 and hp.sum == 118.5, "count/sum")
     check(hp.min == 0.5 and hp.max == 100.0, "min/max")
     check(len(hp.bucket_counts) == 3, "nb")
-    check(hp.bucket_counts[0] == 2 and hp.bucket_counts[1] == 2 and hp.bucket_counts[2] == 2, "buckets")
+    check(
+        hp.bucket_counts[0] == 2
+        and hp.bucket_counts[1] == 2
+        and hp.bucket_counts[2] == 2,
+        "buckets",
+    )
     var h2 = p3.meter("t").histogram(p3, "dflt")
     h2.record(p3, 7.0)
     r3 = p3.collect()
@@ -123,8 +131,15 @@ def main() raises:
     _ = dc.add(p4, 4)
     cc.add(p4, 4)
     var a = p4.collect_at(1000)
-    check(a[0].temporality == Temporality.DELTA and a[0].number_points[0].int_value == 4, "delta1")
-    check(a[1].temporality == Temporality.CUMULATIVE and a[1].number_points[0].int_value == 4, "cum1")
+    check(
+        a[0].temporality == Temporality.DELTA and a[0].number_points[0].int_value == 4,
+        "delta1",
+    )
+    check(
+        a[1].temporality == Temporality.CUMULATIVE
+        and a[1].number_points[0].int_value == 4,
+        "cum1",
+    )
     _ = dc.add(p4, 3)
     cc.add(p4, 3)
     var bb = p4.collect_at(2000)
@@ -132,9 +147,15 @@ def main() raises:
     check(bb[0].number_points[0].start_time_unix_nano == 1000, "delta start")
     check(bb[0].number_points[0].time_unix_nano == 2000, "delta time")
     check(bb[1].number_points[0].int_value == 7, "cum2")
-    check(bb[1].number_points[0].start_time_unix_nano == a[1].number_points[0].start_time_unix_nano, "cum start stable")
+    check(
+        bb[1].number_points[0].start_time_unix_nano
+        == a[1].number_points[0].start_time_unix_nano,
+        "cum start stable",
+    )
     var idle = p4.collect_at(3000)
-    check(len(idle) == 1 and idle[0].number_points[0].int_value == 7, "delta idle omitted")
+    check(
+        len(idle) == 1 and idle[0].number_points[0].int_value == 7, "delta idle omitted"
+    )
     print("SDK-METER-004 ok")
 
     # 005
@@ -159,7 +180,11 @@ def main() raises:
     var r6 = p6.collect()
     check(len(r6[0].number_points) == 3, "limit 3 series")
     var ov = r6[0].number_points[2].copy()
-    check(ov.attributes[0].key == "otel.metric.overflow" and ov.attributes[0].value.i == 1, "overflow attr")
+    check(
+        ov.attributes[0].key == "otel.metric.overflow"
+        and ov.attributes[0].value.i == 1,
+        "overflow attr",
+    )
     check(ov.int_value == 4, "overflow value")
     print("SDK-METER-006 ok")
 

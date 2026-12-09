@@ -88,13 +88,18 @@ def test_traceparent() raises:
         check(not Bool(parse_traceparent(bad[i])), "should reject: " + bad[i])
     # Future version with extra fields is accepted (W3C forward compatibility).
     check(
-        Bool(parse_traceparent("01-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01-xx")),
+        Bool(
+            parse_traceparent(
+                "01-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01-xx"
+            )
+        ),
         "future version",
     )
 
 
 def test_carrier() raises:
-    """SDK-TRACE-004: inject/extract through a header carrier, tracestate passthrough."""
+    """SDK-TRACE-004: inject/extract through a header carrier, tracestate passthrough.
+    """
     var hdr = Dict[String, String]()
     hdr["traceparent"] = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
     hdr["tracestate"] = "congo=t61rcWkgMzE,rojo=00f067aa0ba902b7"
@@ -114,7 +119,12 @@ def test_carrier() raises:
     var p = TracerProvider(ex^, UInt64(1), batch_size=10)
     var s = p.tracer("t").start_span("srv", SpanKind.SERVER, ctx)
     check(s.context().trace_state == hdr["tracestate"], "tracestate propagates")
-    check(format_traceparent(s.context()).startswith("00-4bf92f3577b34da6a3ce929d0e0e4736-"), "same trace")
+    check(
+        format_traceparent(s.context()).startswith(
+            "00-4bf92f3577b34da6a3ce929d0e0e4736-"
+        ),
+        "same trace",
+    )
     s.end()
     p.shutdown()
     check(to_hex(got[][0].parent_span_id) == "00f067aa0ba902b7", "remote parent id")
@@ -133,8 +143,13 @@ def test_samplers() raises:
     check(half.should_sample(none, tid_with_tail(0x7F, 0xFF)), "ratio .5 just below")
     check(not half.should_sample(none, tid_with_tail(0x80)), "ratio .5 at threshold")
     check(not half.should_sample(none, tid_with_tail(0xFF, 0xFF)), "ratio .5 high")
-    check(Sampler.trace_id_ratio(1.0).should_sample(none, tid_with_tail(0xFF, 0xFF)), "ratio 1")
-    check(not Sampler.trace_id_ratio(0.0).should_sample(none, tid_with_tail(0)), "ratio 0")
+    check(
+        Sampler.trace_id_ratio(1.0).should_sample(none, tid_with_tail(0xFF, 0xFF)),
+        "ratio 1",
+    )
+    check(
+        not Sampler.trace_id_ratio(0.0).should_sample(none, tid_with_tail(0)), "ratio 0"
+    )
     var q = Sampler.trace_id_ratio(0.25)
     check(q.should_sample(none, tid_with_tail(0x3F, 0xFF)), "ratio .25 below")
     check(not q.should_sample(none, tid_with_tail(0x40)), "ratio .25 at")
@@ -161,11 +176,16 @@ def test_sampling_in_tracer() raises:
     """SDK-TRACE-006: unsampled spans are not exported but keep a valid context."""
     var ex = InMemorySpanExporter()
     var got = ex.spans.copy()
-    var p = TracerProvider(ex^, UInt64(3), Sampler.parent_based(Sampler.always_off()), batch_size=10)
+    var p = TracerProvider(
+        ex^, UInt64(3), Sampler.parent_based(Sampler.always_off()), batch_size=10
+    )
     var t = p.tracer("t")
     var root = t.start_span("root")
     check(not root.is_recording(), "root not recording")
-    check(root.context().is_valid() and not root.context().is_sampled(), "valid unsampled ctx")
+    check(
+        root.context().is_valid() and not root.context().is_sampled(),
+        "valid unsampled ctx",
+    )
     root.set_attribute("k", "v")
     var child = t.start_span("child", parent=root.context())
     check(child.context().trace_id[0] == root.context().trace_id[0], "child same trace")
@@ -216,7 +236,12 @@ def test_limits() raises:
     check(len(sp.attributes) == 2 and sp.attributes[0].value.i == 10, "attrs kept")
     check(len(sp.events) == 1 and len(sp.events[0].attributes) == 1, "event limits")
     check(len(sp.links) == 1 and len(sp.links[0].attributes) == 1, "link limits")
-    check(p.dropped_attributes() == 2 and p.dropped_events() == 2 and p.dropped_links() == 1, "provider totals")
+    check(
+        p.dropped_attributes() == 2
+        and p.dropped_events() == 2
+        and p.dropped_links() == 1,
+        "provider totals",
+    )
 
 
 def test_parent_child() raises:
@@ -241,9 +266,18 @@ def test_parent_child() raises:
     check(len(r.parent_span_id) == 0, "root has no parent")
     check(to_hex(a.parent_span_id) == to_hex(r.span_id), "c1 parent = root")
     check(to_hex(b.parent_span_id) == to_hex(a.span_id), "c2 parent = c1")
-    check(to_hex(a.trace_id) == to_hex(r.trace_id) and to_hex(b.trace_id) == to_hex(r.trace_id), "same trace")
+    check(
+        to_hex(a.trace_id) == to_hex(r.trace_id)
+        and to_hex(b.trace_id) == to_hex(r.trace_id),
+        "same trace",
+    )
     check(to_hex(got[][3].trace_id) != to_hex(r.trace_id), "new trace for unrelated")
-    check(r.kind == SpanKind.SERVER and a.kind == SpanKind.CLIENT and b.kind == SpanKind.INTERNAL, "kinds")
+    check(
+        r.kind == SpanKind.SERVER
+        and a.kind == SpanKind.CLIENT
+        and b.kind == SpanKind.INTERNAL,
+        "kinds",
+    )
     check(r.start_time_unix_nano > 1_700_000_000_000_000_000, "start time stamped")
     check(r.end_time_unix_nano >= r.start_time_unix_nano, "end >= start")
 
@@ -257,13 +291,23 @@ def test_status_and_errors() raises:
     var s = t.start_span("err")
     s.record_error("disk full", "IOError")
     var sp = s.snapshot()
-    check(sp.status.code == StatusCode.ERROR and sp.status.message == "disk full", "error status")
+    check(
+        sp.status.code == StatusCode.ERROR and sp.status.message == "disk full",
+        "error status",
+    )
     check(len(sp.events) == 1 and sp.events[0].name == "exception", "exception event")
-    check(sp.events[0].attributes[0].key == "exception.type" and sp.events[0].attributes[0].value.s == "IOError", "type attr")
+    check(
+        sp.events[0].attributes[0].key == "exception.type"
+        and sp.events[0].attributes[0].value.s == "IOError",
+        "type attr",
+    )
     check(sp.events[0].attributes[1].value.s == "disk full", "message attr")
     s.set_status(StatusCode.OK)
     s.set_status(StatusCode.ERROR, "later")  # OK is final
-    check(s.snapshot().status.code == StatusCode.OK and s.snapshot().status.message == "", "OK final")
+    check(
+        s.snapshot().status.code == StatusCode.OK and s.snapshot().status.message == "",
+        "OK final",
+    )
     s.end()
     var u = t.start_span("unset")
     u.set_status(StatusCode.UNSET, "ignored")
@@ -288,13 +332,21 @@ def test_scope() raises:
         check(String(e) == "kaboom", "error propagates")
     p.shutdown()
     check(len(got[]) == 2, "both ended")
-    check(got[][0].end_time_unix_nano > 0 and got[][0].status.code == StatusCode.UNSET, "ok span")
-    check(got[][1].status.code == StatusCode.ERROR and got[][1].status.message == "kaboom", "error span")
+    check(
+        got[][0].end_time_unix_nano > 0 and got[][0].status.code == StatusCode.UNSET,
+        "ok span",
+    )
+    check(
+        got[][1].status.code == StatusCode.ERROR
+        and got[][1].status.message == "kaboom",
+        "error span",
+    )
     check(got[][1].events[0].name == "exception", "exception event")
 
 
 def test_batching() raises:
-    """SDK-TRACE-011: flush at batch_size, on flush() and shutdown(); end is idempotent."""
+    """SDK-TRACE-011: flush at batch_size, on flush() and shutdown(); end is idempotent.
+    """
     var ex = InMemorySpanExporter()
     var got = ex.spans.copy()
     var fl = ex.flushes.copy()

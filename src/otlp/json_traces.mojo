@@ -3,7 +3,14 @@
 int64/uint64 as decimal strings, ids as hex, enums (kind, status code) as ints.
 """
 
-from mojo_otel.otlp.json import _attrs, _hex, json_string, resource_json, scope_json, schema_url_json
+from mojo_otel.otlp.json import (
+    _attrs,
+    _hex,
+    json_string,
+    resource_json,
+    scope_json,
+    schema_url_json,
+)
 from mojo_otel.sdk.trace import Span, SpanGroup
 from mojo_otel.sdk.types import Resource, Scope, id_is_set, norm_id
 
@@ -24,7 +31,7 @@ def _ids(trace_id: List[UInt8], span_id: List[UInt8]) -> String:
 def _span(s: Span) -> String:
     var ids = _ids(s.trace_id, s.span_id)
     var o = String("{") + ids
-    o += (',' if ids.byte_length() > 0 else '') + '"name":' + json_string(s.name)
+    o += ("," if ids.byte_length() > 0 else "") + '"name":' + json_string(s.name)
     if s.trace_state.byte_length() > 0:
         o += ',"traceState":' + json_string(s.trace_state)
     if id_is_set(s.parent_span_id):
@@ -46,7 +53,12 @@ def _span(s: Span) -> String:
         if i > 0:
             o += ","
         ref e = s.events[i]
-        o += '{"timeUnixNano":"' + String(e.time_unix_nano) + '","name":' + json_string(e.name)
+        o += (
+            '{"timeUnixNano":"'
+            + String(e.time_unix_nano)
+            + '","name":'
+            + json_string(e.name)
+        )
         o += ',"attributes":' + _attrs(e.attributes)
         if e.dropped_attributes_count != 0:
             o += ',"droppedAttributesCount":' + String(e.dropped_attributes_count)

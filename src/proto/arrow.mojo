@@ -67,9 +67,7 @@ struct ArrowPayload(Copyable, Movable):
         self.type = 0
         self.record = List[UInt8]()
 
-    def __init__(
-        out self, schema_id: String, type: Int, var record: List[UInt8]
-    ):
+    def __init__(out self, schema_id: String, type: Int, var record: List[UInt8]):
         self.schema_id = schema_id
         self.type = type
         self.record = record^

@@ -68,10 +68,14 @@ def node_to_any(n: Node) raises -> AnyValue:
         if n.text == "false":
             return AnyValue(False)
         var b = n.text.as_bytes()
-        if len(b) > 0 and ((b[0] >= 48 and b[0] <= 57) or ((b[0] == 45 or b[0] == 43) and len(b) > 1)):
+        if len(b) > 0 and (
+            (b[0] >= 48 and b[0] <= 57) or ((b[0] == 45 or b[0] == 43) and len(b) > 1)
+        ):
             var is_int = True
             for i in range(len(b)):
-                if not (b[i] >= 48 and b[i] <= 57) and not (i == 0 and (b[i] == 45 or b[i] == 43)):
+                if not (b[i] >= 48 and b[i] <= 57) and not (
+                    i == 0 and (b[i] == 45 or b[i] == 43)
+                ):
                     is_int = False
             if is_int:
                 return AnyValue(scalar_int(n, "value"))
@@ -146,7 +150,12 @@ def _split_spans(b: Batch, max_items: Int) -> List[Batch]:
 
 
 def _metric_points(m: Metric) -> Int:
-    return len(m.number_points) + len(m.histogram_points) + len(m.exp_histogram_points) + len(m.summary_points)
+    return (
+        len(m.number_points)
+        + len(m.histogram_points)
+        + len(m.exp_histogram_points)
+        + len(m.summary_points)
+    )
 
 
 def _split_metrics(b: Batch, max_items: Int) -> List[Batch]:
@@ -164,7 +173,9 @@ def _split_metrics(b: Batch, max_items: Int) -> List[Batch]:
                 n = 0
                 gi = -1
             if gi < 0:
-                cur.metrics.append(MetricGroup(b.metrics[g].resource, b.metrics[g].scope))
+                cur.metrics.append(
+                    MetricGroup(b.metrics[g].resource, b.metrics[g].scope)
+                )
                 gi = len(cur.metrics) - 1
             cur.metrics[gi].metrics.append(b.metrics[g].metrics[r].copy())
             n += pts
@@ -205,7 +216,12 @@ struct BatchProcessor(Processor):
     var count: Int
     var deadline: Int
 
-    def __init__(out self, send_batch_size: Int = 8192, send_batch_max_size: Int = 0, timeout_ms: Int = 200):
+    def __init__(
+        out self,
+        send_batch_size: Int = 8192,
+        send_batch_max_size: Int = 0,
+        timeout_ms: Int = 200,
+    ):
         self.send_batch_size = send_batch_size
         self.send_batch_max_size = send_batch_max_size
         self.timeout_ms = timeout_ms
@@ -219,7 +235,9 @@ struct BatchProcessor(Processor):
         var mx = n.int_("send_batch_max_size", 0)
         var to = n.dur_ms("timeout", 200)
         if size < 0 or mx < 0:
-            raise Error("batch: send_batch_size and send_batch_max_size must not be negative")
+            raise Error(
+                "batch: send_batch_size and send_batch_max_size must not be negative"
+            )
         if mx > 0 and mx < size:
             raise Error("batch: send_batch_max_size must be >= send_batch_size")
         return BatchProcessor(size, mx, to)
@@ -271,7 +289,14 @@ def read_rss_bytes() -> Int:
         # proc_pidinfo(pid, PROC_PIDTASKINFO=4): pti_virtual_size @0, pti_resident_size @8
         var ti = Buf(96)
         var pid = external_call["getpid", Int32]()
-        if Int(external_call["proc_pidinfo", Int32](pid, Int32(4), UInt64(0), ti.addr(), Int32(96))) <= 0:
+        if (
+            Int(
+                external_call["proc_pidinfo", Int32](
+                    pid, Int32(4), UInt64(0), ti.addr(), Int32(96)
+                )
+            )
+            <= 0
+        ):
             return 0
         return ti.get_int(8)
     try:
@@ -293,7 +318,11 @@ def read_total_memory_bytes() -> Int:
         var ln = Buf(8)
         ln.set_int(0, 8)
         var name = String("hw.memsize")
-        var rc = Int(external_call["sysctlbyname", Int32](Int(name.as_c_string_span().ptr()), v.addr(), ln.addr(), Int(0), Int(0)))
+        var rc = Int(
+            external_call["sysctlbyname", Int32](
+                Int(name.as_c_string_span().ptr()), v.addr(), ln.addr(), Int(0), Int(0)
+            )
+        )
         _ = ln.get(0)  # keepalive: C writes through these pointers
         _ = name.byte_length()
         if rc != 0:
@@ -329,7 +358,9 @@ struct MemoryLimiter(Processor):
     var forced_usage: Int  # tests: >= 0 replaces the RSS reading
     var refused_batches: Int
 
-    def __init__(out self, limit_mib: Int, spike_limit_mib: Int, check_interval_ms: Int = 1000):
+    def __init__(
+        out self, limit_mib: Int, spike_limit_mib: Int, check_interval_ms: Int = 1000
+    ):
         self.hard_bytes = limit_mib * 1048576
         self.soft_bytes = (limit_mib - spike_limit_mib) * 1048576
         self.check_interval_ms = check_interval_ms
@@ -348,11 +379,15 @@ struct MemoryLimiter(Processor):
         var pct = n.int_("limit_percentage", 0)
         var spct = n.int_("spike_limit_percentage", 0)
         if limit <= 0 and pct <= 0:
-            raise Error("memory_limiter: one of limit_mib or limit_percentage must be set")
+            raise Error(
+                "memory_limiter: one of limit_mib or limit_percentage must be set"
+            )
         if limit <= 0:
             var total = read_total_memory_bytes()
             if total <= 0:
-                raise Error("memory_limiter: cannot read total memory for limit_percentage")
+                raise Error(
+                    "memory_limiter: cannot read total memory for limit_percentage"
+                )
             limit = (total // 1048576) * pct // 100
             spike = (total // 1048576) * spct // 100 if spct > 0 else limit // 5
         elif spike <= 0:
@@ -362,9 +397,15 @@ struct MemoryLimiter(Processor):
         return MemoryLimiter(limit, spike, interval)
 
     def process(mut self, var batch: Batch, now_ms: Int, mut out: List[Batch]) raises:
-        if self.last_check < 0 or now_ms - self.last_check >= self.check_interval_ms or self.forced_usage >= 0:
+        if (
+            self.last_check < 0
+            or now_ms - self.last_check >= self.check_interval_ms
+            or self.forced_usage >= 0
+        ):
             self.last_check = now_ms
-            var usage = self.forced_usage if self.forced_usage >= 0 else read_rss_bytes()
+            var usage = (
+                self.forced_usage if self.forced_usage >= 0 else read_rss_bytes()
+            )
             self.over = usage >= self.soft_bytes
         if self.over:
             self.refused_batches += 1
@@ -437,14 +478,36 @@ def parse_attr_ops(n: Node, who: String) raises -> List[AttrOp]:
         elif a == "hash":
             act = AttrAction.HASH
         else:
-            raise Error(who + ": unknown action '" + a + "' for key '" + key + "' (insert, update, upsert, delete, hash)")
+            raise Error(
+                who
+                + ": unknown action '"
+                + a
+                + "' for key '"
+                + key
+                + "' (insert, update, upsert, delete, hash)"
+            )
         var op = AttrOp(key, act)
         op.from_attribute = e.str_("from_attribute")
         if e.has("value"):
             op.value = node_to_any(e.get("value"))
             op.has_value = True
-        if (act == AttrAction.INSERT or act == AttrAction.UPDATE or act == AttrAction.UPSERT) and not op.has_value and op.from_attribute == "":
-            raise Error(who + ": action '" + a + "' on '" + key + "' needs 'value' or 'from_attribute'")
+        if (
+            (
+                act == AttrAction.INSERT
+                or act == AttrAction.UPDATE
+                or act == AttrAction.UPSERT
+            )
+            and not op.has_value
+            and op.from_attribute == ""
+        ):
+            raise Error(
+                who
+                + ": action '"
+                + a
+                + "' on '"
+                + key
+                + "' needs 'value' or 'from_attribute'"
+            )
         ops.append(op^)
     return ops^
 
@@ -463,7 +526,9 @@ def apply_attr_ops(ops: List[AttrOp], mut attrs: List[KeyValue]):
             continue
         if op.action == AttrAction.HASH:
             if idx >= 0:
-                attrs[idx] = KeyValue(op.key, AnyValue(sha256_hex(_to_string(attrs[idx].value))))
+                attrs[idx] = KeyValue(
+                    op.key, AnyValue(sha256_hex(_to_string(attrs[idx].value)))
+                )
             continue
         var v = op.value.copy()
         if op.from_attribute != "":
@@ -538,13 +603,25 @@ struct AttributesProcessor(Processor):
         for g in range(len(batch.metrics)):
             for m in range(len(batch.metrics[g].metrics)):
                 for p in range(len(batch.metrics[g].metrics[m].number_points)):
-                    apply_attr_ops(self.ops, batch.metrics[g].metrics[m].number_points[p].attributes)
+                    apply_attr_ops(
+                        self.ops,
+                        batch.metrics[g].metrics[m].number_points[p].attributes,
+                    )
                 for p in range(len(batch.metrics[g].metrics[m].histogram_points)):
-                    apply_attr_ops(self.ops, batch.metrics[g].metrics[m].histogram_points[p].attributes)
+                    apply_attr_ops(
+                        self.ops,
+                        batch.metrics[g].metrics[m].histogram_points[p].attributes,
+                    )
                 for p in range(len(batch.metrics[g].metrics[m].exp_histogram_points)):
-                    apply_attr_ops(self.ops, batch.metrics[g].metrics[m].exp_histogram_points[p].attributes)
+                    apply_attr_ops(
+                        self.ops,
+                        batch.metrics[g].metrics[m].exp_histogram_points[p].attributes,
+                    )
                 for p in range(len(batch.metrics[g].metrics[m].summary_points)):
-                    apply_attr_ops(self.ops, batch.metrics[g].metrics[m].summary_points[p].attributes)
+                    apply_attr_ops(
+                        self.ops,
+                        batch.metrics[g].metrics[m].summary_points[p].attributes,
+                    )
         out.append(batch^)
 
     def tick(mut self, now_ms: Int, mut out: List[Batch]):
@@ -612,7 +689,9 @@ struct TransformProcessor(Processor):
         self.metric_blocks = List[OttlBlock]()
 
     @staticmethod
-    def _blocks(n: Node, key: String, allowed: List[String], default_mode: Int) raises -> List[OttlBlock]:
+    def _blocks(
+        n: Node, key: String, allowed: List[String], default_mode: Int
+    ) raises -> List[OttlBlock]:
         var out = List[OttlBlock]()
         var errs = String("")
         var l = n.get(key)
@@ -634,14 +713,26 @@ struct TransformProcessor(Processor):
                 out.append(blk^)
                 continue
             if not item.is_map():
-                raise Error("transform: entries of '" + key + "' must be maps (context, statements)")
+                raise Error(
+                    "transform: entries of '"
+                    + key
+                    + "' must be maps (context, statements)"
+                )
             var cname = item.str_("context", allowed[0])
             var ok = False
             for a in range(len(allowed)):
                 if allowed[a] == cname:
                     ok = True
             if not ok:
-                raise Error("transform: context '" + cname + "' is not supported in '" + key + "' (supported: " + _join_names(allowed) + ")")
+                raise Error(
+                    "transform: context '"
+                    + cname
+                    + "' is not supported in '"
+                    + key
+                    + "' (supported: "
+                    + _join_names(allowed)
+                    + ")"
+                )
             var mode = default_mode
             if item.has("error_mode"):
                 mode = ErrorMode.parse(item.str_("error_mode"))
@@ -655,7 +746,13 @@ struct TransformProcessor(Processor):
                         errs += "\n" + "transform: " + String(e)
             var sts = item.get("statements")
             if not sts.is_seq() or sts.size() == 0:
-                raise Error("transform: '" + key + "' entry " + String(i) + " needs a non-empty 'statements' list")
+                raise Error(
+                    "transform: '"
+                    + key
+                    + "' entry "
+                    + String(i)
+                    + " needs a non-empty 'statements' list"
+                )
             for s in range(sts.size()):
                 try:
                     blk.add_statement(sts.at(s).text)
@@ -701,9 +798,14 @@ struct TransformProcessor(Processor):
 
     def process(mut self, var batch: Batch, now_ms: Int, mut out: List[Batch]) raises:
         for b in range(len(self.log_blocks)):
-            if self.log_blocks[b].ctx == Ctx.RESOURCE or self.log_blocks[b].ctx == Ctx.SCOPE:
+            if (
+                self.log_blocks[b].ctx == Ctx.RESOURCE
+                or self.log_blocks[b].ctx == Ctx.SCOPE
+            ):
                 for g in range(len(batch.logs)):
-                    _run_rs(self.log_blocks[b], batch.logs[g].resource, batch.logs[g].scope)
+                    _run_rs(
+                        self.log_blocks[b], batch.logs[g].resource, batch.logs[g].scope
+                    )
                 continue
             var env = OttlEnv(Ctx.LOG)
             for g in range(len(batch.logs)):
@@ -717,9 +819,16 @@ struct TransformProcessor(Processor):
                 batch.logs[g].resource = env.resource.copy()
                 batch.logs[g].scope = env.scope.copy()
         for b in range(len(self.span_blocks)):
-            if self.span_blocks[b].ctx == Ctx.RESOURCE or self.span_blocks[b].ctx == Ctx.SCOPE:
+            if (
+                self.span_blocks[b].ctx == Ctx.RESOURCE
+                or self.span_blocks[b].ctx == Ctx.SCOPE
+            ):
                 for g in range(len(batch.spans)):
-                    _run_rs(self.span_blocks[b], batch.spans[g].resource, batch.spans[g].scope)
+                    _run_rs(
+                        self.span_blocks[b],
+                        batch.spans[g].resource,
+                        batch.spans[g].scope,
+                    )
                 continue
             var sctx = self.span_blocks[b].ctx
             var env = OttlEnv(sctx)
@@ -746,7 +855,11 @@ struct TransformProcessor(Processor):
             var ctx = self.metric_blocks[b].ctx
             if ctx == Ctx.RESOURCE or ctx == Ctx.SCOPE:
                 for g in range(len(batch.metrics)):
-                    _run_rs(self.metric_blocks[b], batch.metrics[g].resource, batch.metrics[g].scope)
+                    _run_rs(
+                        self.metric_blocks[b],
+                        batch.metrics[g].resource,
+                        batch.metrics[g].scope,
+                    )
                 continue
             var env = OttlEnv(ctx)
             for g in range(len(batch.metrics)):
@@ -766,7 +879,9 @@ struct TransformProcessor(Processor):
                         _ = run_block(self.metric_blocks[b], env)
                         batch.metrics[g].metrics[m] = env.metric.copy()
                         for xm in range(len(env.extra_metrics)):
-                            batch.metrics[g].metrics.append(env.extra_metrics[xm].copy())
+                            batch.metrics[g].metrics.append(
+                                env.extra_metrics[xm].copy()
+                            )
                         continue
                     # datapoint context
                     env.extra_metrics = List[Metric]()
@@ -906,7 +1021,9 @@ struct MatchSpec(Copyable, Movable):
         self.sev_undefined = False
 
 
-def _attr_matches(l: List[AttrMatch], attrs: List[KeyValue], regexp: Bool) raises -> Bool:
+def _attr_matches(
+    l: List[AttrMatch], attrs: List[KeyValue], regexp: Bool
+) raises -> Bool:
     for i in range(len(l)):
         var idx = _kv_index(attrs, l[i].key)
         if idx < 0:
@@ -1003,7 +1120,9 @@ def _span_matches(m: MatchSpec, s: Span, res: Resource) raises -> Bool:
         return False
     if len(m.names) > 0 and not _text_matches(m.names, s.name, m.regexp):
         return False
-    if len(m.services) > 0 and not _text_matches(m.services, _service_name(res), m.regexp):
+    if len(m.services) > 0 and not _text_matches(
+        m.services, _service_name(res), m.regexp
+    ):
         return False
     if not _attr_matches(m.attrs, s.attributes, m.regexp):
         return False
@@ -1064,7 +1183,9 @@ struct FilterProcessor(Processor):
         self.dropped = 0
 
     @staticmethod
-    def _cond_block(n: Node, key: String, ctx: Int, mode: Int) raises -> List[OttlBlock]:
+    def _cond_block(
+        n: Node, key: String, ctx: Int, mode: Int
+    ) raises -> List[OttlBlock]:
         var out = List[OttlBlock]()
         var l = n.get(key)
         if l.is_null():
@@ -1127,14 +1248,27 @@ struct FilterProcessor(Processor):
                         env.reset_cache()
                         drop = run_block(self.log_conds[0], env)
                     else:
-                        var inc = (not self.log_inc.present) or _log_matches(self.log_inc, batch.logs[g].records[r], batch.logs[g].resource)
-                        drop = (not inc) or _log_matches(self.log_exc, batch.logs[g].records[r], batch.logs[g].resource)
+                        var inc = (not self.log_inc.present) or _log_matches(
+                            self.log_inc,
+                            batch.logs[g].records[r],
+                            batch.logs[g].resource,
+                        )
+                        drop = (not inc) or _log_matches(
+                            self.log_exc,
+                            batch.logs[g].records[r],
+                            batch.logs[g].resource,
+                        )
                     if drop:
                         self.dropped += 1
                     else:
                         kept.append(batch.logs[g].records[r].copy())
                 batch.logs[g].records = kept^
-        if len(self.span_conds) > 0 or len(self.ev_conds) > 0 or self.span_inc.present or self.span_exc.present:
+        if (
+            len(self.span_conds) > 0
+            or len(self.ev_conds) > 0
+            or self.span_inc.present
+            or self.span_exc.present
+        ):
             var env = OttlEnv(Ctx.SPAN)
             for g in range(len(batch.spans)):
                 var kept = List[Span]()
@@ -1147,8 +1281,16 @@ struct FilterProcessor(Processor):
                         env.reset_cache()
                         drop = run_block(self.span_conds[0], env)
                     else:
-                        var inc = (not self.span_inc.present) or _span_matches(self.span_inc, batch.spans[g].spans[r], batch.spans[g].resource)
-                        drop = (not inc) or _span_matches(self.span_exc, batch.spans[g].spans[r], batch.spans[g].resource)
+                        var inc = (not self.span_inc.present) or _span_matches(
+                            self.span_inc,
+                            batch.spans[g].spans[r],
+                            batch.spans[g].resource,
+                        )
+                        drop = (not inc) or _span_matches(
+                            self.span_exc,
+                            batch.spans[g].spans[r],
+                            batch.spans[g].resource,
+                        )
                     if drop:
                         self.dropped += 1
                     else:
@@ -1170,7 +1312,12 @@ struct FilterProcessor(Processor):
                             sp1.events = evs^
                         kept.append(sp1^)
                 batch.spans[g].spans = kept^
-        if len(self.metric_conds) > 0 or len(self.dp_conds) > 0 or self.met_inc.present or self.met_exc.present:
+        if (
+            len(self.metric_conds) > 0
+            or len(self.dp_conds) > 0
+            or self.met_inc.present
+            or self.met_exc.present
+        ):
             var env = OttlEnv(Ctx.METRIC)
             var denv = OttlEnv(Ctx.DATAPOINT)
             for g in range(len(batch.metrics)):
@@ -1186,8 +1333,16 @@ struct FilterProcessor(Processor):
                         env.reset_cache()
                         drop = run_block(self.metric_conds[0], env)
                     elif self.met_inc.present or self.met_exc.present:
-                        var inc = (not self.met_inc.present) or _metric_matches(self.met_inc, batch.metrics[g].metrics[m], batch.metrics[g].resource)
-                        drop = (not inc) or _metric_matches(self.met_exc, batch.metrics[g].metrics[m], batch.metrics[g].resource)
+                        var inc = (not self.met_inc.present) or _metric_matches(
+                            self.met_inc,
+                            batch.metrics[g].metrics[m],
+                            batch.metrics[g].resource,
+                        )
+                        drop = (not inc) or _metric_matches(
+                            self.met_exc,
+                            batch.metrics[g].metrics[m],
+                            batch.metrics[g].resource,
+                        )
                     if drop:
                         self.dropped += 1
                         continue
@@ -1267,7 +1422,12 @@ struct FilterProcessor(Processor):
 
 
 comptime ProcessorVariant = Variant[
-    BatchProcessor, MemoryLimiter, ResourceProcessor, AttributesProcessor, FilterProcessor, TransformProcessor,
+    BatchProcessor,
+    MemoryLimiter,
+    ResourceProcessor,
+    AttributesProcessor,
+    FilterProcessor,
+    TransformProcessor,
     ResourceDetectionProcessor,
 ]
 
@@ -1294,7 +1454,9 @@ def build_processor(d: ComponentDef) raises -> ProcessorVariant:
     raise Error("processor '" + d.id + "': unknown type '" + d.type_name + "'")
 
 
-def proc_process(mut v: ProcessorVariant, var batch: Batch, now_ms: Int, mut out: List[Batch]) raises:
+def proc_process(
+    mut v: ProcessorVariant, var batch: Batch, now_ms: Int, mut out: List[Batch]
+) raises:
     if v.isa[BatchProcessor]():
         v[BatchProcessor].process(batch^, now_ms, out)
     elif v.isa[MemoryLimiter]():

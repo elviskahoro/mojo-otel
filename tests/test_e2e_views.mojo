@@ -30,7 +30,10 @@ def exp_view(name: String, size: Int, scale: Int, zt: Float64) -> View:
 def main() raises:
     check(sh("bash scripts/fetch_otelcol.sh") == 0, "fetch collector")
     _ = sh("rm -f /tmp/otelcol_views_metrics.jsonl /tmp/otelcol_views_traces.jsonl")
-    _ = sh("build/otelcol/otelcol-contrib --config tests/pyref/otelcol_views.yaml > /tmp/otelcol_views.log 2>&1 & echo $! > /tmp/otelcol_views.pid")
+    _ = sh(
+        "build/otelcol/otelcol-contrib --config tests/pyref/otelcol_views.yaml >"
+        " /tmp/otelcol_views.log 2>&1 & echo $! > /tmp/otelcol_views.pid"
+    )
     var up = False
     for _i in range(100):
         if sh("grep -q 'Everything is ready' /tmp/otelcol_views.log") == 0:
@@ -41,12 +44,16 @@ def main() raises:
 
     var res = Resource()
     res.attributes.append(KeyValue("service.name", AnyValue("views-e2e")))
-    var tp = TracerProvider(OtapTraceExporter("127.0.0.1", 14457, res), UInt64(11), batch_size=8)
+    var tp = TracerProvider(
+        OtapTraceExporter("127.0.0.1", 14457, res), UInt64(11), batch_size=8
+    )
     var tr = tp.tracer("e2e")
 
     var p = MeterProvider()
     # views
-    var rv = View("reqs", InstrumentKind.COUNTER, "requests_total", "Requests served", "{request}")
+    var rv = View(
+        "reqs", InstrumentKind.COUNTER, "requests_total", "Requests served", "{request}"
+    )
     var keys = List[String]()
     keys.append("route")
     rv.keep_attributes(keys^)
@@ -106,7 +113,10 @@ def main() raises:
     tp.shutdown()
     var good = rd.exporter.dropped == 0
     sleep_ms(1500)
-    var rc = sh("python3 -I tests/pyref/check_views_collector.py /tmp/otelcol_views_metrics.jsonl /tmp/otelcol_views_traces.jsonl")
+    var rc = sh(
+        "python3 -I tests/pyref/check_views_collector.py"
+        " /tmp/otelcol_views_metrics.jsonl /tmp/otelcol_views_traces.jsonl"
+    )
     _ = sh("kill $(cat /tmp/otelcol_views.pid) 2>/dev/null")
     check(good, "exporter dropped data")
     check(rc == 0, "collector output mismatch; see /tmp/otelcol_views.log")

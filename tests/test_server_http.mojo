@@ -23,18 +23,28 @@ def main() raises:
         TestHttp(),
         "127.0.0.1",
         0,
-        TlsCtx("/tmp/mo_srv_http/server.pem", "/tmp/mo_srv_http/server.key", ALPN_HTTP1),
+        TlsCtx(
+            "/tmp/mo_srv_http/server.pem", "/tmp/mo_srv_http/server.key", ALPN_HTTP1
+        ),
         cfg,
     )
     var lcfg = HttpConfig()
     lcfg.max_conns = 3
     var limited = HttpServer[TestHttp](TestHttp(), "127.0.0.1", 0, lcfg)
     var cmd = (
-        "python3 -I tests/pyref/srv_http_client.py " + String(plain.port()) + " "
-        + String(tls.port()) + " /tmp/mo_srv_http/ca.pem " + String(limited.port())
+        "python3 -I tests/pyref/srv_http_client.py "
+        + String(plain.port())
+        + " "
+        + String(tls.port())
+        + " /tmp/mo_srv_http/ca.pem "
+        + String(limited.port())
     )
     _ = sh("rm -f /tmp/mo_srv_http/rc")
-    _ = sh("(" + cmd + " > /tmp/mo_srv_http/client.log 2>&1; echo $? > /tmp/mo_srv_http/rc) &")
+    _ = sh(
+        "("
+        + cmd
+        + " > /tmp/mo_srv_http/client.log 2>&1; echo $? > /tmp/mo_srv_http/rc) &"
+    )
     var t0 = now_ms()
     while not file_exists("/tmp/mo_srv_http/rc"):
         check(now_ms() - t0 < 120000, "client did not finish")

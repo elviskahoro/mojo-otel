@@ -82,8 +82,13 @@ def start_raw_server(name: String, scenario: String) raises -> Int:
     var prefix = "/tmp/mojo_otel_" + name
     _ = sh("rm -f " + prefix + ".port " + prefix + ".pid")
     _ = sh(
-        "python3 tests/pyref/raw_h2_server.py --name " + name + " --scenario "
-        + scenario + " > " + prefix + ".log 2>&1 &"
+        "python3 tests/pyref/raw_h2_server.py --name "
+        + name
+        + " --scenario "
+        + scenario
+        + " > "
+        + prefix
+        + ".log 2>&1 &"
     )
     for _i in range(200):
         if file_exists(prefix + ".port"):
@@ -97,8 +102,13 @@ def start_mux_server(name: String, scenario: String) raises -> Int:
     var prefix = "/tmp/mojo_otel_" + name
     _ = sh("rm -f " + prefix + ".port " + prefix + ".pid")
     _ = sh(
-        "python3 tests/pyref/raw_h2_mux_server.py --name " + name + " --scenario "
-        + scenario + " > " + prefix + ".log 2>&1 &"
+        "python3 tests/pyref/raw_h2_mux_server.py --name "
+        + name
+        + " --scenario "
+        + scenario
+        + " > "
+        + prefix
+        + ".log 2>&1 &"
     )
     for _i in range(200):
         if file_exists(prefix + ".port"):

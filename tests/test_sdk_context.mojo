@@ -9,7 +9,13 @@ from mojo_otel.sdk.propagation import (
     to_hex,
 )
 from mojo_otel.sdk.trace import SpanKind
-from mojo_otel.sdk.tracer import InMemorySpanExporter, Sampler, SpanExporter, Tracer, TracerProvider
+from mojo_otel.sdk.tracer import (
+    InMemorySpanExporter,
+    Sampler,
+    SpanExporter,
+    Tracer,
+    TracerProvider,
+)
 from mojo_otel.sdk.types import AnyValue, KeyValue
 from tests.pyref.harness import check
 
@@ -54,11 +60,15 @@ def test_implicit_parent() raises:
         var r = tr.start_root_span("root")
         check(len(r.snapshot().parent_span_id) == 0, "root ignores current")
         var d = tr.start_span("implicit")
-        check(to_hex(d.snapshot().parent_span_id) == to_hex(a.context().span_id), "implicit")
+        check(
+            to_hex(d.snapshot().parent_span_id) == to_hex(a.context().span_id),
+            "implicit",
+        )
 
 
 def test_use_span_and_error() raises:
-    """SDK-CTX-002: use_span activates a context; errors pop the stack and are recorded."""
+    """SDK-CTX-002: use_span activates a context; errors pop the stack and are recorded.
+    """
     var ex = InMemorySpanExporter()
     var spans = ex.spans.copy()
     var p = TracerProvider(ex^, UInt64(2), batch_size=100)
@@ -66,7 +76,9 @@ def test_use_span_and_error() raises:
     var remote = pt("00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01")
     with tr.use_span(remote):
         var c = tr.start_span("child")
-        check(to_hex(c.snapshot().trace_id) == "4bf92f3577b34da6a3ce929d0e0e4736", "tid")
+        check(
+            to_hex(c.snapshot().trace_id) == "4bf92f3577b34da6a3ce929d0e0e4736", "tid"
+        )
         c.end()
     check(not tr.current().is_valid(), "use_span popped")
     try:
@@ -80,7 +92,8 @@ def test_use_span_and_error() raises:
 
 
 def test_sampler_decisions() raises:
-    """SDK-CTX-003: sampler sees attributes; RECORD_ONLY records, flags 0, not exported."""
+    """SDK-CTX-003: sampler sees attributes; RECORD_ONLY records, flags 0, not exported.
+    """
     var ex = InMemorySpanExporter()
     var spans = ex.spans.copy()
     var s = Sampler.by_attribute("route", "/health", Sampler.DROP)
@@ -114,7 +127,9 @@ def test_sampler_decisions() raises:
     check(len(spans2[]) == 0 and p2.record_only_count() == 2, "not exported")
     # parent-based over a record-only (unsampled) parent drops.
     var ps = Sampler.parent_based(Sampler.always_on())
-    var d = ps.decide(r.context(), r.context().trace_id, "n", 0, List[KeyValue](), List[SpanContext]())
+    var d = ps.decide(
+        r.context(), r.context().trace_id, "n", 0, List[KeyValue](), List[SpanContext]()
+    )
     check(d == Sampler.DROP, "parent-based drops unsampled parent")
 
 
@@ -129,7 +144,10 @@ def test_tracestate() raises:
     check(not is_valid_tracestate("a=1,a=2"), "duplicate key")
     check(not is_valid_tracestate("a=b=c"), "= in value")
     check(not is_valid_tracestate("1a=1"), "simple key digit start")
-    check(not is_valid_tracestate("a@=1") and not is_valid_tracestate("@b=1"), "empty parts")
+    check(
+        not is_valid_tracestate("a@=1") and not is_valid_tracestate("@b=1"),
+        "empty parts",
+    )
     check(not is_valid_tracestate("a@bcdefghijklmnop=1"), "system > 14")
     check(not is_valid_tracestate("a@B=1"), "system uppercase")
     check(not is_valid_tracestate("a=\x7f"), "control char")

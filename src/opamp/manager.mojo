@@ -30,7 +30,14 @@ from mojo_otel.opamp.proto import (
     RCS_APPLYING,
     RCS_FAILED,
 )
-from mojo_otel.opamp.state import mkdir_p, path_exists, read_file, remove_file, unix_nanos, write_atomic
+from mojo_otel.opamp.state import (
+    mkdir_p,
+    path_exists,
+    read_file,
+    remove_file,
+    unix_nanos,
+    write_atomic,
+)
 from mojo_otel.server.sock import PollFd, poll_fds, ready_events
 
 
@@ -117,7 +124,9 @@ def remote_to_node(rc: RemoteConfig) raises -> Node:
                 except e:
                     raise Error("remote config file '" + names[k] + "': " + String(e))
                 if n.kind != Node.MAP:
-                    raise Error("remote config file '" + names[k] + "' must be a YAML map")
+                    raise Error(
+                        "remote config file '" + names[k] + "' must be a YAML map"
+                    )
                 out = merge_nodes(out, n)
     return out^
 
@@ -143,7 +152,9 @@ struct ConfigState(Movable):
         if self.state_dir == "":
             return List[UInt8]()
         var t = read_file(self.state_dir + "/remote_config.yaml")
-        var h = _unhex(String(read_file(self.state_dir + "/remote_config.hash").strip()))
+        var h = _unhex(
+            String(read_file(self.state_dir + "/remote_config.hash").strip())
+        )
         if t.strip() == "" or len(h) == 0:
             return List[UInt8]()
         try:
@@ -173,7 +184,8 @@ struct ConfigState(Movable):
 
 
 def validate_text(text: String) -> String:
-    """"" when `text` parses, checks and builds (for validation only), else the error."""
+    """ "" when `text` parses, checks and builds (for validation only), else the error.
+    """
     try:
         var cfg = parse_config(text)
         if len(cfg.errors) > 0:
@@ -243,7 +255,9 @@ def opamp_settings_of(cfg: CollectorConfig) raises -> List[OpampSettings]:
     """The settings of the opamp extension listed in service.extensions (0 or 1)."""
     var out = List[OpampSettings]()
     for i in range(len(cfg.service_extensions)):
-        var d = cfg.extensions[cfg.find(Kind.EXTENSION, cfg.service_extensions[i])].copy()
+        var d = cfg.extensions[
+            cfg.find(Kind.EXTENSION, cfg.service_extensions[i])
+        ].copy()
         if d.type_name == "opamp":
             if len(out) > 0:
                 raise Error("only one opamp extension is supported")
@@ -263,7 +277,12 @@ struct Managed(Movable):
     var start_ns: UInt64
     var reloads: Int
 
-    def __init__(out self, var cs: ConfigState, var cfg: CollectorConfig, var col: ArcPointer[Collector]):
+    def __init__(
+        out self,
+        var cs: ConfigState,
+        var cfg: CollectorConfig,
+        var col: ArcPointer[Collector],
+    ):
         self.cs = cs^
         self.cfg = cfg^
         self.col = col^
@@ -322,7 +341,11 @@ struct Managed(Movable):
             back[].ran = True
             self.col = back^
         except e2:
-            err += " (and the previous configuration could not be restarted: " + String(e2) + ")"
+            err += (
+                " (and the previous configuration could not be restarted: "
+                + String(e2)
+                + ")"
+            )
         return err
 
     def apply_remote(mut self, rc: RemoteConfig):
@@ -357,17 +380,33 @@ struct Managed(Movable):
         """SIGHUP: re-read the base config file and apply base + remote."""
         var text = read_file(self.cs.base_path)
         if text.strip() == "":
-            _log("SIGHUP: cannot read " + self.cs.base_path + "; keeping the running configuration")
+            _log(
+                "SIGHUP: cannot read "
+                + self.cs.base_path
+                + "; keeping the running configuration"
+            )
             return
         var eff = String("")
         try:
             eff = self.cs.compose_with(text, self.cs.remote)
         except e:
-            print("error: reload of " + self.cs.base_path + " failed: " + String(e) + "; keeping the running configuration")
+            print(
+                "error: reload of "
+                + self.cs.base_path
+                + " failed: "
+                + String(e)
+                + "; keeping the running configuration"
+            )
             return
         var err = self._switch(eff)
         if err != "":
-            print("error: reload of " + self.cs.base_path + " failed: " + err + "; keeping the running configuration")
+            print(
+                "error: reload of "
+                + self.cs.base_path
+                + " failed: "
+                + err
+                + "; keeping the running configuration"
+            )
             return
         self.cs.base_text = text
         print("reloaded " + self.cs.base_path)
@@ -446,8 +485,12 @@ def run_managed(
                 break
             if hup_fd >= 0 and ready_events(fds, hup_fd) != 0:
                 var drain = Buf(64)
-                _ = external_call["recv", Int](Int32(hup_fd), drain.addr(), 64, Int32(0))
-                _ = drain.get(0)  # keepalive: `drain` would be freed before recv wrote into it
+                _ = external_call["recv", Int](
+                    Int32(hup_fd), drain.addr(), 64, Int32(0)
+                )
+                _ = drain.get(
+                    0
+                )  # keepalive: `drain` would be freed before recv wrote into it
                 m.reload_file()
                 continue
             m.col[].service_ready(fds)

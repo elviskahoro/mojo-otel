@@ -61,11 +61,17 @@ def _bucket_boundary(scale: Int, index: Int, allow_overflow: Bool) raises -> Flo
     if allow_overflow and r[1] == B_OVERFLOW:
         return _MAX_F64
     if r[1] != B_OK:
-        raise Error("bucket boundary index " + String(index) + ": " + ("overflow" if r[1] == B_OVERFLOW else "underflow"))
+        raise Error(
+            "bucket boundary index "
+            + String(index)
+            + ": "
+            + ("overflow" if r[1] == B_OVERFLOW else "underflow")
+        )
     return r[0]
 
 
 # ---------------------------------------------------------------- exponential to explicit (conversion package)
+
 
 def _explicit_upper(bounds: List[Float64], bucket: Int) -> Float64:
     if bucket == len(bounds):
@@ -80,7 +86,13 @@ def _add_bucket(mut output: List[UInt64], bucket: Int, count: UInt64) raises:
     output[bucket] = s
 
 
-def _distribute_point(mut output: List[UInt64], bounds: List[Float64], mut dest: Int, value: Float64, count: UInt64) raises:
+def _distribute_point(
+    mut output: List[UInt64],
+    bounds: List[Float64],
+    mut dest: Int,
+    value: Float64,
+    count: UInt64,
+) raises:
     while dest < len(bounds) and value > bounds[dest]:
         dest += 1
     _add_bucket(output, dest, count)
@@ -100,7 +112,9 @@ def _mul64_high(a: UInt64, b: UInt64) -> UInt64:
     return p11 + (p01 >> 32) + (p10 >> 32) + (mid >> 32)
 
 
-def _rounded_prefix(count: UInt64, cumulative: Float64, rounding_offset: UInt64) -> UInt64:
+def _rounded_prefix(
+    count: UInt64, cumulative: Float64, rounding_offset: UInt64
+) -> UInt64:
     if cumulative <= 0.0:
         return 0
     if cumulative >= 1.0:
@@ -119,7 +133,13 @@ def _rounded_prefix(count: UInt64, cumulative: Float64, rounding_offset: UInt64)
 
 
 def _distribute_weighted(
-    mut output: List[UInt64], bounds: List[Float64], mut dest: Int, lower: Float64, upper: Float64, count: UInt64, randomized: Bool
+    mut output: List[UInt64],
+    bounds: List[Float64],
+    mut dest: Int,
+    lower: Float64,
+    upper: Float64,
+    count: UInt64,
+    randomized: Bool,
 ) raises:
     var total = upper - lower
     if not (total > 0.0) or isinf(total) or isnan(total):
@@ -156,7 +176,13 @@ def _distribute_weighted(
 
 
 def _distribute(
-    mut output: List[UInt64], bounds: List[Float64], mut dest: Int, lower: Float64, upper: Float64, count: UInt64, dist: String
+    mut output: List[UInt64],
+    bounds: List[Float64],
+    mut dest: Int,
+    lower: Float64,
+    upper: Float64,
+    count: UInt64,
+    dist: String,
 ) raises:
     if lower > upper:
         raise Error("invalid bucket interval")
@@ -174,7 +200,13 @@ def _distribute(
 
 
 def _distribute_buckets(
-    scale: Int, mut output: List[UInt64], bounds: List[Float64], offset: Int, counts: List[UInt64], dist: String, negative: Bool
+    scale: Int,
+    mut output: List[UInt64],
+    bounds: List[Float64],
+    offset: Int,
+    counts: List[UInt64],
+    dist: String,
+    negative: Bool,
 ) raises:
     if len(counts) == 0:
         return
@@ -211,8 +243,15 @@ def validate_explicit_args(dist: String, bounds: List[Float64]) raises:
         if isnan(bounds[i]):
             raise Error("explicit bound " + String(i) + " is NaN")
         if i != 0 and bounds[i] <= bounds[i - 1]:
-            raise Error("explicit bounds are not strictly increasing at index " + String(i))
-    if dist != "upper" and dist != "midpoint" and dist != "uniform" and dist != "random":
+            raise Error(
+                "explicit bounds are not strictly increasing at index " + String(i)
+            )
+    if (
+        dist != "upper"
+        and dist != "midpoint"
+        and dist != "uniform"
+        and dist != "random"
+    ):
         raise Error("invalid distribution " + dist)
 
 
@@ -245,11 +284,18 @@ def exp_to_explicit(
             raise Error("source histogram bucket count overflow")
         total = s
     if total != count:
-        raise Error("source histogram count " + String(count) + " does not match bucket count " + String(total))
+        raise Error(
+            "source histogram count "
+            + String(count)
+            + " does not match bucket count "
+            + String(total)
+        )
     var output = List[UInt64](length=len(bounds) + 1, fill=0)
     if zero_count != 0:
         var dest = 0
-        _distribute(output, bounds, dest, -zero_threshold, zero_threshold, zero_count, dist)
+        _distribute(
+            output, bounds, dest, -zero_threshold, zero_threshold, zero_count, dist
+        )
     _distribute_buckets(scale, output, bounds, neg_offset, neg_counts, dist, True)
     _distribute_buckets(scale, output, bounds, pos_offset, pos_counts, dist, False)
     return output^
@@ -270,7 +316,9 @@ def _go_log2(x: Float64) -> Float64:
     """math.Log2: Frexp, then Log(frac) / Ln2 + exp."""
     var bits = bitcast[DType.uint64](x)
     var e = Int((bits >> 52) & 0x7FF) - 1022
-    var frac = bitcast[DType.float64]((bits & ~(UInt64(0x7FF) << 52)) | (UInt64(1022) << 52))
+    var frac = bitcast[DType.float64](
+        (bits & ~(UInt64(0x7FF) << 52)) | (UInt64(1022) << 52)
+    )
     if frac == 0.5:
         return Float64(e - 1)
     return log(frac) * (1.0 / _LN2) + Float64(e)
@@ -305,7 +353,10 @@ def histogram_percentile(
         return None
     var target = _target(count, percentile)
     if len(counts) != len(bounds) + 1:
-        raise Error("calculating histogram percentile: malformed data: bucketCounts length != explicitBounds length + 1")
+        raise Error(
+            "calculating histogram percentile: malformed data: bucketCounts length !="
+            " explicitBounds length + 1"
+        )
     if len(counts) == 1 and len(bounds) == 0:
         if not has_min or not has_max:
             return None
@@ -332,13 +383,22 @@ def histogram_percentile(
                     if (not has_max) or mx <= lower:
                         return lower
                     upper = mx
-            return _interp_linear(lower, upper, Float64(target - prev) / Float64(counts[i]))
-    raise Error("calculating histogram percentile: malformed data: cumulative count doesn't reach target count")
+            return _interp_linear(
+                lower, upper, Float64(target - prev) / Float64(counts[i])
+            )
+    raise Error(
+        "calculating histogram percentile: malformed data: cumulative count doesn't"
+        " reach target count"
+    )
 
 
 def _exp_bound(index: Int, scale: Int) -> Float64:
     if scale <= 0:
-        return pow2i(index * (1 << (-scale))) if index * (1 << (-scale)) >= -1074 and index * (1 << (-scale)) <= 1023 else (0.0 if index < 0 else inf[DType.float64]())
+        return pow2i(index * (1 << (-scale))) if index * (
+            1 << (-scale)
+        ) >= -1074 and index * (1 << (-scale)) <= 1023 else (
+            0.0 if index < 0 else inf[DType.float64]()
+        )
     return exp(Float64(index) * (_LN2 / Float64(1 << scale)))
 
 
@@ -353,7 +413,9 @@ def exp_histogram_percentile(
     neg_counts: List[UInt64],
     percentile: Float64,
 ) raises -> Optional[Float64]:
-    if count == 0 or (len(neg_counts) == 0 and len(pos_counts) == 0 and zero_count == 0):
+    if count == 0 or (
+        len(neg_counts) == 0 and len(pos_counts) == 0 and zero_count == 0
+    ):
         return None
     var target = _target(count, percentile)
     var neg_total = UInt64(0)
@@ -366,7 +428,10 @@ def exp_histogram_percentile(
             var abs_lo = _exp_bound(idx, scale)
             var abs_hi = _exp_bound(idx + 1, scale)
             if abs_lo >= abs_hi:
-                raise Error("calculating exponential histogram percentile: malformed negative bucket bounds")
+                raise Error(
+                    "calculating exponential histogram percentile: malformed negative"
+                    " bucket bounds"
+                )
             var ratio = Float64(target - prev) / Float64(neg_counts[i])
             return -_interp_log(abs_lo, abs_hi, 1.0 - ratio)
         i -= 1
@@ -390,12 +455,18 @@ def exp_histogram_percentile(
             var lo = _exp_bound(idx, scale)
             var hi = _exp_bound(idx + 1, scale)
             return _interp_log(lo, hi, Float64(target - prev) / Float64(pos_counts[j]))
-    raise Error("calculating exponential histogram percentile: malformed data: cumulative count doesn't reach target count")
+    raise Error(
+        "calculating exponential histogram percentile: malformed data: cumulative count"
+        " doesn't reach target count"
+    )
 
 
 # ---------------------------------------------------------------- merge_histogram_buckets
 
-def merge_by_bound(mut counts: List[UInt64], mut bounds: List[Float64], target: Float64):
+
+def merge_by_bound(
+    mut counts: List[UInt64], mut bounds: List[Float64], target: Float64
+):
     if len(bounds) + 1 != len(counts):
         return
     if len(counts) == 1:
@@ -423,7 +494,9 @@ def merge_by_bound(mut counts: List[UInt64], mut bounds: List[Float64], target: 
     counts = nc^
 
 
-def limit_buckets(mut counts: List[UInt64], mut bounds: List[Float64], max_buckets: Int):
+def limit_buckets(
+    mut counts: List[UInt64], mut bounds: List[Float64], max_buckets: Int
+):
     if len(bounds) + 1 != len(counts):
         return
     if len(counts) <= max_buckets or len(counts) <= 1:
@@ -453,6 +526,7 @@ def limit_buckets(mut counts: List[UInt64], mut bounds: List[Float64], max_bucke
 
 
 # ---------------------------------------------------------------- set_semconv_span_name
+
 
 def parse_semver(s: String) raises -> List[Int]:
     """Masterminds semver.NewVersion: [major, minor, patch, prerelease flag]."""
@@ -488,7 +562,13 @@ def parse_semver(s: String) raises -> List[Int]:
         var st = i
         while i < n and b[i] != 43:
             var c = b[i]
-            if not ((c >= 48 and c <= 57) or (c >= 65 and c <= 90) or (c >= 97 and c <= 122) or c == 45 or c == 46):
+            if not (
+                (c >= 48 and c <= 57)
+                or (c >= 65 and c <= 90)
+                or (c >= 97 and c <= 122)
+                or c == 45
+                or c == 46
+            ):
                 raise Error("invalid semantic version")
             i += 1
         if i == st:
@@ -498,7 +578,13 @@ def parse_semver(s: String) raises -> List[Int]:
         var st = i
         while i < n:
             var c = b[i]
-            if not ((c >= 48 and c <= 57) or (c >= 65 and c <= 90) or (c >= 97 and c <= 122) or c == 45 or c == 46):
+            if not (
+                (c >= 48 and c <= 57)
+                or (c >= 65 and c <= 90)
+                or (c >= 97 and c <= 122)
+                or c == 45
+                or c == 46
+            ):
                 raise Error("invalid semantic version")
             i += 1
         if i == st:
@@ -510,7 +596,8 @@ def parse_semver(s: String) raises -> List[Int]:
 
 
 def semver_less(a: List[Int], b: List[Int]) -> Bool:
-    """a < b (a prerelease sorts below the same release; two prereleases are not ordered here)."""
+    """a < b (a prerelease sorts below the same release; two prereleases are not ordered here).
+    """
     for i in range(3):
         if a[i] != b[i]:
             return a[i] < b[i]

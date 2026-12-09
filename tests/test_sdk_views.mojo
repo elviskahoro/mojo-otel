@@ -33,7 +33,10 @@ def main() raises:
     check(glob_match("*", "anything"), "star")
     check(glob_match("http.*.duration", "HTTP.server.Duration"), "mid star, case")
     check(not glob_match("http.*.duration", "http.server.count"), "no match")
-    check(glob_match("a*b*c", "aXXbYYc") and not glob_match("a*b*c", "aXXbYY"), "two stars")
+    check(
+        glob_match("a*b*c", "aXXbYYc") and not glob_match("a*b*c", "aXXbYY"),
+        "two stars",
+    )
     check(glob_match("exact", "exact") and not glob_match("exact", "exact2"), "exact")
     var p = MeterProvider()
     p.add_view(View("req*", InstrumentKind.COUNTER, "", "viewed"))
@@ -43,7 +46,11 @@ def main() raises:
     _ = c.add(p, 1)
     u.add(p, 1)
     var ms = p.collect()
-    check(ms[find(ms, "reqs")].description == "viewed" and ms[find(ms, "reqs_updown")].description == "", "kind filter: only the counter is matched")
+    check(
+        ms[find(ms, "reqs")].description == "viewed"
+        and ms[find(ms, "reqs_updown")].description == "",
+        "kind filter: only the counter is matched",
+    )
     print("SDK-VIEW-001 ok")
     # 002
     var p2 = MeterProvider()
@@ -51,7 +58,13 @@ def main() raises:
     var h = p2.meter("t").histogram(p2, "lat", "ms", "old")
     h.record(p2, 1.0)
     var m2 = p2.collect()
-    check(len(m2) == 1 and m2[0].name == "latency_seconds" and m2[0].unit == "s" and m2[0].description == "Request latency", "rename")
+    check(
+        len(m2) == 1
+        and m2[0].name == "latency_seconds"
+        and m2[0].unit == "s"
+        and m2[0].description == "Request latency",
+        "rename",
+    )
     print("SDK-VIEW-002 ok")
     # 003
     var p3 = MeterProvider()
@@ -110,15 +123,33 @@ def main() raises:
     var m4 = p4.collect()
     check(len(m4) == 4 and find(m4, "dropme") == -1, "drop removes the stream")
     var ig = find(m4, "g")
-    check(m4[ig].kind == MetricKind.GAUGE and m4[ig].number_points[0].int_value == 7, "last value")
+    check(
+        m4[ig].kind == MetricKind.GAUGE and m4[ig].number_points[0].int_value == 7,
+        "last value",
+    )
     var ie = find(m4, "e")
     check(m4[ie].kind == MetricKind.HISTOGRAM, "counter as histogram")
     ref hp = m4[ie].histogram_points[0]
-    check(hp.count == 2 and hp.bucket_counts[0] == 1 and hp.bucket_counts[1] == 1 and len(hp.explicit_bounds) == 1, "bounds")
+    check(
+        hp.count == 2
+        and hp.bucket_counts[0] == 1
+        and hp.bucket_counts[1] == 1
+        and len(hp.explicit_bounds) == 1,
+        "bounds",
+    )
     var ih = find(m4, "hs")
-    check(m4[ih].kind == MetricKind.SUM and m4[ih].is_monotonic and m4[ih].number_points[0].double_value == 3.5, "histogram as sum")
+    check(
+        m4[ih].kind == MetricKind.SUM
+        and m4[ih].is_monotonic
+        and m4[ih].number_points[0].double_value == 3.5,
+        "histogram as sum",
+    )
     var ix = find(m4, "x")
-    check(m4[ix].kind == MetricKind.EXP_HISTOGRAM and m4[ix].exp_histogram_points[0].count == 1, "exp histogram")
+    check(
+        m4[ix].kind == MetricKind.EXP_HISTOGRAM
+        and m4[ix].exp_histogram_points[0].count == 1,
+        "exp histogram",
+    )
     print("SDK-VIEW-004 ok")
     # 005
     var p5 = MeterProvider()
@@ -134,7 +165,10 @@ def main() raises:
     check(len(m5) == 3, "two streams for dup plus default for other")
     var ia = find(m5, "dup_a")
     var ib = find(m5, "dup_b")
-    check(ia >= 0 and ib >= 0 and find(m5, "other") >= 0 and find(m5, "dup") == -1, "stream names")
+    check(
+        ia >= 0 and ib >= 0 and find(m5, "other") >= 0 and find(m5, "dup") == -1,
+        "stream names",
+    )
     check(m5[ia].kind == MetricKind.SUM and m5[ib].kind == MetricKind.GAUGE, "kinds")
     print("SDK-VIEW-005 ok")
     # 006

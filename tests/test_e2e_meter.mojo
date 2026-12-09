@@ -20,7 +20,10 @@ def route(v: String) -> List[KeyValue]:
 def main() raises:
     check(sh("bash scripts/fetch_otelcol.sh") == 0, "fetch collector")
     _ = sh("rm -f /tmp/otelcol_meter_out.jsonl")
-    _ = sh("build/otelcol/otelcol-contrib --config tests/pyref/otelcol_meter.yaml > /tmp/otelcol_meter.log 2>&1 & echo $! > /tmp/otelcol_meter.pid")
+    _ = sh(
+        "build/otelcol/otelcol-contrib --config tests/pyref/otelcol_meter.yaml >"
+        " /tmp/otelcol_meter.log 2>&1 & echo $! > /tmp/otelcol_meter.pid"
+    )
     var up = False
     for _i in range(100):
         if sh("grep -q 'Everything is ready' /tmp/otelcol_meter.log") == 0:
@@ -62,7 +65,12 @@ def main() raises:
     rd.shutdown(p)
     var good = rd.exporter.exported == 10 and rd.exporter.dropped == 0
     sleep_ms(1500)
-    var rc = sh("python3 -I tests/pyref/check_meter_collector.py /tmp/otelcol_meter_out.jsonl " + String(t0) + " " + String(t1))
+    var rc = sh(
+        "python3 -I tests/pyref/check_meter_collector.py /tmp/otelcol_meter_out.jsonl "
+        + String(t0)
+        + " "
+        + String(t1)
+    )
     _ = sh("kill $(cat /tmp/otelcol_meter.pid) 2>/dev/null")
     check(good, "exporter counters")
     check(rc == 0, "collector output mismatch; see /tmp/otelcol_meter.log")

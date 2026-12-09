@@ -10,11 +10,17 @@ from mojo_otel.collector.util import from_bytes, split_on, sub
 
 
 def _is_name_byte(c: UInt8) -> Bool:
-    return (c >= 48 and c <= 57) or (c >= 65 and c <= 90) or (c >= 97 and c <= 122) or c == 95
+    return (
+        (c >= 48 and c <= 57)
+        or (c >= 65 and c <= 90)
+        or (c >= 97 and c <= 122)
+        or c == 95
+    )
 
 
 def go_expand(tpl: String, rx: Regex, s: String) -> String:
-    """Go regexp.Expand: `$1`, `${1}`, `$name`, `$$`; unknown or unmatched groups are empty."""
+    """Go regexp.Expand: `$1`, `${1}`, `$name`, `$$`; unknown or unmatched groups are empty.
+    """
     var b = tpl.as_bytes()
     var n = len(b)
     var out = List[UInt8]()

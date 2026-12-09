@@ -102,7 +102,9 @@ def _mix16(d: Span[UInt8, _], o: Int, s: Span[UInt8, _], so: Int) -> UInt64:
     return _fold(_r64(d, o) ^ _r64(s, so), _r64(d, o + 8) ^ _r64(s, so + 8))
 
 
-def _acc512(mut acc: List[UInt64], d: Span[UInt8, _], o: Int, s: Span[UInt8, _], so: Int):
+def _acc512(
+    mut acc: List[UInt64], d: Span[UInt8, _], o: Int, s: Span[UInt8, _], so: Int
+):
     for i in range(8):
         var dv = _r64(d, o + 8 * i)
         var dk = dv ^ _r64(s, so + 8 * i)
@@ -140,7 +142,9 @@ def _long_acc(d: Span[UInt8, _], s: Span[UInt8, _]) -> List[UInt64]:
 def _merge(acc: List[UInt64], s: Span[UInt8, _], so: Int, start: UInt64) -> UInt64:
     var r = start
     for i in range(4):
-        r = r + _fold(acc[2 * i] ^ _r64(s, so + 16 * i), acc[2 * i + 1] ^ _r64(s, so + 16 * i + 8))
+        r = r + _fold(
+            acc[2 * i] ^ _r64(s, so + 16 * i), acc[2 * i + 1] ^ _r64(s, so + 16 * i + 8)
+        )
     return _aval(r)
 
 
@@ -199,7 +203,15 @@ def xxh3_64(d: Span[UInt8, _]) -> UInt64:
     return _merge(acc, s, 11, UInt64(n) * _P64_1)
 
 
-def _mix32(mut lo: UInt64, mut hi: UInt64, d: Span[UInt8, _], o1: Int, o2: Int, s: Span[UInt8, _], so: Int):
+def _mix32(
+    mut lo: UInt64,
+    mut hi: UInt64,
+    d: Span[UInt8, _],
+    o1: Int,
+    o2: Int,
+    s: Span[UInt8, _],
+    so: Int,
+):
     lo = lo + _mix16(d, o1, s, so)
     lo = lo ^ (_r64(d, o2) + _r64(d, o2 + 8))
     hi = hi + _mix16(d, o2, s, so + 16)

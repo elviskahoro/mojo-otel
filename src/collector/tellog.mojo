@@ -55,8 +55,20 @@ def iso_ts(wall_ns: UInt64) -> String:
     if m <= 2:
         y += 1
     return (
-        _pad(y, 4) + "-" + _pad(m, 2) + "-" + _pad(d, 2) + "T" + _pad(rem // 3600, 2) + ":"
-        + _pad((rem % 3600) // 60, 2) + ":" + _pad(rem % 60, 2) + "." + _pad(ms, 3) + "Z"
+        _pad(y, 4)
+        + "-"
+        + _pad(m, 2)
+        + "-"
+        + _pad(d, 2)
+        + "T"
+        + _pad(rem // 3600, 2)
+        + ":"
+        + _pad((rem % 3600) // 60, 2)
+        + ":"
+        + _pad(rem % 60, 2)
+        + "."
+        + _pad(ms, 3)
+        + "Z"
     )
 
 
@@ -87,9 +99,13 @@ struct TelLogger(Copyable, Movable):
         self.json = False
         self.outputs = List[String]()
         var pid = Int(external_call["getpid", Int32]())
-        self.instance_id = "mojo-" + String(pid) + "-" + String(Int(wall_ns_now() // 1_000_000_000))
+        self.instance_id = (
+            "mojo-" + String(pid) + "-" + String(Int(wall_ns_now() // 1_000_000_000))
+        )
 
-    def configure(mut self, level: String, encoding: String, outputs: List[String]) raises:
+    def configure(
+        mut self, level: String, encoding: String, outputs: List[String]
+    ) raises:
         if level == "debug":
             self.level = DEBUG
         elif level == "info" or level == "":
@@ -99,9 +115,17 @@ struct TelLogger(Copyable, Movable):
         elif level == "error":
             self.level = ERROR
         else:
-            raise Error("service.telemetry.logs.level must be debug, info, warn or error, got '" + level + "'")
+            raise Error(
+                "service.telemetry.logs.level must be debug, info, warn or error, got '"
+                + level
+                + "'"
+            )
         if encoding != "console" and encoding != "json" and encoding != "":
-            raise Error("service.telemetry.logs.encoding must be console or json, got '" + encoding + "'")
+            raise Error(
+                "service.telemetry.logs.encoding must be console or json, got '"
+                + encoding
+                + "'"
+            )
         self.json = encoding == "json"
         if len(outputs) == 0:
             self.outputs.append("stderr")
@@ -124,8 +148,16 @@ struct TelLogger(Copyable, Movable):
         var line = String("")
         if self.json:
             line = '{"level":"' + name + '","ts":"' + ts + '","msg":' + json_string(msg)
-            line += ',"resource":{"service.instance.id":' + json_string(self.instance_id)
-            line += ',"service.name":"' + COLLECTOR_NAME + '","service.version":"' + COLLECTOR_VERSION + '"}'
+            line += ',"resource":{"service.instance.id":' + json_string(
+                self.instance_id
+            )
+            line += (
+                ',"service.name":"'
+                + COLLECTOR_NAME
+                + '","service.version":"'
+                + COLLECTOR_VERSION
+                + '"}'
+            )
             for i in range(len(fields)):
                 line += "," + fields[i]
             line += "}\n"

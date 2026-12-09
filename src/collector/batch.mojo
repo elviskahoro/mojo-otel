@@ -5,7 +5,14 @@ exporters work on whatever is present."""
 
 from mojo_otel.sdk.metrics import Metric, MetricGroup
 from mojo_otel.sdk.trace import Span, SpanGroup
-from mojo_otel.sdk.types import KeyValue, LogGroup, LogRecord, Resource, Scope, any_equal
+from mojo_otel.sdk.types import (
+    KeyValue,
+    LogGroup,
+    LogRecord,
+    Resource,
+    Scope,
+    any_equal,
+)
 
 
 def attrs_same(a: List[KeyValue], b: List[KeyValue]) -> Bool:

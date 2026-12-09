@@ -21,9 +21,20 @@ from mojo_otel.collector.auth import AuthSpec
 from mojo_otel.collector.batch import Batch
 from mojo_otel.collector.config import ComponentDef
 from mojo_otel.collector.engine import Engine
-from mojo_otel.collector.otlp_json_in import decode_logs_json, decode_metrics_json, decode_traces_json
+from mojo_otel.collector.otlp_json_in import (
+    decode_logs_json,
+    decode_metrics_json,
+    decode_traces_json,
+)
 from mojo_otel.collector.receivers import Inbound, Receiver
-from mojo_otel.collector.util import find_at, from_bytes, lower, mono_ms, starts_with, sub
+from mojo_otel.collector.util import (
+    find_at,
+    from_bytes,
+    lower,
+    mono_ms,
+    starts_with,
+    sub,
+)
 from mojo_otel.collector.yaml import Node
 from mojo_otel.otap.decode.logs import decode_logs
 from mojo_otel.otap.decode.metrics import decode_metrics
@@ -34,16 +45,30 @@ from mojo_otel.otlp.proto_metrics import decode_metrics_request, encode_metrics_
 from mojo_otel.otlp.proto_traces import decode_traces_request, encode_traces_response
 from mojo_otel.proto.arrow import BatchArrowRecords, BatchStatus, STATUS_UNAVAILABLE
 from mojo_otel.server.grpc import GrpcConfig, GrpcHandler, GrpcServer
-from mojo_otel.server.http1 import HttpConfig, HttpHandler, HttpRequest, HttpResponse, HttpServer
+from mojo_otel.server.http1 import (
+    HttpConfig,
+    HttpHandler,
+    HttpRequest,
+    HttpResponse,
+    HttpServer,
+)
 from mojo_otel.server.sock import PollFd
 from mojo_otel.server.tls import ALPN_H2, ALPN_HTTP1, TlsCtx
 
 comptime LOGS_EXPORT = "/opentelemetry.proto.collector.logs.v1.LogsService/Export"
 comptime TRACES_EXPORT = "/opentelemetry.proto.collector.trace.v1.TraceService/Export"
-comptime METRICS_EXPORT = "/opentelemetry.proto.collector.metrics.v1.MetricsService/Export"
-comptime ARROW_LOGS = "/opentelemetry.proto.experimental.arrow.v1.ArrowLogsService/ArrowLogs"
-comptime ARROW_TRACES = "/opentelemetry.proto.experimental.arrow.v1.ArrowTracesService/ArrowTraces"
-comptime ARROW_METRICS = "/opentelemetry.proto.experimental.arrow.v1.ArrowMetricsService/ArrowMetrics"
+comptime METRICS_EXPORT = (
+    "/opentelemetry.proto.collector.metrics.v1.MetricsService/Export"
+)
+comptime ARROW_LOGS = (
+    "/opentelemetry.proto.experimental.arrow.v1.ArrowLogsService/ArrowLogs"
+)
+comptime ARROW_TRACES = (
+    "/opentelemetry.proto.experimental.arrow.v1.ArrowTracesService/ArrowTraces"
+)
+comptime ARROW_METRICS = (
+    "/opentelemetry.proto.experimental.arrow.v1.ArrowMetricsService/ArrowMetrics"
+)
 
 
 def _engine(addr: Int) -> Pointer[Engine, MutAnyOrigin]:
@@ -88,7 +113,9 @@ struct RxGrpcHandler(GrpcHandler):
     ) raises -> Int:
         var now = mono_ms()
         var b = Batch()
-        if self.otlp and (path == LOGS_EXPORT or path == TRACES_EXPORT or path == METRICS_EXPORT):
+        if self.otlp and (
+            path == LOGS_EXPORT or path == TRACES_EXPORT or path == METRICS_EXPORT
+        ):
             try:
                 if path == LOGS_EXPORT:
                     b.logs = decode_logs_request(msg)
@@ -108,7 +135,9 @@ struct RxGrpcHandler(GrpcHandler):
             else:
                 replies.append(encode_metrics_response())
             return 0
-        if self.arrow and (path == ARROW_LOGS or path == ARROW_TRACES or path == ARROW_METRICS):
+        if self.arrow and (
+            path == ARROW_LOGS or path == ARROW_TRACES or path == ARROW_METRICS
+        ):
             var bar: BatchArrowRecords
             try:
                 bar = BatchArrowRecords.decode(msg)
@@ -231,7 +260,9 @@ struct RxHttpHandler(HttpHandler):
                 resp.body = encode_metrics_response()
 
 
-def split_endpoint(ep: String, default_host: String, default_port: Int) raises -> Tuple[String, Int]:
+def split_endpoint(
+    ep: String, default_host: String, default_port: Int
+) raises -> Tuple[String, Int]:
     """`host:port`, `:port` (all interfaces) or `port`-less host."""
     var e = ep
     if e == "":
@@ -297,7 +328,11 @@ struct NetReceiver(Receiver):
         var r = NetReceiver(kind)
         var protos = n.get("protocols")
         if not protos.is_map() or len(protos.keys) == 0:
-            raise Error("'protocols' must enable at least one of grpc" + (", http" if kind == "otlp" else "") + " (e.g. protocols: {grpc: {endpoint: 0.0.0.0:4317}})")
+            raise Error(
+                "'protocols' must enable at least one of grpc"
+                + (", http" if kind == "otlp" else "")
+                + " (e.g. protocols: {grpc: {endpoint: 0.0.0.0:4317}})"
+            )
         for i in range(len(protos.keys)):
             var k = protos.keys[i]
             if k == "grpc":
@@ -324,7 +359,13 @@ struct NetReceiver(Receiver):
                 if (r.http_cert == "") != (r.http_key == ""):
                     raise Error("http tls needs both cert_file and key_file")
             else:
-                raise Error("unknown protocol '" + k + "' (supported: grpc" + (", http" if kind == "otlp" else "") + ")")
+                raise Error(
+                    "unknown protocol '"
+                    + k
+                    + "' (supported: grpc"
+                    + (", http" if kind == "otlp" else "")
+                    + ")"
+                )
         return r^
 
     def bind(mut self, engine_addr: Int, index: Int):
@@ -341,11 +382,30 @@ struct NetReceiver(Receiver):
             cfg.max_recv_msg_bytes = self.grpc_max_mib * 1048576
             try:
                 if self.grpc_cert != "":
-                    self.grpc.append(GrpcServer[RxGrpcHandler](h^, self.grpc_host, self.grpc_port, TlsCtx(self.grpc_cert, self.grpc_key, ALPN_H2), cfg))
+                    self.grpc.append(
+                        GrpcServer[RxGrpcHandler](
+                            h^,
+                            self.grpc_host,
+                            self.grpc_port,
+                            TlsCtx(self.grpc_cert, self.grpc_key, ALPN_H2),
+                            cfg,
+                        )
+                    )
                 else:
-                    self.grpc.append(GrpcServer[RxGrpcHandler](h^, self.grpc_host, self.grpc_port, cfg))
+                    self.grpc.append(
+                        GrpcServer[RxGrpcHandler](
+                            h^, self.grpc_host, self.grpc_port, cfg
+                        )
+                    )
             except e:
-                raise Error("cannot start grpc listener on " + self.grpc_host + ":" + String(self.grpc_port) + ": " + String(e))
+                raise Error(
+                    "cannot start grpc listener on "
+                    + self.grpc_host
+                    + ":"
+                    + String(self.grpc_port)
+                    + ": "
+                    + String(e)
+                )
         if self.http_on:
             var h = RxHttpHandler()
             h.auth = self.http_auth.copy()
@@ -355,11 +415,30 @@ struct NetReceiver(Receiver):
             cfg.max_body_bytes = 16 * 1048576
             try:
                 if self.http_cert != "":
-                    self.http.append(HttpServer[RxHttpHandler](h^, self.http_host, self.http_port, TlsCtx(self.http_cert, self.http_key, ALPN_HTTP1), cfg))
+                    self.http.append(
+                        HttpServer[RxHttpHandler](
+                            h^,
+                            self.http_host,
+                            self.http_port,
+                            TlsCtx(self.http_cert, self.http_key, ALPN_HTTP1),
+                            cfg,
+                        )
+                    )
                 else:
-                    self.http.append(HttpServer[RxHttpHandler](h^, self.http_host, self.http_port, cfg))
+                    self.http.append(
+                        HttpServer[RxHttpHandler](
+                            h^, self.http_host, self.http_port, cfg
+                        )
+                    )
             except e:
-                raise Error("cannot start http listener on " + self.http_host + ":" + String(self.http_port) + ": " + String(e))
+                raise Error(
+                    "cannot start http listener on "
+                    + self.http_host
+                    + ":"
+                    + String(self.http_port)
+                    + ": "
+                    + String(e)
+                )
 
     def fds(self, mut out: List[PollFd]):
         for i in range(len(self.grpc)):

@@ -15,12 +15,16 @@ from std.time import perf_counter_ns
 from tests.pyref.harness import check, sh, sleep_ms
 from tests.pyref.metrics_data import make_metrics
 
-comptime CMD = "build/otelcol/otelcol-contrib --config tests/pyref/otelcol_delivery.yaml"
+comptime CMD = (
+    "build/otelcol/otelcol-contrib --config tests/pyref/otelcol_delivery.yaml"
+)
 
 
 def collector_up() raises:
     _ = sh("rm -f /tmp/otelcol_delivery.log /tmp/otelcol_delivery.pid")
-    _ = sh(CMD + " > /tmp/otelcol_delivery.log 2>&1 & echo $! > /tmp/otelcol_delivery.pid")
+    _ = sh(
+        CMD + " > /tmp/otelcol_delivery.log 2>&1 & echo $! > /tmp/otelcol_delivery.pid"
+    )
     for _i in range(100):
         if sh("grep -q 'Everything is ready' /tmp/otelcol_delivery.log") == 0:
             return
@@ -36,10 +40,20 @@ def schedule_chaos(kill_ms: Int, down_ms: Int, grace_ms: Int = 100):
     var s = "sh -c 'sleep " + String(Float64(kill_ms) / 1000.0)
     s += "; kill -TERM $(cat /tmp/otelcol_delivery.pid); "
     if grace_ms >= 0:
-        s += "sleep " + String(Float64(grace_ms) / 1000.0) + "; kill -KILL $(cat /tmp/otelcol_delivery.pid) 2>/dev/null; "
-    s += "while kill -0 $(cat /tmp/otelcol_delivery.pid) 2>/dev/null; do sleep 0.05; done; "
+        s += (
+            "sleep "
+            + String(Float64(grace_ms) / 1000.0)
+            + "; kill -KILL $(cat /tmp/otelcol_delivery.pid) 2>/dev/null; "
+        )
+    s += (
+        "while kill -0 $(cat /tmp/otelcol_delivery.pid) 2>/dev/null; do sleep 0.05;"
+        " done; "
+    )
     # The file exporter truncates its output on start: keep the first run's.
-    s += "for k in logs traces metrics; do cp /tmp/otelcol_delivery_$k.jsonl /tmp/otelcol_delivery_$k.jsonl.pre; done; "
+    s += (
+        "for k in logs traces metrics; do cp /tmp/otelcol_delivery_$k.jsonl"
+        " /tmp/otelcol_delivery_$k.jsonl.pre; done; "
+    )
     s += "sleep " + String(Float64(down_ms) / 1000.0) + "; exec " + CMD
     s += " > /tmp/otelcol_delivery2.log 2>&1' > /dev/null 2>&1 &"
     _ = sh(s)
@@ -50,7 +64,19 @@ def finish(kind: String, n: Int, max_lost_pct: Int = 0) raises:
     _ = sh("pkill -x otelcol-contrib")
     sleep_ms(300)
     check(
-        sh("MAX_LOST_PCT=" + String(max_lost_pct) + " python3 -I tests/pyref/check_delivery_collector.py " + kind + " /tmp/otelcol_delivery_" + kind + ".jsonl.pre /tmp/otelcol_delivery_" + kind + ".jsonl " + String(n)) == 0,
+        sh(
+            "MAX_LOST_PCT="
+            + String(max_lost_pct)
+            + " python3 -I tests/pyref/check_delivery_collector.py "
+            + kind
+            + " /tmp/otelcol_delivery_"
+            + kind
+            + ".jsonl.pre /tmp/otelcol_delivery_"
+            + kind
+            + ".jsonl "
+            + String(n)
+        )
+        == 0,
         kind + " lost records across the collector restart",
     )
 
@@ -91,7 +117,6 @@ def fill_logs(mut ex: OtapLogExporter, n: Int) raises:
         ex.emit(r^)
 
 
-
 def main() raises:
     check(sh("bash scripts/fetch_otelcol.sh") == 0, "fetch collector")
     _ = sh("pkill -x otelcol-contrib")
@@ -104,11 +129,26 @@ def main() raises:
     # stream until it ends, so nothing is lost or resent.
     collector_up()
     schedule_chaos(kill_ms, 1200, -1)
-    var g = OtapLogExporter("127.0.0.1", 14467, res, batch_size=5, max_inflight=8, max_retries=200, backoff_max_us=100000)
+    var g = OtapLogExporter(
+        "127.0.0.1",
+        14467,
+        res,
+        batch_size=5,
+        max_inflight=8,
+        max_retries=200,
+        backoff_max_us=100000,
+    )
     fill_logs(g, 4000)
     g.shutdown()
     check(g.exported == 4000 and g.dropped == 0, "graceful counters")
-    print("graceful SIGTERM: reconnects", g.reconnects, "resent", g.resent, "duplicates_possible", g.duplicates_possible)
+    print(
+        "graceful SIGTERM: reconnects",
+        g.reconnects,
+        "resent",
+        g.resent,
+        "duplicates_possible",
+        g.duplicates_possible,
+    )
     finish("logs", 4000)
     print("OTAP-DELIVERY-009 ok")
     _ = sh("rm -f /tmp/otelcol_delivery_*.jsonl*")
@@ -116,35 +156,102 @@ def main() raises:
     collector_up()
     schedule_chaos(kill_ms, 1200)
     var n = 40000
-    var lg = OtapLogExporter("127.0.0.1", 14467, res, batch_size=5, max_inflight=8, max_retries=200, backoff_max_us=100000)
+    var lg = OtapLogExporter(
+        "127.0.0.1",
+        14467,
+        res,
+        batch_size=5,
+        max_inflight=8,
+        max_retries=200,
+        backoff_max_us=100000,
+    )
     var t0 = perf_counter_ns()
     fill_logs(lg, n)
     lg.shutdown()
     print("logs export ms", Int((perf_counter_ns() - t0) // 1_000_000))
-    check(lg.exported == n and lg.dropped == 0, "logs counters " + String(lg.exported) + "/" + String(lg.dropped))
-    check(lg.reconnects >= 1, "logs: collector was not interrupted mid-export (reconnects 0); raise n")
-    print("logs: reconnects", lg.reconnects, "resent", lg.resent, "resend_unacked", lg.resend_unacked, "duplicates_possible", lg.duplicates_possible)
+    check(
+        lg.exported == n and lg.dropped == 0,
+        "logs counters " + String(lg.exported) + "/" + String(lg.dropped),
+    )
+    check(
+        lg.reconnects >= 1,
+        "logs: collector was not interrupted mid-export (reconnects 0); raise n",
+    )
+    print(
+        "logs: reconnects",
+        lg.reconnects,
+        "resent",
+        lg.resent,
+        "resend_unacked",
+        lg.resend_unacked,
+        "duplicates_possible",
+        lg.duplicates_possible,
+    )
     finish("logs", n, 2)
     print("OTAP-DELIVERY-010 ok")
 
     collector_up()
     schedule_chaos(kill_ms, 1200)
-    var tr = OtapTraceExporter("127.0.0.1", 14467, res, batch_size=5, max_inflight=8, max_retries=200, backoff_max_us=100000)
+    var tr = OtapTraceExporter(
+        "127.0.0.1",
+        14467,
+        res,
+        batch_size=5,
+        max_inflight=8,
+        max_retries=200,
+        backoff_max_us=100000,
+    )
     fill_traces(tr, 10000)
     tr.shutdown()
-    check(tr.exported == 10000 and tr.dropped == 0, "traces counters " + String(tr.exported) + "/" + String(tr.dropped))
-    check(tr.reconnects >= 1, "traces: collector was not interrupted mid-export; raise n")
-    print("traces: reconnects", tr.reconnects, "resent", tr.resent, "resend_unacked", tr.resend_unacked, "duplicates_possible", tr.duplicates_possible)
+    check(
+        tr.exported == 10000 and tr.dropped == 0,
+        "traces counters " + String(tr.exported) + "/" + String(tr.dropped),
+    )
+    check(
+        tr.reconnects >= 1, "traces: collector was not interrupted mid-export; raise n"
+    )
+    print(
+        "traces: reconnects",
+        tr.reconnects,
+        "resent",
+        tr.resent,
+        "resend_unacked",
+        tr.resend_unacked,
+        "duplicates_possible",
+        tr.duplicates_possible,
+    )
     finish("traces", 10000, 2)
     print("OTAP-DELIVERY-011 ok")
 
     collector_up()
     schedule_chaos(kill_ms, 1200)
-    var me = OtapMetricExporter("127.0.0.1", 14467, res, batch_size=5, max_inflight=8, max_retries=200, backoff_max_us=100000)
+    var me = OtapMetricExporter(
+        "127.0.0.1",
+        14467,
+        res,
+        batch_size=5,
+        max_inflight=8,
+        max_retries=200,
+        backoff_max_us=100000,
+    )
     fill_metrics(me, 4000)
     me.shutdown()
-    check(me.exported == 20000 and me.dropped == 0, "metrics counters " + String(me.exported) + "/" + String(me.dropped))
-    check(me.reconnects >= 1, "metrics: collector was not interrupted mid-export; raise n")
-    print("metrics: reconnects", me.reconnects, "resent", me.resent, "resend_unacked", me.resend_unacked, "duplicates_possible", me.duplicates_possible)
+    check(
+        me.exported == 20000 and me.dropped == 0,
+        "metrics counters " + String(me.exported) + "/" + String(me.dropped),
+    )
+    check(
+        me.reconnects >= 1, "metrics: collector was not interrupted mid-export; raise n"
+    )
+    print(
+        "metrics: reconnects",
+        me.reconnects,
+        "resent",
+        me.resent,
+        "resend_unacked",
+        me.resend_unacked,
+        "duplicates_possible",
+        me.duplicates_possible,
+    )
     finish("metrics", 4000, 2)
     print("OTAP-DELIVERY-012 ok")

@@ -107,7 +107,12 @@ def test_001_002(refs: String) raises:
         var py = unhex(want)
         check(
             dump_of(k, py) == fixture_dump(k),
-            "OTLP-PB-002 " + k + " decoded model differs:\n" + dump_of(k, py) + "\n---\n" + fixture_dump(k),
+            "OTLP-PB-002 "
+            + k
+            + " decoded model differs:\n"
+            + dump_of(k, py)
+            + "\n---\n"
+            + fixture_dump(k),
         )
         check(hexs(reencode(k, py)) == want, "OTLP-PB-002 " + k + " re-encode differs")
 
@@ -116,9 +121,14 @@ def test_003(refs: String) raises:
     var lr = encode_logs_response(3, "bad hé")
     check(hexs(lr) == lookup(refs, "logs_resp"), "OTLP-PB-003 logs response bytes")
     var d = decode_logs_response(Span(unhex(lookup(refs, "logs_resp"))))
-    check(d.has_partial_success and d.rejected == 3 and d.error_message == "bad hé", "003 logs decode")
+    check(
+        d.has_partial_success and d.rejected == 3 and d.error_message == "bad hé",
+        "003 logs decode",
+    )
     var mr = encode_metrics_response(1099511627776)
-    check(hexs(mr) == lookup(refs, "metrics_resp"), "OTLP-PB-003 metrics response bytes")
+    check(
+        hexs(mr) == lookup(refs, "metrics_resp"), "OTLP-PB-003 metrics response bytes"
+    )
     var dm = decode_metrics_response(Span(mr))
     check(dm.rejected == 1099511627776 and dm.error_message == "", "003 metrics decode")
     var tr = encode_traces_response(0, "warn")
@@ -146,12 +156,18 @@ def test_004() raises:
             var re = reencode(k, raw)
             out += hexs(re) + "\n"
             # decode(re-encode) is the same model (idempotent)
-            check(dump_of(k, re) == dump_of(k, raw), "OTLP-PB-004 " + k + " #" + String(j) + " unstable")
+            check(
+                dump_of(k, re) == dump_of(k, raw),
+                "OTLP-PB-004 " + k + " #" + String(j) + " unstable",
+            )
             total += 1
         with open("/tmp/otlp_pb_fuzz_" + k + ".out", "w") as f:
             f.write(out)
     check(total == 180, "fuzz count " + String(total))
-    check(sh("python3 tests/pyref/otlp_pb_ref.py fuzzcheck") == 0, "OTLP-PB-004 python comparison")
+    check(
+        sh("python3 tests/pyref/otlp_pb_ref.py fuzzcheck") == 0,
+        "OTLP-PB-004 python comparison",
+    )
 
 
 def test_005() raises:
@@ -162,23 +178,41 @@ def test_005() raises:
         var r = Rng(seed)
         var lg = gen_logs(r)
         var le = encode_logs_request(lg)
-        check(d_logs(decode_logs_request(Span(le))) == d_logs(lg), "OTLP-PB-005 logs seed " + String(seed))
+        check(
+            d_logs(decode_logs_request(Span(le))) == d_logs(lg),
+            "OTLP-PB-005 logs seed " + String(seed),
+        )
         logs_hex += hexs(le) + "\n"
         var tg = gen_traces(r)
         var te = encode_traces_request(tg)
-        check(d_traces(decode_traces_request(Span(te))) == d_traces(tg), "OTLP-PB-005 traces seed " + String(seed))
+        check(
+            d_traces(decode_traces_request(Span(te))) == d_traces(tg),
+            "OTLP-PB-005 traces seed " + String(seed),
+        )
         traces_hex += hexs(te) + "\n"
         var mg = gen_metrics(r)
         var me = encode_metrics_request(mg)
-        check(d_metrics(decode_metrics_request(Span(me))) == d_metrics(mg), "OTLP-PB-005 metrics seed " + String(seed))
+        check(
+            d_metrics(decode_metrics_request(Span(me))) == d_metrics(mg),
+            "OTLP-PB-005 metrics seed " + String(seed),
+        )
         check(hexs(reencode("metrics", me)) == hexs(me), "005 metrics re-encode")
         metrics_hex += hexs(me) + "\n"
     for name in ["logs", "traces", "metrics"]:
-        var body = logs_hex if name == "logs" else (traces_hex if name == "traces" else metrics_hex)
+        var body = logs_hex if name == "logs" else (
+            traces_hex if name == "traces" else metrics_hex
+        )
         with open("/tmp/otlp_pb_rt_" + String(name) + ".hex", "w") as f:
             f.write(body)
         check(
-            sh("python3 tests/pyref/otlp_pb_ref.py parsecheck " + String(name) + " /tmp/otlp_pb_rt_" + String(name) + ".hex") == 0,
+            sh(
+                "python3 tests/pyref/otlp_pb_ref.py parsecheck "
+                + String(name)
+                + " /tmp/otlp_pb_rt_"
+                + String(name)
+                + ".hex"
+            )
+            == 0,
             "OTLP-PB-005 python parse/canonical " + String(name),
         )
 
@@ -265,8 +299,14 @@ def test_006() raises:
     var groups = decode_metrics_request(Span(request_with_metric(m)))
     ref hp = groups[0].metrics[0].histogram_points[0]
     check(groups[0].metrics[0].kind == MetricKind.HISTOGRAM, "006 kind")
-    check(d_u64s(hp.bucket_counts) == "[10,20,30,40,]", "OTLP-PB-006 bucket_counts " + d_u64s(hp.bucket_counts))
-    check(d_floats(hp.explicit_bounds) == "[1.5,2.5,3.5,4.5,]", "OTLP-PB-006 bounds " + d_floats(hp.explicit_bounds))
+    check(
+        d_u64s(hp.bucket_counts) == "[10,20,30,40,]",
+        "OTLP-PB-006 bucket_counts " + d_u64s(hp.bucket_counts),
+    )
+    check(
+        d_floats(hp.explicit_bounds) == "[1.5,2.5,3.5,4.5,]",
+        "OTLP-PB-006 bounds " + d_floats(hp.explicit_bounds),
+    )
     # exponential histogram buckets: unpacked varints then packed; sint32 offset
     var buckets = List[UInt8]()
     add(buckets, vi(1, 7))
@@ -277,10 +317,15 @@ def test_006() raises:
     var g2 = decode_metrics_request(Span(request_with_metric(m2)))
     ref ep = g2[0].metrics[0].exp_histogram_points[0]
     check(ep.positive.offset == -4, "006 zigzag offset " + String(ep.positive.offset))
-    check(d_u64s(ep.positive.bucket_counts) == "[5,300,1,128,]", "OTLP-PB-006 exp buckets " + d_u64s(ep.positive.bucket_counts))
+    check(
+        d_u64s(ep.positive.bucket_counts) == "[5,300,1,128,]",
+        "OTLP-PB-006 exp buckets " + d_u64s(ep.positive.bucket_counts),
+    )
     # malformed packed length (not a multiple of 8) raises
     var bm = wrap(9, wrap(1, wrap(6, List[UInt8](length=5, fill=1))))
-    check(not decodes("metrics", request_with_metric(bm)), "OTLP-PB-006 bad packed length")
+    check(
+        not decodes("metrics", request_with_metric(bm)), "OTLP-PB-006 bad packed length"
+    )
 
 
 def unknowns() -> List[UInt8]:
@@ -309,7 +354,10 @@ def test_007() raises:
     add(req, u)
     var gs = decode_logs_request(Span(req))
     check(len(gs) == 1 and len(gs[0].records) == 1, "007 shape")
-    check(gs[0].records[0].body == "hi" and gs[0].records[0].severity_number == 9, "OTLP-PB-007 log fields survive")
+    check(
+        gs[0].records[0].body == "hi" and gs[0].records[0].severity_number == 9,
+        "OTLP-PB-007 log fields survive",
+    )
     # unknown fields at the top level of every fixture and in an extra
     # ResourceX that holds nothing else
     var kinds = ["logs", "traces", "metrics"]
@@ -373,13 +421,34 @@ def test_008() raises:
     for i in range(len(cases)):
         for j in range(3):
             var k = String(kinds[j])
-            check(not decodes(k, unhex(cases[i])), "OTLP-PB-008 malformed '" + String(cases[i]) + "' accepted by " + k)
-    check(not decodes("logs", request_with_log(wrap(3, bl([0xC3, 0x28])))), "OTLP-PB-008 bad utf8")
-    check(not decodes("logs", request_with_log(wrap(3, bl([0xC0, 0x80])))), "OTLP-PB-008 overlong utf8")
-    check(not decodes("logs", request_with_log(wrap(3, bl([0xED, 0xA0, 0x80])))), "OTLP-PB-008 surrogate utf8")
-    check(not decodes("logs", request_with_log(wrap(3, bl([0xF0, 0x9F, 0x98])))), "OTLP-PB-008 truncated utf8")
-    check(not decodes("logs", request_with_log(wrap(3, bl([0xF4, 0x90, 0x80, 0x80])))), "OTLP-PB-008 > U+10FFFF")
-    check(decodes("logs", request_with_log(wrap(3, bl([0xF0, 0x9F, 0x98, 0x80, 0x41])))), "OTLP-PB-008 valid 4-byte utf8")
+            check(
+                not decodes(k, unhex(cases[i])),
+                "OTLP-PB-008 malformed '" + String(cases[i]) + "' accepted by " + k,
+            )
+    check(
+        not decodes("logs", request_with_log(wrap(3, bl([0xC3, 0x28])))),
+        "OTLP-PB-008 bad utf8",
+    )
+    check(
+        not decodes("logs", request_with_log(wrap(3, bl([0xC0, 0x80])))),
+        "OTLP-PB-008 overlong utf8",
+    )
+    check(
+        not decodes("logs", request_with_log(wrap(3, bl([0xED, 0xA0, 0x80])))),
+        "OTLP-PB-008 surrogate utf8",
+    )
+    check(
+        not decodes("logs", request_with_log(wrap(3, bl([0xF0, 0x9F, 0x98])))),
+        "OTLP-PB-008 truncated utf8",
+    )
+    check(
+        not decodes("logs", request_with_log(wrap(3, bl([0xF4, 0x90, 0x80, 0x80])))),
+        "OTLP-PB-008 > U+10FFFF",
+    )
+    check(
+        decodes("logs", request_with_log(wrap(3, bl([0xF0, 0x9F, 0x98, 0x80, 0x41])))),
+        "OTLP-PB-008 valid 4-byte utf8",
+    )
 
 
 def nested_array(n: Int) -> List[UInt8]:
@@ -391,9 +460,18 @@ def nested_array(n: Int) -> List[UInt8]:
 
 
 def test_009() raises:
-    check(decodes("logs", request_with_log(wrap(5, nested_array(MAX_DEPTH)))), "OTLP-PB-009 depth at limit accepted")
-    check(not decodes("logs", request_with_log(wrap(5, nested_array(MAX_DEPTH + 1)))), "OTLP-PB-009 depth over limit rejected")
-    check(not decodes("logs", request_with_log(wrap(5, nested_array(20000)))), "OTLP-PB-009 depth bomb rejected")
+    check(
+        decodes("logs", request_with_log(wrap(5, nested_array(MAX_DEPTH)))),
+        "OTLP-PB-009 depth at limit accepted",
+    )
+    check(
+        not decodes("logs", request_with_log(wrap(5, nested_array(MAX_DEPTH + 1)))),
+        "OTLP-PB-009 depth over limit rejected",
+    )
+    check(
+        not decodes("logs", request_with_log(wrap(5, nested_array(20000)))),
+        "OTLP-PB-009 depth bomb rejected",
+    )
     var v = vi(3, 1)
     for _ in range(MAX_DEPTH + 5):
         var kv = List[UInt8]()
@@ -409,7 +487,10 @@ def test_009() raises:
         deep = a^
     var g = logs_fixture()
     g[0].records[0].set_body(deep)
-    check(decodes("logs", encode_logs_request(g)), "OTLP-PB-009 deep model encodes and decodes")
+    check(
+        decodes("logs", encode_logs_request(g)),
+        "OTLP-PB-009 deep model encodes and decodes",
+    )
 
 
 def test_010_011_012() raises:
@@ -418,13 +499,19 @@ def test_010_011_012() raises:
     add(rec, vi(3, 5))
     add(rec, vi(2, 17))
     var gs = decode_logs_request(Span(request_with_log(rec)))
-    check(gs[0].records[0].severity_text == "" and gs[0].records[0].severity_number == 17, "OTLP-PB-010 wrong wire type skipped")
+    check(
+        gs[0].records[0].severity_text == "" and gs[0].records[0].severity_number == 17,
+        "OTLP-PB-010 wrong wire type skipped",
+    )
     # 011: AnyValue with two members: last wins
     var any2 = List[UInt8]()
     add(any2, wrap(1, sb("a")))
     add(any2, vi(3, 42))
     var g2 = decode_logs_request(Span(request_with_log(wrap(5, any2))))
-    check(g2[0].records[0].has_body_value and g2[0].records[0].body_value.i == 42, "OTLP-PB-011 anyvalue last wins")
+    check(
+        g2[0].records[0].has_body_value and g2[0].records[0].body_value.i == 42,
+        "OTLP-PB-011 anyvalue last wins",
+    )
     # metric with gauge then sum: sum wins, gauge points dropped
     var metric = wrap(5, wrap(1, fx64(6, 5)))
     var sumbody = List[UInt8]()
@@ -434,24 +521,48 @@ def test_010_011_012() raises:
     add(metric, wrap(7, sumbody))
     var g3 = decode_metrics_request(Span(request_with_metric(metric)))
     ref mt = g3[0].metrics[0]
-    check(mt.kind == MetricKind.SUM and len(mt.number_points) == 1 and mt.number_points[0].int_value == 7, "OTLP-PB-011 metric data last wins")
+    check(
+        mt.kind == MetricKind.SUM
+        and len(mt.number_points) == 1
+        and mt.number_points[0].int_value == 7,
+        "OTLP-PB-011 metric data last wins",
+    )
     check(mt.temporality == 1 and mt.is_monotonic, "011 sum fields")
     # as_double then as_int in one point: int wins
     var dp = fx64(4, fbits(1.5))
     add(dp, fx64(6, 9))
     var g4 = decode_metrics_request(Span(request_with_metric(wrap(5, wrap(1, dp)))))
-    check(g4[0].metrics[0].number_points[0].is_int and g4[0].metrics[0].number_points[0].int_value == 9, "011 number oneof")
+    check(
+        g4[0].metrics[0].number_points[0].is_int
+        and g4[0].metrics[0].number_points[0].int_value == 9,
+        "011 number oneof",
+    )
     # 012: empty request, ResourceLogs without scope/resource
-    check(len(decode_logs_request(Span(List[UInt8]()))) == 0, "OTLP-PB-012 empty request")
+    check(
+        len(decode_logs_request(Span(List[UInt8]()))) == 0, "OTLP-PB-012 empty request"
+    )
     check(len(decode_traces_request(Span(List[UInt8]()))) == 0, "012 empty traces")
     check(len(decode_metrics_request(Span(List[UInt8]()))) == 0, "012 empty metrics")
     var g5 = decode_logs_request(Span(wrap(1, wrap(2, List[UInt8]()))))
-    check(len(g5) == 1 and len(g5[0].records) == 0 and g5[0].scope.name == "", "012 absent scope is empty (not the SDK default)")
-    check(len(decode_logs_request(Span(wrap(1, List[UInt8]())))) == 0, "012 resource without scopes")
+    check(
+        len(g5) == 1 and len(g5[0].records) == 0 and g5[0].scope.name == "",
+        "012 absent scope is empty (not the SDK default)",
+    )
+    check(
+        len(decode_logs_request(Span(wrap(1, List[UInt8]())))) == 0,
+        "012 resource without scopes",
+    )
 
 
 def main() raises:
-    check(sh("python3 tests/pyref/otlp_pb_ref.py ref > /tmp/otlp_pb_ref.txt && python3 tests/pyref/otlp_pb_ref.py resp >> /tmp/otlp_pb_ref.txt") == 0, "run otlp_pb_ref.py")
+    check(
+        sh(
+            "python3 tests/pyref/otlp_pb_ref.py ref > /tmp/otlp_pb_ref.txt && python3"
+            " tests/pyref/otlp_pb_ref.py resp >> /tmp/otlp_pb_ref.txt"
+        )
+        == 0,
+        "run otlp_pb_ref.py",
+    )
     var refs = read_text("/tmp/otlp_pb_ref.txt")
     test_001_002(refs)
     print("OTLP-PB-001/002 ok")

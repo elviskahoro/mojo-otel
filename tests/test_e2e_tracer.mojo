@@ -15,7 +15,10 @@ from tests.pyref.harness import check, sh, sleep_ms
 def main() raises:
     check(sh("bash scripts/fetch_otelcol.sh") == 0, "fetch collector")
     _ = sh("rm -f /tmp/otelcol_tracer_out.jsonl")
-    _ = sh("build/otelcol/otelcol-contrib --config tests/pyref/otelcol_tracer.yaml > /tmp/otelcol_tracer.log 2>&1 & echo $! > /tmp/otelcol_tracer.pid")
+    _ = sh(
+        "build/otelcol/otelcol-contrib --config tests/pyref/otelcol_tracer.yaml >"
+        " /tmp/otelcol_tracer.log 2>&1 & echo $! > /tmp/otelcol_tracer.pid"
+    )
     var up = False
     for _i in range(100):
         if sh("grep -q 'Everything is ready' /tmp/otelcol_tracer.log") == 0:
@@ -65,25 +68,56 @@ def main() raises:
 
     with tracer.start_span("handle", SpanKind.CONSUMER, remote) as h:
         h.set_attribute("msg.id", 42)
-        manifest += "handle " + to_hex(h.context().trace_id) + " " + to_hex(h.context().span_id) + " 00f067aa0ba902b7\n"
+        manifest += (
+            "handle "
+            + to_hex(h.context().trace_id)
+            + " "
+            + to_hex(h.context().span_id)
+            + " 00f067aa0ba902b7\n"
+        )
 
     try:
         with tracer.start_span("failing", SpanKind.PRODUCER) as f:
-            manifest += "failing " + to_hex(f.context().trace_id) + " " + to_hex(f.context().span_id) + " -\n"
+            manifest += (
+                "failing "
+                + to_hex(f.context().trace_id)
+                + " "
+                + to_hex(f.context().span_id)
+                + " -\n"
+            )
             raise Error("kaboom")
     except e:
         check(String(e) == "kaboom", "error propagates")
 
     manifest += "GET /orders " + to_hex(rc.trace_id) + " " + to_hex(rc.span_id) + " -\n"
-    manifest += "db.query " + to_hex(dc.trace_id) + " " + to_hex(dc.span_id) + " " + to_hex(rc.span_id) + "\n"
-    manifest += "serialize " + to_hex(sc.trace_id) + " " + to_hex(sc.span_id) + " " + to_hex(dc.span_id) + "\n"
+    manifest += (
+        "db.query "
+        + to_hex(dc.trace_id)
+        + " "
+        + to_hex(dc.span_id)
+        + " "
+        + to_hex(rc.span_id)
+        + "\n"
+    )
+    manifest += (
+        "serialize "
+        + to_hex(sc.trace_id)
+        + " "
+        + to_hex(sc.span_id)
+        + " "
+        + to_hex(dc.span_id)
+        + "\n"
+    )
     provider.shutdown()
     var t1 = now_unix_nano()
     check(provider.exported() == 5, "5 spans exported by processor")
     with open("/tmp/otelcol_tracer_manifest.txt", "w") as f:
         f.write(manifest + "WINDOW " + String(t0) + " " + String(t1) + "\n")
     sleep_ms(1500)
-    var rcode = sh("python3 -I tests/pyref/check_tracer_collector.py /tmp/otelcol_tracer_out.jsonl /tmp/otelcol_tracer_manifest.txt")
+    var rcode = sh(
+        "python3 -I tests/pyref/check_tracer_collector.py /tmp/otelcol_tracer_out.jsonl"
+        " /tmp/otelcol_tracer_manifest.txt"
+    )
     _ = sh("kill $(cat /tmp/otelcol_tracer.pid) 2>/dev/null")
     check(rcode == 0, "collector output mismatch; see /tmp/otelcol_tracer.log")
     print("E2E-TRACER-001 ok")

@@ -133,7 +133,10 @@ struct SrvStream(Movable):
 
 def _get32(b: List[UInt8], off: Int) -> Int:
     return (
-        (Int(b[off]) << 24) | (Int(b[off + 1]) << 16) | (Int(b[off + 2]) << 8) | Int(b[off + 3])
+        (Int(b[off]) << 24)
+        | (Int(b[off + 1]) << 16)
+        | (Int(b[off + 2]) << 8)
+        | Int(b[off + 3])
     )
 
 
@@ -296,7 +299,9 @@ struct H2Conn(Movable):
                     continue
                 var avail = len(self.streams[i].out) - self.streams[i].out_pos
                 if avail > 0:
-                    var k = min(avail, min(self.streams[i].send_window, self.conn_send_window))
+                    var k = min(
+                        avail, min(self.streams[i].send_window, self.conn_send_window)
+                    )
                     k = min(k, self.peer_max_frame)
                     if k > 0:
                         var h = List[UInt8](capacity=9)
@@ -384,7 +389,9 @@ struct H2Conn(Movable):
             self.events.append(H2Event(EV_RESET, sid))
 
     def _handle(mut self, ftype: Int, flags: Int, sid: Int, p: Int, length: Int):
-        if self.in_continuation and (ftype != FRAME_CONTINUATION or sid != self.hdr_sid):
+        if self.in_continuation and (
+            ftype != FRAME_CONTINUATION or sid != self.hdr_sid
+        ):
             self.conn_error(H2_PROTOCOL_ERROR)
             return
         if ftype == FRAME_SETTINGS:
@@ -497,7 +504,9 @@ struct H2Conn(Movable):
                 self.streams[si].remote_closed = True
                 self.events.append(H2Event(EV_END, sid))
             elif self.streams[si].recv_window < self.cfg.initial_window // 2:
-                self._window_update(sid, self.cfg.initial_window - self.streams[si].recv_window)
+                self._window_update(
+                    sid, self.cfg.initial_window - self.streams[si].recv_window
+                )
                 self.streams[si].recv_window = self.cfg.initial_window
         elif ftype == FRAME_WINDOW_UPDATE:
             if length != 4:

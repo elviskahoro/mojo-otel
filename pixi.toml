@@ -19,7 +19,8 @@ zstandard = ">=0.25.0,<0.26"
 
 [tasks]
 test = "bash scripts/test.sh"
-format = "find src tests -name '*.mojo' -print0 | xargs -0 mojo format -l 88"
+format = "git ls-files -z '*.mojo' | xargs -0 mojo format -l 88"
+format-check = "bash scripts/format_check.sh"
 
 [pypi-dependencies]
 opentelemetry-proto = ">=1.45.3, <2"

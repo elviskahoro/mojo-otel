@@ -17,7 +17,11 @@ from mojo_otel.collector.config import CollectorConfig, Kind
 from mojo_otel.collector.engine import Engine, ExporterSlot, Pipeline
 from mojo_otel.collector.auth import is_auth_type, resolve_auth
 from mojo_otel.collector.exporters import build_exporter, exp_add_header_lines
-from mojo_otel.collector.extensions import ExtensionVariant, HealthCheck, build_extension
+from mojo_otel.collector.extensions import (
+    ExtensionVariant,
+    HealthCheck,
+    build_extension,
+)
 from mojo_otel.collector.processors import build_processor
 from mojo_otel.collector.tellog import COLLECTOR_VERSION, kv_i, kv_s
 from mojo_otel.collector.receiver_registry import (
@@ -42,17 +46,27 @@ from mojo_otel.opamp.agent import OpampSettings
 from mojo_otel.server.sock import PollFd, poll_fds, ready_events, set_nonblock
 
 
-def _attach_storage(cfg: CollectorConfig, mut slot: ExporterSlot, worker_id: Int, workers: Int) raises:
+def _attach_storage(
+    cfg: CollectorConfig, mut slot: ExporterSlot, worker_id: Int, workers: Int
+) raises:
     """Resolve `sending_queue.storage: file_storage/<id>` and open the queue."""
     var i = cfg.find(Kind.EXTENSION, slot.storage_id)
     if i < 0 or cfg.extensions[i].type_name != "file_storage":
-        raise Error("sending_queue.storage '" + slot.storage_id + "' is not a file_storage extension")
+        raise Error(
+            "sending_queue.storage '"
+            + slot.storage_id
+            + "' is not a file_storage extension"
+        )
     var listed = False
     for k in range(len(cfg.service_extensions)):
         if cfg.service_extensions[k] == slot.storage_id:
             listed = True
     if not listed:
-        raise Error("storage extension '" + slot.storage_id + "' is not listed in service.extensions")
+        raise Error(
+            "storage extension '"
+            + slot.storage_id
+            + "' is not listed in service.extensions"
+        )
     var n = cfg.extensions[i].settings.copy()
     var dir = n.str_("directory")
     if dir == "":
@@ -63,7 +77,11 @@ def _attach_storage(cfg: CollectorConfig, mut slot: ExporterSlot, worker_id: Int
         var ok = external_call["access", Int32](Int(z.unsafe_ptr()), Int32(0)) == 0
         _ = z[0]
         if not ok:
-            raise Error("file_storage: directory " + dir + " does not exist (set create_directory: true)")
+            raise Error(
+                "file_storage: directory "
+                + dir
+                + " does not exist (set create_directory: true)"
+            )
     _ = n.dur_ms("timeout", 1000)  # accepted (file lock timeout in the real extension)
     if workers > 1:
         dir += "/worker-" + String(worker_id)
@@ -86,7 +104,10 @@ struct Collector(Movable):
 
     @staticmethod
     def build(
-        cfg: CollectorConfig, worker_id: Int = 0, workers: Int = 1, attach_storage: Bool = True
+        cfg: CollectorConfig,
+        worker_id: Int = 0,
+        workers: Int = 1,
+        attach_storage: Bool = True,
     ) raises -> Collector:
         """Instantiate every component named in a pipeline (or extension list)
         from a validated config. Raises on bad component settings. In worker
@@ -105,17 +126,23 @@ struct Collector(Movable):
                     if rx_index[k] == pd.receivers[i]:
                         idx = k
                 if idx < 0:
-                    var d = cfg.receivers[cfg.find(Kind.RECEIVER, pd.receivers[i])].copy()
+                    var d = cfg.receivers[
+                        cfg.find(Kind.RECEIVER, pd.receivers[i])
+                    ].copy()
                     if worker_id > 0 and receiver_single_instance(d.type_name):
                         continue
                     c.receivers.append(build_receiver(d))
                     attach_receiver_auth(cfg, d, c.receivers[len(c.receivers) - 1])
-                    c.engine.rx_stats.append(c.engine.metrics.register(Kind.RECEIVER, d.id))
+                    c.engine.rx_stats.append(
+                        c.engine.metrics.register(Kind.RECEIVER, d.id)
+                    )
                     rx_index.append(d.id)
                     idx = len(rx_index) - 1
                 pl.receivers.append(idx)
             for i in range(len(pd.processors)):
-                var d = cfg.processors[cfg.find(Kind.PROCESSOR, pd.processors[i])].copy()
+                var d = cfg.processors[
+                    cfg.find(Kind.PROCESSOR, pd.processors[i])
+                ].copy()
                 pl.processors.append(build_processor(d))
                 pl.proc_stats.append(c.engine.metrics.register(Kind.PROCESSOR, d.id))
                 pl.proc_types.append(d.type_name)
@@ -125,11 +152,18 @@ struct Collector(Movable):
                     if ex_index[k] == pd.exporters[i]:
                         idx = k
                 if idx < 0:
-                    var d = cfg.exporters[cfg.find(Kind.EXPORTER, pd.exporters[i])].copy()
+                    var d = cfg.exporters[
+                        cfg.find(Kind.EXPORTER, pd.exporters[i])
+                    ].copy()
                     var st = c.engine.metrics.register(Kind.EXPORTER, d.id)
                     try:
                         var slot = ExporterSlot(d.id, build_exporter(d), d.settings, st)
-                        exp_add_header_lines(slot.exp, resolve_auth(cfg, d.settings, "auth", False).client_headers())
+                        exp_add_header_lines(
+                            slot.exp,
+                            resolve_auth(
+                                cfg, d.settings, "auth", False
+                            ).client_headers(),
+                        )
                         if slot.storage_id != "" and attach_storage:
                             _attach_storage(cfg, slot, worker_id, workers)
                         c.engine.exporters.append(slot^)
@@ -140,7 +174,9 @@ struct Collector(Movable):
                 pl.exporters.append(idx)
             c.engine.pipelines.append(pl^)
         for i in range(len(cfg.service_extensions)):
-            var d = cfg.extensions[cfg.find(Kind.EXTENSION, cfg.service_extensions[i])].copy()
+            var d = cfg.extensions[
+                cfg.find(Kind.EXTENSION, cfg.service_extensions[i])
+            ].copy()
             if d.type_name == "file_storage" or is_auth_type(d.type_name):
                 continue  # configuration only: used by sending_queue.storage
             if d.type_name == "opamp":
@@ -154,12 +190,27 @@ struct Collector(Movable):
             c.extensions.append(build_extension(d))
             _ = c.engine.metrics.register(Kind.EXTENSION, d.id)
         if cfg.tel_logs:
-            c.engine.metrics.log.configure(cfg.tel_log_level, cfg.tel_log_encoding, cfg.tel_log_outputs)
+            c.engine.metrics.log.configure(
+                cfg.tel_log_level, cfg.tel_log_encoding, cfg.tel_log_outputs
+            )
         if cfg.tel_metrics_level > 0 and worker_id == 0 and attach_storage:
-            c.extensions.append(ExtensionVariant(HealthCheck.metrics(cfg.tel_metrics_host, cfg.tel_metrics_port, cfg.tel_metrics_level)))
+            c.extensions.append(
+                ExtensionVariant(
+                    HealthCheck.metrics(
+                        cfg.tel_metrics_host,
+                        cfg.tel_metrics_port,
+                        cfg.tel_metrics_level,
+                    )
+                )
+            )
         c.engine.metrics.log.info(
             "Configuration loaded",
-            [kv_i("receivers", len(c.receivers)), kv_i("exporters", len(c.engine.exporters)), kv_i("pipelines", len(c.engine.pipelines)), kv_i("extensions", len(c.extensions))],
+            [
+                kv_i("receivers", len(c.receivers)),
+                kv_i("exporters", len(c.engine.exporters)),
+                kv_i("pipelines", len(c.engine.pipelines)),
+                kv_i("extensions", len(c.extensions)),
+            ],
         )
         return c^
 
@@ -169,17 +220,31 @@ struct Collector(Movable):
         var addr = Int(Pointer(to=self.engine))
         for i in range(len(self.receivers)):
             rx_bind(self.receivers[i], addr, i)
-        self.engine.metrics.log.info("Starting mojo-otelcol...", [kv_s("Version", COLLECTOR_VERSION)])
+        self.engine.metrics.log.info(
+            "Starting mojo-otelcol...", [kv_s("Version", COLLECTOR_VERSION)]
+        )
         for i in range(len(self.extensions)):
             self.extensions[i][HealthCheck].bind(addr)
             self.extensions[i][HealthCheck].start(now)
-            self.engine.metrics.log.info("Starting extension", [kv_s("otelcol.component.kind", "extension"), kv_i("index", i)])
+            self.engine.metrics.log.info(
+                "Starting extension",
+                [kv_s("otelcol.component.kind", "extension"), kv_i("index", i)],
+            )
         for i in range(len(self.receivers)):
             rx_start(self.receivers[i])
             self.engine.metrics.log.info(
-                "Starting receiver", [kv_s("otelcol.component.kind", "receiver"), kv_s("otelcol.component.id", self.engine.metrics.stats[self.engine.rx_stats[i]].id)]
+                "Starting receiver",
+                [
+                    kv_s("otelcol.component.kind", "receiver"),
+                    kv_s(
+                        "otelcol.component.id",
+                        self.engine.metrics.stats[self.engine.rx_stats[i]].id,
+                    ),
+                ],
             )
-        self.engine.metrics.log.info("Everything is ready. Begin running and processing data.")
+        self.engine.metrics.log.info(
+            "Everything is ready. Begin running and processing data."
+        )
         self.started = True
 
     # ---- loop ----
@@ -247,7 +312,12 @@ struct Collector(Movable):
             self.service_ready(fds)
         return stop
 
-    def run(mut self, stop_fd: Int = -1, exit_when_done: Bool = False, max_wait_ms: Int = 100) raises:
+    def run(
+        mut self,
+        stop_fd: Int = -1,
+        exit_when_done: Bool = False,
+        max_wait_ms: Int = 100,
+    ) raises:
         """Main loop until `stop_fd` is readable (signal) or, with
         `exit_when_done`, every finite receiver is exhausted."""
         self.start(mono_ms())
@@ -274,7 +344,14 @@ struct Collector(Movable):
         for i in range(len(self.receivers)):
             rx_shutdown(self.receivers[i])
             self.engine.metrics.log.info(
-                "Stopped receiver", [kv_s("otelcol.component.kind", "receiver"), kv_s("otelcol.component.id", self.engine.metrics.stats[self.engine.rx_stats[i]].id)]
+                "Stopped receiver",
+                [
+                    kv_s("otelcol.component.kind", "receiver"),
+                    kv_s(
+                        "otelcol.component.id",
+                        self.engine.metrics.stats[self.engine.rx_stats[i]].id,
+                    ),
+                ],
             )
         self.engine.drain_all(mono_ms())
         for i in range(len(self.extensions)):
@@ -298,7 +375,10 @@ def open_stop_signalfd() -> Int:
     threads do not block the signals, so the default action would kill us.)"""
     var sv = Buf(8)
     comptime stype = 1 if CompilationTarget.is_macos() else 1 | 2048  # SOCK_NONBLOCK is Linux-only
-    if external_call["socketpair", Int32](Int32(1), Int32(stype), Int32(0), sv.addr()) != 0:
+    if (
+        external_call["socketpair", Int32](Int32(1), Int32(stype), Int32(0), sv.addr())
+        != 0
+    ):
         return -1
     var r = sv.get_i32(0)
     var w = sv.get_i32(4)
@@ -326,7 +406,10 @@ def open_hup_fd() -> Int:
     on each SIGHUP (socketpair whose write end is fd 249). -1 on failure."""
     var sv = Buf(8)
     comptime stype = 1 if CompilationTarget.is_macos() else 1 | 2048  # SOCK_NONBLOCK is Linux-only
-    if external_call["socketpair", Int32](Int32(1), Int32(stype), Int32(0), sv.addr()) != 0:
+    if (
+        external_call["socketpair", Int32](Int32(1), Int32(stype), Int32(0), sv.addr())
+        != 0
+    ):
         return -1
     var r = sv.get_i32(0)
     var w = sv.get_i32(4)

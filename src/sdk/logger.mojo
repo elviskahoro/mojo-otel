@@ -16,7 +16,7 @@ def now_unix_nano() -> UInt64:
     return UInt64(tv.get_int(0)) * 1_000_000_000 + UInt64(tv.get_int(8)) * 1000
 
 
-trait LogExporter(Movable, Deinitable):
+trait LogExporter(Deinitable, Movable):
     def emit(mut self, var record: LogRecord) raises:
         ...
 

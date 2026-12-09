@@ -28,13 +28,31 @@ from mojo_otel.collector.config import ComponentDef, Kind
 from mojo_otel.collector.engine import Engine
 from mojo_otel.collector.netrecv import split_endpoint
 from mojo_otel.collector.tellog import COLLECTOR_NAME, COLLECTOR_VERSION
-from mojo_otel.collector.telemetry import process_cpu_seconds, process_rss_bytes, render_metrics
-from mojo_otel.collector.util import find_at, lower, mono_ms, split_on, starts_with, sub, trim
+from mojo_otel.collector.telemetry import (
+    process_cpu_seconds,
+    process_rss_bytes,
+    render_metrics,
+)
+from mojo_otel.collector.util import (
+    find_at,
+    lower,
+    mono_ms,
+    split_on,
+    starts_with,
+    sub,
+    trim,
+)
 from mojo_otel.collector.yaml import Node
 from mojo_otel.otlp.json import json_string
 from mojo_otel.http.client import HttpClient
 from mojo_otel.server.tls import ALPN_HTTP1, TlsCtx
-from mojo_otel.server.http1 import HttpConfig, HttpHandler, HttpRequest, HttpResponse, HttpServer
+from mojo_otel.server.http1 import (
+    HttpConfig,
+    HttpHandler,
+    HttpRequest,
+    HttpResponse,
+    HttpServer,
+)
 from mojo_otel.server.sock import PollFd
 
 comptime MODE_HEALTH = 0
@@ -75,7 +93,15 @@ def _table(title: String, heads: List[String], rows: List[List[String]]) -> Stri
 
 
 def _page(title: String, body: String) -> String:
-    return "<!DOCTYPE html><html><head><title>" + _esc(title) + "</title></head><body><h1>" + _esc(title) + "</h1>" + body + "</body></html>"
+    return (
+        "<!DOCTYPE html><html><head><title>"
+        + _esc(title)
+        + "</title></head><body><h1>"
+        + _esc(title)
+        + "</h1>"
+        + body
+        + "</body></html>"
+    )
 
 
 def _fd_count() -> Int:
@@ -208,7 +234,9 @@ struct ExtHandler(HttpHandler):
                 resp.set_text("not found")
                 return
             resp.set_header("content-type", "text/plain; version=0.0.4; charset=utf-8")
-            resp.set_text(render_metrics(_engine(self.engine_addr), self.level, self.started_ms))
+            resp.set_text(
+                render_metrics(_engine(self.engine_addr), self.level, self.started_ms)
+            )
         else:
             self._zpages(req, resp)
 
@@ -225,7 +253,13 @@ struct ExtHandler(HttpHandler):
         var out = List[String]()
         for i in range(len(req.headers)):
             var n = req.headers[i].name
-            if _hop_by_hop(n) or n == "host" or n == "content-length" or n == "via" or n == "expect":
+            if (
+                _hop_by_hop(n)
+                or n == "host"
+                or n == "content-length"
+                or n == "via"
+                or n == "expect"
+            ):
                 continue
             if n == "content-encoding" and req.was_gzip:
                 continue  # the server already inflated the body
@@ -248,7 +282,13 @@ struct ExtHandler(HttpHandler):
             var body = req.body.copy()
             var r = self.client.request(method, url, out, Span(body))
             var hops = 0
-            while r.status >= 301 and r.status <= 308 and r.status != 304 and r.status != 305 and r.status != 306:
+            while (
+                r.status >= 301
+                and r.status <= 308
+                and r.status != 304
+                and r.status != 305
+                and r.status != 306
+            ):
                 var loc = r.header("location")
                 if loc == "":
                     break
@@ -303,22 +343,40 @@ struct ExtHandler(HttpHandler):
             if self.unhealthy_body != "":
                 resp.set_text(self.unhealthy_body)
             else:
-                resp.set_text('{"status":"Server not available","exporter_failures":' + String(fails) + "}")
+                resp.set_text(
+                    '{"status":"Server not available","exporter_failures":'
+                    + String(fails)
+                    + "}"
+                )
             return
         resp.status = 200
         resp.set_header("content-type", "application/json")
         if self.healthy_body != "":
             resp.set_text(self.healthy_body)
         else:
-            resp.set_text('{"status":"Server available","uptime_ms":' + String(mono_ms() - self.started_ms) + "}")
+            resp.set_text(
+                '{"status":"Server available","uptime_ms":'
+                + String(mono_ms() - self.started_ms)
+                + "}"
+            )
 
     def _zpages(self, req: HttpRequest, mut resp: HttpResponse) raises:
-        var want_json = find_at(req.query, "format=json") >= 0 or find_at(lower(req.header("accept")), "application/json") >= 0
+        var want_json = (
+            find_at(req.query, "format=json") >= 0
+            or find_at(lower(req.header("accept")), "application/json") >= 0
+        )
         var e = _engine(self.engine_addr)
         var up = mono_ms() - self.started_ms
         if req.path == "/debug/servicez":
             var comps = List[List[String]]()
-            var j = String('{"version":' + json_string(COLLECTOR_VERSION) + ',"name":' + json_string(COLLECTOR_NAME) + ',"uptime_ms":' + String(up))
+            var j = String(
+                '{"version":'
+                + json_string(COLLECTOR_VERSION)
+                + ',"name":'
+                + json_string(COLLECTOR_NAME)
+                + ',"uptime_ms":'
+                + String(up)
+            )
             j += ',"pipelines":['
             for p in range(len(e[].pipelines)):
                 j += ("," if p > 0 else "") + json_string(e[].pipelines[p].id)
@@ -326,15 +384,21 @@ struct ExtHandler(HttpHandler):
                 row.append(e[].pipelines[p].id)
                 var rs = String("")
                 for k in range(len(e[].pipelines[p].receivers)):
-                    rs += (", " if k > 0 else "") + e[].metrics.stats[e[].rx_stats[e[].pipelines[p].receivers[k]]].id
+                    rs += (", " if k > 0 else "") + e[].metrics.stats[
+                        e[].rx_stats[e[].pipelines[p].receivers[k]]
+                    ].id
                 row.append(rs)
                 var ps = String("")
                 for k in range(len(e[].pipelines[p].proc_stats)):
-                    ps += (", " if k > 0 else "") + e[].metrics.stats[e[].pipelines[p].proc_stats[k]].id
+                    ps += (", " if k > 0 else "") + e[].metrics.stats[
+                        e[].pipelines[p].proc_stats[k]
+                    ].id
                 row.append(ps)
                 var xs = String("")
                 for k in range(len(e[].pipelines[p].exporters)):
-                    xs += (", " if k > 0 else "") + e[].exporters[e[].pipelines[p].exporters[k]].id
+                    xs += (", " if k > 0 else "") + e[].exporters[
+                        e[].pipelines[p].exporters[k]
+                    ].id
                 row.append(xs)
                 comps.append(row^)
             j += "]}"
@@ -342,7 +406,15 @@ struct ExtHandler(HttpHandler):
                 resp.set_header("content-type", "application/json")
                 resp.set_text(j)
                 return
-            var body = "<p>" + _esc(COLLECTOR_NAME) + " " + _esc(COLLECTOR_VERSION) + ", uptime " + String(up // 1000) + "s</p>"
+            var body = (
+                "<p>"
+                + _esc(COLLECTOR_NAME)
+                + " "
+                + _esc(COLLECTOR_VERSION)
+                + ", uptime "
+                + String(up // 1000)
+                + "s</p>"
+            )
             var heads = List[String]()
             heads.append("Pipeline")
             heads.append("Receivers")
@@ -357,38 +429,103 @@ struct ExtHandler(HttpHandler):
             var rows = List[List[String]]()
             for p in range(len(e[].pipelines)):
                 ref pl = e[].pipelines[p]
-                j += ("," if p > 0 else "") + '{"id":' + json_string(pl.id) + ',"signal":"' + ("logs" if pl.signal == 0 else ("traces" if pl.signal == 1 else "metrics")) + '"'
+                j += (
+                    ("," if p > 0 else "")
+                    + '{"id":'
+                    + json_string(pl.id)
+                    + ',"signal":"'
+                    + (
+                        "logs" if pl.signal
+                        == 0 else ("traces" if pl.signal == 1 else "metrics")
+                    )
+                    + '"'
+                )
                 j += ',"receivers":['
                 for k in range(len(pl.receivers)):
                     ref st = e[].metrics.stats[e[].rx_stats[pl.receivers[k]]]
-                    j += ("," if k > 0 else "") + '{"id":' + json_string(st.id) + ',"accepted":' + String(st.accepted) + ',"refused":' + String(st.refused) + "}"
+                    j += (
+                        ("," if k > 0 else "")
+                        + '{"id":'
+                        + json_string(st.id)
+                        + ',"accepted":'
+                        + String(st.accepted)
+                        + ',"refused":'
+                        + String(st.refused)
+                        + "}"
+                    )
                     var r = List[String]()
                     r.append(pl.id)
                     r.append("receiver")
                     r.append(st.id)
-                    r.append("accepted " + String(st.accepted) + ", refused " + String(st.refused))
+                    r.append(
+                        "accepted "
+                        + String(st.accepted)
+                        + ", refused "
+                        + String(st.refused)
+                    )
                     rows.append(r^)
                 j += '],"processors":['
                 for k in range(len(pl.proc_stats)):
                     ref st = e[].metrics.stats[pl.proc_stats[k]]
-                    j += ("," if k > 0 else "") + '{"id":' + json_string(st.id) + ',"accepted":' + String(st.accepted) + ',"refused":' + String(st.refused) + "}"
+                    j += (
+                        ("," if k > 0 else "")
+                        + '{"id":'
+                        + json_string(st.id)
+                        + ',"accepted":'
+                        + String(st.accepted)
+                        + ',"refused":'
+                        + String(st.refused)
+                        + "}"
+                    )
                     var r = List[String]()
                     r.append(pl.id)
                     r.append("processor")
                     r.append(st.id)
-                    r.append("accepted " + String(st.accepted) + ", refused " + String(st.refused))
+                    r.append(
+                        "accepted "
+                        + String(st.accepted)
+                        + ", refused "
+                        + String(st.refused)
+                    )
                     rows.append(r^)
                 j += '],"exporters":['
                 for k in range(len(pl.exporters)):
                     ref sl = e[].exporters[pl.exporters[k]]
                     ref st = e[].metrics.stats[sl.stat]
-                    j += ("," if k > 0 else "") + '{"id":' + json_string(sl.id) + ',"accepted":' + String(st.accepted) + ',"sent":' + String(st.sent) + ',"failed":' + String(st.failed)
-                    j += ',"refused":' + String(st.refused) + ',"queue_size":' + String(len(sl.queue)) + ',"queue_capacity":' + String(sl.queue_size if sl.queue_enabled else 0) + "}"
+                    j += (
+                        ("," if k > 0 else "")
+                        + '{"id":'
+                        + json_string(sl.id)
+                        + ',"accepted":'
+                        + String(st.accepted)
+                        + ',"sent":'
+                        + String(st.sent)
+                        + ',"failed":'
+                        + String(st.failed)
+                    )
+                    j += (
+                        ',"refused":'
+                        + String(st.refused)
+                        + ',"queue_size":'
+                        + String(len(sl.queue))
+                        + ',"queue_capacity":'
+                        + String(sl.queue_size if sl.queue_enabled else 0)
+                        + "}"
+                    )
                     var r = List[String]()
                     r.append(pl.id)
                     r.append("exporter")
                     r.append(sl.id)
-                    r.append("sent " + String(st.sent) + ", failed " + String(st.failed) + ", queue " + String(len(sl.queue)) + "/" + String(sl.queue_size if sl.queue_enabled else 0))
+                    r.append(
+                        "sent "
+                        + String(st.sent)
+                        + ", failed "
+                        + String(st.failed)
+                        + ", queue "
+                        + String(len(sl.queue))
+                        + "/"
+                        + String(sl.queue_size if sl.queue_enabled else 0)
+                    )
                     rows.append(r^)
                 j += "]}"
             j += "]}"
@@ -426,8 +563,23 @@ struct ExtHandler(HttpHandler):
             resp.set_text(_page("Extensions", _table("Extensions", heads, rows)))
             return
         if req.path == "/debug/runtime":
-            var j = '{"pid":' + String(Int(external_pid())) + ',"rss_bytes":' + String(process_rss_bytes()) + ',"cpu_seconds":' + String(process_cpu_seconds())
-            j += ',"open_fds":' + String(_fd_count()) + ',"uptime_ms":' + String(up) + ',"version":' + json_string(COLLECTOR_VERSION) + "}"
+            var j = (
+                '{"pid":'
+                + String(Int(external_pid()))
+                + ',"rss_bytes":'
+                + String(process_rss_bytes())
+                + ',"cpu_seconds":'
+                + String(process_cpu_seconds())
+            )
+            j += (
+                ',"open_fds":'
+                + String(_fd_count())
+                + ',"uptime_ms":'
+                + String(up)
+                + ',"version":'
+                + json_string(COLLECTOR_VERSION)
+                + "}"
+            )
             if want_json:
                 resp.set_header("content-type", "application/json")
                 resp.set_text(j)
@@ -495,8 +647,12 @@ struct HealthCheck(Movable):
             raise Error("http_forwarder: egress.endpoint is required")
         var ep = eg.str_("endpoint")
         if not starts_with(ep, "http://") and not starts_with(ep, "https://"):
-            raise Error("http_forwarder: egress.endpoint must start with http:// or https://")
-        var hp = split_endpoint(ing.str_("endpoint", "localhost:6060"), "127.0.0.1", 6060)
+            raise Error(
+                "http_forwarder: egress.endpoint must start with http:// or https://"
+            )
+        var hp = split_endpoint(
+            ing.str_("endpoint", "localhost:6060"), "127.0.0.1", 6060
+        )
         var h = HealthCheck(hp[0], hp[1], "")
         h.mode = MODE_FORWARD
         h.settings = n.copy()
@@ -507,8 +663,14 @@ struct HealthCheck(Movable):
         h.max_body = ing.int_("max_request_body_size", 20971520)
         if h.max_body <= 0:
             raise Error("http_forwarder: ingress.max_request_body_size must be > 0")
-        if eg.get("tls").str_("cert_file") != "" or eg.get("tls").str_("key_file") != "":
-            raise Error("http_forwarder: egress client certificates (tls.cert_file / key_file) are not supported")
+        if (
+            eg.get("tls").str_("cert_file") != ""
+            or eg.get("tls").str_("key_file") != ""
+        ):
+            raise Error(
+                "http_forwarder: egress client certificates (tls.cert_file / key_file)"
+                " are not supported"
+            )
         if eg.dur_ms("timeout", 10000) <= 0:
             raise Error("http_forwarder: egress.timeout must be > 0")
         var hs = eg.get("headers")
@@ -524,14 +686,18 @@ struct HealthCheck(Movable):
         var cp = n.get("check_collector_pipeline")
         if cp.bool_("enabled", False):
             if cp.dur_ms("interval", 300000) <= 0:
-                raise Error("health_check: check_collector_pipeline.interval must be > 0")
+                raise Error(
+                    "health_check: check_collector_pipeline.interval must be > 0"
+                )
             if cp.int_("exporter_failure_threshold", 5) < 0:
                 raise Error("health_check: exporter_failure_threshold must be >= 0")
         return h^
 
     @staticmethod
     def zpages(n: Node) raises -> HealthCheck:
-        var hp = split_endpoint(n.str_("endpoint", "127.0.0.1:55679"), "127.0.0.1", 55679)
+        var hp = split_endpoint(
+            n.str_("endpoint", "127.0.0.1:55679"), "127.0.0.1", 55679
+        )
         var h = HealthCheck(hp[0], hp[1], "")
         h.mode = MODE_ZPAGES
         return h^
@@ -585,16 +751,34 @@ struct HealthCheck(Movable):
             h.check_pipeline = cp.bool_("enabled", False)
             h.interval_ms = cp.dur_ms("interval", 300000)
             h.threshold = cp.int_("exporter_failure_threshold", 5)
-        var what = "health_check" if self.mode == MODE_HEALTH else ("zpages" if self.mode == MODE_ZPAGES else "telemetry metrics")
+        var what = "health_check" if self.mode == MODE_HEALTH else (
+            "zpages" if self.mode == MODE_ZPAGES else "telemetry metrics"
+        )
         if self.mode == MODE_FORWARD:
             what = "http_forwarder"
         try:
             if self.cert != "":
-                self.srv.append(HttpServer[ExtHandler](h^, self.host, self.port, TlsCtx(self.cert, self.key, ALPN_HTTP1), cfg))
+                self.srv.append(
+                    HttpServer[ExtHandler](
+                        h^,
+                        self.host,
+                        self.port,
+                        TlsCtx(self.cert, self.key, ALPN_HTTP1),
+                        cfg,
+                    )
+                )
             else:
                 self.srv.append(HttpServer[ExtHandler](h^, self.host, self.port, cfg))
         except e:
-            raise Error(what + ": cannot listen on " + self.host + ":" + String(self.port) + ": " + String(e))
+            raise Error(
+                what
+                + ": cannot listen on "
+                + self.host
+                + ":"
+                + String(self.port)
+                + ": "
+                + String(e)
+            )
 
     def fds(self, mut out: List[PollFd]):
         for i in range(len(self.srv)):

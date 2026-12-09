@@ -16,7 +16,10 @@ from tests.pyref.metrics_data import make_metrics, make_rich_metrics
 def main() raises:
     check(sh("bash scripts/fetch_otelcol.sh") == 0, "fetch collector")
     _ = sh("rm -f /tmp/otelcol_metrics_out.jsonl")
-    _ = sh("build/otelcol/otelcol-contrib --config tests/pyref/otelcol_metrics.yaml > /tmp/otelcol_metrics.log 2>&1 & echo $! > /tmp/otelcol_metrics.pid")
+    _ = sh(
+        "build/otelcol/otelcol-contrib --config tests/pyref/otelcol_metrics.yaml >"
+        " /tmp/otelcol_metrics.log 2>&1 & echo $! > /tmp/otelcol_metrics.pid"
+    )
     var up = False
     for _i in range(100):
         if sh("grep -q 'Everything is ready' /tmp/otelcol_metrics.log") == 0:
@@ -36,7 +39,10 @@ def main() raises:
     ex.shutdown()
     var good = ex.exported == 15 + 12 and ex.dropped == 0 and ex.reconnects == 0
     sleep_ms(1500)
-    var rc = sh("python3 -I tests/pyref/check_otap_metrics_collector.py /tmp/otelcol_metrics_out.jsonl 3 2")
+    var rc = sh(
+        "python3 -I tests/pyref/check_otap_metrics_collector.py"
+        " /tmp/otelcol_metrics_out.jsonl 3 2"
+    )
     _ = sh("kill $(cat /tmp/otelcol_metrics.pid) 2>/dev/null")
     check(good, "exporter counters")
     check(rc == 0, "collector output mismatch; see /tmp/otelcol_metrics.log")

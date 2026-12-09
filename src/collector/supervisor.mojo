@@ -64,7 +64,11 @@ def self_exe() raises -> String:
                 n += 1
         _ = sz.get(0)
     else:
-        n = Int(external_call["readlink", Int](Int("/proc/self/exe".as_c_string_span().ptr()), b.addr(), 4095))
+        n = Int(
+            external_call["readlink", Int](
+                Int("/proc/self/exe".as_c_string_span().ptr()), b.addr(), 4095
+            )
+        )
     if n <= 0:
         raise Error("--workers > 1 cannot find the executable path")
     var bytes = List[UInt8]()
@@ -100,7 +104,9 @@ def _spawn(args: List[String]) -> Int:
 def _waitpid(pid: Int) -> Tuple[Int, Int]:
     """(pid or 0 if still running, raw wait status)."""
     var st = Buf(8)
-    var r = Int(external_call["waitpid", Int32](Int32(pid), st.addr(), Int32(1)))  # WNOHANG
+    var r = Int(
+        external_call["waitpid", Int32](Int32(pid), st.addr(), Int32(1))
+    )  # WNOHANG
     return (r, st.get_i32(0))
 
 
@@ -168,7 +174,13 @@ struct SupervisorHealth(HttpHandler):
 
 
 def _worker_args(
-    exe: String, config: String, i: Int, n: Int, once: Bool, stats_file: String, err_file: String
+    exe: String,
+    config: String,
+    i: Int,
+    n: Int,
+    once: Bool,
+    stats_file: String,
+    err_file: String,
 ) -> List[String]:
     var a = List[String]()
     a.append(exe)
@@ -189,7 +201,13 @@ def _worker_args(
 
 
 def run_supervisor(
-    cfg: CollectorConfig, base_config: String, n: Int, once: Bool, stats: Bool, stop_fd: Int, hup_fd: Int = -1
+    cfg: CollectorConfig,
+    base_config: String,
+    n: Int,
+    once: Bool,
+    stats: Bool,
+    stop_fd: Int,
+    hup_fd: Int = -1,
 ) raises -> Int:
     """Run `n` workers until stopped. Returns the process exit status.
 
@@ -201,9 +219,14 @@ def run_supervisor(
     workers already restarted go back to the previous config and the failure
     is reported (RemoteConfigStatus FAILED)."""
     var exe = self_exe()
-    if exe.byte_length() >= 4 and String(exe[byte = exe.byte_length() - 4 :]) == "/mojo":
+    if (
+        exe.byte_length() >= 4
+        and String(exe[byte = exe.byte_length() - 4 :]) == "/mojo"
+    ):
         raise Error("--workers > 1 needs the built binary (mojo build), not `mojo run`")
-    var prefix = String("/tmp/mojo-otelcol-") + String(Int(external_call["getpid", Int32]()))
+    var prefix = String("/tmp/mojo-otelcol-") + String(
+        Int(external_call["getpid", Int32]())
+    )
     var config = base_config  # config file path workers are started with
     var agents = List[OpampAgent]()
     var osettings = opamp_settings_of(cfg)
@@ -271,13 +294,26 @@ def run_supervisor(
     # health_check served by the supervisor
     var hsrv = List[HttpServer[SupervisorHealth]]()
     for i in range(len(cfg.service_extensions)):
-        var d = cfg.extensions[cfg.find(Kind.EXTENSION, cfg.service_extensions[i])].copy()
+        var d = cfg.extensions[
+            cfg.find(Kind.EXTENSION, cfg.service_extensions[i])
+        ].copy()
         if d.type_name == "health_check":
             var hc = HealthCheck.from_config(d.settings)
             try:
-                hsrv.append(HttpServer[SupervisorHealth](SupervisorHealth(hc.path, state.addr()), hc.host, hc.port))
+                hsrv.append(
+                    HttpServer[SupervisorHealth](
+                        SupervisorHealth(hc.path, state.addr()), hc.host, hc.port
+                    )
+                )
             except e:
-                raise Error("health_check: cannot listen on " + hc.host + ":" + String(hc.port) + ": " + String(e))
+                raise Error(
+                    "health_check: cannot listen on "
+                    + hc.host
+                    + ":"
+                    + String(hc.port)
+                    + ": "
+                    + String(e)
+                )
     var rc = 0
     var stopping = False
     var stop_at = 0
@@ -303,20 +339,39 @@ def run_supervisor(
                         gen[i] = 0
                         next_start[i] = now
                     elif stopping:
-                        if (normal and code != 0) or (not normal and sig != 15 and sig != 9):
+                        if (normal and code != 0) or (
+                            not normal and sig != 15 and sig != 9
+                        ):
                             rc = 1
                     elif normal and code == 0:
                         done[i] = True
-                    elif normal and code == EXIT_STARTUP and gen[i] == 1 and roll_active and roll_idx == i:
-                        roll_error = String(_read_text(prefix + ".w" + String(i) + ".err").strip())
+                    elif (
+                        normal
+                        and code == EXIT_STARTUP
+                        and gen[i] == 1
+                        and roll_active
+                        and roll_idx == i
+                    ):
+                        roll_error = String(
+                            _read_text(prefix + ".w" + String(i) + ".err").strip()
+                        )
                         if roll_error == "":
-                            roll_error = "worker " + String(i) + " could not start the new configuration"
+                            roll_error = (
+                                "worker "
+                                + String(i)
+                                + " could not start the new configuration"
+                            )
                         config = prev_config  # the respawn below must already use the previous config
                         gen[i] = 0
                         next_start[i] = now
                     elif normal and code == EXIT_STARTUP and gen[i] == 1:
                         var msg = _read_text(prefix + ".w" + String(i) + ".err")
-                        print("error: worker " + String(i) + " failed to start: " + String(msg.strip()))
+                        print(
+                            "error: worker "
+                            + String(i)
+                            + " failed to start: "
+                            + String(msg.strip())
+                        )
                         rc = 1
                         stopping = True
                         stop_at = now
@@ -331,16 +386,30 @@ def run_supervisor(
                             delay = delay * 2 if delay < 5000 else 5000
                         next_start[i] = now + delay
                         print(
-                            "warning: worker " + String(i) + " (pid " + String(pid) + ") exited "
-                            + (("with code " + String(code)) if normal else ("on signal " + String(sig)))
-                            + "; restarting in " + String(delay) + " ms"
+                            "warning: worker "
+                            + String(i)
+                            + " (pid "
+                            + String(pid)
+                            + ") exited "
+                            + (
+                                ("with code " + String(code)) if normal else (
+                                    "on signal " + String(sig)
+                                )
+                            )
+                            + "; restarting in "
+                            + String(delay)
+                            + " ms"
                         )
             if pids[i] == 0 and not done[i] and not stopping and now >= next_start[i]:
                 var sf = String("")
                 if stats:
                     sf = prefix + ".w" + String(i) + ".g" + String(gen[i]) + ".stats"
                     stat_files.append(sf)
-                var pid = _spawn(_worker_args(exe, config, i, n, once, sf, prefix + ".w" + String(i) + ".err"))
+                var pid = _spawn(
+                    _worker_args(
+                        exe, config, i, n, once, sf, prefix + ".w" + String(i) + ".err"
+                    )
+                )
                 if pid < 0:
                     raise Error("fork failed")
                 gen[i] += 1
@@ -380,8 +449,13 @@ def run_supervisor(
                             try:
                                 cs.persist(roll_hash)
                             except e:
-                                print("opamp: cannot persist the remote config: " + String(e))
-                            print("opamp: remote config " + hex_of(roll_hash) + " applied")
+                                print(
+                                    "opamp: cannot persist the remote config: "
+                                    + String(e)
+                                )
+                            print(
+                                "opamp: remote config " + hex_of(roll_hash) + " applied"
+                            )
                         else:
                             cs.base_text = roll_base
                             print("reloaded " + base_config)
@@ -434,7 +508,9 @@ def run_supervisor(
                 except e:
                     err = String(e)
                 if err != "":
-                    print("opamp: remote config " + hex_of(rc.hash) + " rejected: " + err)
+                    print(
+                        "opamp: remote config " + hex_of(rc.hash) + " rejected: " + err
+                    )
                     agents[0].set_remote_status(rc.hash, RCS_FAILED, err)
                     agents[0].flush(now)
                 else:
@@ -445,17 +521,32 @@ def run_supervisor(
                 var file_text = read_file(base_config)
                 try:
                     new_text = cs.compose_with(file_text, cs.remote)
-                    err = validate_text(new_text) if file_text.strip() != "" else String("cannot read " + base_config)
+                    err = validate_text(
+                        new_text
+                    ) if file_text.strip() != "" else String(
+                        "cannot read " + base_config
+                    )
                 except e:
                     err = String(e)
                 if err != "":
-                    print("error: reload of " + base_config + " failed: " + err + "; keeping the running configuration")
+                    print(
+                        "error: reload of "
+                        + base_config
+                        + " failed: "
+                        + err
+                        + "; keeping the running configuration"
+                    )
                 else:
                     roll_base = file_text
                     begin = True
             if begin:
                 try:
-                    var dir = sdir if sdir != "" else String("/tmp/mojo-otelcol-") + String(Int(external_call["getpid", Int32]())) + ".cfg"
+                    var dir = (
+                        sdir if sdir
+                        != "" else String("/tmp/mojo-otelcol-")
+                        + String(Int(external_call["getpid", Int32]()))
+                        + ".cfg"
+                    )
                     mkdir_p(dir)
                     if generation == 0:
                         write_atomic(dir + "/effective-0.yaml", cs.effective())
@@ -515,7 +606,14 @@ def run_supervisor(
         for f in stat_files:
             total.merge_lines(_read_text(f))
         var js = total.dump()
-        print(String(js[byte = 0 : js.byte_length() - 1]) + ',"workers":' + String(n) + ',"restarts":' + String(restarts) + "}")
+        print(
+            String(js[byte = 0 : js.byte_length() - 1])
+            + ',"workers":'
+            + String(n)
+            + ',"restarts":'
+            + String(restarts)
+            + "}"
+        )
     for f in stat_files:
         _unlink(f)
     for i in range(n):

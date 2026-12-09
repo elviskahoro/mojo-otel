@@ -24,7 +24,10 @@ def parse(tracer: Tracer[OtapTraceExporter]) raises:
 def main() raises:
     check(sh("bash scripts/fetch_otelcol.sh") == 0, "fetch collector")
     _ = sh("rm -f /tmp/otelcol_ctx_*.jsonl")
-    _ = sh("build/otelcol/otelcol-contrib --config tests/pyref/otelcol_ctx.yaml > /tmp/otelcol_ctx.log 2>&1 & echo $! > /tmp/otelcol_ctx.pid")
+    _ = sh(
+        "build/otelcol/otelcol-contrib --config tests/pyref/otelcol_ctx.yaml >"
+        " /tmp/otelcol_ctx.log 2>&1 & echo $! > /tmp/otelcol_ctx.pid"
+    )
     var up = False
     for _i in range(100):
         if sh("grep -q 'Everything is ready' /tmp/otelcol_ctx.log") == 0:

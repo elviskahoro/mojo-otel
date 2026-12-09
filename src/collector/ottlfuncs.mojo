@@ -43,7 +43,12 @@ def sha1(data: Span[UInt8, _]) -> List[UInt8]:
     for blk in range(len(msg) // 64):
         for t in range(16):
             var o = blk * 64 + t * 4
-            w[t] = (UInt64(msg[o]) << 24) | (UInt64(msg[o + 1]) << 16) | (UInt64(msg[o + 2]) << 8) | UInt64(msg[o + 3])
+            w[t] = (
+                (UInt64(msg[o]) << 24)
+                | (UInt64(msg[o + 1]) << 16)
+                | (UInt64(msg[o + 2]) << 8)
+                | UInt64(msg[o + 3])
+            )
         for t in range(16, 80):
             w[t] = _rotl32(w[t - 3] ^ w[t - 8] ^ w[t - 14] ^ w[t - 16], 1)
         var a = h0
@@ -184,7 +189,12 @@ def md5(data: Span[UInt8, _]) -> List[UInt8]:
         var m = List[UInt64](length=16, fill=0)
         for t in range(16):
             var o = blk * 64 + t * 4
-            m[t] = UInt64(msg[o]) | (UInt64(msg[o + 1]) << 8) | (UInt64(msg[o + 2]) << 16) | (UInt64(msg[o + 3]) << 24)
+            m[t] = (
+                UInt64(msg[o])
+                | (UInt64(msg[o + 1]) << 8)
+                | (UInt64(msg[o + 2]) << 16)
+                | (UInt64(msg[o + 3]) << 24)
+            )
         var a = a0
         var b = b0
         var c = c0
@@ -308,6 +318,7 @@ def base64_decode(s: String, url: Bool, pad: Bool) raises -> List[UInt8]:
 # ---------------------------------------------------------------------------
 # Go durations and civil time
 
+
 def parse_go_duration(s: String) raises -> Int:
     """time.ParseDuration: e.g. "1h30m", "-1.5s", "300ms". Returns nanoseconds."""
     var b = s.as_bytes()
@@ -318,7 +329,7 @@ def parse_go_duration(s: String) raises -> Int:
         neg = b[0] == 45
         i = 1
     if i >= n:
-        raise Error("invalid duration \"" + s + "\"")
+        raise Error('invalid duration "' + s + '"')
     if n - i == 1 and b[i] == 48:
         return 0
     var total = Float64(0)
@@ -341,7 +352,7 @@ def parse_go_duration(s: String) raises -> Int:
                 i += 1
                 digits += 1
         if digits == 0:
-            raise Error("invalid duration \"" + s + "\"")
+            raise Error('invalid duration "' + s + '"')
         var u = i
         while i < n and not (b[i] >= 48 and b[i] <= 57) and b[i] != 46:
             i += 1
@@ -360,7 +371,7 @@ def parse_go_duration(s: String) raises -> Int:
         elif unit == "h":
             mult = 3600000000000
         else:
-            raise Error("invalid duration \"" + s + "\": unknown unit \"" + unit + "\"")
+            raise Error('invalid duration "' + s + '": unknown unit "' + unit + '"')
         itotal += ip * mult
         total += fp * Float64(mult)
     var r = itotal + Int(total)
@@ -427,6 +438,7 @@ def time_part(ns: Int, part: String) -> Int:
 # ---------------------------------------------------------------------------
 # case conversion
 
+
 def _is_alnum(c: UInt8) -> Bool:
     return (c >= 48 and c <= 57) or (c >= 65 and c <= 90) or (c >= 97 and c <= 122)
 
@@ -447,7 +459,11 @@ def split_words(s: String) -> List[String]:
         if c >= 65 and c <= 90 and len(cur) > 0:
             var p = cur[len(cur) - 1]
             var nxt_lower = i + 1 < len(b) and b[i + 1] >= 97 and b[i + 1] <= 122
-            if (p >= 97 and p <= 122) or (p >= 48 and p <= 57) or (p >= 65 and p <= 90 and nxt_lower):
+            if (
+                (p >= 97 and p <= 122)
+                or (p >= 48 and p <= 57)
+                or (p >= 65 and p <= 90 and nxt_lower)
+            ):
                 out.append(from_bytes(cur))
                 cur = List[UInt8]()
         cur.append(c)
@@ -458,6 +474,7 @@ def split_words(s: String) -> List[String]:
 
 # ---------------------------------------------------------------------------
 # splitting
+
 
 def split_quoted(s: String, delim: String) raises -> List[String]:
     """parseutils.SplitString: split on `delim` outside quotes; quotes are
@@ -508,8 +525,12 @@ def split_quoted(s: String, delim: String) raises -> List[String]:
 # ---------------------------------------------------------------------------
 # strptime / strftime (the ctime-like layouts of OTTL Time and FormatTime)
 
+
 def _month_names() -> List[String]:
-    return split_on("January,February,March,April,May,June,July,August,September,October,November,December", 44)
+    return split_on(
+        "January,February,March,April,May,June,July,August,September,October,November,December",
+        44,
+    )
 
 
 def _day_names() -> List[String]:
@@ -532,7 +553,8 @@ def _days_in_month(y: Int, m: Int) -> Int:
 
 
 def _tz_abbrev_offset(name: String) -> Int:
-    """Seconds east of UTC for a few abbreviations; unknown names are UTC, as Go does for zones it cannot place."""
+    """Seconds east of UTC for a few abbreviations; unknown names are UTC, as Go does for zones it cannot place.
+    """
     if name == "EST":
         return -18000
     if name == "EDT":
@@ -642,13 +664,38 @@ def strftime(ns: Int, fmt: String) raises -> String:
         elif ch == "w":
             out += "+000000"
         elif ch == "D" or ch == "x":
-            out += _pad_int(mo, 2, "0") + "/" + _pad_int(d, 2, "0") + "/" + _pad_int(y, 4, "0")
+            out += (
+                _pad_int(mo, 2, "0")
+                + "/"
+                + _pad_int(d, 2, "0")
+                + "/"
+                + _pad_int(y, 4, "0")
+            )
         elif ch == "F":
-            out += _pad_int(y, 4, "0") + "-" + _pad_int(mo, 2, "0") + "-" + _pad_int(d, 2, "0")
+            out += (
+                _pad_int(y, 4, "0")
+                + "-"
+                + _pad_int(mo, 2, "0")
+                + "-"
+                + _pad_int(d, 2, "0")
+            )
         elif ch == "T" or ch == "X":
-            out += _pad_int(hh, 2, "0") + ":" + _pad_int(mi, 2, "0") + ":" + _pad_int(ss, 2, "0")
+            out += (
+                _pad_int(hh, 2, "0")
+                + ":"
+                + _pad_int(mi, 2, "0")
+                + ":"
+                + _pad_int(ss, 2, "0")
+            )
         elif ch == "r":
-            out += _pad_int(hh % 12 if hh % 12 != 0 else 12, 2, "0") + ":" + _pad_int(mi, 2, "0") + ":" + _pad_int(ss, 2, "0") + (" am" if hh < 12 else " pm")
+            out += (
+                _pad_int(hh % 12 if hh % 12 != 0 else 12, 2, "0")
+                + ":"
+                + _pad_int(mi, 2, "0")
+                + ":"
+                + _pad_int(ss, 2, "0")
+                + (" am" if hh < 12 else " pm")
+            )
         elif ch == "R":
             out += _pad_int(hh, 2, "0") + ":" + _pad_int(mi, 2, "0")
         elif ch == "n":
@@ -658,13 +705,29 @@ def strftime(ns: Int, fmt: String) raises -> String:
         elif ch == "%":
             out += "%"
         elif ch == "c":
-            out += sub(dnames[wd], 0, 3) + " " + sub(months[mo - 1], 0, 3) + " " + _pad_int(d, 2, "0") + " " + _pad_int(hh, 2, "0") + ":" + _pad_int(mi, 2, "0") + ":" + _pad_int(ss, 2, "0") + " " + _pad_int(y, 4, "0")
+            out += (
+                sub(dnames[wd], 0, 3)
+                + " "
+                + sub(months[mo - 1], 0, 3)
+                + " "
+                + _pad_int(d, 2, "0")
+                + " "
+                + _pad_int(hh, 2, "0")
+                + ":"
+                + _pad_int(mi, 2, "0")
+                + ":"
+                + _pad_int(ss, 2, "0")
+                + " "
+                + _pad_int(y, 4, "0")
+            )
         else:
             raise Error("FormatTime: unsupported directive %" + ch)
     return out^
 
 
-def _read_num(b: Span[UInt8, _], mut p: Int, minw: Int, maxw: Int, what: String) raises -> Int:
+def _read_num(
+    b: Span[UInt8, _], mut p: Int, minw: Int, maxw: Int, what: String
+) raises -> Int:
     var v = 0
     var n = 0
     while p < len(b) and n < maxw and b[p] >= 48 and b[p] <= 57:
@@ -676,7 +739,9 @@ def _read_num(b: Span[UInt8, _], mut p: Int, minw: Int, maxw: Int, what: String)
     return v
 
 
-def _read_name(text: String, mut p: Int, names: List[String], abbrev: Bool) raises -> Int:
+def _read_name(
+    text: String, mut p: Int, names: List[String], abbrev: Bool
+) raises -> Int:
     for k in range(len(names)):
         var nm = sub(names[k], 0, 3) if abbrev else names[k]
         var n = nm.byte_length()
@@ -809,7 +874,9 @@ def strptime(text: String, fmt: String) raises -> Int:
             have_off = True
         elif ch == "Z":
             var st = p
-            while p < len(tb) and ((tb[p] >= 65 and tb[p] <= 90) or (tb[p] >= 97 and tb[p] <= 122)):
+            while p < len(tb) and (
+                (tb[p] >= 65 and tb[p] <= 90) or (tb[p] >= 97 and tb[p] <= 122)
+            ):
                 p += 1
             if p > st and not have_off:
                 off = _tz_abbrev_offset(sub(text, st, p))
@@ -860,14 +927,23 @@ def strptime(text: String, fmt: String) raises -> Int:
         if hh < 1 or hh > 12:
             raise Error("Time: hour out of range")
         hh = hh % 12 + (12 if pm == 1 else 0)
-    if mo < 1 or mo > 12 or d < 1 or d > _days_in_month(y, mo) or hh > 24 or mi > 59 or ss > 59:
+    if (
+        mo < 1
+        or mo > 12
+        or d < 1
+        or d > _days_in_month(y, mo)
+        or hh > 24
+        or mi > 59
+        or ss > 59
+    ):
         raise Error("Time: value out of range")
     var secs = days_from_civil(y, mo, d) * 86400 + hh * 3600 + mi * 60 + ss - off
     return secs * 1000000000 + nanos
 
 
 def truncate_time(ns: Int, dur: Int) raises -> Int:
-    """time.Truncate: round down to a multiple of `dur` counted from the zero time (year 1)."""
+    """time.Truncate: round down to a multiple of `dur` counted from the zero time (year 1).
+    """
     if dur <= 0:
         return ns
     var secs = ns // 1000000000
@@ -883,7 +959,8 @@ def truncate_time(ns: Int, dur: Int) raises -> Int:
 
 
 def check_layout(fmt: String) raises:
-    """Parse-time check of a literal layout: only the documented directives, at most one fractional-second one."""
+    """Parse-time check of a literal layout: only the documented directives, at most one fractional-second one.
+    """
     var b = fmt.as_bytes()
     var frac = 0
     var i = 0
@@ -909,8 +986,10 @@ def check_layout(fmt: String) raises:
 # ---------------------------------------------------------------------------
 # IP addresses, UUIDs
 
+
 def parse_ip(s: String) -> List[UInt8]:
-    """net.ParseIP for dotted IPv4 (4 bytes) and colon IPv6 with `::` (16 bytes); empty when invalid."""
+    """net.ParseIP for dotted IPv4 (4 bytes) and colon IPv6 with `::` (16 bytes); empty when invalid.
+    """
     var out = List[UInt8]()
     var b = s.as_bytes()
     if len(b) == 0:
@@ -1064,13 +1143,26 @@ def format_uuid(hi: UInt64, lo: UInt64, version: Int) -> String:
     raw[6] = (raw[6] & 0x0F) | UInt8(version << 4)
     raw[8] = (raw[8] & 0x3F) | 0x80
     var h = hex_of(raw)
-    return sub(h, 0, 8) + "-" + sub(h, 8, 12) + "-" + sub(h, 12, 16) + "-" + sub(h, 16, 20) + "-" + sub(h, 20, 32)
+    return (
+        sub(h, 0, 8)
+        + "-"
+        + sub(h, 8, 12)
+        + "-"
+        + sub(h, 12, 16)
+        + "-"
+        + sub(h, 16, 20)
+        + "-"
+        + sub(h, 20, 32)
+    )
 
 
 # ---------------------------------------------------------------------------
 # CSV row (parseutils.ReadCSVRow)
 
-def _csv_line(line: String, delim: UInt8, lazy: Bool, ignore_quotes: Bool) raises -> List[String]:
+
+def _csv_line(
+    line: String, delim: UInt8, lazy: Bool, ignore_quotes: Bool
+) raises -> List[String]:
     var out = List[String]()
     var b = line.as_bytes()
     var n = len(b)
@@ -1094,18 +1186,18 @@ def _csv_line(line: String, delim: UInt8, lazy: Bool, ignore_quotes: Bool) raise
                         cur.append(34)
                         i += 1
                         continue
-                    raise Error("parse error: extraneous or missing \" in quoted-field")
+                    raise Error('parse error: extraneous or missing " in quoted-field')
                 cur.append(b[i])
                 i += 1
             if not closed:
                 if lazy:
                     out.append(from_bytes(cur))
                     return out^
-                raise Error("parse error: extraneous or missing \" in quoted-field")
+                raise Error('parse error: extraneous or missing " in quoted-field')
         else:
             while i < n and b[i] != delim:
                 if b[i] == 34 and not lazy and not ignore_quotes:
-                    raise Error("parse error: bare \" in non-quoted field")
+                    raise Error('parse error: bare " in non-quoted field')
                 cur.append(b[i])
                 i += 1
         out.append(from_bytes(cur))
@@ -1117,8 +1209,11 @@ def _csv_line(line: String, delim: UInt8, lazy: Bool, ignore_quotes: Bool) raise
             return out^
 
 
-def read_csv_row(row: String, delim: UInt8, lazy: Bool, ignore_quotes: Bool) raises -> List[String]:
-    """One logical row; extra physical lines continue the last field (joined with a newline)."""
+def read_csv_row(
+    row: String, delim: UInt8, lazy: Bool, ignore_quotes: Bool
+) raises -> List[String]:
+    """One logical row; extra physical lines continue the last field (joined with a newline).
+    """
     var lines = List[List[String]]()
     var parts = split_on(row, 10)
     var k = 0
@@ -1154,6 +1249,7 @@ def read_csv_row(row: String, delim: UInt8, lazy: Bool, ignore_quotes: Bool) rai
 # ---------------------------------------------------------------------------
 # MurmurHash3 (seed 0): x86_32 and x64_128
 
+
 def _rotl64(x: UInt64, r: Int) -> UInt64:
     return (x << UInt64(r)) | (x >> UInt64(64 - r))
 
@@ -1172,7 +1268,12 @@ def murmur3_32(data: Span[UInt8, _]) -> UInt32:
     var c1 = UInt64(0xCC9E2D51)
     var c2 = UInt64(0x1B873593)
     for i in range(nblocks):
-        var k = UInt64(data[4 * i]) | (UInt64(data[4 * i + 1]) << 8) | (UInt64(data[4 * i + 2]) << 16) | (UInt64(data[4 * i + 3]) << 24)
+        var k = (
+            UInt64(data[4 * i])
+            | (UInt64(data[4 * i + 1]) << 8)
+            | (UInt64(data[4 * i + 2]) << 16)
+            | (UInt64(data[4 * i + 3]) << 24)
+        )
         k = (k * c1) & _M32
         k = _rotl32(k, 15)
         k = (k * c2) & _M32
@@ -1264,6 +1365,7 @@ def murmur3_128(data: Span[UInt8, _]) -> List[UInt64]:
 # ---------------------------------------------------------------------------
 # Community ID (v1) flow hash, as the OTTL CommunityID converter
 
+
 def _is_v4_mapped(ip: List[UInt8]) -> Bool:
     for i in range(10):
         if ip[i] != 0:
@@ -1279,15 +1381,26 @@ def _tail4(ip: List[UInt8]) -> List[UInt8]:
 
 
 def community_id(
-    src_ip: String, src_port: Int, dst_ip: String, dst_port: Int, protocol: String, seed: Int
+    src_ip: String,
+    src_port: Int,
+    dst_ip: String,
+    dst_port: Int,
+    protocol: String,
+    seed: Int,
 ) raises -> String:
     if src_port < 0 or src_port > 65535:
-        raise Error("ottl: CommunityID: source port must be between 0 and 65535, got " + String(src_port))
+        raise Error(
+            "ottl: CommunityID: source port must be between 0 and 65535, got "
+            + String(src_port)
+        )
     var sip = parse_ip(src_ip)
     if len(sip) == 0:
         raise Error("ottl: CommunityID: invalid source IP: " + src_ip)
     if dst_port < 0 or dst_port > 65535:
-        raise Error("ottl: CommunityID: destination port must be between 0 and 65535, got " + String(dst_port))
+        raise Error(
+            "ottl: CommunityID: destination port must be between 0 and 65535, got "
+            + String(dst_port)
+        )
     var dip = parse_ip(dst_ip)
     if len(dip) == 0:
         raise Error("ottl: CommunityID: invalid destination IP: " + dst_ip)
@@ -1307,7 +1420,9 @@ def community_id(
     else:
         raise Error("ottl: CommunityID: unsupported protocol: " + protocol)
     if seed < 0 or seed > 65535:
-        raise Error("ottl: CommunityID: seed must be between 0 and 65535, got " + String(seed))
+        raise Error(
+            "ottl: CommunityID: seed must be between 0 and 65535, got " + String(seed)
+        )
     if len(sip) == 16 and _is_v4_mapped(sip):
         sip = _tail4(sip)
     if len(dip) == 16 and _is_v4_mapped(dip):

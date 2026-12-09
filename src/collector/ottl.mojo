@@ -23,7 +23,12 @@ plain ints of nanoseconds.
 
 from std.math import log
 from std.memory import ArcPointer, bitcast
-from mojo_otel.collector.anyjson import any_as_string, any_to_json, go_json_string, parse_any_json
+from mojo_otel.collector.anyjson import (
+    any_as_string,
+    any_to_json,
+    go_json_string,
+    parse_any_json,
+)
 from mojo_otel.collector.ottlfuncs import (
     base64_decode,
     base64_encode,
@@ -74,7 +79,16 @@ from mojo_otel.collector.xpath import xpath_compile
 from mojo_otel.collector.uaparser import parse_user_agent
 from mojo_otel.collector.xxh3 import xxh3_128, xxh3_64
 from mojo_otel.sdk.logger import now_unix_nano
-from mojo_otel.collector.util import find_at, from_bytes, hex_of, lower, split_on, starts_with, sub, upper
+from mojo_otel.collector.util import (
+    find_at,
+    from_bytes,
+    hex_of,
+    lower,
+    split_on,
+    starts_with,
+    sub,
+    upper,
+)
 from mojo_otel.collector.yaml import parse_float
 from mojo_otel.sdk.metrics import (
     MetricKind,
@@ -176,7 +190,9 @@ struct _Tok(Copyable, Movable):
     var pos: Int
     var bytes: List[UInt8]
 
-    def __init__(out self, kind: Int, text: String, pos: Int, ival: Int = 0, fval: Float64 = 0.0):
+    def __init__(
+        out self, kind: Int, text: String, pos: Int, ival: Int = 0, fval: Float64 = 0.0
+    ):
         self.bytes = List[UInt8]()
         self.kind = kind
         self.text = text
@@ -235,7 +251,12 @@ def _lex(s: String) raises -> List[_Tok]:
                 raise Error("unterminated string at " + String(i))
             toks.append(_Tok(_T_STR, from_bytes(out), i))
             i = j + 1
-        elif c == 48 and i + 2 < n and (b[i + 1] == 120 or b[i + 1] == 88) and _is_hexdigit(b[i + 2]):
+        elif (
+            c == 48
+            and i + 2 < n
+            and (b[i + 1] == 120 or b[i + 1] == 88)
+            and _is_hexdigit(b[i + 2])
+        ):
             var j = i + 2
             var hb = List[UInt8]()
             while j + 1 < n and _is_hexdigit(b[j]) and _is_hexdigit(b[j + 1]):
@@ -247,10 +268,23 @@ def _lex(s: String) raises -> List[_Tok]:
             tk.bytes = hb^
             toks.append(tk^)
             i = j
-        elif (c >= 48 and c <= 57) or (c == 45 and i + 1 < n and b[i + 1] >= 48 and b[i + 1] <= 57 and (len(toks) == 0 or toks[len(toks) - 1].kind == _T_PUNCT and toks[len(toks) - 1].text != ")" and toks[len(toks) - 1].text != "]")):
+        elif (c >= 48 and c <= 57) or (
+            c == 45
+            and i + 1 < n
+            and b[i + 1] >= 48
+            and b[i + 1] <= 57
+            and (
+                len(toks) == 0
+                or toks[len(toks) - 1].kind == _T_PUNCT
+                and toks[len(toks) - 1].text != ")"
+                and toks[len(toks) - 1].text != "]"
+            )
+        ):
             var j = i + 1
             var is_f = False
-            while j < n and ((b[j] >= 48 and b[j] <= 57) or b[j] == 46 or b[j] == 101 or b[j] == 69):
+            while j < n and (
+                (b[j] >= 48 and b[j] <= 57) or b[j] == 46 or b[j] == 101 or b[j] == 69
+            ):
                 if b[j] == 46 or b[j] == 101 or b[j] == 69:
                     is_f = True
                 j += 1
@@ -270,7 +304,12 @@ def _lex(s: String) raises -> List[_Tok]:
             i = j
         elif (c >= 65 and c <= 90) or (c >= 97 and c <= 122) or c == 95:
             var j = i + 1
-            while j < n and ((b[j] >= 65 and b[j] <= 90) or (b[j] >= 97 and b[j] <= 122) or (b[j] >= 48 and b[j] <= 57) or b[j] == 95):
+            while j < n and (
+                (b[j] >= 65 and b[j] <= 90)
+                or (b[j] >= 97 and b[j] <= 122)
+                or (b[j] >= 48 and b[j] <= 57)
+                or b[j] == 95
+            ):
                 j += 1
             toks.append(_Tok(_T_IDENT, sub(s, i, j), i))
             i = j
@@ -279,11 +318,30 @@ def _lex(s: String) raises -> List[_Tok]:
             if two == "==" or two == "!=" or two == "<=" or two == ">=":
                 toks.append(_Tok(_T_PUNCT, two, i))
                 i += 2
-            elif c == 40 or c == 41 or c == 91 or c == 93 or c == 44 or c == 46 or c == 60 or c == 62 or c == 61 or c == 43 or c == 45 or c == 42 or c == 47 or c == 123 or c == 125 or c == 58:
+            elif (
+                c == 40
+                or c == 41
+                or c == 91
+                or c == 93
+                or c == 44
+                or c == 46
+                or c == 60
+                or c == 62
+                or c == 61
+                or c == 43
+                or c == 45
+                or c == 42
+                or c == 47
+                or c == 123
+                or c == 125
+                or c == 58
+            ):
                 toks.append(_Tok(_T_PUNCT, sub(s, i, i + 1), i))
                 i += 1
             else:
-                raise Error("unexpected character '" + sub(s, i, i + 1) + "' at " + String(i))
+                raise Error(
+                    "unexpected character '" + sub(s, i, i + 1) + "' at " + String(i)
+                )
     toks.append(_Tok(_T_END, "", n))
     return toks^
 
@@ -344,13 +402,13 @@ struct Arena(Movable):
 struct Statement(Copyable, Movable):
     var editor: String
     var call: Int  # node id of the editor call (kids = arguments)
-    var where: Int  # node id or -1
+    var cond: Int  # node id or -1
     var text: String
 
     def __init__(out self, editor: String, text: String):
         self.editor = editor
         self.call = -1
-        self.where = -1
+        self.cond = -1
         self.text = text
 
 
@@ -387,7 +445,15 @@ struct _Parser(Movable):
 
     def expect(mut self, p: String) raises:
         if not self.is_punct(p):
-            raise self.err("expected '" + p + "' at " + String(self.toks[self.i].pos) + ", got '" + self.toks[self.i].text + "'")
+            raise self.err(
+                "expected '"
+                + p
+                + "' at "
+                + String(self.toks[self.i].pos)
+                + ", got '"
+                + self.toks[self.i].text
+                + "'"
+            )
         self.i += 1
 
     def parse_statement(mut self) raises -> Statement:
@@ -404,20 +470,30 @@ struct _Parser(Movable):
         st.call = self.parse_call()
         if name == "set_semconv_span_name":
             if self.ctx != Ctx.SPAN:
-                raise self.err(name + " is not available in the " + Ctx.name(self.ctx) + " context")
+                raise self.err(
+                    name + " is not available in the " + Ctx.name(self.ctx) + " context"
+                )
         elif _is_metric_editor(name):
-            if self.ctx != (Ctx.DATAPOINT if (_is_datapoint_editor(name) or name == "merge_histogram_buckets") else Ctx.METRIC):
-                raise self.err(name + " is not available in the " + Ctx.name(self.ctx) + " context")
+            if self.ctx != (
+                Ctx.DATAPOINT if (
+                    _is_datapoint_editor(name) or name == "merge_histogram_buckets"
+                ) else Ctx.METRIC
+            ):
+                raise self.err(
+                    name + " is not available in the " + Ctx.name(self.ctx) + " context"
+                )
         else:
             var first = self.arena.kids[st.call][0]
             if self.arena.kind[first] != _N_PATH:
                 raise self.err("first argument of " + name + " must be a path")
         if self.is_word("where"):
             self.i += 1
-            st.where = self.parse_or()
-            self.check_bool(st.where)
+            st.cond = self.parse_or()
+            self.check_bool(st.cond)
         if self.cur().kind != _T_END:
-            raise self.err("unexpected '" + self.cur().text + "' at " + String(self.cur().pos))
+            raise self.err(
+                "unexpected '" + self.cur().text + "' at " + String(self.cur().pos)
+            )
         return st^
 
     def check_bool(self, n: Int) raises:
@@ -438,7 +514,9 @@ struct _Parser(Movable):
         var n = self.parse_or()
         self.check_bool(n)
         if self.cur().kind != _T_END:
-            raise self.err("unexpected '" + self.cur().text + "' at " + String(self.cur().pos))
+            raise self.err(
+                "unexpected '" + self.cur().text + "' at " + String(self.cur().pos)
+            )
         return n
 
     def parse_or(mut self) raises -> Int:
@@ -475,7 +553,11 @@ struct _Parser(Movable):
     def check_math(self, n: Int) raises:
         if self.arena.kind[n] == _N_LIST or self.arena.kind[n] == _N_MAP:
             raise self.err("math operands must be numbers")
-        if self.arena.kind[n] == _N_LIT and self.arena.lit[n].kind != AnyValue.INT and self.arena.lit[n].kind != AnyValue.DOUBLE:
+        if (
+            self.arena.kind[n] == _N_LIT
+            and self.arena.lit[n].kind != AnyValue.INT
+            and self.arena.lit[n].kind != AnyValue.DOUBLE
+        ):
             raise self.err("math operands must be numbers")
 
     def parse_add(mut self) raises -> Int:
@@ -509,7 +591,14 @@ struct _Parser(Movable):
     def parse_cmp(mut self) raises -> Int:
         var l = self.parse_add()
         var t = self.cur()
-        if t.kind == _T_PUNCT and (t.text == "==" or t.text == "!=" or t.text == "<" or t.text == "<=" or t.text == ">" or t.text == ">="):
+        if t.kind == _T_PUNCT and (
+            t.text == "=="
+            or t.text == "!="
+            or t.text == "<"
+            or t.text == "<="
+            or t.text == ">"
+            or t.text == ">="
+        ):
             self.i += 1
             var r = self.parse_add()
             var n = self.arena.add(_N_CMP, t.text)
@@ -596,7 +685,11 @@ struct _Parser(Movable):
             if sev < 0 or self.ctx != Ctx.LOG:
                 raise self.err("unknown constant " + w)
             return self.lit(AnyValue(sev))
-        if self.toks[self.i + 1].kind != _T_PUNCT or (self.toks[self.i + 1].text != "(" and self.toks[self.i + 1].text != "." and self.toks[self.i + 1].text != "["):
+        if self.toks[self.i + 1].kind != _T_PUNCT or (
+            self.toks[self.i + 1].text != "("
+            and self.toks[self.i + 1].text != "."
+            and self.toks[self.i + 1].text != "["
+        ):
             var ec = _enum_const(w, self.ctx)
             if ec >= 0:
                 self.i += 1
@@ -621,13 +714,29 @@ struct _Parser(Movable):
     def parse_call(mut self) raises -> Int:
         var name = self.cur().text
         var sig = _sig(name)
-        if sig.byte_length() == 0 or (self.ctx != Ctx.LOG and (name == "ParseCEF" or name == "ParseCLF" or name == "ParseELF" or name == "ParseLEEF")):
+        if sig.byte_length() == 0 or (
+            self.ctx != Ctx.LOG
+            and (
+                name == "ParseCEF"
+                or name == "ParseCLF"
+                or name == "ParseELF"
+                or name == "ParseLEEF"
+            )
+        ):
             raise self.err("unknown function '" + name + "'")
         var params = split_on(sig, 44)
         var variadic = False
         if sig == "-":
             params = List[String]()
-        elif params[len(params) - 1].byte_length() > 3 and sub(params[len(params) - 1], params[len(params) - 1].byte_length() - 3, params[len(params) - 1].byte_length()) == "...":
+        elif (
+            params[len(params) - 1].byte_length() > 3
+            and sub(
+                params[len(params) - 1],
+                params[len(params) - 1].byte_length() - 3,
+                params[len(params) - 1].byte_length(),
+            )
+            == "..."
+        ):
             variadic = True
         var fixed = len(params) - (1 if variadic else 0)
         var extras = List[Int]()
@@ -641,14 +750,20 @@ struct _Parser(Movable):
             while True:
                 var slot = pos
                 var named = False
-                if self.cur().kind == _T_IDENT and self.toks[self.i + 1].kind == _T_PUNCT and self.toks[self.i + 1].text == "=":
+                if (
+                    self.cur().kind == _T_IDENT
+                    and self.toks[self.i + 1].kind == _T_PUNCT
+                    and self.toks[self.i + 1].text == "="
+                ):
                     var an = self.cur().text
                     slot = -1
                     for p in range(len(params)):
                         if _pname(params[p]) == an:
                             slot = p
                     if slot < 0:
-                        raise self.err("function " + name + " has no argument named '" + an + "'")
+                        raise self.err(
+                            "function " + name + " has no argument named '" + an + "'"
+                        )
                     self.i += 2
                     named = True
                 if variadic and not named and slot >= fixed:
@@ -659,11 +774,32 @@ struct _Parser(Movable):
                         continue
                     break
                 if slot >= fixed:
-                    raise self.err("function " + name + " takes at most " + String(fixed) + " arguments")
-                if slot < fixed and _pname(params[slot]) == "function" and self.cur().kind == _T_IDENT and not (self.toks[self.i + 1].kind == _T_PUNCT and (self.toks[self.i + 1].text == "(" or self.toks[self.i + 1].text == ".")):
+                    raise self.err(
+                        "function "
+                        + name
+                        + " takes at most "
+                        + String(fixed)
+                        + " arguments"
+                    )
+                if (
+                    slot < fixed
+                    and _pname(params[slot]) == "function"
+                    and self.cur().kind == _T_IDENT
+                    and not (
+                        self.toks[self.i + 1].kind == _T_PUNCT
+                        and (
+                            self.toks[self.i + 1].text == "("
+                            or self.toks[self.i + 1].text == "."
+                        )
+                    )
+                ):
                     var fname = self.cur().text
                     if _sig(fname).byte_length() == 0 or _is_editor(fname):
-                        raise self.err("function= argument '" + fname + "' is not a usable string function")
+                        raise self.err(
+                            "function= argument '"
+                            + fname
+                            + "' is not a usable string function"
+                        )
                     self.i += 1
                     slots[slot] = self.lit(AnyValue("fn:" + fname))
                     if not named:
@@ -688,7 +824,9 @@ struct _Parser(Movable):
             if slots[p] >= 0:
                 last = p
             elif _pname(params[p]) == params[p]:
-                raise self.err("function " + name + " is missing argument '" + params[p] + "'")
+                raise self.err(
+                    "function " + name + " is missing argument '" + params[p] + "'"
+                )
         for p in range(last + 1):
             if slots[p] < 0:
                 slots[p] = self.lit(AnyValue.empty())
@@ -699,7 +837,10 @@ struct _Parser(Movable):
         var rxi = _rx_arg(name)
         if rxi >= 0 and rxi < len(self.arena.kids[n]):
             var pa = self.arena.kids[n][rxi]
-            if self.arena.kind[pa] == _N_LIT and self.arena.lit[pa].kind == AnyValue.STR:
+            if (
+                self.arena.kind[pa] == _N_LIT
+                and self.arena.lit[pa].kind == AnyValue.STR
+            ):
                 try:
                     self.arena.regexes.append(Regex(self.arena.lit[pa].s))
                 except e:
@@ -708,15 +849,28 @@ struct _Parser(Movable):
         var nkid = len(self.arena.kids[n])
         if name == "limit" or name == "truncate_all":
             var la = self.arena.kids[n][1]
-            if self.arena.kind[la] == _N_LIT and self.arena.lit[la].kind == AnyValue.INT and self.arena.lit[la].i < 0:
+            if (
+                self.arena.kind[la] == _N_LIT
+                and self.arena.lit[la].kind == AnyValue.INT
+                and self.arena.lit[la].i < 0
+            ):
                 raise self.err(name + ": limit cannot be negative")
         if name == "flatten" and nkid > 2:
             var da = self.arena.kids[n][2]
-            if self.arena.kind[da] == _N_LIT and self.arena.lit[da].kind == AnyValue.INT and self.arena.lit[da].i < 1:
+            if (
+                self.arena.kind[da] == _N_LIT
+                and self.arena.lit[da].kind == AnyValue.INT
+                and self.arena.lit[da].i < 1
+            ):
                 raise self.err("flatten: depth must be greater than 0")
         if name == "replace_all_patterns":
             var ma = self.arena.kids[n][1]
-            if self.arena.kind[ma] == _N_LIT and self.arena.lit[ma].kind == AnyValue.STR and self.arena.lit[ma].s != "key" and self.arena.lit[ma].s != "value":
+            if (
+                self.arena.kind[ma] == _N_LIT
+                and self.arena.lit[ma].kind == AnyValue.STR
+                and self.arena.lit[ma].s != "key"
+                and self.arena.lit[ma].s != "value"
+            ):
                 raise self.err("replace_all_patterns: mode must be 'key' or 'value'")
         if name == "Hex":
             var ha = self.arena.kids[n][0]
@@ -724,32 +878,62 @@ struct _Parser(Movable):
                 raise self.err("Hex: the argument must not be a list or a map")
         if name == "aggregate_on_attributes" or name == "aggregate_on_attribute_value":
             var ga = self.arena.kids[n][0]
-            if self.arena.kind[ga] == _N_LIT and self.arena.lit[ga].kind == AnyValue.STR:
+            if (
+                self.arena.kind[ga] == _N_LIT
+                and self.arena.lit[ga].kind == AnyValue.STR
+            ):
                 var gs = self.arena.lit[ga].s
-                if gs != "sum" and gs != "max" and gs != "min" and gs != "mean" and gs != "median" and gs != "count":
+                if (
+                    gs != "sum"
+                    and gs != "max"
+                    and gs != "min"
+                    and gs != "mean"
+                    and gs != "median"
+                    and gs != "count"
+                ):
                     raise self.err("invalid aggregation function: " + gs)
             var li = 1 if name == "aggregate_on_attributes" else 2
             if len(self.arena.kids[n]) > li:
                 var lk = self.arena.kids[n][li]
-                if self.arena.kind[lk] == _N_LIT and self.arena.lit[lk].kind != AnyValue.EMPTY:
+                if (
+                    self.arena.kind[lk] == _N_LIT
+                    and self.arena.lit[lk].kind != AnyValue.EMPTY
+                ):
                     raise self.err(name + ": expected a list of strings")
         if _is_xml_fn(name):
             var xi = 1
-            if name == "ConvertTextToElementsXML" or name == "ConvertAttributesToElementsXML":
+            if (
+                name == "ConvertTextToElementsXML"
+                or name == "ConvertAttributesToElementsXML"
+            ):
                 xi = 1
             for qi in range(1, len(self.arena.kids[n])):
                 if name == "InsertXML" and qi == 2:
                     continue
                 var xa = self.arena.kids[n][qi]
-                if self.arena.kind[xa] != _N_LIT or (self.arena.lit[xa].kind != AnyValue.STR and not (self.arena.lit[xa].kind == AnyValue.EMPTY and (name == "ConvertTextToElementsXML" or name == "ConvertAttributesToElementsXML"))):
-                    raise self.err(name + ": argument " + String(qi) + " must be a string")
+                if self.arena.kind[xa] != _N_LIT or (
+                    self.arena.lit[xa].kind != AnyValue.STR
+                    and not (
+                        self.arena.lit[xa].kind == AnyValue.EMPTY
+                        and (
+                            name == "ConvertTextToElementsXML"
+                            or name == "ConvertAttributesToElementsXML"
+                        )
+                    )
+                ):
+                    raise self.err(
+                        name + ": argument " + String(qi) + " must be a string"
+                    )
                 if qi == 1 and self.arena.lit[xa].kind == AnyValue.STR:
                     var xp = self.arena.lit[xa].s
                     if name == "ConvertTextToElementsXML" and xp.byte_length() == 0:
                         xp = "/"
                     elif name == "ConvertTextToElementsXML" and xp == "/":
                         xp = "/"
-                    elif name == "ConvertAttributesToElementsXML" and xp.byte_length() == 0:
+                    elif (
+                        name == "ConvertAttributesToElementsXML"
+                        and xp.byte_length() == 0
+                    ):
                         xp = "//@*"
                     if not (name == "ConvertTextToElementsXML" and xp == "/"):
                         try:
@@ -762,17 +946,44 @@ struct _Parser(Movable):
             if self.arena.kind[fa] != _N_LIT or self.arena.lit[fa].kind != AnyValue.STR:
                 raise self.err("ParseCLF: format must be a string literal")
             if self.arena.lit[fa].s != "clf" and self.arena.lit[fa].s != "combined":
-                raise self.err("invalid format " + self.arena.lit[fa].s + ": must be clf or combined")
-        if name == "Murmur3Hash" or name == "Murmur3Hash128" or name == "XXH3" or name == "XXH128" or name == "UserAgent" or _is_xml_fn(name) or name == "SliceToMap":
+                raise self.err(
+                    "invalid format "
+                    + self.arena.lit[fa].s
+                    + ": must be clf or combined"
+                )
+        if (
+            name == "Murmur3Hash"
+            or name == "Murmur3Hash128"
+            or name == "XXH3"
+            or name == "XXH128"
+            or name == "UserAgent"
+            or _is_xml_fn(name)
+            or name == "SliceToMap"
+        ):
             var ha0 = self.arena.kids[n][0]
-            if self.arena.kind[ha0] == _N_LIST or self.arena.kind[ha0] == _N_MAP or (self.arena.kind[ha0] == _N_LIT and self.arena.lit[ha0].kind == AnyValue.EMPTY):
+            if (
+                self.arena.kind[ha0] == _N_LIST
+                or self.arena.kind[ha0] == _N_MAP
+                or (
+                    self.arena.kind[ha0] == _N_LIT
+                    and self.arena.lit[ha0].kind == AnyValue.EMPTY
+                )
+            ):
                 raise self.err(name + ": invalid argument")
-            if name != "SliceToMap" and self.arena.kind[ha0] == _N_LIT and self.arena.lit[ha0].kind != AnyValue.STR:
+            if (
+                name != "SliceToMap"
+                and self.arena.kind[ha0] == _N_LIT
+                and self.arena.lit[ha0].kind != AnyValue.STR
+            ):
                 raise self.err(name + ": invalid argument")
         if name == "convert_summary_quantile_val_to_gauge":
             for q in range(len(self.arena.kids[n])):
                 var qa = self.arena.kids[n][q]
-                if self.arena.kind[qa] == _N_LIT and self.arena.lit[qa].kind != AnyValue.STR and self.arena.lit[qa].kind != AnyValue.EMPTY:
+                if (
+                    self.arena.kind[qa] == _N_LIT
+                    and self.arena.lit[qa].kind != AnyValue.STR
+                    and self.arena.lit[qa].kind != AnyValue.EMPTY
+                ):
                     raise self.err(name + ": arguments must be strings")
         if name == "set_semconv_span_name":
             var va = self.arena.kids[n][0]
@@ -780,16 +991,32 @@ struct _Parser(Movable):
                 raise self.err(name + ": semconv_version must be a string")
             try:
                 var sv = parse_semver(self.arena.lit[va].s)
-                if semver_less(sv, parse_semver("1.37.0")) or semver_less(parse_semver("1.43.0"), sv):
-                    raise Error("unsupported semconv version " + self.arena.lit[va].s + ": must be between 1.37.0 and 1.43.0")
+                if semver_less(sv, parse_semver("1.37.0")) or semver_less(
+                    parse_semver("1.43.0"), sv
+                ):
+                    raise Error(
+                        "unsupported semconv version "
+                        + self.arena.lit[va].s
+                        + ": must be between 1.37.0 and 1.43.0"
+                    )
             except e:
                 raise self.err(String(e))
             if len(self.arena.kids[n]) > 1:
                 var oa = self.arena.kids[n][1]
-                if self.arena.kind[oa] != _N_LIT or (self.arena.lit[oa].kind != AnyValue.STR and self.arena.lit[oa].kind != AnyValue.EMPTY):
-                    raise self.err(name + ": original_span_name_attribute must be a string")
-                if self.arena.lit[oa].kind == AnyValue.STR and self.arena.lit[oa].s.byte_length() == 0:
-                    raise self.err("originalSpanNameAttribute cannot be an empty string")
+                if self.arena.kind[oa] != _N_LIT or (
+                    self.arena.lit[oa].kind != AnyValue.STR
+                    and self.arena.lit[oa].kind != AnyValue.EMPTY
+                ):
+                    raise self.err(
+                        name + ": original_span_name_attribute must be a string"
+                    )
+                if (
+                    self.arena.lit[oa].kind == AnyValue.STR
+                    and self.arena.lit[oa].s.byte_length() == 0
+                ):
+                    raise self.err(
+                        "originalSpanNameAttribute cannot be an empty string"
+                    )
         if name == "convert_exponential_histogram_to_histogram":
             var da = self.arena.kids[n][0]
             if self.arena.kind[da] != _N_LIT or self.arena.lit[da].kind != AnyValue.STR:
@@ -800,10 +1027,15 @@ struct _Parser(Movable):
             var bl = List[Float64]()
             for q in range(len(self.arena.kids[ba])):
                 var bq = self.arena.kids[ba][q]
-                if self.arena.kind[bq] != _N_LIT or self.arena.lit[bq].kind != AnyValue.DOUBLE:
+                if (
+                    self.arena.kind[bq] != _N_LIT
+                    or self.arena.lit[bq].kind != AnyValue.DOUBLE
+                ):
                     raise self.err(name + ": explicit_bounds must be a list of floats")
                 if self.arena.lit[bq].d < 0.0:
-                    raise self.err(name + ": explicit_bounds must be a list of floats")  # the real parser does not take negative literals here
+                    raise self.err(
+                        name + ": explicit_bounds must be a list of floats"
+                    )  # the real parser does not take negative literals here
                 bl.append(self.arena.lit[bq].d)
             var dist = self.arena.lit[da].s
             if dist == "":
@@ -814,19 +1046,28 @@ struct _Parser(Movable):
                 raise self.err(String(e))
         if name == "extract_percentile_metric":
             var pa = self.arena.kids[n][0]
-            if self.arena.kind[pa] != _N_LIT or self.arena.lit[pa].kind != AnyValue.DOUBLE:
+            if (
+                self.arena.kind[pa] != _N_LIT
+                or self.arena.lit[pa].kind != AnyValue.DOUBLE
+            ):
                 raise self.err(name + ": percentile must be a float")
             if self.arena.lit[pa].d <= 0.0 or self.arena.lit[pa].d >= 100.0:
                 raise self.err("percentile must be greater than 0 and less than 100")
             if len(self.arena.kids[n]) > 1:
                 var sa = self.arena.kids[n][1]
-                if self.arena.kind[sa] != _N_LIT or (self.arena.lit[sa].kind != AnyValue.STR and self.arena.lit[sa].kind != AnyValue.EMPTY):
+                if self.arena.kind[sa] != _N_LIT or (
+                    self.arena.lit[sa].kind != AnyValue.STR
+                    and self.arena.lit[sa].kind != AnyValue.EMPTY
+                ):
                     raise self.err(name + ": suffix must be a string")
         if name == "merge_histogram_buckets":
             var meth = String("remove_explicit_bound")
             if len(self.arena.kids[n]) > 1:
                 var ma = self.arena.kids[n][1]
-                if self.arena.kind[ma] != _N_LIT or (self.arena.lit[ma].kind != AnyValue.STR and self.arena.lit[ma].kind != AnyValue.EMPTY):
+                if self.arena.kind[ma] != _N_LIT or (
+                    self.arena.lit[ma].kind != AnyValue.STR
+                    and self.arena.lit[ma].kind != AnyValue.EMPTY
+                ):
                     raise self.err(name + ": method must be a string")
                 if self.arena.lit[ma].kind == AnyValue.STR:
                     meth = self.arena.lit[ma].s
@@ -839,29 +1080,52 @@ struct _Parser(Movable):
                     raise self.err("target_value must not be nil")
                 if tl.kind == AnyValue.STR and not parse_float(tl.s):
                     raise self.err("target_value is not a number")
-                if meth == "limit_buckets" and (tl.kind == AnyValue.INT or tl.kind == AnyValue.DOUBLE):
+                if meth == "limit_buckets" and (
+                    tl.kind == AnyValue.INT or tl.kind == AnyValue.DOUBLE
+                ):
                     var tv = Float64(tl.i) if tl.kind == AnyValue.INT else tl.d
                     if tv < 1.0 or Float64(Int(tv)) != tv:
-                        raise self.err("target_value must be a positive integer when method is limit_buckets")
+                        raise self.err(
+                            "target_value must be a positive integer when method is"
+                            " limit_buckets"
+                        )
         if name == "extract_avg_metric" and len(self.arena.kids[n]) > 0:
             var xa = self.arena.kids[n][0]
-            if self.arena.kind[xa] == _N_LIT and self.arena.lit[xa].kind != AnyValue.STR and self.arena.lit[xa].kind != AnyValue.EMPTY:
+            if (
+                self.arena.kind[xa] == _N_LIT
+                and self.arena.lit[xa].kind != AnyValue.STR
+                and self.arena.lit[xa].kind != AnyValue.EMPTY
+            ):
                 raise self.err("extract_avg_metric: suffix must be a string")
         if name == "ParseCSV":
             if len(self.arena.kids[n]) > 2:
                 var da = self.arena.kids[n][2]
-                if self.arena.kind[da] == _N_LIT and self.arena.lit[da].kind == AnyValue.STR and self.arena.lit[da].s.byte_length() != 1 and self.arena.lit[da].s.byte_length() != 0:
+                if (
+                    self.arena.kind[da] == _N_LIT
+                    and self.arena.lit[da].kind == AnyValue.STR
+                    and self.arena.lit[da].s.byte_length() != 1
+                    and self.arena.lit[da].s.byte_length() != 0
+                ):
                     raise self.err("ParseCSV: delimiter must be a single character")
             if len(self.arena.kids[n]) > 4:
                 var ma2 = self.arena.kids[n][4]
-                if self.arena.kind[ma2] == _N_LIT and self.arena.lit[ma2].kind == AnyValue.STR and self.arena.lit[ma2].s != "strict" and self.arena.lit[ma2].s != "lazyQuotes" and self.arena.lit[ma2].s != "ignoreQuotes":
+                if (
+                    self.arena.kind[ma2] == _N_LIT
+                    and self.arena.lit[ma2].kind == AnyValue.STR
+                    and self.arena.lit[ma2].s != "strict"
+                    and self.arena.lit[ma2].s != "lazyQuotes"
+                    and self.arena.lit[ma2].s != "ignoreQuotes"
+                ):
                     raise self.err("ParseCSV: unknown mode")
         if name == "IsInCIDR":
             var la = self.arena.kids[n][1]
             if self.arena.kind[la] == _N_LIST:
                 for q in range(len(self.arena.kids[la])):
                     var ea = self.arena.kids[la][q]
-                    if self.arena.kind[ea] == _N_LIT and self.arena.lit[ea].kind == AnyValue.STR:
+                    if (
+                        self.arena.kind[ea] == _N_LIT
+                        and self.arena.lit[ea].kind == AnyValue.STR
+                    ):
                         try:
                             _ = cidr_contains(self.arena.lit[ea].s, List[UInt8]())
                         except e:
@@ -877,9 +1141,18 @@ struct _Parser(Movable):
                     raise self.err(name + ": " + String(e))
         if name == "FormatTime" or name == "TruncateTime":
             var ta0 = self.arena.kids[n][0]
-            if self.arena.kind[ta0] == _N_LIT or self.arena.kind[ta0] == _N_LIST or self.arena.kind[ta0] == _N_MAP:
+            if (
+                self.arena.kind[ta0] == _N_LIT
+                or self.arena.kind[ta0] == _N_LIST
+                or self.arena.kind[ta0] == _N_MAP
+            ):
                 raise self.err(name + ": the first argument must be a time")
-            if self.arena.kind[ta0] == _N_CALL and self.arena.sval[ta0] != "Time" and self.arena.sval[ta0] != "Now" and self.arena.sval[ta0] != "TruncateTime":
+            if (
+                self.arena.kind[ta0] == _N_CALL
+                and self.arena.sval[ta0] != "Time"
+                and self.arena.sval[ta0] != "Now"
+                and self.arena.sval[ta0] != "TruncateTime"
+            ):
                 raise self.err(name + ": the first argument must be a time")
             if name == "TruncateTime":
                 var da0 = self.arena.kids[n][1]
@@ -887,30 +1160,59 @@ struct _Parser(Movable):
                     raise self.err(name + ": the second argument must be a duration")
         if _is_datapoint_editor(name) or name == "convert_gauge_to_sum":
             var ma = self.arena.kids[n][1]
-            if self.arena.kind[ma] == _N_LIT and self.arena.lit[ma].kind != AnyValue.BOOL:
+            if (
+                self.arena.kind[ma] == _N_LIT
+                and self.arena.lit[ma].kind != AnyValue.BOOL
+            ):
                 raise self.err(name + ": monotonic must be a bool")
         if _is_datapoint_editor(name):
             var ta1 = self.arena.kids[n][0]
-            if self.arena.kind[ta1] == _N_LIT and self.arena.lit[ta1].kind == AnyValue.STR and self.arena.lit[ta1].s != "delta" and self.arena.lit[ta1].s != "cumulative":
-                raise self.err("unknown aggregation temporality: " + self.arena.lit[ta1].s)
+            if (
+                self.arena.kind[ta1] == _N_LIT
+                and self.arena.lit[ta1].kind == AnyValue.STR
+                and self.arena.lit[ta1].s != "delta"
+                and self.arena.lit[ta1].s != "cumulative"
+            ):
+                raise self.err(
+                    "unknown aggregation temporality: " + self.arena.lit[ta1].s
+                )
         if name == "convert_gauge_to_sum":
             var ta = self.arena.kids[n][0]
-            if self.arena.kind[ta] == _N_LIT and self.arena.lit[ta].kind == AnyValue.STR and self.arena.lit[ta].s != "delta" and self.arena.lit[ta].s != "cumulative":
-                raise self.err("unknown aggregation temporality: " + self.arena.lit[ta].s)
+            if (
+                self.arena.kind[ta] == _N_LIT
+                and self.arena.lit[ta].kind == AnyValue.STR
+                and self.arena.lit[ta].s != "delta"
+                and self.arena.lit[ta].s != "cumulative"
+            ):
+                raise self.err(
+                    "unknown aggregation temporality: " + self.arena.lit[ta].s
+                )
         if name == "append":
             var has_arg = False
             for q in range(1, nkid):
                 var an = self.arena.kids[n][q]
-                if not (self.arena.kind[an] == _N_LIT and self.arena.lit[an].kind == AnyValue.EMPTY):
+                if not (
+                    self.arena.kind[an] == _N_LIT
+                    and self.arena.lit[an].kind == AnyValue.EMPTY
+                ):
                     has_arg = True
             if not has_arg:
-                raise self.err("append: at least one of 'value' or 'values' must be provided")
+                raise self.err(
+                    "append: at least one of 'value' or 'values' must be provided"
+                )
         if name == "merge_maps":
             var sa = self.arena.kids[n][2]
-            if self.arena.kind[sa] == _N_LIT and self.arena.lit[sa].kind == AnyValue.STR:
+            if (
+                self.arena.kind[sa] == _N_LIT
+                and self.arena.lit[sa].kind == AnyValue.STR
+            ):
                 var sv = self.arena.lit[sa].s
                 if not (sv == "insert" or sv == "update" or sv == "upsert"):
-                    raise self.err("merge_maps strategy must be insert, update or upsert, got '" + sv + "'")
+                    raise self.err(
+                        "merge_maps strategy must be insert, update or upsert, got '"
+                        + sv
+                        + "'"
+                    )
         if nkid > 0:
             var l0 = self.arena.kids[n][0]
             if self.arena.kind[l0] == _N_LIT:
@@ -919,9 +1221,32 @@ struct _Parser(Movable):
                     raise self.err(msg0)
         if nkid > 1:
             var l1 = self.arena.kids[n][1]
-            if self.arena.kind[l1] == _N_LIT and self.arena.lit[l1].kind == AnyValue.STR:
+            if (
+                self.arena.kind[l1] == _N_LIT
+                and self.arena.lit[l1].kind == AnyValue.STR
+            ):
                 var e1 = self.arena.lit[l1].s
-                if (name == "ConvertCase" and not (e1 == "lower" or e1 == "upper" or e1 == "snake" or e1 == "camel")) or (name == "Sort" and not (e1 == "asc" or e1 == "desc")) or (name == "Decode" and not (e1 == "base64" or e1 == "base64-raw" or e1 == "base64-url" or e1 == "base64-raw-url")):
+                if (
+                    (
+                        name == "ConvertCase"
+                        and not (
+                            e1 == "lower"
+                            or e1 == "upper"
+                            or e1 == "snake"
+                            or e1 == "camel"
+                        )
+                    )
+                    or (name == "Sort" and not (e1 == "asc" or e1 == "desc"))
+                    or (
+                        name == "Decode"
+                        and not (
+                            e1 == "base64"
+                            or e1 == "base64-raw"
+                            or e1 == "base64-url"
+                            or e1 == "base64-raw-url"
+                        )
+                    )
+                ):
                     raise self.err(name + ": invalid literal argument '" + e1 + "'")
         return n
 
@@ -942,11 +1267,22 @@ struct _Parser(Movable):
         elif first == "scope" and self.ctx != Ctx.RESOURCE:
             root = _R_SCOPE
             start = 1
-        elif self.ctx == Ctx.RESOURCE and (first == "attributes" or first == "dropped_attributes_count"):
+        elif self.ctx == Ctx.RESOURCE and (
+            first == "attributes" or first == "dropped_attributes_count"
+        ):
             root = _R_RESOURCE
-        elif self.ctx == Ctx.SCOPE and (first == "attributes" or first == "name" or first == "version" or first == "dropped_attributes_count"):
+        elif self.ctx == Ctx.SCOPE and (
+            first == "attributes"
+            or first == "name"
+            or first == "version"
+            or first == "dropped_attributes_count"
+        ):
             root = _R_SCOPE
-        elif first == "instrumentation_scope" and self.ctx != Ctx.SCOPE and self.ctx != Ctx.RESOURCE:
+        elif (
+            first == "instrumentation_scope"
+            and self.ctx != Ctx.SCOPE
+            and self.ctx != Ctx.RESOURCE
+        ):
             root = _R_SCOPE
             start = 1
         elif first == "metric" and self.ctx == Ctx.DATAPOINT:
@@ -958,8 +1294,19 @@ struct _Parser(Movable):
         elif first == Ctx.name(self.ctx):
             start = 1
         elif Ctx.parse(first) >= 0:
-            raise self.err("path '" + first + "...' is not valid in the " + Ctx.name(self.ctx) + " context")
-        if (self.ctx == Ctx.RESOURCE or self.ctx == Ctx.SCOPE) and len(segs) == 2 and segs[1] == "cache" and first == Ctx.name(self.ctx):
+            raise self.err(
+                "path '"
+                + first
+                + "...' is not valid in the "
+                + Ctx.name(self.ctx)
+                + " context"
+            )
+        if (
+            (self.ctx == Ctx.RESOURCE or self.ctx == Ctx.SCOPE)
+            and len(segs) == 2
+            and segs[1] == "cache"
+            and first == Ctx.name(self.ctx)
+        ):
             root = _R_ITEM
         self.arena.root[n] = root
         for k in range(start, len(segs)):
@@ -971,23 +1318,40 @@ struct _Parser(Movable):
             self.arena.kids[n].append(key)
         if len(self.arena.fields[n]) == 0:
             raise self.err("path '" + first + "' needs a field")
-        if root == _R_ITEM and len(self.arena.kids[n]) > 0 and _is_opaque(_join(self.arena.fields[n])):
+        if (
+            root == _R_ITEM
+            and len(self.arena.kids[n]) > 0
+            and _is_opaque(_join(self.arena.fields[n]))
+        ):
             raise self.err("path '" + _join(segs) + "' cannot be indexed")
         # validate the field against the context
         var ok = _valid_path(root, self.ctx, self.arena.fields[n])
         if not ok:
-            raise self.err("unknown path '" + _join(segs) + "' for context " + Ctx.name(self.ctx))
+            raise self.err(
+                "unknown path '" + _join(segs) + "' for context " + Ctx.name(self.ctx)
+            )
         return n
 
 
 def _is_editor(name: String) -> Bool:
     return (
-        name == "set" or name == "delete_key" or name == "delete_matching_keys"
-        or name == "keep_keys" or name == "merge_maps" or name == "flatten"
-        or name == "truncate_all" or name == "limit" or name == "replace_pattern"
-        or name == "replace_all_patterns" or name == "replace_match"
-        or name == "replace_all_matches" or name == "append" or name == "clear"
-        or name == "keep_matching_keys" or name == "delete_index" or name == "stringify_all"
+        name == "set"
+        or name == "delete_key"
+        or name == "delete_matching_keys"
+        or name == "keep_keys"
+        or name == "merge_maps"
+        or name == "flatten"
+        or name == "truncate_all"
+        or name == "limit"
+        or name == "replace_pattern"
+        or name == "replace_all_patterns"
+        or name == "replace_match"
+        or name == "replace_all_matches"
+        or name == "append"
+        or name == "clear"
+        or name == "keep_matching_keys"
+        or name == "delete_index"
+        or name == "stringify_all"
         or name == "set_semconv_span_name"
         or _is_metric_editor(name)
     )
@@ -995,18 +1359,28 @@ def _is_editor(name: String) -> Bool:
 
 def _is_metric_editor(name: String) -> Bool:
     return (
-        name == "convert_gauge_to_sum" or name == "convert_sum_to_gauge"
-        or name == "extract_sum_metric" or name == "extract_count_metric"
-        or name == "copy_metric" or name == "scale_metric" or name == "extract_avg_metric" or name == "convert_summary_quantile_val_to_gauge"
-        or name == "aggregate_on_attributes" or name == "aggregate_on_attribute_value"
-        or name == "convert_exponential_histogram_to_histogram" or name == "extract_percentile_metric"
+        name == "convert_gauge_to_sum"
+        or name == "convert_sum_to_gauge"
+        or name == "extract_sum_metric"
+        or name == "extract_count_metric"
+        or name == "copy_metric"
+        or name == "scale_metric"
+        or name == "extract_avg_metric"
+        or name == "convert_summary_quantile_val_to_gauge"
+        or name == "aggregate_on_attributes"
+        or name == "aggregate_on_attribute_value"
+        or name == "convert_exponential_histogram_to_histogram"
+        or name == "extract_percentile_metric"
         or name == "merge_histogram_buckets"
         or _is_datapoint_editor(name)
     )
 
 
 def _is_datapoint_editor(name: String) -> Bool:
-    return name == "convert_summary_count_val_to_sum" or name == "convert_summary_sum_val_to_sum"
+    return (
+        name == "convert_summary_count_val_to_sum"
+        or name == "convert_summary_sum_val_to_sum"
+    )
 
 
 def _pname(p: String) -> String:
@@ -1078,10 +1452,19 @@ def _sig(name: String) -> String:
     if name == "replace_match" or name == "replace_all_matches":
         return "target,pattern,replacement,function?,replacement_format?"
     if (
-        name == "IsString" or name == "IsMap" or name == "IsList" or name == "IsBool"
-        or name == "IsInt" or name == "IsDouble" or name == "Len" or name == "String"
-        or name == "Int" or name == "Double" or name == "ParseJSON"
-        or name == "ToLowerCase" or name == "ToUpperCase"
+        name == "IsString"
+        or name == "IsMap"
+        or name == "IsList"
+        or name == "IsBool"
+        or name == "IsInt"
+        or name == "IsDouble"
+        or name == "Len"
+        or name == "String"
+        or name == "Int"
+        or name == "Double"
+        or name == "ParseJSON"
+        or name == "ToLowerCase"
+        or name == "ToUpperCase"
     ):
         return "target"
     if name == "IsMatch" or name == "ExtractPatterns":
@@ -1097,18 +1480,42 @@ def _sig(name: String) -> String:
     if name == "Now" or name == "IsRootSpan":
         return "-"
     if (
-        name == "Bool" or name == "Keys" or name == "Values" or name == "IsEmpty"
-        or name == "ToCamelCase" or name == "ToSnakeCase" or name == "SHA1"
-        or name == "SHA256" or name == "SHA512" or name == "MD5" or name == "FNV" or name == "Log"
-        or name == "URL" or name == "UserAgent"
+        name == "Bool"
+        or name == "Keys"
+        or name == "Values"
+        or name == "IsEmpty"
+        or name == "ToCamelCase"
+        or name == "ToSnakeCase"
+        or name == "SHA1"
+        or name == "SHA256"
+        or name == "SHA512"
+        or name == "MD5"
+        or name == "FNV"
+        or name == "Log"
+        or name == "URL"
+        or name == "UserAgent"
     ):
         return "target"
     if (
-        name == "Duration" or name == "Hours" or name == "Minutes" or name == "Seconds"
-        or name == "Milliseconds" or name == "Microseconds" or name == "Nanoseconds"
-        or name == "Day" or name == "Hour" or name == "Minute" or name == "Month"
-        or name == "Nanosecond" or name == "Second" or name == "Weekday" or name == "Year"
-        or name == "Unix" or name == "UnixMicro" or name == "UnixMilli" or name == "UnixNano"
+        name == "Duration"
+        or name == "Hours"
+        or name == "Minutes"
+        or name == "Seconds"
+        or name == "Milliseconds"
+        or name == "Microseconds"
+        or name == "Nanoseconds"
+        or name == "Day"
+        or name == "Hour"
+        or name == "Minute"
+        or name == "Month"
+        or name == "Nanosecond"
+        or name == "Second"
+        or name == "Weekday"
+        or name == "Year"
+        or name == "Unix"
+        or name == "UnixMicro"
+        or name == "UnixMilli"
+        or name == "UnixNano"
         or name == "UnixSeconds"
     ):
         return "target"
@@ -1124,11 +1531,24 @@ def _sig(name: String) -> String:
         return "target,header,delimiter?,header_delimiter?,mode?"
     if name == "URL":
         return "target"
-    if name == "Hex" or name == "Murmur3Hash" or name == "Murmur3Hash128" or name == "XXH3" or name == "XXH128" or name == "IsValidLuhn":
+    if (
+        name == "Hex"
+        or name == "Murmur3Hash"
+        or name == "Murmur3Hash128"
+        or name == "XXH3"
+        or name == "XXH128"
+        or name == "IsValidLuhn"
+    ):
         return "target"
     if name == "SliceToMap":
         return "target,key_path?,value_path?"
-    if name == "ParseCEF" or name == "ParseELF" or name == "ParseLEEF" or name == "ParseXML" or name == "ParseSimplifiedXML":
+    if (
+        name == "ParseCEF"
+        or name == "ParseELF"
+        or name == "ParseLEEF"
+        or name == "ParseXML"
+        or name == "ParseSimplifiedXML"
+    ):
         return "target"
     if name == "GetXML" or name == "RemoveXML":
         return "target,x_path"
@@ -1183,7 +1603,12 @@ def _literal_error(name: String, v: AnyValue) -> String:
     """Startup check of a literal first argument (the real parser rejects these)."""
     if name == "IsBool" and v.kind != AnyValue.BOOL and v.kind != AnyValue.EMPTY:
         return "IsBool: argument must be a bool"
-    if name == "Log" and v.kind != AnyValue.INT and v.kind != AnyValue.DOUBLE and v.kind != AnyValue.EMPTY:
+    if (
+        name == "Log"
+        and v.kind != AnyValue.INT
+        and v.kind != AnyValue.DOUBLE
+        and v.kind != AnyValue.EMPTY
+    ):
         return "Log: argument must be a number"
     if v.kind == AnyValue.STR:
         if name == "Int":
@@ -1198,14 +1623,33 @@ def _literal_error(name: String, v: AnyValue) -> String:
             return "Double: cannot convert '" + v.s + "'"
         if name == "Bool":
             var t = v.s
-            if not (t == "1" or t == "t" or t == "T" or t == "TRUE" or t == "true" or t == "True" or t == "0" or t == "f" or t == "F" or t == "FALSE" or t == "false" or t == "False"):
+            if not (
+                t == "1"
+                or t == "t"
+                or t == "T"
+                or t == "TRUE"
+                or t == "true"
+                or t == "True"
+                or t == "0"
+                or t == "f"
+                or t == "F"
+                or t == "FALSE"
+                or t == "false"
+                or t == "False"
+            ):
                 return "Bool: cannot convert '" + t + "'"
     return String("")
 
 
 def _rx_arg(name: String) -> Int:
     """Index of the regex-pattern argument, or -1."""
-    if name == "IsMatch" or name == "ExtractPatterns" or name == "delete_matching_keys" or name == "replace_pattern" or name == "keep_matching_keys":
+    if (
+        name == "IsMatch"
+        or name == "ExtractPatterns"
+        or name == "delete_matching_keys"
+        or name == "replace_pattern"
+        or name == "keep_matching_keys"
+    ):
         return 1
     if name == "replace_all_patterns":
         return 2
@@ -1288,18 +1732,33 @@ def _enum_const(name: String, ctx: Int) -> Int:
 
 def _is_opaque_dp(j: String) -> Bool:
     return (
-        j == "exemplars" or j == "quantile_values" or j == "bucket_counts" or j == "explicit_bounds"
-        or j == "scale" or j == "zero_count" or j == "positive" or j == "positive.offset"
-        or j == "positive.bucket_counts" or j == "negative" or j == "negative.offset"
+        j == "exemplars"
+        or j == "quantile_values"
+        or j == "bucket_counts"
+        or j == "explicit_bounds"
+        or j == "scale"
+        or j == "zero_count"
+        or j == "positive"
+        or j == "positive.offset"
+        or j == "positive.bucket_counts"
+        or j == "negative"
+        or j == "negative.offset"
         or j == "negative.bucket_counts"
     )
 
 
 def _nil_on_store(j: String) -> Bool:
-    """Paths whose real value is a pdata slice that cannot be stored in an attribute: `set` stores nil."""
+    """Paths whose real value is a pdata slice that cannot be stored in an attribute: `set` stores nil.
+    """
     return (
-        j == "events" or j == "links" or j == "status" or j == "data_points" or j == "exemplars"
-        or j == "quantile_values" or j == "bucket_counts" or j == "positive.bucket_counts"
+        j == "events"
+        or j == "links"
+        or j == "status"
+        or j == "data_points"
+        or j == "exemplars"
+        or j == "quantile_values"
+        or j == "bucket_counts"
+        or j == "positive.bucket_counts"
         or j == "negative.bucket_counts"
     )
 
@@ -1320,7 +1779,12 @@ def _get_opaque(j: String, env: OttlEnv) -> AnyValue:
         return AnyValue.empty()
     if j == "data_points":
         var m = env.metric.copy()
-        return _empties(len(m.number_points) + len(m.histogram_points) + len(m.exp_histogram_points) + len(m.summary_points))
+        return _empties(
+            len(m.number_points)
+            + len(m.histogram_points)
+            + len(m.exp_histogram_points)
+            + len(m.summary_points)
+        )
     if j == "exemplars":
         return _empties(env.dp_nex)
     if j == "quantile_values":
@@ -1347,7 +1811,10 @@ def _get_opaque(j: String, env: OttlEnv) -> AnyValue:
             return AnyValue(env.cur_exp.negative.offset)
         if j == "positive.bucket_counts" or j == "negative.bucket_counts":
             var arr = AnyValue.array()
-            ref bk = env.cur_exp.positive if j == "positive.bucket_counts" else env.cur_exp.negative
+            ref bk = (
+                env.cur_exp.positive if j
+                == "positive.bucket_counts" else env.cur_exp.negative
+            )
             for i in range(len(bk.bucket_counts)):
                 arr.append(AnyValue(Int(bk.bucket_counts[i])))
             return arr^
@@ -1401,7 +1868,13 @@ def _set_opaque(j: String, v: AnyValue, mut env: OttlEnv) raises:
 def _is_opaque(j: String) -> Bool:
     """Real paths that are accepted at startup but whose value we cannot model:
     reading or writing them is an OTTL runtime error (see docs/ottl-coverage.md)."""
-    return j == "events" or j == "links" or j == "status" or j == "data_points" or _is_opaque_dp(j)
+    return (
+        j == "events"
+        or j == "links"
+        or j == "status"
+        or j == "data_points"
+        or _is_opaque_dp(j)
+    )
 
 
 def _ts_get(ts: String, key: String) -> AnyValue:
@@ -1437,7 +1910,9 @@ def _id_bytes(v: AnyValue, want: Int, what: String) raises -> List[UInt8]:
         if len(b) == 0:
             return out^
         if len(b) != want * 2:
-            raise Error("ottl: " + what + " must be " + String(want * 2) + " hex characters")
+            raise Error(
+                "ottl: " + what + " must be " + String(want * 2) + " hex characters"
+            )
         var k = 0
         while k < len(b):
             if not _is_hexdigit(b[k]) or not _is_hexdigit(b[k + 1]):
@@ -1456,48 +1931,101 @@ def _valid_path(root: Int, ctx: Int, f: List[String]) -> Bool:
         return j == "attributes" or j == "dropped_attributes_count" or j == "schema_url"
     if root == _R_SCOPE:
         # ctx:scope
-        return j == "name" or j == "version" or j == "attributes" or j == "schema_url" or j == "dropped_attributes_count"
+        return (
+            j == "name"
+            or j == "version"
+            or j == "attributes"
+            or j == "schema_url"
+            or j == "dropped_attributes_count"
+        )
     if j == "cache":
         return root == _R_ITEM
     if root == _R_METRIC or ctx == Ctx.METRIC:
         # ctx:metric
         return (
-            j == "name" or j == "description" or j == "unit" or j == "type" or j == "is_monotonic"
-            or j == "aggregation_temporality" or j == "metadata" or j == "data_points"
+            j == "name"
+            or j == "description"
+            or j == "unit"
+            or j == "type"
+            or j == "is_monotonic"
+            or j == "aggregation_temporality"
+            or j == "metadata"
+            or j == "data_points"
         )
     if root == _R_SPAN or ctx == Ctx.SPAN:
         # ctx:span
         return (
-            j == "name" or j == "kind" or j == "kind.string" or j == "kind.deprecated_string" or j == "trace_state" or j == "status.code"
-            or j == "status.message" or j == "start_time_unix_nano" or j == "end_time_unix_nano"
-            or j == "start_time" or j == "end_time" or j == "attributes" or j == "trace_id"
-            or j == "span_id" or j == "parent_span_id" or j == "trace_id.string"
-            or j == "span_id.string" or j == "parent_span_id.string"
-            or j == "dropped_attributes_count" or j == "dropped_events_count"
-            or j == "dropped_links_count" or j == "flags" or j == "events" or j == "links" or j == "status"
+            j == "name"
+            or j == "kind"
+            or j == "kind.string"
+            or j == "kind.deprecated_string"
+            or j == "trace_state"
+            or j == "status.code"
+            or j == "status.message"
+            or j == "start_time_unix_nano"
+            or j == "end_time_unix_nano"
+            or j == "start_time"
+            or j == "end_time"
+            or j == "attributes"
+            or j == "trace_id"
+            or j == "span_id"
+            or j == "parent_span_id"
+            or j == "trace_id.string"
+            or j == "span_id.string"
+            or j == "parent_span_id.string"
+            or j == "dropped_attributes_count"
+            or j == "dropped_events_count"
+            or j == "dropped_links_count"
+            or j == "flags"
+            or j == "events"
+            or j == "links"
+            or j == "status"
         )
     if ctx == Ctx.SPANEVENT:
         # ctx:spanevent
         return (
-            j == "name" or j == "time_unix_nano" or j == "time" or j == "attributes"
-            or j == "dropped_attributes_count" or j == "event_index"
+            j == "name"
+            or j == "time_unix_nano"
+            or j == "time"
+            or j == "attributes"
+            or j == "dropped_attributes_count"
+            or j == "event_index"
         )
     if ctx == Ctx.LOG:
         # ctx:log
         return (
-            j == "body" or j == "body.string" or j == "severity_text" or j == "severity_number"
-            or j == "time_unix_nano" or j == "observed_time_unix_nano" or j == "time"
-            or j == "observed_time" or j == "attributes" or j == "event_name"
-            or j == "trace_id" or j == "span_id" or j == "trace_id.string" or j == "span_id.string"
-            or j == "flags" or j == "dropped_attributes_count"
+            j == "body"
+            or j == "body.string"
+            or j == "severity_text"
+            or j == "severity_number"
+            or j == "time_unix_nano"
+            or j == "observed_time_unix_nano"
+            or j == "time"
+            or j == "observed_time"
+            or j == "attributes"
+            or j == "event_name"
+            or j == "trace_id"
+            or j == "span_id"
+            or j == "trace_id.string"
+            or j == "span_id.string"
+            or j == "flags"
+            or j == "dropped_attributes_count"
         )
     if ctx == Ctx.RESOURCE or ctx == Ctx.SCOPE:
         return False
     # ctx:datapoint
     return (
-        j == "attributes" or j == "time_unix_nano" or j == "start_time_unix_nano" or j == "time"
-        or j == "start_time" or j == "value_int" or j == "value_double" or j == "count"
-        or j == "sum" or j == "flags" or _is_opaque_dp(j)
+        j == "attributes"
+        or j == "time_unix_nano"
+        or j == "start_time_unix_nano"
+        or j == "time"
+        or j == "start_time"
+        or j == "value_int"
+        or j == "value_double"
+        or j == "count"
+        or j == "sum"
+        or j == "flags"
+        or _is_opaque_dp(j)
     )
 
 
@@ -1711,7 +2239,11 @@ def _lookup_keys(v: AnyValue, keys: List[AnyValue], start: Int) raises -> AnyVal
             var nxt = cur.items[i][].copy()
             cur = nxt^
         else:
-            raise Error("ottl: type " + _kind_name(cur.kind) + " does not support this kind of indexing")
+            raise Error(
+                "ottl: type "
+                + _kind_name(cur.kind)
+                + " does not support this kind of indexing"
+            )
     return cur^
 
 
@@ -1749,7 +2281,10 @@ def _get_path(mut a: Arena, n: Int, mut env: OttlEnv) raises -> AnyValue:
     var j = _join(a.fields[n])
     if j == "metadata":
         j = "attributes"
-    if _is_opaque(j) and (root == _R_ITEM or (root == _R_SPAN and (j == "events" or j == "links" or j == "status"))):
+    if _is_opaque(j) and (
+        root == _R_ITEM
+        or (root == _R_SPAN and (j == "events" or j == "links" or j == "status"))
+    ):
         return _get_opaque(j, env)
     var keys = _eval_keys(a, n, env)
     if j == "attributes":
@@ -1764,7 +2299,11 @@ def _get_path(mut a: Arena, n: Int, mut env: OttlEnv) raises -> AnyValue:
         return _lookup_keys(l[i].value, keys, 1)
     if j == "cache":
         return _lookup_keys(env.cache, keys, 0)
-    if len(keys) > 0 and not (j == "body" and env.ctx == Ctx.LOG and root == _R_ITEM) and j != "trace_state":
+    if (
+        len(keys) > 0
+        and not (j == "body" and env.ctx == Ctx.LOG and root == _R_ITEM)
+        and j != "trace_state"
+    ):
         raise Error("ottl: path '" + j + "' cannot be indexed")
     if root == _R_RESOURCE:
         if j == "schema_url":
@@ -1905,7 +2444,11 @@ def _set_in(mut root: AnyValue, keys: List[AnyValue], start: Int, v: AnyValue) r
             if root.kind == AnyValue.EMPTY:
                 root = AnyValue.map()
             else:
-                raise Error("ottl: cannot index a " + String(root.kind) + " value with a string key")
+                raise Error(
+                    "ottl: cannot index a "
+                    + String(root.kind)
+                    + " value with a string key"
+                )
         var idx = -1
         for i in range(len(root.keys)):
             if root.keys[i] == k.s:
@@ -1919,7 +2462,12 @@ def _set_in(mut root: AnyValue, keys: List[AnyValue], start: Int, v: AnyValue) r
             var child = root.items[idx][].copy()
             _set_in(child, keys, start + 1, v)
             root.items[idx] = ArcPointerAnyValue(child^)
-    elif k.kind == AnyValue.INT and root.kind == AnyValue.ARRAY and k.i >= 0 and k.i < len(root.items):
+    elif (
+        k.kind == AnyValue.INT
+        and root.kind == AnyValue.ARRAY
+        and k.i >= 0
+        and k.i < len(root.items)
+    ):
         var child = root.items[k.i][].copy()
         _set_in(child, keys, start + 1, v)
         root.items[k.i] = ArcPointerAnyValue(child^)
@@ -1970,7 +2518,9 @@ def _set_path(mut a: Arena, n: Int, mut env: OttlEnv, v: AnyValue) raises:
         _set_opaque(j, v, env)
         return
     var keys = _eval_keys(a, n, env)
-    if v.kind == AnyValue.EMPTY and not ((j == "attributes" or j == "cache") and len(keys) > 0):
+    if v.kind == AnyValue.EMPTY and not (
+        (j == "attributes" or j == "cache") and len(keys) > 0
+    ):
         raise Error("ottl: setting a value to nil is not supported for " + j)
     if j == "attributes":
         var l = _get_attr_list(env, root)
@@ -2000,7 +2550,11 @@ def _set_path(mut a: Arena, n: Int, mut env: OttlEnv, v: AnyValue) raises:
         else:
             _set_in(env.cache, keys, 0, v)
         return
-    if len(keys) > 0 and not (j == "body" and env.ctx == Ctx.LOG and root == _R_ITEM) and j != "trace_state":
+    if (
+        len(keys) > 0
+        and not (j == "body" and env.ctx == Ctx.LOG and root == _R_ITEM)
+        and j != "trace_state"
+    ):
         raise Error("ottl: path '" + j + "' cannot be indexed")
     if root == _R_RESOURCE:
         if j == "schema_url":
@@ -2092,14 +2646,20 @@ def _set_path(mut a: Arena, n: Int, mut env: OttlEnv, v: AnyValue) raises:
             var ks = _want_str(v, j)
             var kk = -1
             for q in range(6):
-                if (j == "kind.string" and ks == _span_kind_name(q)) or (j == "kind.deprecated_string" and ks == _span_kind_deprecated(q)):
+                if (j == "kind.string" and ks == _span_kind_name(q)) or (
+                    j == "kind.deprecated_string" and ks == _span_kind_deprecated(q)
+                ):
                     kk = q
             if kk < 0:
                 raise Error("ottl: unknown span kind string, " + ks)
             env.span.kind = kk
         elif j == "trace_state":
             if len(keys) > 0:
-                env.span.trace_state = _ts_set(env.span.trace_state, _want_str(keys[0], "trace_state key"), _want_str(v, "trace_state value"))
+                env.span.trace_state = _ts_set(
+                    env.span.trace_state,
+                    _want_str(keys[0], "trace_state key"),
+                    _want_str(v, "trace_state value"),
+                )
             else:
                 env.span.trace_state = _want_str(v, j)
         elif j == "dropped_attributes_count":
@@ -2346,7 +2906,11 @@ def _pad_to(s: String, width: Int, left: Bool, zero: Bool) -> String:
         fill += "0" if (zero and not left) else " "
     if left:
         return s + fill
-    if zero and s.byte_length() > 0 and (s.as_bytes()[0] == 45 or s.as_bytes()[0] == 43):
+    if (
+        zero
+        and s.byte_length() > 0
+        and (s.as_bytes()[0] == 45 or s.as_bytes()[0] == 43)
+    ):
         return sub(s, 0, 1) + fill + sub(s, 1, s.byte_length())
     return fill + s
 
@@ -2368,7 +2932,8 @@ def _go_type(v: AnyValue) -> String:
 
 
 def _sprintf(fmt: String, vals: AnyValue) raises -> String:
-    """Go fmt.Sprintf for %s %v %d %f %t %x %q %%, with flags - 0 + and width/precision."""
+    """Go fmt.Sprintf for %s %v %d %f %t %x %q %%, with flags - 0 + and width/precision.
+    """
     var b = fmt.as_bytes()
     var out = String("")
     var vi = 0
@@ -2428,7 +2993,11 @@ def _sprintf(fmt: String, vals: AnyValue) raises -> String:
             if verb == 115 and v.kind != AnyValue.STR:
                 if v.kind == AnyValue.EMPTY:
                     piece = "%!s(<nil>)"
-                elif v.kind == AnyValue.INT or v.kind == AnyValue.DOUBLE or v.kind == AnyValue.BOOL:
+                elif (
+                    v.kind == AnyValue.INT
+                    or v.kind == AnyValue.DOUBLE
+                    or v.kind == AnyValue.BOOL
+                ):
                     piece = "%!s(" + _go_type(v) + "=" + _to_string(v) + ")"
                 else:
                     piece = _to_string(v)
@@ -2437,7 +3006,11 @@ def _sprintf(fmt: String, vals: AnyValue) raises -> String:
             else:
                 piece = _to_string(v)
             if prec >= 0 and v.kind == AnyValue.STR:
-                piece = _bslice(piece, 0, prec if prec < piece.byte_length() else piece.byte_length())
+                piece = _bslice(
+                    piece,
+                    0,
+                    prec if prec < piece.byte_length() else piece.byte_length(),
+                )
         elif verb == 100:  # d
             if v.kind == AnyValue.INT:
                 piece = String(v.i)
@@ -2483,7 +3056,12 @@ def _sprintf(fmt: String, vals: AnyValue) raises -> String:
     if vi < len(vals.items):
         out += "%!(EXTRA "
         for q in range(vi, len(vals.items)):
-            out += (", " if q > vi else "") + _go_type(vals.items[q][]) + "=" + _to_string(vals.items[q][])
+            out += (
+                (", " if q > vi else "")
+                + _go_type(vals.items[q][])
+                + "="
+                + _to_string(vals.items[q][])
+            )
         out += ")"
     return out^
 
@@ -2529,7 +3107,9 @@ def _parse_url(u: String) raises -> AnyValue:
                 continue
             var eq = find_at(pairs[pi2], "=", 0)
             var key = sub(pairs[pi2], 0, eq) if eq >= 0 else pairs[pi2]
-            var val = sub(pairs[pi2], eq + 1, pairs[pi2].byte_length()) if eq >= 0 else String("")
+            var val = sub(
+                pairs[pi2], eq + 1, pairs[pi2].byte_length()
+            ) if eq >= 0 else String("")
             var existing = -1
             for q in range(len(qm.keys)):
                 if qm.keys[q] == key:
@@ -2560,7 +3140,10 @@ def _parse_url(u: String) raises -> AnyValue:
         for k in range(len(sb)):
             var c = sb[k]
             var alpha = (c >= 65 and c <= 90) or (c >= 97 and c <= 122)
-            if not (alpha or (k > 0 and ((c >= 48 and c <= 57) or c == 43 or c == 45 or c == 46))):
+            if not (
+                alpha
+                or (k > 0 and ((c >= 48 and c <= 57) or c == 43 or c == 45 or c == 46))
+            ):
                 ok = False
         if ok:
             scheme = sub(rest, 0, si)
@@ -2616,7 +3199,9 @@ def _parse_url(u: String) raises -> AnyValue:
         if un.byte_length() > 0:
             m.put("url.username", AnyValue(un))
         if ci >= 0:
-            m.put("url.password", AnyValue(sub(userinfo, ci + 1, userinfo.byte_length())))
+            m.put(
+                "url.password", AnyValue(sub(userinfo, ci + 1, userinfo.byte_length()))
+            )
     if query.byte_length() > 0:
         m.put("url.query", AnyValue(query))
     var dot = -1
@@ -2639,7 +3224,7 @@ def _kv_quote(s0: String, kd: String, pd: String) -> String:
         out.append(c)
     s = from_bytes(out)
     if find_at(s, pd, 0) >= 0 or find_at(s, kd, 0) >= 0:
-        return "\"" + s + "\""
+        return '"' + s + '"'
     return s
 
 
@@ -2648,7 +3233,9 @@ def _camel(s: String) -> String:
     var out = String("")
     for i in range(len(w)):
         if w[i].byte_length() > 0:
-            out += _case_map(sub(w[i], 0, 1), True) + _case_map(sub(w[i], 1, w[i].byte_length()), False)
+            out += _case_map(sub(w[i], 0, 1), True) + _case_map(
+                sub(w[i], 1, w[i].byte_length()), False
+            )
     return out^
 
 
@@ -2688,7 +3275,14 @@ def _cp_case(c: Int, to_upper: Bool) -> Int:
     if c == 0x178 and not to_upper:
         return 0xFF
     if c >= 0x100 and c <= 0x17F:
-        if c == 0x130 or c == 0x131 or c == 0x138 or c == 0x149 or c == 0x17F or c == 0x178:
+        if (
+            c == 0x130
+            or c == 0x131
+            or c == 0x138
+            or c == 0x149
+            or c == 0x17F
+            or c == 0x178
+        ):
             return c
         var odd_upper = (c >= 0x139 and c <= 0x148) or (c >= 0x179 and c <= 0x17E)
         var is_upper = (c % 2 == 1) if odd_upper else (c % 2 == 0)
@@ -2805,7 +3399,13 @@ def _trim_set(s: String, cutset: String, has_set: Bool) -> String:
 def _match_text(v: AnyValue) -> Optional[String]:
     if v.kind == AnyValue.STR:
         return v.s
-    if v.kind == AnyValue.INT or v.kind == AnyValue.DOUBLE or v.kind == AnyValue.BOOL or v.kind == AnyValue.MAP or v.kind == AnyValue.ARRAY:
+    if (
+        v.kind == AnyValue.INT
+        or v.kind == AnyValue.DOUBLE
+        or v.kind == AnyValue.BOOL
+        or v.kind == AnyValue.MAP
+        or v.kind == AnyValue.ARRAY
+    ):
         return _to_string(v)
     return None
 
@@ -2815,7 +3415,9 @@ def _call(mut a: Arena, n: Int, mut env: OttlEnv) raises -> AnyValue:
     var nk = len(a.kids[n])
     if f == "UUID" or f == "UUIDv7":
         env.uuid_ctr += 1
-        var seed = UInt64(now_unix_nano()) + UInt64(env.uuid_ctr) * UInt64(0x9E3779B97F4A7C15)
+        var seed = UInt64(now_unix_nano()) + UInt64(env.uuid_ctr) * UInt64(
+            0x9E3779B97F4A7C15
+        )
         var hi = splitmix64(seed)
         var lo = splitmix64(hi)
         if f == "UUIDv7":
@@ -2844,7 +3446,11 @@ def _call(mut a: Arena, n: Int, mut env: OttlEnv) raises -> AnyValue:
         var k0 = a.kids[n][0]
         if a.kind[k0] == _N_PATH:
             var pj = _join(a.fields[k0])
-            if pj == "bucket_counts" or pj == "positive.bucket_counts" or pj == "negative.bucket_counts":
+            if (
+                pj == "bucket_counts"
+                or pj == "positive.bucket_counts"
+                or pj == "negative.bucket_counts"
+            ):
                 return AnyValue(False)  # pcommon.UInt64Slice is not a pcommon.Slice
         return AnyValue(v.kind == AnyValue.ARRAY)
     if f == "IsBool":
@@ -2865,8 +3471,14 @@ def _call(mut a: Arena, n: Int, mut env: OttlEnv) raises -> AnyValue:
         var k0 = a.kids[n][0]
         if a.kind[k0] == _N_PATH:
             var pj = _join(a.fields[k0])
-            if pj == "status" or ((pj == "events" or pj == "links") and v.kind == AnyValue.ARRAY and len(v.items) > 0):
-                return AnyValue(String("{}"))  # pdata structures that have no JSON form here
+            if pj == "status" or (
+                (pj == "events" or pj == "links")
+                and v.kind == AnyValue.ARRAY
+                and len(v.items) > 0
+            ):
+                return AnyValue(
+                    String("{}")
+                )  # pdata structures that have no JSON form here
         if v.kind == AnyValue.EMPTY:
             return AnyValue.empty()
         return AnyValue(_to_string(v))
@@ -2889,7 +3501,9 @@ def _call(mut a: Arena, n: Int, mut env: OttlEnv) raises -> AnyValue:
                         good = False
                         break
                     var dg = Int(b[k] - 48)
-                    if acc < -922337203685477580 or (acc == -922337203685477580 and dg > 8):
+                    if acc < -922337203685477580 or (
+                        acc == -922337203685477580 and dg > 8
+                    ):
                         good = False
                         break
                     acc = acc * 10 - dg
@@ -2913,7 +3527,9 @@ def _call(mut a: Arena, n: Int, mut env: OttlEnv) raises -> AnyValue:
             raise Error("ottl: ParseJSON expects a string")
         var out = parse_any_json(v.s)
         if out.kind != AnyValue.MAP and out.kind != AnyValue.ARRAY:
-            raise Error("ottl: ParseJSON: the document is neither an object nor an array")
+            raise Error(
+                "ottl: ParseJSON: the document is neither an object nor an array"
+            )
         return out^
     if f == "ToLowerCase":
         return AnyValue(_case_map(_want_str(v, "ToLowerCase target"), False))
@@ -2952,9 +3568,23 @@ def _call(mut a: Arena, n: Int, mut env: OttlEnv) raises -> AnyValue:
             return AnyValue(v.d != 0.0)
         if v.kind == AnyValue.STR:
             var t = v.s
-            if t == "1" or t == "t" or t == "T" or t == "TRUE" or t == "true" or t == "True":
+            if (
+                t == "1"
+                or t == "t"
+                or t == "T"
+                or t == "TRUE"
+                or t == "true"
+                or t == "True"
+            ):
                 return AnyValue(True)
-            if t == "0" or t == "f" or t == "F" or t == "FALSE" or t == "false" or t == "False":
+            if (
+                t == "0"
+                or t == "f"
+                or t == "F"
+                or t == "FALSE"
+                or t == "false"
+                or t == "False"
+            ):
                 return AnyValue(False)
         raise Error("ottl: Bool cannot convert this value")
     if f == "Keys":
@@ -3005,7 +3635,14 @@ def _call(mut a: Arena, n: Int, mut env: OttlEnv) raises -> AnyValue:
         return AnyValue(log(_num(v)))
     if f == "Duration":
         return AnyValue(parse_go_duration(_want_str(v, "Duration")))
-    if f == "Hours" or f == "Minutes" or f == "Seconds" or f == "Milliseconds" or f == "Microseconds" or f == "Nanoseconds":
+    if (
+        f == "Hours"
+        or f == "Minutes"
+        or f == "Seconds"
+        or f == "Milliseconds"
+        or f == "Microseconds"
+        or f == "Nanoseconds"
+    ):
         var dn = _want_int(v, f + " duration")
         var div = Float64(1)
         if f == "Hours":
@@ -3021,7 +3658,16 @@ def _call(mut a: Arena, n: Int, mut env: OttlEnv) raises -> AnyValue:
         if f == "Milliseconds" or f == "Microseconds" or f == "Nanoseconds":
             return AnyValue(dn // Int(div))
         return AnyValue(Float64(dn) / div)
-    if f == "Day" or f == "Hour" or f == "Minute" or f == "Month" or f == "Nanosecond" or f == "Second" or f == "Weekday" or f == "Year":
+    if (
+        f == "Day"
+        or f == "Hour"
+        or f == "Minute"
+        or f == "Month"
+        or f == "Nanosecond"
+        or f == "Second"
+        or f == "Weekday"
+        or f == "Year"
+    ):
         return AnyValue(time_part(_want_int(v, f + " time"), _case_map(f, False)))
     if f == "Unix" or f == "UnixSeconds":
         return AnyValue(_want_int(v, f + " time") // 1000000000)
@@ -3041,7 +3687,16 @@ def _call(mut a: Arena, n: Int, mut env: OttlEnv) raises -> AnyValue:
         var cseed = 0
         if nk > 5:
             cseed = _want_int(_opt(a, n, 5, env), "CommunityID seed")
-        return AnyValue(community_id(_want_str(v, "CommunityID source IP"), _want_int(arg1, "CommunityID source port"), cdst, cdp, cproto, cseed))
+        return AnyValue(
+            community_id(
+                _want_str(v, "CommunityID source IP"),
+                _want_int(arg1, "CommunityID source port"),
+                cdst,
+                cdp,
+                cproto,
+                cseed,
+            )
+        )
     if f == "ParseCSV":
         var delim = String(",")
         var dv = _opt(a, n, 2, env)
@@ -3063,7 +3718,12 @@ def _call(mut a: Arena, n: Int, mut env: OttlEnv) raises -> AnyValue:
         if header.byte_length() == 0:
             raise Error("ottl: ParseCSV: headers must not be an empty string")
         var heads = _split_str(header, hd)
-        var fields = read_csv_row(_want_str(v, "ParseCSV target"), delim.as_bytes()[0], mode == "lazyQuotes", mode == "ignoreQuotes")
+        var fields = read_csv_row(
+            _want_str(v, "ParseCSV target"),
+            delim.as_bytes()[0],
+            mode == "lazyQuotes",
+            mode == "ignoreQuotes",
+        )
         if len(fields) != len(heads):
             raise Error("ottl: ParseCSV: wrong number of fields")
         var cm = AnyValue.map()
@@ -3080,7 +3740,10 @@ def _call(mut a: Arena, n: Int, mut env: OttlEnv) raises -> AnyValue:
             return parse_elf(pmsg)
         if f == "ParseLEEF":
             return parse_leef(pmsg)
-        return parse_clf(pmsg, nk > 1 and _want_str(_opt(a, n, 1, env), "ParseCLF format") == "combined")
+        return parse_clf(
+            pmsg,
+            nk > 1 and _want_str(_opt(a, n, 1, env), "ParseCLF format") == "combined",
+        )
     if _is_xml_fn(f):
         var xt = _want_str(v, f + " target")
         if f == "ParseXML":
@@ -3096,14 +3759,28 @@ def _call(mut a: Arena, n: Int, mut env: OttlEnv) raises -> AnyValue:
         if f == "RemoveXML":
             return AnyValue(remove_xml(xt, xp))
         if f == "InsertXML":
-            return AnyValue(insert_xml(xt, xp, _want_str(_opt(a, n, 2, env), "InsertXML sub_document")))
+            return AnyValue(
+                insert_xml(
+                    xt, xp, _want_str(_opt(a, n, 2, env), "InsertXML sub_document")
+                )
+            )
         if f == "ConvertAttributesToElementsXML":
-            return AnyValue(convert_attributes_to_elements_xml(xt, xp if xp.byte_length() > 0 else String("//@*")))
+            return AnyValue(
+                convert_attributes_to_elements_xml(
+                    xt, xp if xp.byte_length() > 0 else String("//@*")
+                )
+            )
         var en = String("")
         var ev = _opt(a, n, 2, env)
         if ev.kind == AnyValue.STR:
             en = ev.s
-        return AnyValue(convert_text_to_elements_xml(xt, xp if xp.byte_length() > 0 else String("/"), en if en.byte_length() > 0 else String("value")))
+        return AnyValue(
+            convert_text_to_elements_xml(
+                xt,
+                xp if xp.byte_length() > 0 else String("/"),
+                en if en.byte_length() > 0 else String("value"),
+            )
+        )
     if f == "UserAgent":
         var uas = _want_str(v, "UserAgent target")
         var up = parse_user_agent(uas)
@@ -3223,13 +3900,26 @@ def _call(mut a: Arena, n: Int, mut env: OttlEnv) raises -> AnyValue:
     if f == "Time":
         var loc = _opt(a, n, 2, env)
         var lcl = _opt(a, n, 3, env)
-        if (loc.kind == AnyValue.STR and loc.s != "" and loc.s != "UTC") or (lcl.kind == AnyValue.STR and lcl.s != "" and lcl.s != "en"):
+        if (loc.kind == AnyValue.STR and loc.s != "" and loc.s != "UTC") or (
+            lcl.kind == AnyValue.STR and lcl.s != "" and lcl.s != "en"
+        ):
             raise Error("ottl: Time: location and locale are not supported")
-        return AnyValue(strptime(_want_str(v, "Time value"), _want_str(arg1, "Time format")))
+        return AnyValue(
+            strptime(_want_str(v, "Time value"), _want_str(arg1, "Time format"))
+        )
     if f == "FormatTime":
-        return AnyValue(strftime(_want_int(v, "FormatTime time"), _want_str(arg1, "FormatTime format")))
+        return AnyValue(
+            strftime(
+                _want_int(v, "FormatTime time"), _want_str(arg1, "FormatTime format")
+            )
+        )
     if f == "TruncateTime":
-        return AnyValue(truncate_time(_want_int(v, "TruncateTime time"), _want_int(arg1, "TruncateTime duration")))
+        return AnyValue(
+            truncate_time(
+                _want_int(v, "TruncateTime time"),
+                _want_int(arg1, "TruncateTime duration"),
+            )
+        )
     if f == "ParseInt":
         var ps = _want_str(v, "ParseInt target")
         var base = _want_int(arg1, "ParseInt base")
@@ -3280,11 +3970,18 @@ def _call(mut a: Arena, n: Int, mut env: OttlEnv) raises -> AnyValue:
             raise Error("ottl: Format expects a list of values")
         return AnyValue(_sprintf(_want_str(v, "Format format"), vals))
     if f == "HasPrefix":
-        return AnyValue(starts_with(_want_str(v, "HasPrefix target"), _want_str(arg1, "HasPrefix prefix")))
+        return AnyValue(
+            starts_with(
+                _want_str(v, "HasPrefix target"), _want_str(arg1, "HasPrefix prefix")
+            )
+        )
     if f == "HasSuffix":
         var hs = _want_str(v, "HasSuffix target")
         var hx = _want_str(arg1, "HasSuffix suffix")
-        return AnyValue(hx.byte_length() <= hs.byte_length() and _bslice(hs, hs.byte_length() - hx.byte_length(), hs.byte_length()) == hx)
+        return AnyValue(
+            hx.byte_length() <= hs.byte_length()
+            and _bslice(hs, hs.byte_length() - hx.byte_length(), hs.byte_length()) == hx
+        )
     if f == "ContainsValue":
         if v.kind != AnyValue.ARRAY:
             raise Error("ottl: ContainsValue expects a list")
@@ -3315,7 +4012,10 @@ def _call(mut a: Arena, n: Int, mut env: OttlEnv) raises -> AnyValue:
             tmp.append(v.items[i][].copy())
         for i in range(1, len(tmp)):
             var j = i
-            while j > 0 and (_less(tmp[j], tmp[j - 1]) if order == "asc" else _less(tmp[j - 1], tmp[j])):
+            while j > 0 and (
+                _less(tmp[j], tmp[j - 1]) if order
+                == "asc" else _less(tmp[j - 1], tmp[j])
+            ):
                 var t0 = tmp[j].copy()
                 tmp[j] = tmp[j - 1].copy()
                 tmp[j - 1] = t0^
@@ -3328,14 +4028,34 @@ def _call(mut a: Arena, n: Int, mut env: OttlEnv) raises -> AnyValue:
         var variant = String("base64")
         if arg1.kind != AnyValue.EMPTY:
             variant = _want_str(arg1, "Base64Encode variant")
-        if variant != "base64" and variant != "base64-raw" and variant != "base64-url" and variant != "base64-raw-url":
+        if (
+            variant != "base64"
+            and variant != "base64-raw"
+            and variant != "base64-url"
+            and variant != "base64-raw-url"
+        ):
             raise Error("ottl: Base64Encode: unsupported variant")
-        return AnyValue(base64_encode(_bytes_of(v, "Base64Encode"), variant == "base64-url" or variant == "base64-raw-url", variant == "base64" or variant == "base64-url"))
+        return AnyValue(
+            base64_encode(
+                _bytes_of(v, "Base64Encode"),
+                variant == "base64-url" or variant == "base64-raw-url",
+                variant == "base64" or variant == "base64-url",
+            )
+        )
     if f == "Decode":
         var enc = _want_str(arg1, "Decode encoding")
-        if enc != "base64" and enc != "base64-raw" and enc != "base64-url" and enc != "base64-raw-url":
+        if (
+            enc != "base64"
+            and enc != "base64-raw"
+            and enc != "base64-url"
+            and enc != "base64-raw-url"
+        ):
             raise Error("ottl: Decode: unsupported encoding " + enc)
-        var raw = base64_decode(_want_str(v, "Decode target"), enc == "base64-url" or enc == "base64-raw-url", enc == "base64" or enc == "base64-url")
+        var raw = base64_decode(
+            _want_str(v, "Decode target"),
+            enc == "base64-url" or enc == "base64-raw-url",
+            enc == "base64" or enc == "base64-url",
+        )
         return AnyValue(from_bytes(raw))
     if f == "TraceID":
         return AnyValue(_id_bytes(v, 16, "trace id"))
@@ -3395,7 +4115,16 @@ def _call(mut a: Arena, n: Int, mut env: OttlEnv) raises -> AnyValue:
             if at < 0:
                 bad = True
                 continue
-            kvm.put(_trim_set(sub(pairs[i], 0, at), "", False), AnyValue(_trim_set(sub(pairs[i], at + kd.byte_length(), pairs[i].byte_length()), "", False)))
+            kvm.put(
+                _trim_set(sub(pairs[i], 0, at), "", False),
+                AnyValue(
+                    _trim_set(
+                        sub(pairs[i], at + kd.byte_length(), pairs[i].byte_length()),
+                        "",
+                        False,
+                    )
+                ),
+            )
         if bad:
             raise Error("ottl: ParseKeyValue: failed to split pairs into key-values")
         return kvm^
@@ -3430,10 +4159,14 @@ def _call(mut a: Arena, n: Int, mut env: OttlEnv) raises -> AnyValue:
         for i in range(len(v.items)):
             if i > 0:
                 out += sep
-            out += "<nil>" if v.items[i][].kind == AnyValue.EMPTY else _to_string(v.items[i][])
+            out += "<nil>" if v.items[i][].kind == AnyValue.EMPTY else _to_string(
+                v.items[i][]
+            )
         return AnyValue(out)
     if f == "Split":
-        var parts = _split_str(_want_str(v, "Split target"), _want_str(arg1, "Split delimiter"))
+        var parts = _split_str(
+            _want_str(v, "Split target"), _want_str(arg1, "Split delimiter")
+        )
         var out = AnyValue.array()
         for i in range(len(parts)):
             out.append(AnyValue(parts[i]))
@@ -3497,7 +4230,12 @@ def _glob_match(pat: String, s: String) -> Bool:
 
 
 def _is_word_byte(c: UInt8) -> Bool:
-    return (c >= 48 and c <= 57) or (c >= 65 and c <= 90) or (c >= 97 and c <= 122) or c == 95
+    return (
+        (c >= 48 and c <= 57)
+        or (c >= 65 and c <= 90)
+        or (c >= 97 and c <= 122)
+        or c == 95
+    )
 
 
 def _go_expand(tpl: String, mut rx: Regex, s: String) -> String:
@@ -3562,21 +4300,35 @@ def _go_expand(tpl: String, mut rx: Regex, s: String) -> String:
 
 def _is_xml_fn(name: String) -> Bool:
     return (
-        name == "ParseXML" or name == "ParseSimplifiedXML" or name == "GetXML" or name == "InsertXML"
-        or name == "RemoveXML" or name == "ConvertAttributesToElementsXML" or name == "ConvertTextToElementsXML"
+        name == "ParseXML"
+        or name == "ParseSimplifiedXML"
+        or name == "GetXML"
+        or name == "InsertXML"
+        or name == "RemoveXML"
+        or name == "ConvertAttributesToElementsXML"
+        or name == "ConvertTextToElementsXML"
     )
 
 
 def _is_str_fn(name: String) -> Bool:
     return (
-        name == "SHA1" or name == "SHA256" or name == "SHA512" or name == "MD5" or name == "ToLowerCase"
-        or name == "ToUpperCase" or name == "ToSnakeCase" or name == "ToCamelCase" or name == "Base64Encode"
-        or name == "Murmur3Hash" or name == "Murmur3Hash128"
+        name == "SHA1"
+        or name == "SHA256"
+        or name == "SHA512"
+        or name == "MD5"
+        or name == "ToLowerCase"
+        or name == "ToUpperCase"
+        or name == "ToSnakeCase"
+        or name == "ToCamelCase"
+        or name == "Base64Encode"
+        or name == "Murmur3Hash"
+        or name == "Murmur3Hash128"
     )
 
 
 def _apply_str_fn(fname: String, fmt: String, input: String) raises -> String:
-    """function= / replacement_format= of the replace_* editors: fname(input), then Sprintf(fmt, result)."""
+    """function= / replacement_format= of the replace_* editors: fname(input), then Sprintf(fmt, result).
+    """
     var r = String("")
     var raw = input.as_bytes()
     if fname == "SHA1":
@@ -3622,7 +4374,8 @@ def _apply_str_fn(fname: String, fmt: String, input: String) raises -> String:
 
 
 def _fn_args(mut a: Arena, call: Int, fi: Int, mut env: OttlEnv) raises -> List[String]:
-    """[function name or "", replacement_format or ""] from argument slots fi, fi + 1."""
+    """[function name or "", replacement_format or ""] from argument slots fi, fi + 1.
+    """
     var out = List[String]()
     var fv = _opt(a, call, fi, env)
     var fm = _opt(a, call, fi + 1, env)
@@ -3630,11 +4383,15 @@ def _fn_args(mut a: Arena, call: Int, fi: Int, mut env: OttlEnv) raises -> List[
         out.append(sub(fv.s, 3, fv.s.byte_length()))
     else:
         out.append(String(""))
-    out.append(_want_str(fm, "replacement_format") if fm.kind == AnyValue.STR else String(""))
+    out.append(
+        _want_str(fm, "replacement_format") if fm.kind == AnyValue.STR else String("")
+    )
     return out^
 
 
-def _replace_all(mut rx: Regex, s: String, tpl: String, fname: String = "", fmt: String = "") raises -> String:
+def _replace_all(
+    mut rx: Regex, s: String, tpl: String, fname: String = "", fmt: String = ""
+) raises -> String:
     var n = s.byte_length()
     var b = s.as_bytes()
     var out = String("")
@@ -3653,7 +4410,9 @@ def _replace_all(mut rx: Regex, s: String, tpl: String, fname: String = "", fmt:
             continue
         out += _bslice(s, last, ms)
         var expanded = _go_expand(tpl, rx, s)
-        out += _apply_str_fn(fname, fmt, expanded) if fname.byte_length() > 0 else expanded
+        out += (
+            _apply_str_fn(fname, fmt, expanded) if fname.byte_length() > 0 else expanded
+        )
         last = me
         prev_end = me
         if me > ms:
@@ -3853,9 +4612,15 @@ def _exec_editor(mut blk: OttlBlock, idx: Int, mut env: OttlEnv) raises:
     var call = st.call
     var nk = len(blk.arena.kids[call])
     if ed == "set_semconv_span_name":
-        var ver = parse_semver(_want_str(eval_node(blk.arena, blk.arena.kids[call][0], env), "semconv_version"))
+        var ver = parse_semver(
+            _want_str(
+                eval_node(blk.arena, blk.arena.kids[call][0], env), "semconv_version"
+            )
+        )
         var orig = env.span.name
-        var derived = _semconv_span_name(env.span, not semver_less(ver, parse_semver("1.39.0")))
+        var derived = _semconv_span_name(
+            env.span, not semver_less(ver, parse_semver("1.39.0"))
+        )
         env.span.name = derived
         var oav = _opt(blk.arena, call, 1, env)
         if orig != derived and oav.kind == AnyValue.STR:
@@ -3874,7 +4639,12 @@ def _exec_editor(mut blk: OttlBlock, idx: Int, mut env: OttlEnv) raises:
     if ed == "set":
         var v = eval_node(blk.arena, blk.arena.kids[call][1], env)
         var src = blk.arena.kids[call][1]
-        if blk.arena.kind[src] == _N_PATH and (blk.arena.root[src] == _R_ITEM or blk.arena.root[src] == _R_SPAN) and _nil_on_store(_join(blk.arena.fields[src])) and v.kind != AnyValue.EMPTY:
+        if (
+            blk.arena.kind[src] == _N_PATH
+            and (blk.arena.root[src] == _R_ITEM or blk.arena.root[src] == _R_SPAN)
+            and _nil_on_store(_join(blk.arena.fields[src]))
+            and v.kind != AnyValue.EMPTY
+        ):
             v = AnyValue.empty()
         _set_path(blk.arena, target, env, v)
         return
@@ -3885,14 +4655,20 @@ def _exec_editor(mut blk: OttlBlock, idx: Int, mut env: OttlEnv) raises:
         var res = String("")
         if ed == "replace_pattern":
             var ri = _regex_for(blk.arena, call, env)
-            var tpl = _want_str(eval_node(blk.arena, blk.arena.kids[call][2], env), "replacement")
+            var tpl = _want_str(
+                eval_node(blk.arena, blk.arena.kids[call][2], env), "replacement"
+            )
             var fa = _fn_args(blk.arena, call, 3, env)
             res = _replace_all(blk.arena.regexes[ri], cur.s, tpl, fa[0], fa[1])
         else:
-            var pat = _want_str(eval_node(blk.arena, blk.arena.kids[call][1], env), "pattern")
+            var pat = _want_str(
+                eval_node(blk.arena, blk.arena.kids[call][1], env), "pattern"
+            )
             res = cur.s
             if _glob_match(pat, cur.s):
-                res = _want_str(eval_node(blk.arena, blk.arena.kids[call][2], env), "replacement")
+                res = _want_str(
+                    eval_node(blk.arena, blk.arena.kids[call][2], env), "replacement"
+                )
                 var fa2 = _fn_args(blk.arena, call, 3, env)
                 if fa2[0].byte_length() > 0:
                     res = _apply_str_fn(fa2[0], fa2[1], res)
@@ -3912,7 +4688,10 @@ def _exec_editor(mut blk: OttlBlock, idx: Int, mut env: OttlEnv) raises:
             arr.append(av1)
         if av2.kind == AnyValue.ARRAY:
             for i in range(len(av2.items)):
-                if av2.items[i][].kind == AnyValue.ARRAY or av2.items[i][].kind == AnyValue.MAP:
+                if (
+                    av2.items[i][].kind == AnyValue.ARRAY
+                    or av2.items[i][].kind == AnyValue.MAP
+                ):
                     raise Error("ottl: append: values must be scalars")
                 arr.append(av2.items[i][].copy())
         elif av2.kind != AnyValue.EMPTY:
@@ -3936,7 +4715,9 @@ def _exec_editor(mut blk: OttlBlock, idx: Int, mut env: OttlEnv) raises:
     if ed == "delete_index":
         if cur.kind != AnyValue.ARRAY:
             raise Error("ottl: delete_index target is not a list")
-        var di0 = _want_int(eval_node(blk.arena, blk.arena.kids[call][1], env), "delete_index start")
+        var di0 = _want_int(
+            eval_node(blk.arena, blk.arena.kids[call][1], env), "delete_index start"
+        )
         var di1 = di0 + 1
         var dev = _opt(blk.arena, call, 2, env)
         if dev.kind != AnyValue.EMPTY:
@@ -3953,7 +4734,9 @@ def _exec_editor(mut blk: OttlBlock, idx: Int, mut env: OttlEnv) raises:
         raise Error("ottl: " + ed + " target is not a map")
     var out = AnyValue.map()
     if ed == "delete_key":
-        var key = _want_str(eval_node(blk.arena, blk.arena.kids[call][1], env), "delete_key key")
+        var key = _want_str(
+            eval_node(blk.arena, blk.arena.kids[call][1], env), "delete_key key"
+        )
         for i in range(len(cur.keys)):
             if cur.keys[i] != key:
                 out.put(cur.keys[i], cur.items[i][])
@@ -3982,13 +4765,18 @@ def _exec_editor(mut blk: OttlBlock, idx: Int, mut env: OttlEnv) raises:
         for i in range(len(cur.keys)):
             var found = False
             for j in range(len(keep.items)):
-                if keep.items[j][].kind == AnyValue.STR and keep.items[j][].s == cur.keys[i]:
+                if (
+                    keep.items[j][].kind == AnyValue.STR
+                    and keep.items[j][].s == cur.keys[i]
+                ):
                     found = True
             if found:
                 out.put(cur.keys[i], cur.items[i][])
     elif ed == "merge_maps":
         var src = eval_node(blk.arena, blk.arena.kids[call][1], env)
-        var strat = _want_str(eval_node(blk.arena, blk.arena.kids[call][2], env), "merge_maps strategy")
+        var strat = _want_str(
+            eval_node(blk.arena, blk.arena.kids[call][2], env), "merge_maps strategy"
+        )
         if src.kind != AnyValue.MAP:
             raise Error("ottl: merge_maps source is not a map")
         if not (strat == "insert" or strat == "update" or strat == "upsert"):
@@ -4020,7 +4808,9 @@ def _exec_editor(mut blk: OttlBlock, idx: Int, mut env: OttlEnv) raises:
                 raise Error("ottl: flatten depth must be non-negative")
         _flatten_into(out, cur, prefix, 0, maxd)
     elif ed == "truncate_all":
-        var lim = _want_int(eval_node(blk.arena, blk.arena.kids[call][1], env), "truncate_all limit")
+        var lim = _want_int(
+            eval_node(blk.arena, blk.arena.kids[call][1], env), "truncate_all limit"
+        )
         if lim < 0:
             raise Error("ottl: truncate_all limit must be non-negative")
         for i in range(len(cur.keys)):
@@ -4041,7 +4831,11 @@ def _exec_editor(mut blk: OttlBlock, idx: Int, mut env: OttlEnv) raises:
             for j in range(len(pri.items)):
                 if pri.items[j][].kind == AnyValue.STR:
                     for i in range(len(cur.keys)):
-                        if cur.keys[i] == pri.items[j][].s and not keep[i] and kept < lim:
+                        if (
+                            cur.keys[i] == pri.items[j][].s
+                            and not keep[i]
+                            and kept < lim
+                        ):
                             keep[i] = True
                             kept += 1
         for i in range(len(cur.keys)):
@@ -4056,7 +4850,9 @@ def _exec_editor(mut blk: OttlBlock, idx: Int, mut env: OttlEnv) raises:
         if not (mode == "key" or mode == "value"):
             raise Error("ottl: replace_all_patterns mode must be key or value")
         var ri = _regex_for(blk.arena, call, env)
-        var tpl = _want_str(eval_node(blk.arena, blk.arena.kids[call][3], env), "replacement")
+        var tpl = _want_str(
+            eval_node(blk.arena, blk.arena.kids[call][3], env), "replacement"
+        )
         var fa3 = _fn_args(blk.arena, call, 4, env)
         for i in range(len(cur.keys)):
             var key = cur.keys[i]
@@ -4064,16 +4860,25 @@ def _exec_editor(mut blk: OttlBlock, idx: Int, mut env: OttlEnv) raises:
             if mode == "key":
                 key = _replace_all(blk.arena.regexes[ri], key, tpl, fa3[0], fa3[1])
             elif val.kind == AnyValue.STR:
-                val = AnyValue(_replace_all(blk.arena.regexes[ri], val.s, tpl, fa3[0], fa3[1]))
+                val = AnyValue(
+                    _replace_all(blk.arena.regexes[ri], val.s, tpl, fa3[0], fa3[1])
+                )
             _put_replace(out, key, val)
     elif ed == "replace_all_matches":
-        var pat = _want_str(eval_node(blk.arena, blk.arena.kids[call][1], env), "pattern")
-        var repl = _want_str(eval_node(blk.arena, blk.arena.kids[call][2], env), "replacement")
+        var pat = _want_str(
+            eval_node(blk.arena, blk.arena.kids[call][1], env), "pattern"
+        )
+        var repl = _want_str(
+            eval_node(blk.arena, blk.arena.kids[call][2], env), "replacement"
+        )
         for i in range(len(cur.keys)):
             var val = cur.items[i][].copy()
             if val.kind == AnyValue.STR and _glob_match(pat, val.s):
                 var fa4 = _fn_args(blk.arena, call, 3, env)
-                val = AnyValue(_apply_str_fn(fa4[0], fa4[1], repl) if fa4[0].byte_length() > 0 else repl)
+                val = AnyValue(
+                    _apply_str_fn(fa4[0], fa4[1], repl) if fa4[0].byte_length()
+                    > 0 else repl
+                )
             out.put(cur.keys[i], val)
     else:
         raise Error("ottl: unknown editor " + ed)
@@ -4103,17 +4908,22 @@ def _num_val(p: NumberDataPoint) -> Float64:
 
 def _aggregate_metric(mut m: Metric, agg: String) raises:
     """aggregateutil.GroupDataPoints + MergeDataPoints: points with equal attributes and time (and start
-    time for delta temporality) are merged; the order of the groups is the order of first appearance."""
+    time for delta temporality) are merged; the order of the groups is the order of first appearance.
+    """
     if m.kind == MetricKind.SUMMARY:
         raise Error("ottl: aggregation does not support Summary metrics")
     if m.kind == MetricKind.EXP_HISTOGRAM:
         # only the groups of one point (attribute filtering) are supported; merging buckets is not
         var seen = List[String]()
         for i in range(len(m.exp_histogram_points)):
-            var key = _attr_key(m.exp_histogram_points[i].attributes) + String(Int(m.exp_histogram_points[i].time_unix_nano))
+            var key = _attr_key(m.exp_histogram_points[i].attributes) + String(
+                Int(m.exp_histogram_points[i].time_unix_nano)
+            )
             for q in range(len(seen)):
                 if seen[q] == key:
-                    raise Error("ottl: merging exponential histogram points is not supported")
+                    raise Error(
+                        "ottl: merging exponential histogram points is not supported"
+                    )
             seen.append(key)
         return
     var delta = m.temporality == Temporality.DELTA and m.kind != MetricKind.GAUGE
@@ -4121,7 +4931,9 @@ def _aggregate_metric(mut m: Metric, agg: String) raises:
         var keys = List[String]()
         var groups = List[List[Int]]()
         for i in range(len(m.number_points)):
-            var key = _attr_key(m.number_points[i].attributes) + String(Int(m.number_points[i].time_unix_nano))
+            var key = _attr_key(m.number_points[i].attributes) + String(
+                Int(m.number_points[i].time_unix_nano)
+            )
             if delta:
                 key += "/" + String(Int(m.number_points[i].start_time_unix_nano))
             var at = -1
@@ -4160,16 +4972,22 @@ def _aggregate_metric(mut m: Metric, agg: String) raises:
                     if agg == "sum" or agg == "mean":
                         dp.double_value += ov
                     elif agg == "max":
-                        dp.double_value = ov if ov > dp.double_value else dp.double_value
+                        dp.double_value = (
+                            ov if ov > dp.double_value else dp.double_value
+                        )
                     elif agg == "min":
-                        dp.double_value = ov if ov < dp.double_value else dp.double_value
+                        dp.double_value = (
+                            ov if ov < dp.double_value else dp.double_value
+                        )
                     elif agg == "count":
                         dp.double_value = Float64(n)
                 if o.start_time_unix_nano < dp.start_time_unix_nano:
                     dp.start_time_unix_nano = o.start_time_unix_nano
             if agg == "mean":
                 if dp.is_int:
-                    dp.int_value = dp.int_value // n if (dp.int_value >= 0) else -((-dp.int_value) // n)
+                    dp.int_value = dp.int_value // n if (dp.int_value >= 0) else -(
+                        (-dp.int_value) // n
+                    )
                 else:
                     dp.double_value = dp.double_value / Float64(n)
             if agg == "median" and n > 1:
@@ -4182,7 +5000,10 @@ def _aggregate_metric(mut m: Metric, agg: String) raises:
                             vals_i[b - 1] = t
                             b -= 1
                     var mid = len(vals_i) // 2
-                    dp.int_value = vals_i[mid] if len(vals_i) % 2 != 0 else (vals_i[mid - 1] + vals_i[mid]) // 2
+                    dp.int_value = (
+                        vals_i[mid] if len(vals_i) % 2
+                        != 0 else (vals_i[mid - 1] + vals_i[mid]) // 2
+                    )
                 else:
                     for a in range(1, len(vals_d)):
                         var b = a
@@ -4192,7 +5013,10 @@ def _aggregate_metric(mut m: Metric, agg: String) raises:
                             vals_d[b - 1] = t
                             b -= 1
                     var mid = len(vals_d) // 2
-                    dp.double_value = vals_d[mid] if len(vals_d) % 2 != 0 else (vals_d[mid - 1] + vals_d[mid]) / 2.0
+                    dp.double_value = (
+                        vals_d[mid] if len(vals_d) % 2
+                        != 0 else (vals_d[mid - 1] + vals_d[mid]) / 2.0
+                    )
             out.append(dp^)
         m.number_points = out^
         return
@@ -4231,19 +5055,49 @@ def _aggregate_metric(mut m: Metric, agg: String) raises:
         m.histogram_points = outp^
 
 
-def _all_point_attrs(mut m: Metric, mut f: List[String], keep: Bool, filter_keys: List[String], attr: String, values: List[String], new_value: String, mode: Int):
-    """mode 0: keep only filter_keys; mode 1: replace `attr` values in `values` by new_value."""
+def _all_point_attrs(
+    mut m: Metric,
+    mut f: List[String],
+    keep: Bool,
+    filter_keys: List[String],
+    attr: String,
+    values: List[String],
+    new_value: String,
+    mode: Int,
+):
+    """mode 0: keep only filter_keys; mode 1: replace `attr` values in `values` by new_value.
+    """
     for i in range(len(m.number_points)):
-        _edit_attrs(m.number_points[i].attributes, filter_keys, attr, values, new_value, mode)
+        _edit_attrs(
+            m.number_points[i].attributes, filter_keys, attr, values, new_value, mode
+        )
     for i in range(len(m.histogram_points)):
-        _edit_attrs(m.histogram_points[i].attributes, filter_keys, attr, values, new_value, mode)
+        _edit_attrs(
+            m.histogram_points[i].attributes, filter_keys, attr, values, new_value, mode
+        )
     for i in range(len(m.exp_histogram_points)):
-        _edit_attrs(m.exp_histogram_points[i].attributes, filter_keys, attr, values, new_value, mode)
+        _edit_attrs(
+            m.exp_histogram_points[i].attributes,
+            filter_keys,
+            attr,
+            values,
+            new_value,
+            mode,
+        )
     for i in range(len(m.summary_points)):
-        _edit_attrs(m.summary_points[i].attributes, filter_keys, attr, values, new_value, mode)
+        _edit_attrs(
+            m.summary_points[i].attributes, filter_keys, attr, values, new_value, mode
+        )
 
 
-def _edit_attrs(mut attrs: List[KeyValue], filter_keys: List[String], attr: String, values: List[String], new_value: String, mode: Int):
+def _edit_attrs(
+    mut attrs: List[KeyValue],
+    filter_keys: List[String],
+    attr: String,
+    values: List[String],
+    new_value: String,
+    mode: Int,
+):
     if mode == 0:
         var kept = List[KeyValue]()
         for i in range(len(attrs)):
@@ -4296,7 +5150,9 @@ def _go_g(d: Float64) -> String:
     return String(d)
 
 
-def _exec_metric_editor(mut blk: OttlBlock, call: Int, ed: String, mut env: OttlEnv) raises:
+def _exec_metric_editor(
+    mut blk: OttlBlock, call: Int, ed: String, mut env: OttlEnv
+) raises:
     if ed == "merge_histogram_buckets":
         if env.dp_kind != 1:
             return
@@ -4309,7 +5165,9 @@ def _exec_metric_editor(mut blk: OttlBlock, call: Int, ed: String, mut env: Ottl
         elif tv.kind == AnyValue.STR:
             var pf = parse_float(tv.s)
             if not pf:
-                raise Error("ottl: merge_histogram_buckets: target_value is not a number")
+                raise Error(
+                    "ottl: merge_histogram_buckets: target_value is not a number"
+                )
             target = pf.value()
         elif tv.kind == AnyValue.BOOL:
             target = Float64(tv.i)
@@ -4322,17 +5180,26 @@ def _exec_metric_editor(mut blk: OttlBlock, call: Int, ed: String, mut env: Ottl
         if mv.kind == AnyValue.STR:
             method = mv.s
         if method == "remove_explicit_bound":
-            merge_by_bound(env.cur_hist.bucket_counts, env.cur_hist.explicit_bounds, target)
+            merge_by_bound(
+                env.cur_hist.bucket_counts, env.cur_hist.explicit_bounds, target
+            )
         else:
             if target < 1.0 or Float64(Int(target)) != target:
-                raise Error("ottl: target_value must be a positive integer when method is limit_buckets")
-            limit_buckets(env.cur_hist.bucket_counts, env.cur_hist.explicit_bounds, Int(target))
+                raise Error(
+                    "ottl: target_value must be a positive integer when method is"
+                    " limit_buckets"
+                )
+            limit_buckets(
+                env.cur_hist.bucket_counts, env.cur_hist.explicit_bounds, Int(target)
+            )
         return
     var m = env.metric.copy()
     if ed == "convert_exponential_histogram_to_histogram":
         if m.kind != MetricKind.EXP_HISTOGRAM:
             return
-        var dist = _want_str(eval_node(blk.arena, blk.arena.kids[call][0], env), "distribution_fn")
+        var dist = _want_str(
+            eval_node(blk.arena, blk.arena.kids[call][0], env), "distribution_fn"
+        )
         if dist == "":
             dist = "random"
         var bv = eval_node(blk.arena, blk.arena.kids[call][1], env)
@@ -4342,7 +5209,20 @@ def _exec_metric_editor(mut blk: OttlBlock, call: Int, ed: String, mut env: Ottl
         var conv = List[List[UInt64]]()
         for i in range(len(m.exp_histogram_points)):
             ref ep = m.exp_histogram_points[i]
-            conv.append(exp_to_explicit(ep.count, ep.scale, ep.zero_threshold, ep.zero_count, ep.positive.offset, ep.positive.bucket_counts, ep.negative.offset, ep.negative.bucket_counts, bounds, dist))
+            conv.append(
+                exp_to_explicit(
+                    ep.count,
+                    ep.scale,
+                    ep.zero_threshold,
+                    ep.zero_count,
+                    ep.positive.offset,
+                    ep.positive.bucket_counts,
+                    ep.negative.offset,
+                    ep.negative.bucket_counts,
+                    bounds,
+                    dist,
+                )
+            )
         var hps = List[HistogramDataPoint]()
         for i in range(len(m.exp_histogram_points)):
             ref ep = m.exp_histogram_points[i]
@@ -4383,12 +5263,23 @@ def _exec_metric_editor(mut blk: OttlBlock, call: Int, ed: String, mut env: Ottl
         else:
             return
         var nm = Metric(m.name + suf, MetricKind.GAUGE)
-        nm.description = (m.description + " (p" + _go_g(pct) + ")") if m.description.byte_length() > 0 else ("p" + _go_g(pct))
+        nm.description = (
+            m.description + " (p" + _go_g(pct) + ")"
+        ) if m.description.byte_length() > 0 else ("p" + _go_g(pct))
         nm.unit = m.unit
         if m.kind == MetricKind.HISTOGRAM:
             for i in range(len(m.histogram_points)):
                 ref hp = m.histogram_points[i]
-                var pv = histogram_percentile(hp.count, hp.bucket_counts, hp.explicit_bounds, hp.has_min, hp.min, hp.has_max, hp.max, pct)
+                var pv = histogram_percentile(
+                    hp.count,
+                    hp.bucket_counts,
+                    hp.explicit_bounds,
+                    hp.has_min,
+                    hp.min,
+                    hp.has_max,
+                    hp.max,
+                    pct,
+                )
                 if not pv:
                     continue
                 var np = NumberDataPoint(pv.value(), hp.time_unix_nano)
@@ -4398,7 +5289,17 @@ def _exec_metric_editor(mut blk: OttlBlock, call: Int, ed: String, mut env: Ottl
         else:
             for i in range(len(m.exp_histogram_points)):
                 ref ep = m.exp_histogram_points[i]
-                var pv = exp_histogram_percentile(ep.count, ep.scale, ep.zero_count, ep.zero_threshold, ep.positive.offset, ep.positive.bucket_counts, ep.negative.offset, ep.negative.bucket_counts, pct)
+                var pv = exp_histogram_percentile(
+                    ep.count,
+                    ep.scale,
+                    ep.zero_count,
+                    ep.zero_threshold,
+                    ep.positive.offset,
+                    ep.positive.bucket_counts,
+                    ep.negative.offset,
+                    ep.negative.bucket_counts,
+                    pct,
+                )
                 if not pv:
                     continue
                 var np = NumberDataPoint(pv.value(), ep.time_unix_nano)
@@ -4409,7 +5310,10 @@ def _exec_metric_editor(mut blk: OttlBlock, call: Int, ed: String, mut env: Ottl
             env.extra_metrics.append(nm^)
         return
     if ed == "convert_gauge_to_sum":
-        var t = _want_str(eval_node(blk.arena, blk.arena.kids[call][0], env), "aggregation_temporality")
+        var t = _want_str(
+            eval_node(blk.arena, blk.arena.kids[call][0], env),
+            "aggregation_temporality",
+        )
         var mono = eval_node(blk.arena, blk.arena.kids[call][1], env)
         if t != "delta" and t != "cumulative":
             raise Error("ottl: unknown aggregation temporality: " + t)
@@ -4439,7 +5343,12 @@ def _exec_metric_editor(mut blk: OttlBlock, call: Int, ed: String, mut env: Ottl
         if m.kind == MetricKind.HISTOGRAM or m.kind == MetricKind.EXP_HISTOGRAM:
             temp = m.temporality
         elif m.kind != MetricKind.SUMMARY:
-            raise Error("ottl: " + ed + " requires an input metric of type Histogram, ExponentialHistogram or Summary")
+            raise Error(
+                "ottl: "
+                + ed
+                + " requires an input metric of type Histogram, ExponentialHistogram or"
+                " Summary"
+            )
         var nm = Metric(m.name + suffix, MetricKind.SUM, temp, mono.i != 0)
         nm.description = m.description
         nm.unit = m.unit if ed == "extract_sum_metric" else String("1")
@@ -4449,7 +5358,9 @@ def _exec_metric_editor(mut blk: OttlBlock, call: Int, ed: String, mut env: Ottl
                 ref hp = m.histogram_points[i]
                 if want_sum and not hp.has_sum:
                     continue
-                var np = NumberDataPoint(Float64(hp.sum), hp.time_unix_nano) if want_sum else NumberDataPoint(Int(hp.count), hp.time_unix_nano)
+                var np = NumberDataPoint(
+                    Float64(hp.sum), hp.time_unix_nano
+                ) if want_sum else NumberDataPoint(Int(hp.count), hp.time_unix_nano)
                 np.start_time_unix_nano = hp.start_time_unix_nano
                 np.attributes = hp.attributes.copy()
                 nm.number_points.append(np^)
@@ -4458,14 +5369,18 @@ def _exec_metric_editor(mut blk: OttlBlock, call: Int, ed: String, mut env: Ottl
                 ref hp = m.exp_histogram_points[i]
                 if want_sum and not hp.has_sum:
                     continue
-                var np = NumberDataPoint(Float64(hp.sum), hp.time_unix_nano) if want_sum else NumberDataPoint(Int(hp.count), hp.time_unix_nano)
+                var np = NumberDataPoint(
+                    Float64(hp.sum), hp.time_unix_nano
+                ) if want_sum else NumberDataPoint(Int(hp.count), hp.time_unix_nano)
                 np.start_time_unix_nano = hp.start_time_unix_nano
                 np.attributes = hp.attributes.copy()
                 nm.number_points.append(np^)
         else:
             for i in range(len(m.summary_points)):
                 ref hp = m.summary_points[i]
-                var np = NumberDataPoint(Float64(hp.sum), hp.time_unix_nano) if want_sum else NumberDataPoint(Int(hp.count), hp.time_unix_nano)
+                var np = NumberDataPoint(
+                    Float64(hp.sum), hp.time_unix_nano
+                ) if want_sum else NumberDataPoint(Int(hp.count), hp.time_unix_nano)
                 np.start_time_unix_nano = hp.start_time_unix_nano
                 np.attributes = hp.attributes.copy()
                 nm.number_points.append(np^)
@@ -4486,7 +5401,10 @@ def _exec_metric_editor(mut blk: OttlBlock, call: Int, ed: String, mut env: Ottl
         env.extra_metrics.append(nm^)
         return
     if _is_datapoint_editor(ed):
-        var tmp = _want_str(eval_node(blk.arena, blk.arena.kids[call][0], env), "aggregation_temporality")
+        var tmp = _want_str(
+            eval_node(blk.arena, blk.arena.kids[call][0], env),
+            "aggregation_temporality",
+        )
         var mono2 = eval_node(blk.arena, blk.arena.kids[call][1], env)
         if tmp != "delta" and tmp != "cumulative":
             raise Error("ottl: unknown aggregation temporality: " + tmp)
@@ -4497,13 +5415,20 @@ def _exec_metric_editor(mut blk: OttlBlock, call: Int, ed: String, mut env: Ottl
         var suv = _opt(blk.arena, call, 2, env)
         if suv.kind != AnyValue.EMPTY:
             suf = _want_str(suv, "suffix")
-        var sm = Metric(m.name + suf, MetricKind.SUM, Temporality.DELTA if tmp == "delta" else Temporality.CUMULATIVE, mono2.i != 0)
+        var sm = Metric(
+            m.name + suf,
+            MetricKind.SUM,
+            Temporality.DELTA if tmp == "delta" else Temporality.CUMULATIVE,
+            mono2.i != 0,
+        )
         sm.description = m.description
         sm.unit = m.unit
         # the real function converts every point of the summary on each call
         for i in range(len(m.summary_points)):
             ref sp = m.summary_points[i]
-            var np = NumberDataPoint(Int(sp.count), sp.time_unix_nano) if is_count else NumberDataPoint(Float64(sp.sum), sp.time_unix_nano)
+            var np = NumberDataPoint(
+                Int(sp.count), sp.time_unix_nano
+            ) if is_count else NumberDataPoint(Float64(sp.sum), sp.time_unix_nano)
             np.start_time_unix_nano = sp.start_time_unix_nano
             np.attributes = sp.attributes.copy()
             sm.number_points.append(np^)
@@ -4526,16 +5451,22 @@ def _exec_metric_editor(mut blk: OttlBlock, call: Int, ed: String, mut env: Ottl
         for i in range(len(m.summary_points)):
             ref sp = m.summary_points[i]
             for j in range(len(sp.quantiles)):
-                var np = NumberDataPoint(Float64(sp.quantiles[j].value), sp.time_unix_nano)
+                var np = NumberDataPoint(
+                    Float64(sp.quantiles[j].value), sp.time_unix_nano
+                )
                 np.start_time_unix_nano = sp.start_time_unix_nano
                 np.attributes = sp.attributes.copy()
                 var replaced = False
                 for ai in range(len(np.attributes)):
                     if np.attributes[ai].key == akey:
-                        np.attributes[ai] = KeyValue(akey, AnyValue(Float64(sp.quantiles[j].quantile)))
+                        np.attributes[ai] = KeyValue(
+                            akey, AnyValue(Float64(sp.quantiles[j].quantile))
+                        )
                         replaced = True
                 if not replaced:
-                    np.attributes.append(KeyValue(akey, AnyValue(Float64(sp.quantiles[j].quantile))))
+                    np.attributes.append(
+                        KeyValue(akey, AnyValue(Float64(sp.quantiles[j].quantile)))
+                    )
                 gm.number_points.append(np^)
         env.extra_metrics.append(gm^)
         return
@@ -4544,8 +5475,15 @@ def _exec_metric_editor(mut blk: OttlBlock, call: Int, ed: String, mut env: Ottl
         var sv = _opt(blk.arena, call, 0, env)
         if sv.kind != AnyValue.EMPTY:
             suffix = _want_str(sv, "suffix")
-        if m.kind != MetricKind.HISTOGRAM and m.kind != MetricKind.EXP_HISTOGRAM and m.kind != MetricKind.SUMMARY:
-            raise Error("ottl: extract_avg_metric requires a Histogram, ExponentialHistogram or Summary")
+        if (
+            m.kind != MetricKind.HISTOGRAM
+            and m.kind != MetricKind.EXP_HISTOGRAM
+            and m.kind != MetricKind.SUMMARY
+        ):
+            raise Error(
+                "ottl: extract_avg_metric requires a Histogram, ExponentialHistogram or"
+                " Summary"
+            )
         var nm = Metric(m.name + suffix, MetricKind.GAUGE)
         nm.description = m.description
         nm.unit = m.unit
@@ -4553,7 +5491,9 @@ def _exec_metric_editor(mut blk: OttlBlock, call: Int, ed: String, mut env: Ottl
             for i in range(len(m.histogram_points)):
                 ref hp = m.histogram_points[i]
                 if hp.has_sum and hp.count > 0:
-                    var np = NumberDataPoint(hp.sum / Float64(hp.count), hp.time_unix_nano)
+                    var np = NumberDataPoint(
+                        hp.sum / Float64(hp.count), hp.time_unix_nano
+                    )
                     np.start_time_unix_nano = hp.start_time_unix_nano
                     np.attributes = hp.attributes.copy()
                     nm.number_points.append(np^)
@@ -4561,7 +5501,9 @@ def _exec_metric_editor(mut blk: OttlBlock, call: Int, ed: String, mut env: Ottl
             for i in range(len(m.exp_histogram_points)):
                 ref hp = m.exp_histogram_points[i]
                 if hp.has_sum and hp.count > 0:
-                    var np = NumberDataPoint(hp.sum / Float64(hp.count), hp.time_unix_nano)
+                    var np = NumberDataPoint(
+                        hp.sum / Float64(hp.count), hp.time_unix_nano
+                    )
                     np.start_time_unix_nano = hp.start_time_unix_nano
                     np.attributes = hp.attributes.copy()
                     nm.number_points.append(np^)
@@ -4569,7 +5511,9 @@ def _exec_metric_editor(mut blk: OttlBlock, call: Int, ed: String, mut env: Ottl
             for i in range(len(m.summary_points)):
                 ref hp = m.summary_points[i]
                 if hp.count > 0:
-                    var np = NumberDataPoint(hp.sum / Float64(hp.count), hp.time_unix_nano)
+                    var np = NumberDataPoint(
+                        hp.sum / Float64(hp.count), hp.time_unix_nano
+                    )
                     np.start_time_unix_nano = hp.start_time_unix_nano
                     np.attributes = hp.attributes.copy()
                     nm.number_points.append(np^)
@@ -4577,21 +5521,41 @@ def _exec_metric_editor(mut blk: OttlBlock, call: Int, ed: String, mut env: Ottl
             env.extra_metrics.append(nm^)
         return
     if ed == "aggregate_on_attributes" or ed == "aggregate_on_attribute_value":
-        var agg = _want_str(eval_node(blk.arena, blk.arena.kids[call][0], env), "aggregation_function")
-        if agg != "sum" and agg != "max" and agg != "min" and agg != "mean" and agg != "median" and agg != "count":
+        var agg = _want_str(
+            eval_node(blk.arena, blk.arena.kids[call][0], env), "aggregation_function"
+        )
+        if (
+            agg != "sum"
+            and agg != "max"
+            and agg != "min"
+            and agg != "mean"
+            and agg != "median"
+            and agg != "count"
+        ):
             raise Error("ottl: unknown aggregation function " + agg)
         var none = List[String]()
         var scratch = List[String]()
         if ed == "aggregate_on_attributes":
             if m.kind == MetricKind.SUMMARY:
-                raise Error("ottl: aggregate_on_attributes does not support aggregating Summary metrics")
+                raise Error(
+                    "ottl: aggregate_on_attributes does not support aggregating Summary"
+                    " metrics"
+                )
             var av = _opt(blk.arena, call, 1, env)
             if av.kind != AnyValue.EMPTY:
-                _all_point_attrs(m, scratch, True, _str_list(av, "attributes"), "", none, "", 0)
+                _all_point_attrs(
+                    m, scratch, True, _str_list(av, "attributes"), "", none, "", 0
+                )
         else:
-            var at = _want_str(eval_node(blk.arena, blk.arena.kids[call][1], env), "attribute")
-            var vals = _str_list(eval_node(blk.arena, blk.arena.kids[call][2], env), "values")
-            var nv = _want_str(eval_node(blk.arena, blk.arena.kids[call][3], env), "new_value")
+            var at = _want_str(
+                eval_node(blk.arena, blk.arena.kids[call][1], env), "attribute"
+            )
+            var vals = _str_list(
+                eval_node(blk.arena, blk.arena.kids[call][2], env), "values"
+            )
+            var nv = _want_str(
+                eval_node(blk.arena, blk.arena.kids[call][3], env), "new_value"
+            )
             _all_point_attrs(m, scratch, True, none, at, vals, nv, 1)
         _aggregate_metric(m, agg)
         env.metric = m^
@@ -4604,7 +5568,9 @@ def _exec_metric_editor(mut blk: OttlBlock, call: Int, ed: String, mut env: Ottl
     if m.kind == MetricKind.GAUGE or m.kind == MetricKind.SUM:
         for i in range(len(m.number_points)):
             if m.number_points[i].is_int:
-                m.number_points[i].int_value = Int(Float64(m.number_points[i].int_value) * mul)
+                m.number_points[i].int_value = Int(
+                    Float64(m.number_points[i].int_value) * mul
+                )
             else:
                 m.number_points[i].double_value = m.number_points[i].double_value * mul
     else:
@@ -4633,12 +5599,14 @@ def run_block(mut blk: OttlBlock, mut env: OttlEnv) raises -> Bool:
             return False
     for i in range(len(blk.statements)):
         try:
-            if blk.statements[i].where >= 0:
-                if not eval_bool(blk.arena, blk.statements[i].where, env):
+            if blk.statements[i].cond >= 0:
+                if not eval_bool(blk.arena, blk.statements[i].cond, env):
                     continue
             _exec_editor(blk, i, env)
         except e:
             if blk.error_mode == ErrorMode.PROPAGATE:
-                raise Error("transform statement '" + blk.statements[i].text + "': " + String(e))
+                raise Error(
+                    "transform statement '" + blk.statements[i].text + "': " + String(e)
+                )
             blk.errors_ignored += 1
     return True

@@ -73,7 +73,7 @@ comptime GRPC_INTERNAL = 13
 comptime GRPC_UNAVAILABLE = 14
 
 
-trait GrpcHandler(Movable, Deinitable):
+trait GrpcHandler(Deinitable, Movable):
     def on_message(
         mut self,
         path: String,
@@ -163,7 +163,7 @@ def _has_token(value: String, token: String) -> Bool:
 def _error_status(e: Error) -> Tuple[Int, String]:
     var m = String(e)
     if m.startswith("grpc:"):
-        var rest = String(m[byte = 5 :])
+        var rest = String(m[byte=5:])
         var c = rest.find(":")
         if c:
             var code = 0
@@ -191,7 +191,9 @@ struct GrpcServer[H: GrpcHandler](Movable):
     var evicted: Int
     var calls: Int
     var messages: Int
-    var req_encodings: List[String]  # distinct request grpc-encoding values seen ("identity" when absent), for tests and diagnostics
+    var req_encodings: List[
+        String
+    ]  # distinct request grpc-encoding values seen ("identity" when absent), for tests and diagnostics
 
     def __init__(
         out self,
@@ -399,11 +401,15 @@ struct GrpcServer[H: GrpcHandler](Movable):
         if not ctype.startswith("application/grpc"):
             self._reject_http(i, si, 415)
             return
-        if not self.handler.authorize(self.conns[i].streams[si].header("authorization")):
+        if not self.handler.authorize(
+            self.conns[i].streams[si].header("authorization")
+        ):
             self._finish(i, si, 16, "authentication failed")
             return
         self.conns[i].streams[si].path = path
-        self.conns[i].streams[si].call_id = (self.conns[i].serial << 32) | self.conns[i].streams[si].id
+        self.conns[i].streams[si].call_id = (self.conns[i].serial << 32) | self.conns[
+            i
+        ].streams[si].id
         var enc = self.conns[i].streams[si].header("grpc-encoding").lower()
         var seen = enc if enc.byte_length() > 0 else String("identity")
         var known_enc = False
@@ -441,7 +447,9 @@ struct GrpcServer[H: GrpcHandler](Movable):
 
     def _pump_messages(mut self, i: Int, si: Int) raises:
         while not self.conns[i].streams[si].done:
-            var n = len(self.conns[i].streams[si].in_buf) - self.conns[i].streams[si].in_pos
+            var n = (
+                len(self.conns[i].streams[si].in_buf) - self.conns[i].streams[si].in_pos
+            )
             if n < 5:
                 break
             var p = self.conns[i].streams[si].in_pos
@@ -453,28 +461,45 @@ struct GrpcServer[H: GrpcHandler](Movable):
                 | Int(self.conns[i].streams[si].in_buf[p + 4])
             )
             if mlen > self.cfg.max_recv_msg_bytes:
-                self._finish(i, si, GRPC_RESOURCE_EXHAUSTED, "received message larger than max " + String(self.cfg.max_recv_msg_bytes))
+                self._finish(
+                    i,
+                    si,
+                    GRPC_RESOURCE_EXHAUSTED,
+                    "received message larger than max "
+                    + String(self.cfg.max_recv_msg_bytes),
+                )
                 return
             if n < 5 + mlen:
                 break
             var msg = List[UInt8](capacity=mlen)
-            append_bytes(msg, Span(self.conns[i].streams[si].in_buf)[p + 5 : p + 5 + mlen])
+            append_bytes(
+                msg, Span(self.conns[i].streams[si].in_buf)[p + 5 : p + 5 + mlen]
+            )
             self.conns[i].streams[si].in_pos = p + 5 + mlen
             if flag == 1:
                 var qenc = self.conns[i].streams[si].req_enc
                 if qenc.byte_length() == 0:
-                    self._finish(i, si, GRPC_INTERNAL, "compressed message without grpc-encoding")
+                    self._finish(
+                        i, si, GRPC_INTERNAL, "compressed message without grpc-encoding"
+                    )
                     return
                 try:
                     var d: List[UInt8]
                     if qenc == "gzip":
                         d = gzip_decompress(Span(msg), self.cfg.max_recv_msg_bytes)
                     else:
-                        d = zstd_decompress_capped(Span(msg), self.cfg.max_recv_msg_bytes)
+                        d = zstd_decompress_capped(
+                            Span(msg), self.cfg.max_recv_msg_bytes
+                        )
                     msg = d^
                 except e:
                     if String(e).find("exceeds limit"):
-                        self._finish(i, si, GRPC_RESOURCE_EXHAUSTED, "decompressed message too large")
+                        self._finish(
+                            i,
+                            si,
+                            GRPC_RESOURCE_EXHAUSTED,
+                            "decompressed message too large",
+                        )
                     else:
                         self._finish(i, si, GRPC_INTERNAL, "bad compressed message")
                     return
@@ -502,7 +527,9 @@ struct GrpcServer[H: GrpcHandler](Movable):
             if status >= 0:
                 self._finish(i, si, status, "")
         if self.conns[i].streams[si].in_pos > 0:
-            drop_prefix(self.conns[i].streams[si].in_buf, self.conns[i].streams[si].in_pos)
+            drop_prefix(
+                self.conns[i].streams[si].in_buf, self.conns[i].streams[si].in_pos
+            )
             self.conns[i].streams[si].in_pos = 0
 
     def _on_end(mut self, i: Int, si: Int) raises:
@@ -529,7 +556,10 @@ struct GrpcServer[H: GrpcHandler](Movable):
 
     def _cancel(mut self, i: Int, si: Int):
         """Tell the handler a call was aborted (reset, deadline, disconnect)."""
-        if self.conns[i].streams[si].done or self.conns[i].streams[si].path.byte_length() == 0:
+        if (
+            self.conns[i].streams[si].done
+            or self.conns[i].streams[si].path.byte_length() == 0
+        ):
             self.conns[i].streams[si].done = True
             return
         self.conns[i].streams[si].done = True
@@ -573,7 +603,11 @@ struct GrpcServer[H: GrpcHandler](Movable):
         if (rev & (POLLERR | POLLNVAL)) != 0:
             self.conns[i].io.dead = True
             return
-        if self.conns[i].io.handshaking or (rev & (POLLIN | POLLHUP | POLLOUT)) != 0 or self.conns[i].io.has_backlog():
+        if (
+            self.conns[i].io.handshaking
+            or (rev & (POLLIN | POLLHUP | POLLOUT)) != 0
+            or self.conns[i].io.has_backlog()
+        ):
             self.conns[i].io.pump_read()
         if self.conns[i].io.handshaking or self.conns[i].io.dead:
             return
@@ -631,7 +665,10 @@ struct GrpcServer[H: GrpcHandler](Movable):
                 self._service_conn(i, rev)
             else:
                 self.conns[i].flush()
-                if self.conns[i].io.pending_write() > 0 or len(self.conns[i].events) > 0:
+                if (
+                    self.conns[i].io.pending_write() > 0
+                    or len(self.conns[i].events) > 0
+                ):
                     self._process_events(i)
                     self.conns[i].flush()
                     self.conns[i].io.pump_write()
@@ -647,18 +684,33 @@ struct GrpcServer[H: GrpcHandler](Movable):
             if not c_done and not self.conns[i].got_preface:
                 if now - self.conns[i].io.born > self.cfg.h2.handshake_timeout_ms:
                     c_done = True
-            if not c_done and self.conns[i].io.eof and not self.conns[i].io.has_backlog() and len(self.conns[i].events) == 0:
+            if (
+                not c_done
+                and self.conns[i].io.eof
+                and not self.conns[i].io.has_backlog()
+                and len(self.conns[i].events) == 0
+            ):
                 # FUZZ-125: after EOF a leftover partial frame can never complete;
                 # waiting for the idle timeout (120 s) pinned the fd and a
                 # connection slot for every abandoned half-sent request.
-                if self.conns[i].io.unread() == 0 or self.conns[i].io.pending_write() == 0:
+                if (
+                    self.conns[i].io.unread() == 0
+                    or self.conns[i].io.pending_write() == 0
+                ):
                     c_done = True
-            if not c_done and self.conns[i].io.close_after_flush and self.conns[i].io.pending_write() == 0:
+            if (
+                not c_done
+                and self.conns[i].io.close_after_flush
+                and self.conns[i].io.pending_write() == 0
+            ):
                 c_done = True
             if not c_done and self.conns[i].io.handshaking:
                 if now - self.conns[i].io.born > self.cfg.h2.handshake_timeout_ms:
                     c_done = True
-            if not c_done and now - self.conns[i].io.last_active > self.cfg.h2.idle_timeout_ms:
+            if (
+                not c_done
+                and now - self.conns[i].io.last_active > self.cfg.h2.idle_timeout_ms
+            ):
                 if self.conns[i].open_streams() == 0:
                     c_done = True
             if c_done:
@@ -673,7 +725,11 @@ struct GrpcServer[H: GrpcHandler](Movable):
         for i in range(len(self.conns)):
             # only connections that never sent the client preface (half-open
             # or silent); an established client is never evicted
-            if self.conns[i].got_preface or self.conns[i].open_streams() != 0 or self.conns[i].io.pending_write() > 0:
+            if (
+                self.conns[i].got_preface
+                or self.conns[i].open_streams() != 0
+                or self.conns[i].io.pending_write() > 0
+            ):
                 continue
             if self.conns[i].io.handshaking:
                 continue

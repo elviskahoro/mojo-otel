@@ -15,7 +15,9 @@ from mojo_otel.proto.arrow import BatchArrowRecords
 from mojo_otel.sdk.logger import LogExporter
 from mojo_otel.sdk.types import LogGroup, LogRecord, Resource, Scope
 
-comptime LOGS_PATH = "/opentelemetry.proto.experimental.arrow.v1.ArrowLogsService/ArrowLogs"
+comptime LOGS_PATH = (
+    "/opentelemetry.proto.experimental.arrow.v1.ArrowLogsService/ArrowLogs"
+)
 
 
 struct _LogSource(Movable, OtapSource):
@@ -84,8 +86,17 @@ struct OtapLogExporter(LogExporter):
         self.groups.append(LogGroup(resource, self.scope))
         self.pending = 0
         self.stream = OtapStream(
-            host, port, LOGS_PATH, use_tls, ca_file, verify, max_retries,
-            max_inflight, backoff_base_us, backoff_max_us, compression,
+            host,
+            port,
+            LOGS_PATH,
+            use_tls,
+            ca_file,
+            verify,
+            max_retries,
+            max_inflight,
+            backoff_base_us,
+            backoff_max_us,
+            compression,
             at_most_once,
         )
         self.src = _LogSource()

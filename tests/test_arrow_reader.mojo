@@ -9,8 +9,16 @@ truncated streams with an error."""
 from mojo_otel.arrow import *
 from mojo_otel.arrow.reader import ArrowArray, IpcReader
 from mojo_otel.arrow.schema import (
-    K_INT, K_FLOAT64, K_FLOAT32, K_BOOL, K_UTF8, K_BINARY, K_FIXED_BINARY,
-    K_TIMESTAMP, K_STRUCT, K_LIST,
+    K_INT,
+    K_FLOAT64,
+    K_FLOAT32,
+    K_BOOL,
+    K_UTF8,
+    K_BINARY,
+    K_FIXED_BINARY,
+    K_TIMESTAMP,
+    K_STRUCT,
+    K_LIST,
 )
 from mojo_otel.arrow.testing import one_batch_stream
 from mojo_otel.otap.decode.canon import hex
@@ -75,7 +83,15 @@ def check_file(name: String) raises:
         var wl = want.split("\n")
         for i in range(min(len(gl), len(wl))):
             if gl[i] != wl[i]:
-                raise Error(name + " line " + String(i) + ":\n got  " + String(gl[i]) + "\n want " + String(wl[i]))
+                raise Error(
+                    name
+                    + " line "
+                    + String(i)
+                    + ":\n got  "
+                    + String(gl[i])
+                    + "\n want "
+                    + String(wl[i])
+                )
         raise Error(name + ": line counts differ")
     # truncation must raise, never crash
     var errs = 0
@@ -94,7 +110,14 @@ def check_file(name: String) raises:
 
 
 def main() raises:
-    check(sh("mkdir -p /tmp/otapdec_py && python3 -I tests/pyref/gen_ipc_streams.py /tmp/otapdec_py") == 0, "pyarrow generator")
+    check(
+        sh(
+            "mkdir -p /tmp/otapdec_py && python3 -I tests/pyref/gen_ipc_streams.py"
+            " /tmp/otapdec_py"
+        )
+        == 0,
+        "pyarrow generator",
+    )
     check_file("plain")
     print("OTAP-DEC-020 ok")
     check_file("dict_delta")

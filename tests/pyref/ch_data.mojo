@@ -92,7 +92,7 @@ def rich_attrs() -> List[KeyValue]:
     a.append(KeyValue("arr", arr))
     var m = AnyValue.map()
     m.put("zeta", AnyValue(1))
-    m.put("alpha", AnyValue("a\"b"))
+    m.put("alpha", AnyValue('a"b'))
     var sub = AnyValue.map()
     sub.put("k", AnyValue(False))
     sub.put("<&>", AnyValue(0.5))
@@ -119,7 +119,7 @@ def make_logs() -> List[LogGroup]:
             r.span_id = ids(8, i)
             r.flags = 1
         g1.records.append(r^)
-    var u = LogRecord("unicode é中\U0001f600 \"quoted\" \\ \n second line\t<tag>&")
+    var u = LogRecord('unicode é中\U0001f600 "quoted" \\ \n second line\t<tag>&')
     u.time_unix_nano = UInt64(T0 + 5)
     u.severity_text = "DEBUG"
     g1.records.append(u^)
@@ -191,7 +191,9 @@ def make_spans() -> List[SpanGroup]:
         s.attributes = rich_attrs()
         s.status = Status(i % 3, "status é " + String(i) if i % 3 == 2 else "")
         for e in range(i % 3):
-            var ev = SpanEvent("event-" + String(e) + "中", UInt64(T0 + i * 1000 + e * 10))
+            var ev = SpanEvent(
+                "event-" + String(e) + "中", UInt64(T0 + i * 1000 + e * 10)
+            )
             ev.attributes.append(KeyValue("ev.k", AnyValue("v" + String(e))))
             ev.attributes.append(KeyValue("ev.n", AnyValue(e)))
             s.events.append(ev^)
@@ -215,7 +217,9 @@ def make_spans() -> List[SpanGroup]:
 def _num_points(m: Metric, is_int: Bool) -> Metric:
     var mm = m.copy()
     for i in range(4):
-        var p = NumberDataPoint(Float64(i) * 1.25 + 0.5, UInt64(T0 + (i + 1) * 5_000_000_000 + 777))
+        var p = NumberDataPoint(
+            Float64(i) * 1.25 + 0.5, UInt64(T0 + (i + 1) * 5_000_000_000 + 777)
+        )
         if is_int:
             p = NumberDataPoint(i * 10 - 5, UInt64(T0 + (i + 1) * 5_000_000_000 + 777))
         p.start_time_unix_nano = UInt64(T0 + 123)

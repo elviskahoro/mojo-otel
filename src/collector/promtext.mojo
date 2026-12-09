@@ -209,7 +209,12 @@ def parse_prom_text(text: String) raises -> PText:
                     q += 1
                 while q < e and _is_ws(b[q]):
                     q += 1
-                if q < e and (b[q] == 44 or b[q] == 125) and quoted_name and s.name == "":
+                if (
+                    q < e
+                    and (b[q] == 44 or b[q] == 125)
+                    and quoted_name
+                    and s.name == ""
+                ):
                     s.name = lname
                     continue
                 if q >= e or b[q] != 61:

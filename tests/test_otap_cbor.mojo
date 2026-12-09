@@ -16,8 +16,8 @@ def hexs(b: List[UInt8]) -> String:
     var d = "0123456789abcdef"
     var o = String()
     for x in b:
-        o += String(d[byte = Int(x >> 4)])
-        o += String(d[byte = Int(x & 15)])
+        o += String(d[byte=Int(x >> 4)])
+        o += String(d[byte=Int(x & 15)])
     return o^
 
 

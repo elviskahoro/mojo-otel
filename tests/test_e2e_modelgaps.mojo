@@ -57,9 +57,15 @@ from tests.pyref.rand_models import (
     rand_span_groups,
 )
 
-comptime LOGS_PATH = "/opentelemetry.proto.experimental.arrow.v1.ArrowLogsService/ArrowLogs"
-comptime TRACES_PATH = "/opentelemetry.proto.experimental.arrow.v1.ArrowTracesService/ArrowTraces"
-comptime METRICS_PATH = "/opentelemetry.proto.experimental.arrow.v1.ArrowMetricsService/ArrowMetrics"
+comptime LOGS_PATH = (
+    "/opentelemetry.proto.experimental.arrow.v1.ArrowLogsService/ArrowLogs"
+)
+comptime TRACES_PATH = (
+    "/opentelemetry.proto.experimental.arrow.v1.ArrowTracesService/ArrowTraces"
+)
+comptime METRICS_PATH = (
+    "/opentelemetry.proto.experimental.arrow.v1.ArrowMetricsService/ArrowMetrics"
+)
 comptime CAP = "/tmp/modelgaps_cap"
 comptime SEEDS = 6
 
@@ -135,7 +141,9 @@ def wait_lines(path: String, want: Int) raises -> List[String]:
         if len(l) >= want:
             return l^
         sleep_ms(100)
-    raise Error(path + ": " + String(len(lines_of(path))) + " of " + String(want) + " lines")
+    raise Error(
+        path + ": " + String(len(lines_of(path))) + " of " + String(want) + " lines"
+    )
 
 
 def diff(label: String, want: List[String], got: List[String]) raises:
@@ -144,7 +152,9 @@ def diff(label: String, want: List[String], got: List[String]) raises:
         raise Error("FAIL " + label + ": " + d)
 
 
-def post(mut c: HttpClient, port: Int, path: String, body: Span[UInt8, _], ctype: String) raises:
+def post(
+    mut c: HttpClient, port: Int, path: String, body: Span[UInt8, _], ctype: String
+) raises:
     var h = List[String]()
     var r = c.post("http://127.0.0.1:" + String(port) + path, body, ctype, h)
     check(r.status == 200, "POST " + path + " status " + String(r.status))
@@ -189,7 +199,9 @@ def log_pb(body: String, trace_id: List[UInt8], span_id: List[UInt8]) -> List[UI
     return out^
 
 
-def span_pb(name: String, trace_id: List[UInt8], span_id: List[UInt8], parent: List[UInt8]) -> List[UInt8]:
+def span_pb(
+    name: String, trace_id: List[UInt8], span_id: List[UInt8], parent: List[UInt8]
+) -> List[UInt8]:
     var sp = List[UInt8]()
     pb_bytes(sp, 1, trace_id)
     pb_bytes(sp, 2, span_id)
@@ -208,55 +220,122 @@ def test_ids(mut c: HttpClient) raises:
     # JSON: absent / "" / zeros / real
     var z16 = _hexz(16)
     var z8 = _hexz(8)
-    var logs = String('{"resourceLogs":[{"resource":{},"scopeLogs":[{"scope":{"name":"s"},"logRecords":[')
+    var logs = String(
+        '{"resourceLogs":[{"resource":{},"scopeLogs":[{"scope":{"name":"s"},"logRecords":['
+    )
     logs += '{"body":{"stringValue":"absent"}},'
     logs += '{"body":{"stringValue":"empty"},"traceId":"","spanId":""},'
-    logs += '{"body":{"stringValue":"zero"},"traceId":"' + z16 + '","spanId":"' + z8 + '"},'
-    logs += '{"body":{"stringValue":"real"},"traceId":"' + "01" * 16 + '","spanId":"' + "02" * 8 + '"}'
+    logs += (
+        '{"body":{"stringValue":"zero"},"traceId":"' + z16 + '","spanId":"' + z8 + '"},'
+    )
+    logs += (
+        '{"body":{"stringValue":"real"},"traceId":"'
+        + "01" * 16
+        + '","spanId":"'
+        + "02" * 8
+        + '"}'
+    )
     logs += "]}]}]}"
     post_json(c, 15102, "/v1/logs", logs)
-    var spans = String('{"resourceSpans":[{"resource":{},"scopeSpans":[{"scope":{"name":"s"},"spans":[')
+    var spans = String(
+        '{"resourceSpans":[{"resource":{},"scopeSpans":[{"scope":{"name":"s"},"spans":['
+    )
     spans += '{"name":"absent"},'
     spans += '{"name":"empty","traceId":"","spanId":"","parentSpanId":""},'
-    spans += '{"name":"zero","traceId":"' + z16 + '","spanId":"' + z8 + '","parentSpanId":"' + z8 + '"},'
-    spans += '{"name":"real","traceId":"' + "03" * 16 + '","spanId":"' + "04" * 8 + '","parentSpanId":"' + "05" * 8 + '"}'
+    spans += (
+        '{"name":"zero","traceId":"'
+        + z16
+        + '","spanId":"'
+        + z8
+        + '","parentSpanId":"'
+        + z8
+        + '"},'
+    )
+    spans += (
+        '{"name":"real","traceId":"'
+        + "03" * 16
+        + '","spanId":"'
+        + "04" * 8
+        + '","parentSpanId":"'
+        + "05" * 8
+        + '"}'
+    )
     spans += "]}]}]}"
     post_json(c, 15102, "/v1/traces", spans)
     # protobuf: the same, zeros really on the wire
-    post(c, 15102, "/v1/logs", log_pb("pb-zero", _zeros(16), _zeros(8)), "application/x-protobuf")
-    post(c, 15102, "/v1/logs", log_pb("pb-absent", List[UInt8](), List[UInt8]()), "application/x-protobuf")
-    post(c, 15102, "/v1/traces", span_pb("pb-zero", _zeros(16), _zeros(8), _zeros(8)), "application/x-protobuf")
-    post(c, 15102, "/v1/traces", span_pb("pb-absent", List[UInt8](), List[UInt8](), List[UInt8]()), "application/x-protobuf")
+    post(
+        c,
+        15102,
+        "/v1/logs",
+        log_pb("pb-zero", _zeros(16), _zeros(8)),
+        "application/x-protobuf",
+    )
+    post(
+        c,
+        15102,
+        "/v1/logs",
+        log_pb("pb-absent", List[UInt8](), List[UInt8]()),
+        "application/x-protobuf",
+    )
+    post(
+        c,
+        15102,
+        "/v1/traces",
+        span_pb("pb-zero", _zeros(16), _zeros(8), _zeros(8)),
+        "application/x-protobuf",
+    )
+    post(
+        c,
+        15102,
+        "/v1/traces",
+        span_pb("pb-absent", List[UInt8](), List[UInt8](), List[UInt8]()),
+        "application/x-protobuf",
+    )
 
     var real_logs = wait_lines("/tmp/mg_logs_http.jsonl", 3)
     var real_spans = wait_lines("/tmp/mg_traces_http.jsonl", 3)
     # What the real file exporter wrote: no id member for absent / zero ids.
     for i in range(len(real_logs)):
-        check(not ('"' + z16 + '"' in real_logs[i]), "real file exporter wrote a zero id")
+        check(
+            not ('"' + z16 + '"' in real_logs[i]), "real file exporter wrote a zero id"
+        )
     for i in range(len(real_spans)):
-        check(not ('"' + z8 + '"' in real_spans[i]), "real file exporter wrote a zero id")
+        check(
+            not ('"' + z8 + '"' in real_spans[i]), "real file exporter wrote a zero id"
+        )
     var got = decode_logs_json(real_logs[0])
     check(len(got[0].records) == 4, "json logs")
     for k in range(3):
-        check(len(got[0].records[k].trace_id) == 0 and len(got[0].records[k].span_id) == 0, "log id " + String(k))
+        check(
+            len(got[0].records[k].trace_id) == 0
+            and len(got[0].records[k].span_id) == 0,
+            "log id " + String(k),
+        )
     check(len(got[0].records[3].trace_id) == 16, "real log trace id")
     # Our decoders give the same canonical result for the same input.
     diff("logs json in", canon_logs(got), canon_logs(decode_logs_json(logs)))
     var sgot = decode_traces_json(real_spans[0])
     for k in range(3):
         check(
-            len(sgot[0].spans[k].trace_id) == 0 and len(sgot[0].spans[k].span_id) == 0 and len(sgot[0].spans[k].parent_span_id) == 0,
+            len(sgot[0].spans[k].trace_id) == 0
+            and len(sgot[0].spans[k].span_id) == 0
+            and len(sgot[0].spans[k].parent_span_id) == 0,
             "span id " + String(k),
         )
     diff("spans json in", canon_spans(sgot), canon_spans(decode_traces_json(spans)))
     # protobuf: our decoder == the real collector's output for the same bytes
     var pbz = log_pb("pb-zero", _zeros(16), _zeros(8))
     var g = decode_logs_request(Span(pbz))
-    check(len(g[0].records[0].trace_id) == 0 and len(g[0].records[0].span_id) == 0, "pb log zero ids")
+    check(
+        len(g[0].records[0].trace_id) == 0 and len(g[0].records[0].span_id) == 0,
+        "pb log zero ids",
+    )
     var sp = span_pb("pb-zero", _zeros(16), _zeros(8), _zeros(8))
     var sg = decode_traces_request(Span(sp))
     check(
-        len(sg[0].spans[0].trace_id) == 0 and len(sg[0].spans[0].span_id) == 0 and len(sg[0].spans[0].parent_span_id) == 0,
+        len(sg[0].spans[0].trace_id) == 0
+        and len(sg[0].spans[0].span_id) == 0
+        and len(sg[0].spans[0].parent_span_id) == 0,
         "pb span zero ids",
     )
     print("E2E-GAP-001 ok: absent, empty and zero ids are one thing everywhere")
@@ -300,7 +379,10 @@ def send_ours(mut c: HttpClient) raises:
     ls.send_all(lsrc, sizes)
     ts.send_all(tsrc, sizes)
     ms.send_all(msrc, sizes)
-    check(ls.dropped == 0 and ts.dropped == 0 and ms.dropped == 0, "real receiver rejected a batch")
+    check(
+        ls.dropped == 0 and ts.dropped == 0 and ms.dropped == 0,
+        "real receiver rejected a batch",
+    )
 
     var got_l = List[LogGroup]()
     for t in wait_lines("/tmp/mg_logs_arrow.jsonl", nbatch):
@@ -323,7 +405,11 @@ def send_ours(mut c: HttpClient) raises:
     ls.shutdown()
     ts.shutdown()
     ms.shutdown()
-    print("E2E-GAP-002 ok:", nbatch, "batches per signal through the real otelarrow receiver")
+    print(
+        "E2E-GAP-002 ok:",
+        nbatch,
+        "batches per signal through the real otelarrow receiver",
+    )
 
 
 def strip_metrics(mut gs: List[MetricGroup]):
@@ -377,9 +463,7 @@ def wait_captured(sig: String, want: Int) raises:
     raise Error(sig + ": fewer than " + String(want) + " batches captured")
 
 
-def state_for(
-    sid: Int, mut sids: List[Int], mut states: List[OtapDecodeState]
-) -> Int:
+def state_for(sid: Int, mut sids: List[Int], mut states: List[OtapDecodeState]) -> Int:
     for k in range(len(sids)):
         if sids[k] == sid:
             return k
@@ -445,7 +529,9 @@ def test_real_exporter(mut c: HttpClient) raises:
         for g in range(len(gs)):
             got_m.append(gs[g].copy())
     diff("real->ours metrics", canon_metrics(sent_metrics), canon_metrics(got_m))
-    print("E2E-GAP-003 ok:", nbatch, "batches per signal from the real otelarrow exporter")
+    print(
+        "E2E-GAP-003 ok:", nbatch, "batches per signal from the real otelarrow exporter"
+    )
 
 
 def test_negative_duration() raises:
@@ -490,13 +576,20 @@ def test_negative_duration() raises:
 def main() raises:
     check(sh("bash scripts/fetch_otelcol.sh") == 0, "fetch collector")
     _ = sh("rm -f /tmp/mg_*.jsonl; rm -rf " + CAP + " && mkdir -p " + CAP)
-    _ = sh("mojo run -I build -I . tests/pyref/zstd_capture.mojo " + CAP + " 15103 280 > /tmp/mg_cap.log 2>&1 &")
+    _ = sh(
+        "mojo run -I build -I . tests/pyref/zstd_capture.mojo "
+        + CAP
+        + " 15103 280 > /tmp/mg_cap.log 2>&1 &"
+    )
     for _ in range(900):
         if sh("test -f " + CAP + "/ready") == 0:
             break
         sleep_ms(100)
     check(sh("test -f " + CAP + "/ready") == 0, "capture server did not start")
-    _ = sh("build/otelcol/otelcol-contrib --config tests/pyref/otelcol_modelgaps.yaml > /tmp/mg_col.log 2>&1 & echo $! > /tmp/mg_col.pid")
+    _ = sh(
+        "build/otelcol/otelcol-contrib --config tests/pyref/otelcol_modelgaps.yaml >"
+        " /tmp/mg_col.log 2>&1 & echo $! > /tmp/mg_col.pid"
+    )
     var up = False
     for _ in range(100):
         if sh("grep -q 'Everything is ready' /tmp/mg_col.log") == 0:

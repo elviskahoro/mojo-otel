@@ -19,7 +19,10 @@ def main() raises:
     _ = sh("rm -rf /tmp/mo_srv_e2e && mkdir -p /tmp/mo_srv_e2e")
     var h = HttpServer[TestHttp](TestHttp("/tmp/mo_srv_e2e/http_"), "127.0.0.1", 14477)
     var g = GrpcServer[TestGrpc](TestGrpc("/tmp/mo_srv_e2e/grpc_"), "127.0.0.1", 14478)
-    _ = sh("build/otelcol/otelcol-contrib --config tests/pyref/otelcol_server.yaml > /tmp/mo_srv_e2e/col.log 2>&1 & echo $! > /tmp/mo_srv_e2e/col.pid")
+    _ = sh(
+        "build/otelcol/otelcol-contrib --config tests/pyref/otelcol_server.yaml >"
+        " /tmp/mo_srv_e2e/col.log 2>&1 & echo $! > /tmp/mo_srv_e2e/col.pid"
+    )
     var up = False
     for _i in range(100):
         if sh("grep -q 'Everything is ready' /tmp/mo_srv_e2e/col.log") == 0:
@@ -42,7 +45,11 @@ def main() raises:
             ex.emit(r^)
         ex.flush()
         var t0 = now_ms()
-        while (h.handler.saved < 2 or g.handler.saved < 2 or h.handler.saved + g.handler.saved < 20) and now_ms() - t0 < 30000:
+        while (
+            h.handler.saved < 2
+            or g.handler.saved < 2
+            or h.handler.saved + g.handler.saved < 20
+        ) and now_ms() - t0 < 30000:
             var fds = List[PollFd]()
             h.fds(fds)
             g.fds(fds)
@@ -59,8 +66,22 @@ def main() raises:
     h.close()
     g.close()
     check(ok, "export phase failed")
-    check(http_saved >= 1 and grpc_saved >= 1, "received http=" + String(http_saved) + " grpc=" + String(grpc_saved))
-    check(sh("python3 -I tests/pyref/check_srv_e2e.py /tmp/mo_srv_e2e/http_ " + String(N)) == 0, "E2E-SRV-001 otlphttp bytes")
-    check(sh("python3 -I tests/pyref/check_srv_e2e.py /tmp/mo_srv_e2e/grpc_ " + String(N)) == 0, "E2E-SRV-002 otlp grpc bytes")
-    check(sh("grep -q 'gz=1' /tmp/mo_srv_e2e/http_0.meta") == 0, "http body arrived gzipped")
+    check(
+        http_saved >= 1 and grpc_saved >= 1,
+        "received http=" + String(http_saved) + " grpc=" + String(grpc_saved),
+    )
+    check(
+        sh("python3 -I tests/pyref/check_srv_e2e.py /tmp/mo_srv_e2e/http_ " + String(N))
+        == 0,
+        "E2E-SRV-001 otlphttp bytes",
+    )
+    check(
+        sh("python3 -I tests/pyref/check_srv_e2e.py /tmp/mo_srv_e2e/grpc_ " + String(N))
+        == 0,
+        "E2E-SRV-002 otlp grpc bytes",
+    )
+    check(
+        sh("grep -q 'gz=1' /tmp/mo_srv_e2e/http_0.meta") == 0,
+        "http body arrived gzipped",
+    )
     print("test_e2e_server: all passed")

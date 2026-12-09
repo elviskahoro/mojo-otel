@@ -147,7 +147,11 @@ struct OtapStream(Movable):
         """max_stream_lifetime: close the stream gracefully (half-close, wait
         for the server's status) so the server sees a clean end; the next send
         opens a fresh stream."""
-        if self.max_lifetime_ms > 0 and self.channel and mono_ms() - self.started_ms >= self.max_lifetime_ms:
+        if (
+            self.max_lifetime_ms > 0
+            and self.channel
+            and mono_ms() - self.started_ms >= self.max_lifetime_ms
+        ):
             try:
                 self.channel.value().close_send()
                 self.channel.value().wait_status()
@@ -165,8 +169,13 @@ struct OtapStream(Movable):
         if self.channel:
             return
         var ch = GrpcChannel(
-            self.host, self.port, self.use_tls, self.verify, self.ca_file,
-            timeout_secs=self.timeout_secs, compression=self.compression,
+            self.host,
+            self.port,
+            self.use_tls,
+            self.verify,
+            self.ca_file,
+            timeout_secs=self.timeout_secs,
+            compression=self.compression,
         )
         ch.start_call(self.path, 0, self.metadata)
         self.started_ms = mono_ms()
@@ -198,9 +207,7 @@ struct OtapStream(Movable):
                 var inflight_id = List[Int64]()
                 var stop_sending = False
                 while True:
-                    while (
-                        not stop_sending and len(inflight_idx) < self.max_inflight
-                    ):
+                    while not stop_sending and len(inflight_idx) < self.max_inflight:
                         while ptr < n and done[ptr]:
                             ptr += 1
                         if ptr >= n:

@@ -26,8 +26,13 @@ def lines(text: String) -> List[String]:
 
 def run_cfg(receiver: String, signal: String, outp: String) raises:
     var cfg = parse_config(
-        "receivers:\n  testdata:\n" + receiver + "\nexporters:\n  file:\n    path: " + outp
-        + "\nservice:\n  pipelines:\n    " + signal + ":\n      receivers: [testdata]\n      exporters: [file]\n"
+        "receivers:\n  testdata:\n"
+        + receiver
+        + "\nexporters:\n  file:\n    path: "
+        + outp
+        + "\nservice:\n  pipelines:\n    "
+        + signal
+        + ":\n      receivers: [testdata]\n      exporters: [file]\n"
     )
     check(len(cfg.errors) == 0, cfg.error_text())
     var c = Collector.build(cfg)
@@ -61,18 +66,32 @@ def logs_pb() -> List[UInt8]:
 def main() raises:
     _ = sh("rm -rf " + W + " && mkdir -p " + W)
     # a source file written by our own file exporter (generator mode still works)
-    run_cfg("    logs: 7\n    traces: 3\n    metrics: 2\n    records_per_batch: 3", "logs", W + "/g_logs.jsonl")
+    run_cfg(
+        "    logs: 7\n    traces: 3\n    metrics: 2\n    records_per_batch: 3",
+        "logs",
+        W + "/g_logs.jsonl",
+    )
     var gl = read_text(W + "/g_logs.jsonl")
     check(len(lines(gl)) == 3, "generator batches (3+3+1): " + String(len(lines(gl))))
 
     # COL-1000 JSON lines round trip, signal auto-detected from the keys
-    run_cfg("    path: " + W + "/g_logs.jsonl\n    interval: 1ms", "logs", W + "/o1.jsonl")
+    run_cfg(
+        "    path: " + W + "/g_logs.jsonl\n    interval: 1ms", "logs", W + "/o1.jsonl"
+    )
     check(read_text(W + "/o1.jsonl") == gl, "COL-1000 JSON-lines round trip")
     # a plain pretty-printed body
     with open(W + "/body.json", "w") as f:
-        f.write('{\n "resourceLogs": [{\n  "resource": {"attributes": [{"key": "service.name", "value": {"stringValue": "p"}}]},\n  "scopeLogs": [{"logRecords": [{"timeUnixNano": "5", "body": {"stringValue": "pretty"}}]}]\n }]\n}\n')
+        f.write(
+            '{\n "resourceLogs": [{\n  "resource": {"attributes": [{"key":'
+            ' "service.name", "value": {"stringValue": "p"}}]},\n  "scopeLogs":'
+            ' [{"logRecords": [{"timeUnixNano": "5", "body": {"stringValue":'
+            ' "pretty"}}]}]\n }]\n}\n'
+        )
     run_cfg("    path: " + W + "/body.json", "logs", W + "/o2.jsonl")
-    check(count_substr(read_text(W + "/o2.jsonl"), '"stringValue":"pretty"') == 1, "COL-1000 pretty body")
+    check(
+        count_substr(read_text(W + "/o2.jsonl"), '"stringValue":"pretty"') == 1,
+        "COL-1000 pretty body",
+    )
 
     # COL-1001 protobuf: one request per file, and a delimited stream
     var pb = logs_pb()
@@ -87,18 +106,42 @@ def main() raises:
     with open(W + "/two.pbd", "w") as f:
         f.write_bytes(stream)
     run_cfg("    path: " + W + "/one.pb\n    signal: logs", "logs", W + "/o3.jsonl")
-    check(count_substr(read_text(W + "/o3.jsonl"), "pb line") == 3, "COL-1001 single pb")
+    check(
+        count_substr(read_text(W + "/o3.jsonl"), "pb line") == 3, "COL-1001 single pb"
+    )
     run_cfg("    path: " + W + "/two.pbd\n    signal: logs", "logs", W + "/o4.jsonl")
-    check(count_substr(read_text(W + "/o4.jsonl"), "pb line 2") == 2, "COL-1001 delimited pb")
+    check(
+        count_substr(read_text(W + "/o4.jsonl"), "pb line 2") == 2,
+        "COL-1001 delimited pb",
+    )
 
     # COL-1002 glob, loop
-    run_cfg("    paths: [\"" + W + "/*.pb\", \"" + W + "/*.pbd\"]\n    signal: logs\n    loop: 3", "logs", W + "/o5.jsonl")
-    check(count_substr(read_text(W + "/o5.jsonl"), "pb line 0") == 9, "COL-1002 glob + loop 3 (3 requests x 3)")
+    run_cfg(
+        '    paths: ["'
+        + W
+        + '/*.pb", "'
+        + W
+        + '/*.pbd"]\n    signal: logs\n    loop: 3',
+        "logs",
+        W + "/o5.jsonl",
+    )
+    check(
+        count_substr(read_text(W + "/o5.jsonl"), "pb line 0") == 9,
+        "COL-1002 glob + loop 3 (3 requests x 3)",
+    )
 
     # COL-1003 rewrite_now
-    run_cfg("    path: " + W + "/one.pb\n    signal: logs\n    timestamps: rewrite_now", "logs", W + "/o6.jsonl")
+    run_cfg(
+        "    path: " + W + "/one.pb\n    signal: logs\n    timestamps: rewrite_now",
+        "logs",
+        W + "/o6.jsonl",
+    )
     var o6 = read_text(W + "/o6.jsonl")
-    check(find_at(o6, '"timeUnixNano":"17') >= 0 and find_at(o6, "1700000000000000000") < 0, "COL-1003 rewritten: " + o6)
+    check(
+        find_at(o6, '"timeUnixNano":"17') >= 0
+        and find_at(o6, "1700000000000000000") < 0,
+        "COL-1003 rewritten: " + o6,
+    )
 
     # COL-1004 config and input errors
     var bads = List[String]()

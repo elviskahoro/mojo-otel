@@ -7,5 +7,8 @@ from tests.pyref.ottl_corpus_run import run_corpus
 
 
 def main() raises:
-    run_corpus(" tests/pyref/ottl_corpus/semconv.yaml tests/pyref/ottl_corpus/span_kind.yaml", "semconv")
+    run_corpus(
+        " tests/pyref/ottl_corpus/semconv.yaml tests/pyref/ottl_corpus/span_kind.yaml",
+        "semconv",
+    )
     print("COL-1390 semconv ok")

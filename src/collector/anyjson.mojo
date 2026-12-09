@@ -45,7 +45,12 @@ struct _JP:
         self.i = 0
 
     def ws(mut self):
-        while self.i < len(self.b) and (self.b[self.i] == 32 or self.b[self.i] == 9 or self.b[self.i] == 10 or self.b[self.i] == 13):
+        while self.i < len(self.b) and (
+            self.b[self.i] == 32
+            or self.b[self.i] == 9
+            or self.b[self.i] == 10
+            or self.b[self.i] == 13
+        ):
             self.i += 1
 
     def fail(self, what: String) -> Error:
@@ -97,7 +102,11 @@ struct _JP:
                 elif e == 117:
                     var cp = self.hex4()
                     if cp >= 0xD800 and cp < 0xDC00:
-                        if self.i + 1 < len(self.b) and self.b[self.i] == 92 and self.b[self.i + 1] == 117:
+                        if (
+                            self.i + 1 < len(self.b)
+                            and self.b[self.i] == 92
+                            and self.b[self.i + 1] == 117
+                        ):
                             var save = self.i
                             self.i += 2
                             var lo = self.hex4()
@@ -127,14 +136,18 @@ struct _JP:
         if self.b[self.i] == 48:
             self.i += 1
         elif self.b[self.i] >= 49 and self.b[self.i] <= 57:
-            while self.i < len(self.b) and self.b[self.i] >= 48 and self.b[self.i] <= 57:
+            while (
+                self.i < len(self.b) and self.b[self.i] >= 48 and self.b[self.i] <= 57
+            ):
                 self.i += 1
         else:
             raise self.fail("bad number")
         if self.i < len(self.b) and self.b[self.i] == 46:
             self.i += 1
             var n = 0
-            while self.i < len(self.b) and self.b[self.i] >= 48 and self.b[self.i] <= 57:
+            while (
+                self.i < len(self.b) and self.b[self.i] >= 48 and self.b[self.i] <= 57
+            ):
                 self.i += 1
                 n += 1
             if n == 0:
@@ -144,7 +157,9 @@ struct _JP:
             if self.i < len(self.b) and (self.b[self.i] == 43 or self.b[self.i] == 45):
                 self.i += 1
             var n = 0
-            while self.i < len(self.b) and self.b[self.i] >= 48 and self.b[self.i] <= 57:
+            while (
+                self.i < len(self.b) and self.b[self.i] >= 48 and self.b[self.i] <= 57
+            ):
                 self.i += 1
                 n += 1
             if n == 0:
@@ -275,7 +290,12 @@ def go_json_string(s: String, escape_html: Bool = True) -> String:
                 out.append(x)
             out.append(digits[Int(c >> 4)])
             out.append(digits[Int(c & 15)])
-        elif c == 0xE2 and i + 2 < len(b) and b[i + 1] == 0x80 and (b[i + 2] == 0xA8 or b[i + 2] == 0xA9):
+        elif (
+            c == 0xE2
+            and i + 2 < len(b)
+            and b[i + 1] == 0x80
+            and (b[i + 2] == 0xA8 or b[i + 2] == 0xA9)
+        ):
             for x in ("\\u2028" if b[i + 2] == 0xA8 else "\\u2029").as_bytes():
                 out.append(x)
             i += 2
@@ -287,7 +307,9 @@ def go_json_string(s: String, escape_html: Bool = True) -> String:
 
 
 def _b64(data: List[UInt8]) -> String:
-    var t = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/".as_bytes()
+    var t = (
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/".as_bytes()
+    )
     var out = List[UInt8]()
     var i = 0
     var n = len(data)
@@ -339,7 +361,11 @@ def any_to_json(v: AnyValue, escape_html: Bool = True) -> String:
     for n in range(len(idx)):
         if n > 0:
             out += ","
-        out += go_json_string(v.keys[idx[n]], escape_html) + ":" + any_to_json(v.items[idx[n]][], escape_html)
+        out += (
+            go_json_string(v.keys[idx[n]], escape_html)
+            + ":"
+            + any_to_json(v.items[idx[n]][], escape_html)
+        )
     return out + "}"
 
 

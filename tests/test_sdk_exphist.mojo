@@ -23,7 +23,16 @@ def ints(l: List[UInt64]) -> String:
     return s + "]"
 
 
-def run_case(name: String, seed: Int, n: Int, emin: Int, ecount: Int, max_size: Int, max_scale: Int, zt: Float64) raises:
+def run_case(
+    name: String,
+    seed: Int,
+    n: Int,
+    emin: Int,
+    ecount: Int,
+    max_size: Int,
+    max_scale: Int,
+    zt: Float64,
+) raises:
     var p = MeterProvider()
     var v = View("lat")
     v.exponential_histogram(max_size, max_scale, zt)
@@ -38,12 +47,26 @@ def run_case(name: String, seed: Int, n: Int, emin: Int, ecount: Int, max_size: 
     var js = String('{"scale":') + String(pt.scale) + ',"zero":' + String(pt.zero_count)
     js += ',"count":' + String(pt.count) + ',"sum":' + String(pt.sum)
     js += ',"min":' + String(pt.min) + ',"max":' + String(pt.max)
-    js += ',"pos_offset":' + String(pt.positive.offset) + ',"pos":' + ints(pt.positive.bucket_counts)
-    js += ',"neg_offset":' + String(pt.negative.offset) + ',"neg":' + ints(pt.negative.bucket_counts) + "}"
+    js += (
+        ',"pos_offset":'
+        + String(pt.positive.offset)
+        + ',"pos":'
+        + ints(pt.positive.bucket_counts)
+    )
+    js += (
+        ',"neg_offset":'
+        + String(pt.negative.offset)
+        + ',"neg":'
+        + ints(pt.negative.bucket_counts)
+        + "}"
+    )
     var path = "/tmp/exph_" + name + ".json"
     with open(path, "w") as f:
         f.write(js)
-    check(sh("python3 -I tests/pyref/check_exphist.py " + name + " " + path) == 0, "python reference mismatch: " + name)
+    check(
+        sh("python3 -I tests/pyref/check_exphist.py " + name + " " + path) == 0,
+        "python reference mismatch: " + name,
+    )
 
 
 def main() raises:
@@ -77,8 +100,16 @@ def main() raises:
     var pt = s.to_point(5)
     check(pt.positive.offset == -1, "pos offset")
     # 1 -> -1, 2 -> 0, 3 -> 1, 100 -> 6
-    check(len(pt.positive.bucket_counts) == 8 and pt.positive.bucket_counts[0] == 1 and pt.positive.bucket_counts[7] == 1, "pos counts")
-    check(pt.negative.offset == -1 and len(pt.negative.bucket_counts) == 4, "neg window (-1 -> -1, -8 -> 2)")
+    check(
+        len(pt.positive.bucket_counts) == 8
+        and pt.positive.bucket_counts[0] == 1
+        and pt.positive.bucket_counts[7] == 1,
+        "pos counts",
+    )
+    check(
+        pt.negative.offset == -1 and len(pt.negative.bucket_counts) == 4,
+        "neg window (-1 -> -1, -8 -> 2)",
+    )
     check(pt.zero_threshold == 0.5, "zero threshold")
     print("SDK-EXPH-003 ok")
     # 004: max_size 4, scale 0: values 1,2,4,8 -> idx -1..2 fit; 16 -> idx 3 forces scale -1
@@ -89,7 +120,14 @@ def main() raises:
     t.record(16.0)
     check(t.scale == -1, "reduced to -1")
     # idx at -1: 1->-1, 2->0, 4->0, 8->1, 16->1  (>>1): -1:1, 0:2, 1:2
-    check(t.pos_offset == -1 and len(t.pos) == 3 and t.pos[0] == 1 and t.pos[1] == 2 and t.pos[2] == 2, "merged buckets")
+    check(
+        t.pos_offset == -1
+        and len(t.pos) == 3
+        and t.pos[0] == 1
+        and t.pos[1] == 2
+        and t.pos[2] == 2,
+        "merged buckets",
+    )
     check(t.count == 5, "count")
     print("SDK-EXPH-004 ok")
     # 005
@@ -108,10 +146,18 @@ def main() raises:
     var h = p.meter("t").histogram(p, "d")
     h.record(p, 3.0)
     var m1 = p.collect()
-    check(m1[0].exp_histogram_points[0].count == 1 and m1[0].temporality == Temporality.DELTA, "delta first")
+    check(
+        m1[0].exp_histogram_points[0].count == 1
+        and m1[0].temporality == Temporality.DELTA,
+        "delta first",
+    )
     h.record(p, 5.0)
     var m2 = p.collect()
-    check(m2[0].exp_histogram_points[0].count == 1 and m2[0].exp_histogram_points[0].sum == 5.0, "delta resets")
+    check(
+        m2[0].exp_histogram_points[0].count == 1
+        and m2[0].exp_histogram_points[0].sum == 5.0,
+        "delta resets",
+    )
     var p2 = MeterProvider()
     var v2 = View("c")
     v2.exponential_histogram()
@@ -121,5 +167,9 @@ def main() raises:
     _ = p2.collect()
     h2.record(p2, 5.0)
     var m3 = p2.collect()
-    check(m3[0].exp_histogram_points[0].count == 2 and m3[0].exp_histogram_points[0].sum == 8.0, "cumulative keeps")
+    check(
+        m3[0].exp_histogram_points[0].count == 2
+        and m3[0].exp_histogram_points[0].sum == 8.0,
+        "cumulative keeps",
+    )
     print("SDK-EXPH-006 ok")

@@ -11,7 +11,10 @@ from tests.pyref.harness import check, sh, sleep_ms
 def main() raises:
     check(sh("bash scripts/fetch_otelcol.sh") == 0, "fetch collector")
     _ = sh("rm -f /tmp/otelcol_out.jsonl")
-    _ = sh("build/otelcol/otelcol-contrib --config tests/pyref/otelcol.yaml > /tmp/otelcol.log 2>&1 & echo $! > /tmp/otelcol.pid")
+    _ = sh(
+        "build/otelcol/otelcol-contrib --config tests/pyref/otelcol.yaml >"
+        " /tmp/otelcol.log 2>&1 & echo $! > /tmp/otelcol.pid"
+    )
     var up = False
     for _i in range(100):
         if sh("grep -q 'Everything is ready' /tmp/otelcol.log") == 0:
@@ -40,7 +43,9 @@ def main() raises:
     ex.shutdown()
     var good = ex.exported == 24 and ex.dropped == 0 and ex.reconnects == 0
     sleep_ms(1500)
-    var rc = sh("python3 -I tests/pyref/check_collector_out.py /tmp/otelcol_out.jsonl 10 14")
+    var rc = sh(
+        "python3 -I tests/pyref/check_collector_out.py /tmp/otelcol_out.jsonl 10 14"
+    )
     _ = sh("kill $(cat /tmp/otelcol.pid) 2>/dev/null")
     check(good, "exporter counters")
     check(rc == 0, "collector output mismatch; see /tmp/otelcol.log")

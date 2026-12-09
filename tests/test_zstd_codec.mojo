@@ -61,12 +61,12 @@ def check_sizes() raises:
             _write("/tmp/zstd_t_plain.bin", d)
             var res = _py(
                 "import zstandard as z;"
-                "d=open(\"/tmp/zstd_t_plain.bin\",\"rb\").read();"
-                "c=open(\"/tmp/zstd_t_ours.zst\",\"rb\").read();"
+                'd=open("/tmp/zstd_t_plain.bin","rb").read();'
+                'c=open("/tmp/zstd_t_ours.zst","rb").read();'
                 "assert z.ZstdDecompressor().decompressobj().decompress(c)==d;"
                 "w=z.ZstdCompressor(level=3,write_content_size=False).compressobj();"
-                "open(\"/tmp/zstd_t_py.zst\",\"wb\").write(w.compress(d)+w.flush());"
-                "print(\"ok\")"
+                'open("/tmp/zstd_t_py.zst","wb").write(w.compress(d)+w.flush());'
+                'print("ok")'
             )
             assert_true("ok" in res)
             var pyc = _read("/tmp/zstd_t_py.zst")

@@ -386,7 +386,11 @@ def decode_metrics_batch(
             raise Error("unknown metric_type " + String(t))
         m.description = desc.string(r)
         m.unit = unit.string(r)
-        if t == MetricKind.SUM or t == MetricKind.HISTOGRAM or t == MetricKind.EXP_HISTOGRAM:
+        if (
+            t == MetricKind.SUM
+            or t == MetricKind.HISTOGRAM
+            or t == MetricKind.EXP_HISTOGRAM
+        ):
             m.temporality = temp.int(r)
         if t == MetricKind.SUM:
             m.is_monotonic = mono.bool(r)

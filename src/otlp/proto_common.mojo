@@ -311,9 +311,7 @@ def rd_tag(
     wt = Int(t & 7)
 
 
-def rd_len(
-    data: Span[UInt8, _], mut pos: Int, end: Int, mut s: Int, mut e: Int
-) raises:
+def rd_len(data: Span[UInt8, _], mut pos: Int, end: Int, mut s: Int, mut e: Int) raises:
     """Read a length prefix; the payload window is `[s, e)` and `pos` moves
     past it."""
     var n = rd_varint(data, pos, end)
@@ -507,9 +505,7 @@ def decode_any_value(
                     var c = 0
                     var d = 0
                     rd_len(data, p, b, c, d)
-                    v.items.append(
-                        ArcPointer(decode_any_value(data, c, d, depth + 1))
-                    )
+                    v.items.append(ArcPointer(decode_any_value(data, c, d, depth + 1)))
                 else:
                     rd_skip(data, p, b, w2)
         elif f == 6 and wt == WT_LEN:
@@ -584,9 +580,7 @@ def decode_attr(
     attrs.append(decode_key_value(data, a, b))
 
 
-def decode_resource(
-    data: Span[UInt8, _], s: Int, e: Int, mut r: Resource
-) raises:
+def decode_resource(data: Span[UInt8, _], s: Int, e: Int, mut r: Resource) raises:
     var pos = s
     while pos < e:
         var f = 0

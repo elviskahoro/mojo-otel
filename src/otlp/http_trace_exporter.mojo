@@ -36,8 +36,16 @@ struct HttpTraceExporter(Movable, SpanExporter):
         proxy: String = "",
     ):
         self.sender = HttpSender(
-            endpoint, max_retries, ca_file, verify, backoff_base_us,
-            backoff_max_us, retry_after_cap_us, compression, keep_alive, proxy,
+            endpoint,
+            max_retries,
+            ca_file,
+            verify,
+            backoff_base_us,
+            backoff_max_us,
+            retry_after_cap_us,
+            compression,
+            keep_alive,
+            proxy,
         )
         self.batch_size = batch_size
         self.groups = List[SpanGroup]()

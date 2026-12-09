@@ -20,5 +20,8 @@ def main() raises:
         print("SKIP: needs MOJO_OTELCOL_BIN")
         return
     check(sh("bash scripts/fetch_otelcol.sh") == 0, "fetch collector")
-    check(sh("python3 -I tests/pyref/fwd_check.py /tmp/col_fwd") == 0, "COL-1600..1606 http_forwarder vs the real collector (see output above)")
+    check(
+        sh("python3 -I tests/pyref/fwd_check.py /tmp/col_fwd") == 0,
+        "COL-1600..1606 http_forwarder vs the real collector (see output above)",
+    )
     print("COL-1600..1606 ok")

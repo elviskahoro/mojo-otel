@@ -15,7 +15,19 @@ from tests.pyref.harness import check, sh, sleep_ms
 
 def run(port: Int, script: String, name: String) raises:
     _ = sh("rm -rf /tmp/mo_retry_" + name)
-    _ = sh("python3 -I tests/pyref/otlp_http_retry_server.py " + String(port) + " /tmp/mo_retry_" + name + "/out '" + script + "' >/tmp/mo_retry_" + name + ".log 2>&1 & echo $! > /tmp/mo_retry_" + name + ".pid")
+    _ = sh(
+        "python3 -I tests/pyref/otlp_http_retry_server.py "
+        + String(port)
+        + " /tmp/mo_retry_"
+        + name
+        + "/out '"
+        + script
+        + "' >/tmp/mo_retry_"
+        + name
+        + ".log 2>&1 & echo $! > /tmp/mo_retry_"
+        + name
+        + ".pid"
+    )
     sleep_ms(1200)
 
 
@@ -51,12 +63,19 @@ def main() raises:
     print("OTLP-RETRY-002 ok")
 
     run(18213, "503,503,200", "c")
-    var e3 = HttpLogExporter("http://127.0.0.1:18213", res, backoff_base_us=60000, backoff_max_us=500000)
+    var e3 = HttpLogExporter(
+        "http://127.0.0.1:18213", res, backoff_base_us=60000, backoff_max_us=500000
+    )
     ms = one(e3)
     stop("c")
     check(e3.exported == 1 and e3.dropped == 0, "RETRY-003 counters")
-    check(ms >= 80, "RETRY-003 backoff slept " + String(ms) + " ms")  # >= 30+60 ms (jitter halves)
-    check(sh("test \"$(cat /tmp/mo_retry_c/out/requests)\" = 3") == 0, "RETRY-003 request count")
+    check(
+        ms >= 80, "RETRY-003 backoff slept " + String(ms) + " ms"
+    )  # >= 30+60 ms (jitter halves)
+    check(
+        sh('test "$(cat /tmp/mo_retry_c/out/requests)" = 3') == 0,
+        "RETRY-003 request count",
+    )
     print("OTLP-RETRY-003 ok")
 
     run(18214, "503", "d")
@@ -64,12 +83,20 @@ def main() raises:
     _ = one(e4)
     stop("d")
     check(e4.exported == 0 and e4.dropped == 1, "RETRY-004 counters")
-    check(sh("test \"$(cat /tmp/mo_retry_d/out/requests)\" = 3") == 0, "RETRY-004 request count")
+    check(
+        sh('test "$(cat /tmp/mo_retry_d/out/requests)" = 3') == 0,
+        "RETRY-004 request count",
+    )
     print("OTLP-RETRY-004 ok")
 
     # Retry-After HTTP-date 4 s ahead.
     _ = sh("rm -rf /tmp/mo_retry_e")
-    _ = sh("python3 -I tests/pyref/otlp_http_retry_server.py 18215 /tmp/mo_retry_e/out \"429:$(python3 -I -c \"import time;print(time.strftime('%a, %d %b %Y %H:%M:%S GMT',time.gmtime(time.time()+4)))\"),200\" >/tmp/mo_retry_e.log 2>&1 & echo $! > /tmp/mo_retry_e.pid")
+    _ = sh(
+        "python3 -I tests/pyref/otlp_http_retry_server.py 18215 /tmp/mo_retry_e/out"
+        ' "429:$(python3 -I -c "import time;print(time.strftime(\'%a, %d %b %Y %H:%M:%S'
+        ' GMT\',time.gmtime(time.time()+4)))"),200" >/tmp/mo_retry_e.log 2>&1 & echo $!'
+        " > /tmp/mo_retry_e.pid"
+    )
     sleep_ms(1200)
     var e5 = HttpLogExporter("http://127.0.0.1:18215", res, retry_after_cap_us=10000000)
     ms = one(e5)
@@ -80,10 +107,17 @@ def main() raises:
 
     # A date in the past means retry immediately (no multi-second wait).
     _ = sh("rm -rf /tmp/mo_retry_f")
-    _ = sh("python3 -I tests/pyref/otlp_http_retry_server.py 18216 /tmp/mo_retry_f/out \"503:Sun, 06 Nov 1994 08:49:37 GMT,200\" >/tmp/mo_retry_f.log 2>&1 & echo $! > /tmp/mo_retry_f.pid")
+    _ = sh(
+        "python3 -I tests/pyref/otlp_http_retry_server.py 18216 /tmp/mo_retry_f/out"
+        ' "503:Sun, 06 Nov 1994 08:49:37 GMT,200" >/tmp/mo_retry_f.log 2>&1 & echo $! >'
+        " /tmp/mo_retry_f.pid"
+    )
     sleep_ms(1200)
     var e6 = HttpLogExporter("http://127.0.0.1:18216", res)
     ms = one(e6)
     stop("f")
-    check(e6.exported == 1 and ms < 800, "RETRY-005 past date waited " + String(ms) + " ms")
+    check(
+        e6.exported == 1 and ms < 800,
+        "RETRY-005 past date waited " + String(ms) + " ms",
+    )
     print("OTLP-RETRY-005b ok")

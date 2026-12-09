@@ -26,7 +26,11 @@ comptime ZSTD_MAX_LEVEL = 19
 
 def _open_zstd() raises -> OwnedDLHandle:
     var libdir = getenv("CONDA_PREFIX") + "/lib"
-    var name = libdir + "/libzstd.1.dylib" if CompilationTarget.is_macos() else libdir + "/libzstd.so.1"
+    var name = (
+        libdir
+        + "/libzstd.1.dylib" if CompilationTarget.is_macos() else libdir
+        + "/libzstd.so.1"
+    )
     return OwnedDLHandle(name)
 
 
@@ -35,7 +39,7 @@ def zstd_level_for_encoding(enc: String) -> Int:
     onto its four speed tiers; we pass N to libzstd), plain `zstd` -> 3."""
     if enc.startswith("zstdarrow"):
         try:
-            return Int(enc[byte = 9 :])
+            return Int(enc[byte=9:])
         except:
             return 3
     return 3
@@ -48,8 +52,8 @@ def is_zstd_encoding(enc: String) -> Bool:
     if not enc.startswith("zstdarrow"):
         return False
     try:
-        var n = Int(enc[byte = 9 :])
-        return n >= 1 and n <= 10 and String(n) == String(enc[byte = 9 :])
+        var n = Int(enc[byte=9:])
+        return n >= 1 and n <= 10 and String(n) == String(enc[byte=9:])
     except:
         return False
 

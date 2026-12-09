@@ -76,7 +76,9 @@ struct DebugExporter(Exporter):
     def from_config(n: Node) raises -> DebugExporter:
         var v = n.str_("verbosity", "basic")
         if v != "basic" and v != "normal" and v != "detailed":
-            raise Error("debug: verbosity must be basic, normal or detailed, got '" + v + "'")
+            raise Error(
+                "debug: verbosity must be basic, normal or detailed, got '" + v + "'"
+            )
         return DebugExporter(v)
 
     def _emit(mut self, s: String):
@@ -91,11 +93,29 @@ struct DebugExporter(Exporter):
 
     def consume(mut self, batch: Batch) raises:
         if batch.log_count() > 0:
-            self._emit('Logs {"resource logs": ' + String(len(batch.logs)) + ', "log records": ' + String(batch.log_count()) + "}")
+            self._emit(
+                'Logs {"resource logs": '
+                + String(len(batch.logs))
+                + ', "log records": '
+                + String(batch.log_count())
+                + "}"
+            )
         if batch.span_count() > 0:
-            self._emit('Traces {"resource spans": ' + String(len(batch.spans)) + ', "spans": ' + String(batch.span_count()) + "}")
+            self._emit(
+                'Traces {"resource spans": '
+                + String(len(batch.spans))
+                + ', "spans": '
+                + String(batch.span_count())
+                + "}"
+            )
         if batch.point_count() > 0:
-            self._emit('Metrics {"resource metrics": ' + String(len(batch.metrics)) + ', "data points": ' + String(batch.point_count()) + "}")
+            self._emit(
+                'Metrics {"resource metrics": '
+                + String(len(batch.metrics))
+                + ', "data points": '
+                + String(batch.point_count())
+                + "}"
+            )
         if self.verbosity == "detailed":
             var js = batch_json_lines(batch)
             for i in range(len(js)):
@@ -204,13 +224,19 @@ struct HttpExporter(Exporter):
         if comp == "none" or comp == "":
             comp = ""
         elif comp != "gzip":
-            raise Error("otlphttp: compression must be gzip or none, got '" + comp + "'")
+            raise Error(
+                "otlphttp: compression must be gzip or none, got '" + comp + "'"
+            )
         var enc = n.str_("encoding", "proto")
         if enc != "proto" and enc != "json":
             raise Error("otlphttp: encoding must be proto or json, got '" + enc + "'")
         var tls = n.get("tls")
         var ex = HttpExporter(
-            ep, comp, tls.str_("ca_file"), not tls.bool_("insecure_skip_verify", False), enc == "proto"
+            ep,
+            comp,
+            tls.str_("ca_file"),
+            not tls.bool_("insecure_skip_verify", False),
+            enc == "proto",
         )
         if le != "":
             ex.logs_url = Self._url(le)
@@ -250,30 +276,42 @@ struct HttpExporter(Exporter):
             var ok: Bool
             if self.proto:
                 var b = encode_logs_request(batch.logs)
-                ok = self.sender.send_bytes(self.logs_url, Span(b), self._ctype(), self.headers)
+                ok = self.sender.send_bytes(
+                    self.logs_url, Span(b), self._ctype(), self.headers
+                )
             else:
                 var j = encode_log_groups(batch.logs)
-                ok = self.sender.send_bytes(self.logs_url, j.as_bytes(), self._ctype(), self.headers)
+                ok = self.sender.send_bytes(
+                    self.logs_url, j.as_bytes(), self._ctype(), self.headers
+                )
             if not ok:
                 raise Error("otlphttp: logs request failed")
         if batch.span_count() > 0 and self.traces_url != "":
             var ok: Bool
             if self.proto:
                 var b = encode_traces_request(batch.spans)
-                ok = self.sender.send_bytes(self.traces_url, Span(b), self._ctype(), self.headers)
+                ok = self.sender.send_bytes(
+                    self.traces_url, Span(b), self._ctype(), self.headers
+                )
             else:
                 var j = encode_trace_groups(batch.spans)
-                ok = self.sender.send_bytes(self.traces_url, j.as_bytes(), self._ctype(), self.headers)
+                ok = self.sender.send_bytes(
+                    self.traces_url, j.as_bytes(), self._ctype(), self.headers
+                )
             if not ok:
                 raise Error("otlphttp: traces request failed")
         if batch.point_count() > 0 and self.metrics_url != "":
             var ok: Bool
             if self.proto:
                 var b = encode_metrics_request(batch.metrics)
-                ok = self.sender.send_bytes(self.metrics_url, Span(b), self._ctype(), self.headers)
+                ok = self.sender.send_bytes(
+                    self.metrics_url, Span(b), self._ctype(), self.headers
+                )
             else:
                 var j = encode_metric_groups(batch.metrics)
-                ok = self.sender.send_bytes(self.metrics_url, j.as_bytes(), self._ctype(), self.headers)
+                ok = self.sender.send_bytes(
+                    self.metrics_url, j.as_bytes(), self._ctype(), self.headers
+                )
             if not ok:
                 raise Error("otlphttp: metrics request failed")
 
@@ -297,12 +335,18 @@ def _split_host_port(ep: String) raises -> Tuple[String, Int]:
 
 
 def _b64enc(s: String) -> String:
-    var t = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/".as_bytes()
+    var t = (
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/".as_bytes()
+    )
     var d = s.as_bytes()
     var o = List[UInt8]()
     var i = 0
     while i < len(d):
-        var n = (Int(d[i]) << 16) | ((Int(d[i + 1]) << 8) if i + 1 < len(d) else 0) | (Int(d[i + 2]) if i + 2 < len(d) else 0)
+        var n = (
+            (Int(d[i]) << 16)
+            | ((Int(d[i + 1]) << 8) if i + 1 < len(d) else 0)
+            | (Int(d[i + 2]) if i + 2 < len(d) else 0)
+        )
         o.append(t[(n >> 18) & 63])
         o.append(t[(n >> 12) & 63])
         o.append(t[(n >> 6) & 63] if i + 1 < len(d) else 61)
@@ -313,7 +357,9 @@ def _b64enc(s: String) -> String:
 
 comptime LOGS_UNARY = "/opentelemetry.proto.collector.logs.v1.LogsService/Export"
 comptime TRACES_UNARY = "/opentelemetry.proto.collector.trace.v1.TraceService/Export"
-comptime METRICS_UNARY = "/opentelemetry.proto.collector.metrics.v1.MetricsService/Export"
+comptime METRICS_UNARY = (
+    "/opentelemetry.proto.collector.metrics.v1.MetricsService/Export"
+)
 
 
 struct OtapExporter(Exporter):
@@ -389,9 +435,42 @@ struct OtapExporter(Exporter):
         var big = 1 << 30
         var retries = 30 if wait_for_reconnect else 3
         for _ in range(num_streams):
-            var l = OtapLogExporter(host, port, res, use_tls, ca_file, verify, big, retries, 1, compression=compression)
-            var t = OtapTraceExporter(host, port, res, use_tls, ca_file, verify, big, retries, 1, compression=compression)
-            var m = OtapMetricExporter(host, port, res, use_tls, ca_file, verify, big, retries, 1, compression=compression)
+            var l = OtapLogExporter(
+                host,
+                port,
+                res,
+                use_tls,
+                ca_file,
+                verify,
+                big,
+                retries,
+                1,
+                compression=compression,
+            )
+            var t = OtapTraceExporter(
+                host,
+                port,
+                res,
+                use_tls,
+                ca_file,
+                verify,
+                big,
+                retries,
+                1,
+                compression=compression,
+            )
+            var m = OtapMetricExporter(
+                host,
+                port,
+                res,
+                use_tls,
+                ca_file,
+                verify,
+                big,
+                retries,
+                1,
+                compression=compression,
+            )
             l.stream.max_lifetime_ms = max_lifetime_ms
             t.stream.max_lifetime_ms = max_lifetime_ms
             m.stream.max_lifetime_ms = max_lifetime_ms
@@ -425,15 +504,26 @@ struct OtapExporter(Exporter):
         var comp = n.str_("compression", "")
         if comp == "none":
             comp = ""
-        elif comp != "" and comp != "gzip" and comp != "zstd" and not starts_with(comp, "zstdarrow"):
-            raise Error("otelarrow: compression must be none, gzip or zstd, got '" + comp + "'")
+        elif (
+            comp != ""
+            and comp != "gzip"
+            and comp != "zstd"
+            and not starts_with(comp, "zstdarrow")
+        ):
+            raise Error(
+                "otelarrow: compression must be none, gzip or zstd, got '" + comp + "'"
+            )
         var ar = n.get("arrow")
         var ns = ar.int_("num_streams", 1)
         if ns < 1:
             raise Error("otelarrow: arrow.num_streams must be >= 1")
         var pr = ar.str_("prioritizer", "fifo")
         if pr != "fifo" and not starts_with(pr, "leastloaded"):
-            raise Error("otelarrow: arrow.prioritizer must be fifo or leastloaded, got '" + pr + "'")
+            raise Error(
+                "otelarrow: arrow.prioritizer must be fifo or leastloaded, got '"
+                + pr
+                + "'"
+            )
         var life = ar.dur_ms("max_stream_lifetime", 30000)
         var hd = List[Header]()
         var h = n.get("headers")
@@ -444,9 +534,19 @@ struct OtapExporter(Exporter):
                 hd.append(Header(h.keys[i].lower(), h.at(i).text))
         var to = n.dur_ms("timeout", 30000) // 1000
         return OtapExporter(
-            hp[0], hp[1], tls_on, tls.str_("ca_file"), comp, not tls.bool_("insecure_skip_verify", False),
-            ns, life, to if to > 0 else 30, ar.bool_("disable_downgrade", False),
-            starts_with(pr, "leastloaded"), ar.bool_("wait_for_reconnect", False), hd^,
+            hp[0],
+            hp[1],
+            tls_on,
+            tls.str_("ca_file"),
+            comp,
+            not tls.bool_("insecure_skip_verify", False),
+            ns,
+            life,
+            to if to > 0 else 30,
+            ar.bool_("disable_downgrade", False),
+            starts_with(pr, "leastloaded"),
+            ar.bool_("wait_for_reconnect", False),
+            hd^,
         )
 
     def _pick(mut self) -> Int:
@@ -458,8 +558,13 @@ struct OtapExporter(Exporter):
 
     def _unary(mut self, path: String, body: List[UInt8]) raises:
         var ch = GrpcChannel(
-            self.host, self.port, self.use_tls, self.verify, self.ca_file,
-            timeout_secs=self.timeout_secs, compression=self.compression,
+            self.host,
+            self.port,
+            self.use_tls,
+            self.verify,
+            self.ca_file,
+            timeout_secs=self.timeout_secs,
+            compression=self.compression,
         )
         ch.start_call(path, self.timeout_secs * 1000, self.headers)
         ch.send_message(Span(body), True)
@@ -470,14 +575,19 @@ struct OtapExporter(Exporter):
         var msg = ch.status_message
         ch.close()
         if code != 0:
-            raise Error("otelarrow: unary OTLP gRPC status " + String(code) + ": " + msg)
+            raise Error(
+                "otelarrow: unary OTLP gRPC status " + String(code) + ": " + msg
+            )
         self.unary_sent += 1
 
     def _arrow_failed(mut self, unimpl: Bool, what: String) raises -> Bool:
         """True: downgrade and resend as unary; raises when not allowed."""
         if unimpl:
             if self.disable_downgrade:
-                raise Error("otelarrow: server has no Arrow service (UNIMPLEMENTED) and disable_downgrade is set")
+                raise Error(
+                    "otelarrow: server has no Arrow service (UNIMPLEMENTED) and"
+                    " disable_downgrade is set"
+                )
             self.downgraded = True
             return True
         raise Error("otelarrow: " + what + " dropped by the OTAP stream")
@@ -492,11 +602,15 @@ struct OtapExporter(Exporter):
                         continue
                     var gi = -1
                     for q in range(len(self.logs[k].groups)):
-                        if resource_same(self.logs[k].groups[q].resource, batch.logs[g].resource) and self.logs[k].groups[q].scope.same_as(batch.logs[g].scope):
+                        if resource_same(
+                            self.logs[k].groups[q].resource, batch.logs[g].resource
+                        ) and self.logs[k].groups[q].scope.same_as(batch.logs[g].scope):
                             gi = q
                             break
                     if gi < 0:
-                        gi = self.logs[k].add_group(batch.logs[g].resource, batch.logs[g].scope)
+                        gi = self.logs[k].add_group(
+                            batch.logs[g].resource, batch.logs[g].scope
+                        )
                     for r in range(len(batch.logs[g].records)):
                         self.logs[k].emit_to(gi, batch.logs[g].records[r].copy())
                 var d0 = self.logs[k].dropped
@@ -515,11 +629,17 @@ struct OtapExporter(Exporter):
                         continue
                     var gi = -1
                     for q in range(len(self.traces[k].groups)):
-                        if resource_same(self.traces[k].groups[q].resource, batch.spans[g].resource) and self.traces[k].groups[q].scope.same_as(batch.spans[g].scope):
+                        if resource_same(
+                            self.traces[k].groups[q].resource, batch.spans[g].resource
+                        ) and self.traces[k].groups[q].scope.same_as(
+                            batch.spans[g].scope
+                        ):
                             gi = q
                             break
                     if gi < 0:
-                        gi = self.traces[k].add_group(batch.spans[g].resource, batch.spans[g].scope)
+                        gi = self.traces[k].add_group(
+                            batch.spans[g].resource, batch.spans[g].scope
+                        )
                     for r in range(len(batch.spans[g].spans)):
                         self.traces[k].emit_to(gi, batch.spans[g].spans[r].copy())
                 var d0 = self.traces[k].dropped
@@ -538,17 +658,26 @@ struct OtapExporter(Exporter):
                         continue
                     var gi = -1
                     for q in range(len(self.metrics[k].groups)):
-                        if resource_same(self.metrics[k].groups[q].resource, batch.metrics[g].resource) and self.metrics[k].groups[q].scope.same_as(batch.metrics[g].scope):
+                        if resource_same(
+                            self.metrics[k].groups[q].resource,
+                            batch.metrics[g].resource,
+                        ) and self.metrics[k].groups[q].scope.same_as(
+                            batch.metrics[g].scope
+                        ):
                             gi = q
                             break
                     if gi < 0:
-                        gi = self.metrics[k].add_group(batch.metrics[g].resource, batch.metrics[g].scope)
+                        gi = self.metrics[k].add_group(
+                            batch.metrics[g].resource, batch.metrics[g].scope
+                        )
                     for r in range(len(batch.metrics[g].metrics)):
                         self.metrics[k].emit_to(gi, batch.metrics[g].metrics[r].copy())
                 var d0 = self.metrics[k].dropped
                 self.metrics[k].flush()
                 if self.metrics[k].dropped > d0 or self.metrics[k].stream.unimplemented:
-                    _ = self._arrow_failed(self.metrics[k].stream.unimplemented, "metrics")
+                    _ = self._arrow_failed(
+                        self.metrics[k].stream.unimplemented, "metrics"
+                    )
                 else:
                     sent = True
             if not sent:
@@ -590,7 +719,11 @@ struct ChExporter(Exporter):
         if ep == "":
             raise Error("clickhouse: 'endpoint' is required (http://host:8123)")
         if not starts_with(ep, "http://") and not starts_with(ep, "https://"):
-            raise Error("clickhouse: endpoint must be an http:// or https:// URL, got '" + ep + "'")
+            raise Error(
+                "clickhouse: endpoint must be an http:// or https:// URL, got '"
+                + ep
+                + "'"
+            )
         var comp = n.str_("compression", "gzip")
         if comp == "none":
             comp = ""
@@ -599,10 +732,22 @@ struct ChExporter(Exporter):
             ttl = "INTERVAL " + String(n.dur_ms("ttl") // 1000) + " SECOND"
         var timeout = n.dur_ms("timeout", 60000) // 1000
         var ex = ClickHouseExporter(
-            ep, n.str_("database", "default"), n.str_("username", "default"), n.str_("password"),
-            n.str_("table_prefix", "otel"), ttl, n.bool_("create_schema", True), n.bool_("async_insert", True),
-            comp, n.int_("batch_size", 10000), 2, 1000, 50000, timeout if timeout > 0 else 60,
-            n.get("tls").str_("ca_file"), not n.get("tls").bool_("insecure_skip_verify", False),
+            ep,
+            n.str_("database", "default"),
+            n.str_("username", "default"),
+            n.str_("password"),
+            n.str_("table_prefix", "otel"),
+            ttl,
+            n.bool_("create_schema", True),
+            n.bool_("async_insert", True),
+            comp,
+            n.int_("batch_size", 10000),
+            2,
+            1000,
+            50000,
+            timeout if timeout > 0 else 60,
+            n.get("tls").str_("ca_file"),
+            not n.get("tls").bool_("insecure_skip_verify", False),
         )
         if n.str_("logs_table_name") != "":
             ex.tables[0] = n.str_("logs_table_name")
@@ -707,4 +852,6 @@ def exp_add_header_lines(mut v: ExporterVariant, lines: List[String]):
         elif v.isa[OtapExporter]():
             var c = find_at(lines[i], ": ")
             if c > 0:
-                v[OtapExporter].add_header(sub(lines[i], 0, c), sub(lines[i], c + 2, lines[i].byte_length()))
+                v[OtapExporter].add_header(
+                    sub(lines[i], 0, c), sub(lines[i], c + 2, lines[i].byte_length())
+                )

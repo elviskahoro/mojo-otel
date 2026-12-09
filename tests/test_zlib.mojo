@@ -30,13 +30,18 @@ def roundtrip_py(name: String, data: List[UInt8]) raises:
     var ours = gzip_compress(Span(data))
     write_file(base + ".ours.gz", ours)
     var py = (
-        "import zlib,gzip;d=open('" + base + ".raw','rb').read();"
-        "assert gzip.decompress(open('" + base + ".ours.gz','rb').read())==d;"
-        "c=zlib.compressobj(6,8,31);g=bytearray(c.compress(d)+c.flush());g[9]=3;g=bytes(g);"  # gzip OS byte: macOS zlib writes its own code
-        "assert g==open('" + base + ".ours.gz','rb').read(),'bytes differ';"
-        "open('" + base + ".py.gz','wb').write(gzip.compress(d,5,mtime=12345))"
+        "import zlib,gzip;d=open('"
+        + base
+        + ".raw','rb').read();assert gzip.decompress(open('"
+        + base
+        + ".ours.gz','rb').read())==d;c=zlib.compressobj(6,8,31);g=bytearray(c.compress(d)+c.flush());g[9]=3;g=bytes(g);assert"
+        " g==open('"  # gzip OS byte: macOS zlib writes its own code
+        + base
+        + ".ours.gz','rb').read(),'bytes differ';open('"
+        + base
+        + ".py.gz','wb').write(gzip.compress(d,5,mtime=12345))"
     )
-    check(sh("python3 -I -c \"" + py + "\"") == 0, "python check " + name)
+    check(sh('python3 -I -c "' + py + '"') == 0, "python check " + name)
     var back = gzip_decompress(Span(read_file(base + ".py.gz")), 1 << 30)
     check(same(back, data), "decompress python gzip " + name)
     check(same(gzip_decompress(Span(ours), 1 << 30), data), "self roundtrip " + name)

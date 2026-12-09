@@ -12,7 +12,12 @@ Ports 14740-14743. Samples are written to /tmp/soak_samples.json."""
 
 from std.os import getenv
 
-from tests.pyref.colproc import collector_alive, collector_cmd, signal_collector, wait_health
+from tests.pyref.colproc import (
+    collector_alive,
+    collector_cmd,
+    signal_collector,
+    wait_health,
+)
 from tests.pyref.harness import check, sh, sleep_ms
 
 comptime CFG = """
@@ -65,18 +70,30 @@ def main() raises:
     with open("/tmp/col_soak.yaml", "w") as f:
         f.write(String(CFG))
     _ = sh("rm -f /tmp/col_soak.log /tmp/col_soak.pid")
-    check(sh(collector_cmd("/tmp/col_soak.yaml", "/tmp/col_soak.log", "/tmp/col_soak.pid")) == 0, "start")
+    check(
+        sh(
+            collector_cmd(
+                "/tmp/col_soak.yaml", "/tmp/col_soak.log", "/tmp/col_soak.pid"
+            )
+        )
+        == 0,
+        "start",
+    )
     var ok = wait_health(14743)
     if not ok:
         _ = signal_collector("/tmp/col_soak.yaml", "/tmp/col_soak.pid", "TERM")
     check(ok, "SOAK-001 collector did not start; see /tmp/col_soak.log")
     var pid_cmd = String("$(cat /tmp/col_soak.pid)")
     if getenv("MOJO_OTELCOL_BIN") == "":
-        pid_cmd = String("$(pgrep -f 'main.mojo --config /tmp/col_soak.yaml' | tail -1)")
+        pid_cmd = String(
+            "$(pgrep -f 'main.mojo --config /tmp/col_soak.yaml' | tail -1)"
+        )
     var lg = String("build/loadgen_otap")
     var rc = sh(
-        "python3 tests/pyref/soak_driver.py --pid " + pid_cmd
-        + " --grpc 14740 --http 14741 --otap 14742 --health 14743 --loadgen-otap " + lg
+        "python3 tests/pyref/soak_driver.py --pid "
+        + pid_cmd
+        + " --grpc 14740 --http 14741 --otap 14742 --health 14743 --loadgen-otap "
+        + lg
     )
     _ = signal_collector("/tmp/col_soak.yaml", "/tmp/col_soak.pid", "TERM")
     sleep_ms(1500)

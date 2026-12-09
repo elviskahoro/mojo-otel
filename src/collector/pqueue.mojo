@@ -62,7 +62,9 @@ def mkdir_p(path: String) raises:
         cur += String(p)
         var z = _c(cur)
         comptime atcwd = -2 if CompilationTarget.is_macos() else -100  # AT_FDCWD
-        _ = external_call["mkdirat", Int32](Int32(atcwd), Int(z.unsafe_ptr()), Int32(0o755))
+        _ = external_call["mkdirat", Int32](
+            Int32(atcwd), Int(z.unsafe_ptr()), Int32(0o755)
+        )
         _ = z[0]
     var z = _c(path)
     var ok = external_call["access", Int32](Int(z.unsafe_ptr()), Int32(0)) == 0
@@ -174,7 +176,9 @@ struct PersistentQueue(Movable):
     var torn: Int  # bytes of torn tail truncated at recovery
     var write_errors: Int
 
-    def __init__(out self, dir: String, name: String, fsync: Bool, max_bytes: Int) raises:
+    def __init__(
+        out self, dir: String, name: String, fsync: Bool, max_bytes: Int
+    ) raises:
         mkdir_p(dir)
         self.qpath = dir + "/" + name + ".queue"
         self.apath = dir + "/" + name + ".ack"
@@ -200,9 +204,25 @@ struct PersistentQueue(Movable):
             # openat(AT_FDCWD=-2): `open` clashes with the stdlib's own declaration.
             # Variadic `mode` must sit on the stack on Apple arm64 (see
             # server/sock.mojo `_fcntl`), hence the five dummy arguments.
-            fd = Int(external_call["openat", Int32](Int32(-2), Int(z.unsafe_ptr()), Int(flags), Int(0), Int(0), Int(0), Int(0), Int(0), Int(0o644)))
+            fd = Int(
+                external_call["openat", Int32](
+                    Int32(-2),
+                    Int(z.unsafe_ptr()),
+                    Int(flags),
+                    Int(0),
+                    Int(0),
+                    Int(0),
+                    Int(0),
+                    Int(0),
+                    Int(0o644),
+                )
+            )
         else:
-            fd = Int(external_call["open64", Int32](Int(z.unsafe_ptr()), Int32(flags), Int32(0o644)))
+            fd = Int(
+                external_call["open64", Int32](
+                    Int(z.unsafe_ptr()), Int32(flags), Int32(0o644)
+                )
+            )
         _ = z[0]
         if fd < 0:
             raise Error("cannot open " + path)
@@ -213,9 +233,23 @@ struct PersistentQueue(Movable):
         while off < len(data):
             var n = 0
             comptime if CompilationTarget.is_macos():
-                n = Int(external_call["pwrite", Int](Int32(fd), Int(data.unsafe_ptr()) + off, len(data) - off, at + off))
+                n = Int(
+                    external_call["pwrite", Int](
+                        Int32(fd),
+                        Int(data.unsafe_ptr()) + off,
+                        len(data) - off,
+                        at + off,
+                    )
+                )
             else:
-                n = Int(external_call["pwrite64", Int](Int32(fd), Int(data.unsafe_ptr()) + off, len(data) - off, at + off))
+                n = Int(
+                    external_call["pwrite64", Int](
+                        Int32(fd),
+                        Int(data.unsafe_ptr()) + off,
+                        len(data) - off,
+                        at + off,
+                    )
+                )
             if n <= 0:
                 return False
             off += n
@@ -352,7 +386,9 @@ struct PersistentQueue(Movable):
                 return
             var a = _c(tmp)
             var b = _c(self.qpath)
-            var rc = external_call["rename", Int32](Int(a.unsafe_ptr()), Int(b.unsafe_ptr()))
+            var rc = external_call["rename", Int32](
+                Int(a.unsafe_ptr()), Int(b.unsafe_ptr())
+            )
             _ = a[0]
             _ = b[0]
             if rc != 0:

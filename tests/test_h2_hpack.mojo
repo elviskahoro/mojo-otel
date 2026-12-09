@@ -35,7 +35,9 @@ def test_h2_001_huffman() raises:
     var h = Huffman()
     var out = List[UInt8]()
     h.encode(String("www.example.com").as_bytes(), out)
-    check(hexs(out) == "f1e3c2e5f23a6ba0ab90f4ff", "encode www.example.com " + hexs(out))
+    check(
+        hexs(out) == "f1e3c2e5f23a6ba0ab90f4ff", "encode www.example.com " + hexs(out)
+    )
     var dec = h.decode(Span(out))
     check(String(unsafe_from_utf8=Span(dec)) == "www.example.com", "decode")
     var all = List[UInt8]()
@@ -98,7 +100,12 @@ def test_h2_004_encoder_roundtrip() raises:
         var hs = List[Header]()
         hs.append(Header(":method", "POST"))
         hs.append(Header(":scheme", "https"))
-        hs.append(Header(":path", "/opentelemetry.proto.experimental.arrow.v1.ArrowLogsService/ArrowLogs"))
+        hs.append(
+            Header(
+                ":path",
+                "/opentelemetry.proto.experimental.arrow.v1.ArrowLogsService/ArrowLogs",
+            )
+        )
         hs.append(Header("content-type", "application/grpc"))
         hs.append(Header("x-custom-" + String(round), "value-" + String(round * 1000)))
         hs.append(Header("te", "trailers"))
@@ -106,7 +113,10 @@ def test_h2_004_encoder_roundtrip() raises:
         var dec = d.decode(Span(enc))
         check(len(dec) == len(hs), "count")
         for i in range(len(hs)):
-            check(dec[i].name == hs[i].name and dec[i].value == hs[i].value, "hdr " + hs[i].name)
+            check(
+                dec[i].name == hs[i].name and dec[i].value == hs[i].value,
+                "hdr " + hs[i].name,
+            )
         check(d.table.size == e.table.size, "table sync")
     check(e.table.size <= 256, "evicted")
 

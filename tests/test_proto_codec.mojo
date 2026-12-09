@@ -54,7 +54,17 @@ def mk_payload(sid: String, t: Int, n: Int, seed: Int) -> ArrowPayload:
 
 def test_001_varint() raises:
     """PROTO-001: varint encode/decode edge values."""
-    var vals = [UInt64(0), 1, 127, 128, 300, 16383, 16384, (UInt64(1) << 63), UInt64.max_finite]
+    var vals = [
+        UInt64(0),
+        1,
+        127,
+        128,
+        300,
+        16383,
+        16384,
+        (UInt64(1) << 63),
+        UInt64.max_finite,
+    ]
     for i in range(len(vals)):
         var b = List[UInt8]()
         put_varint(b, vals[i])
@@ -83,7 +93,8 @@ def test_002_truncated() raises:
 
 
 def test_003_encode_matches_python(refs: String) raises:
-    """PROTO-003: BatchArrowRecords/ArrowPayload/BatchStatus encodings equal protobuf's."""
+    """PROTO-003: BatchArrowRecords/ArrowPayload/BatchStatus encodings equal protobuf's.
+    """
     var e = BatchArrowRecords()
     check(hexs(e.encode()) == lookup(refs, "bar_empty"), "bar_empty")
 
@@ -140,14 +151,20 @@ def test_004_decode_python_bytes(refs: String) raises:
     check(d.arrow_payloads[0].schema_id == "a" and d.arrow_payloads[0].type == 1, "p0")
     check(same(d.arrow_payloads[0].record, payload(300, 0)), "p0 record")
     check(d.arrow_payloads[1].type == 30 and len(d.arrow_payloads[1].record) == 0, "p1")
-    check(d.arrow_payloads[2].schema_id == "zz" * 70 and d.arrow_payloads[2].type == 45, "p2")
+    check(
+        d.arrow_payloads[2].schema_id == "zz" * 70 and d.arrow_payloads[2].type == 45,
+        "p2",
+    )
     check(same(d.arrow_payloads[2].record, payload(129, 2)), "p2 record")
     check(hexs(d.encode()) == lookup(refs, "bar_multi"), "re-encode identical")
 
     var mn = BatchArrowRecords.decode(Span(unhex(lookup(refs, "bar_minid"))))
     check(mn.batch_id == Int64.min_finite, "min id")
     var big = BatchArrowRecords.decode(Span(unhex(lookup(refs, "bar_big"))))
-    check(len(big.arrow_payloads) == 2 and len(big.arrow_payloads[1].record) == 70000, "big")
+    check(
+        len(big.arrow_payloads) == 2 and len(big.arrow_payloads[1].record) == 70000,
+        "big",
+    )
 
     var st = BatchStatus.decode(Span(unhex(lookup(refs, "st_err"))))
     check(st.batch_id == 7 and st.status_code == 14, "status fields")
@@ -163,7 +180,9 @@ def test_005_unknown_fields_skipped() raises:
     s.status_message = "hi"
     var raw = s.encode()
     # field 15 varint=1, field 14 fixed32, field 13 fixed64, field 12 len(2)
-    var extra = unhex("7801" + "75" + "01020304" + "69" + "0102030405060708" + "620201ff")
+    var extra = unhex(
+        "7801" + "75" + "01020304" + "69" + "0102030405060708" + "620201ff"
+    )
     for i in range(len(extra)):
         raw.append(extra[i])
     var d = BatchStatus.decode(Span(raw))
@@ -183,7 +202,10 @@ def test_006_field_numbers() raises:
 
 
 def main() raises:
-    check(sh("python3 tests/pyref/proto_ref.py > /tmp/mojo_otel_proto_ref.txt") == 0, "run proto_ref.py")
+    check(
+        sh("python3 tests/pyref/proto_ref.py > /tmp/mojo_otel_proto_ref.txt") == 0,
+        "run proto_ref.py",
+    )
     var refs = read_text("/tmp/mojo_otel_proto_ref.txt")
     test_001_varint()
     test_002_truncated()

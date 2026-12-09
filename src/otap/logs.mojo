@@ -223,93 +223,93 @@ struct OtapLogsEncoder(Movable):
         var i = 0
         var gn = 0
         for gi in range(len(groups)):
-          ref grp = groups[gi]
-          if len(grp.records) == 0:
-              continue
-          for j in range(len(grp.resource.attributes)):
-              ra.add(gn, grp.resource.attributes[j])
-          for j in range(len(grp.scope.attributes)):
-              sca.add(gn, grp.scope.attributes[j])
-          for k in range(len(grp.records)):
-            ref r = grp.records[k]
-            id.append_int(0 if i == 0 else 1)  # delta of ids 0..n-1
-            res_id.append_int(id_delta(i, k == 0))
-            sc_id.append_int(id_delta(i, k == 0))
-            sc_name.append_str(grp.scope.name)
-            sc_ver.append_str(grp.scope.version)
-            rootb.add(grp.resource, grp.scope)
-            ts.append_int(Int(r.time_unix_nano))
-            ots.append_int(Int(r.observed_time_unix_nano))
-            if id_is_set(r.trace_id):
-                tid.append_fixed(r.trace_id)
-            else:
-                tid.append_null()
-            if id_is_set(r.span_id):
-                sid.append_fixed(r.span_id)
-            else:
-                sid.append_null()
-            if r.dropped_attributes_count != 0:
-                d_attrs.append_int(r.dropped_attributes_count)
-            else:
-                d_attrs.append_null()
-            if r.flags != 0:
-                lflags.append_int(Int(r.flags))
-            else:
-                lflags.append_null()
-            if r.event_name.byte_length() > 0:
-                ename.append_str(r.event_name)
-            else:
-                ename.append_null()
-            sev.append_int(r.severity_number)
-            if r.severity_text.byte_length() > 0:
-                sevt.append_str(r.severity_text)
-            else:
-                sevt.append_null()
-            var bk = AnyValue.STR if not r.has_body_value else r.body_value.kind
-            var bt = T_STR
-            if bk == AnyValue.INT:
-                bt = T_INT
-            elif bk == AnyValue.DOUBLE:
-                bt = T_DOUBLE
-            elif bk == AnyValue.BOOL:
-                bt = T_BOOL
-            elif bk == AnyValue.BYTES:
-                bt = T_BYTES
-            elif bk == AnyValue.MAP:
-                bt = T_MAP
-            elif bk == AnyValue.ARRAY:
-                bt = T_SLICE
-            elif bk == AnyValue.EMPTY:
-                bt = T_EMPTY
-            btype.append_int(bt)
-            if bt == T_STR:
-                bstr.append_str(r.body_value.s if r.has_body_value else r.body)
-            else:
-                bstr.append_null()
-            if bt == T_INT:
-                bint.append_int(r.body_value.i)
-            else:
-                bint.append_null()
-            if bt == T_DOUBLE:
-                bdbl.append_f64(r.body_value.d)
-            else:
-                bdbl.append_null()
-            if bt == T_BOOL:
-                bbool.append_bool(r.body_value.i != 0)
-            else:
-                bbool.append_null()
-            if bt == T_BYTES:
-                bbytes.append_bytes(r.body_value.b)
-            else:
-                bbytes.append_null()
-            if bt == T_MAP or bt == T_SLICE:
-                bser.append_bytes(encode_cbor(r.body_value))
-            else:
-                bser.append_null()
-            for j in range(len(r.attributes)):
-                la.add(i, r.attributes[j])
-            i += 1
-          gn += 1
+            ref grp = groups[gi]
+            if len(grp.records) == 0:
+                continue
+            for j in range(len(grp.resource.attributes)):
+                ra.add(gn, grp.resource.attributes[j])
+            for j in range(len(grp.scope.attributes)):
+                sca.add(gn, grp.scope.attributes[j])
+            for k in range(len(grp.records)):
+                ref r = grp.records[k]
+                id.append_int(0 if i == 0 else 1)  # delta of ids 0..n-1
+                res_id.append_int(id_delta(i, k == 0))
+                sc_id.append_int(id_delta(i, k == 0))
+                sc_name.append_str(grp.scope.name)
+                sc_ver.append_str(grp.scope.version)
+                rootb.add(grp.resource, grp.scope)
+                ts.append_int(Int(r.time_unix_nano))
+                ots.append_int(Int(r.observed_time_unix_nano))
+                if id_is_set(r.trace_id):
+                    tid.append_fixed(r.trace_id)
+                else:
+                    tid.append_null()
+                if id_is_set(r.span_id):
+                    sid.append_fixed(r.span_id)
+                else:
+                    sid.append_null()
+                if r.dropped_attributes_count != 0:
+                    d_attrs.append_int(r.dropped_attributes_count)
+                else:
+                    d_attrs.append_null()
+                if r.flags != 0:
+                    lflags.append_int(Int(r.flags))
+                else:
+                    lflags.append_null()
+                if r.event_name.byte_length() > 0:
+                    ename.append_str(r.event_name)
+                else:
+                    ename.append_null()
+                sev.append_int(r.severity_number)
+                if r.severity_text.byte_length() > 0:
+                    sevt.append_str(r.severity_text)
+                else:
+                    sevt.append_null()
+                var bk = AnyValue.STR if not r.has_body_value else r.body_value.kind
+                var bt = T_STR
+                if bk == AnyValue.INT:
+                    bt = T_INT
+                elif bk == AnyValue.DOUBLE:
+                    bt = T_DOUBLE
+                elif bk == AnyValue.BOOL:
+                    bt = T_BOOL
+                elif bk == AnyValue.BYTES:
+                    bt = T_BYTES
+                elif bk == AnyValue.MAP:
+                    bt = T_MAP
+                elif bk == AnyValue.ARRAY:
+                    bt = T_SLICE
+                elif bk == AnyValue.EMPTY:
+                    bt = T_EMPTY
+                btype.append_int(bt)
+                if bt == T_STR:
+                    bstr.append_str(r.body_value.s if r.has_body_value else r.body)
+                else:
+                    bstr.append_null()
+                if bt == T_INT:
+                    bint.append_int(r.body_value.i)
+                else:
+                    bint.append_null()
+                if bt == T_DOUBLE:
+                    bdbl.append_f64(r.body_value.d)
+                else:
+                    bdbl.append_null()
+                if bt == T_BOOL:
+                    bbool.append_bool(r.body_value.i != 0)
+                else:
+                    bbool.append_null()
+                if bt == T_BYTES:
+                    bbytes.append_bytes(r.body_value.b)
+                else:
+                    bbytes.append_null()
+                if bt == T_MAP or bt == T_SLICE:
+                    bser.append_bytes(encode_cbor(r.body_value))
+                else:
+                    bser.append_null()
+                for j in range(len(r.attributes)):
+                    la.add(i, r.attributes[j])
+                i += 1
+            gn += 1
 
         var rb = RecordBatchBuilder()
         rb.add_column(id.finish())

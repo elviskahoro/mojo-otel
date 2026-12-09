@@ -112,10 +112,25 @@ struct Endpoint(Copyable, Movable):
     def __init__(out self, url: String) raises:
         var i = find_at(url, "://")
         if i < 0:
-            raise Error("endpoint '" + url + "' needs a scheme (ws://, wss://, http:// or https://)")
+            raise Error(
+                "endpoint '"
+                + url
+                + "' needs a scheme (ws://, wss://, http:// or https://)"
+            )
         self.scheme = sub(url, 0, i).lower()
-        if not (self.scheme == "ws" or self.scheme == "wss" or self.scheme == "http" or self.scheme == "https"):
-            raise Error("endpoint '" + url + "': unsupported scheme '" + self.scheme + "' (use ws, wss, http or https)")
+        if not (
+            self.scheme == "ws"
+            or self.scheme == "wss"
+            or self.scheme == "http"
+            or self.scheme == "https"
+        ):
+            raise Error(
+                "endpoint '"
+                + url
+                + "': unsupported scheme '"
+                + self.scheme
+                + "' (use ws, wss, http or https)"
+            )
         self.tls = self.scheme == "wss" or self.scheme == "https"
         var rest = sub(url, i + 3, url.byte_length())
         var slash = find_at(rest, "/")
@@ -370,8 +385,11 @@ struct WsClient(Movable):
                 rest.append(self.rbuf[i])
             self.rbuf = rest^
 
-    def _take_header(self, msg: List[UInt8], mut out: List[UInt8]) raises -> List[UInt8]:
-        """Strip the OpAMP varint header (must be 0) into `out`; returns the empty fragment buffer."""
+    def _take_header(
+        self, msg: List[UInt8], mut out: List[UInt8]
+    ) raises -> List[UInt8]:
+        """Strip the OpAMP varint header (must be 0) into `out`; returns the empty fragment buffer.
+        """
         var i = 0
         var v = 0
         var shift = 0

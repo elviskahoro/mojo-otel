@@ -25,7 +25,7 @@ from mojo_otel.sdk.trace import Span, SpanEvent, SpanKind, SpanLink, Status, Sta
 from mojo_otel.sdk.types import AnyValue, KeyValue, Scope
 
 
-trait SpanExporter(Movable, Deinitable):
+trait SpanExporter(Deinitable, Movable):
     def emit(mut self, var span: Span) raises:
         ...
 
@@ -196,9 +196,10 @@ struct Sampler(Copyable, Movable):
         return s^
 
     def should_sample(self, parent: SpanContext, trace_id: List[UInt8]) -> Bool:
-        return self.decide(
-            parent, trace_id, "", 0, List[KeyValue](), List[SpanContext]()
-        ) == Self.RECORD_AND_SAMPLE
+        return (
+            self.decide(parent, trace_id, "", 0, List[KeyValue](), List[SpanContext]())
+            == Self.RECORD_AND_SAMPLE
+        )
 
     def decide(
         self,
@@ -399,7 +400,9 @@ struct ActiveSpan[E: SpanExporter](Copyable, Movable):
     var shared: ArcPointer[_Shared[Self.E]]
 
     def __init__(
-        out self, var state: ArcPointer[_SpanState], var shared: ArcPointer[_Shared[Self.E]]
+        out self,
+        var state: ArcPointer[_SpanState],
+        var shared: ArcPointer[_Shared[Self.E]],
     ):
         self.state = state^
         self.shared = shared^
@@ -661,7 +664,9 @@ struct ContextScope[E: SpanExporter](Movable):
     var ctx: SpanContext
     var shared: ArcPointer[_Shared[Self.E]]
 
-    def __init__(out self, var ctx: SpanContext, var shared: ArcPointer[_Shared[Self.E]]):
+    def __init__(
+        out self, var ctx: SpanContext, var shared: ArcPointer[_Shared[Self.E]]
+    ):
         self.ctx = ctx^
         self.shared = shared^
 

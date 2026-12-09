@@ -57,7 +57,16 @@ struct Capture(GrpcHandler):
             at = len(self.ids) - 1
         var bar = BatchArrowRecords.decode(msg)
         var sid = at
-        var name = self.out + "/" + sig + "/" + String(sid) + "_" + String(self.seqs[at]) + ".bar"
+        var name = (
+            self.out
+            + "/"
+            + sig
+            + "/"
+            + String(sid)
+            + "_"
+            + String(self.seqs[at])
+            + ".bar"
+        )
         self.seqs[at] += 1
         with open(name, "w") as f:
             f.write_bytes(msg)

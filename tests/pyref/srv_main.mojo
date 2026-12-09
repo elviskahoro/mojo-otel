@@ -23,8 +23,12 @@ def main() raises:
     var g = GrpcServer[TestGrpc](TestGrpc(), "127.0.0.1", 0)
     var ports = String(h.port()) + " " + String(g.port())
     if cert != "-":
-        var hs = HttpServer[TestHttp](TestHttp(), "127.0.0.1", 0, TlsCtx(cert, key, ALPN_HTTP1))
-        var gs = GrpcServer[TestGrpc](TestGrpc(), "127.0.0.1", 0, TlsCtx(cert, key, ALPN_H2))
+        var hs = HttpServer[TestHttp](
+            TestHttp(), "127.0.0.1", 0, TlsCtx(cert, key, ALPN_HTTP1)
+        )
+        var gs = GrpcServer[TestGrpc](
+            TestGrpc(), "127.0.0.1", 0, TlsCtx(cert, key, ALPN_H2)
+        )
         ports += " " + String(hs.port()) + " " + String(gs.port())
         with open("/tmp/mojo_srv_" + name + ".ports", "w") as f:
             f.write(ports)

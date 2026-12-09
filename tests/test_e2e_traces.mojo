@@ -13,7 +13,10 @@ from tests.test_otap_traces import make_span
 def main() raises:
     check(sh("bash scripts/fetch_otelcol.sh") == 0, "fetch collector")
     _ = sh("rm -f /tmp/otelcol_traces_out.jsonl")
-    _ = sh("build/otelcol/otelcol-contrib --config tests/pyref/otelcol_traces.yaml > /tmp/otelcol_traces.log 2>&1 & echo $! > /tmp/otelcol_traces.pid")
+    _ = sh(
+        "build/otelcol/otelcol-contrib --config tests/pyref/otelcol_traces.yaml >"
+        " /tmp/otelcol_traces.log 2>&1 & echo $! > /tmp/otelcol_traces.pid"
+    )
     var up = False
     for _i in range(100):
         if sh("grep -q 'Everything is ready' /tmp/otelcol_traces.log") == 0:
@@ -38,7 +41,10 @@ def main() raises:
     ex.shutdown()
     var good = ex.exported == 9 and ex.dropped == 0 and ex.reconnects == 0
     sleep_ms(1500)
-    var rc = sh("python3 -I tests/pyref/check_otap_traces_collector.py /tmp/otelcol_traces_out.jsonl 3")
+    var rc = sh(
+        "python3 -I tests/pyref/check_otap_traces_collector.py"
+        " /tmp/otelcol_traces_out.jsonl 3"
+    )
     _ = sh("kill $(cat /tmp/otelcol_traces.pid) 2>/dev/null")
     check(good, "exporter counters")
     check(rc == 0, "collector output mismatch; see /tmp/otelcol_traces.log")

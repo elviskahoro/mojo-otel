@@ -119,9 +119,7 @@ def rt_logs(
     return st^
 
 
-def rt_traces(
-    label: String, batches: List[List[SpanGroup]]
-) raises -> OtapDecodeState:
+def rt_traces(label: String, batches: List[List[SpanGroup]]) raises -> OtapDecodeState:
     var enc = OtapTracesEncoder()
     var st = OtapDecodeState()
     for b in range(len(batches)):
@@ -479,7 +477,9 @@ def test_malformed() raises:
         except:
             errors += 1
     check(errors > 100, "malformed payloads are rejected with errors")
-    print("OTAP-DEC-010 ok (" + String(errors) + " errors, " + String(oks) + " tolerated)")
+    print(
+        "OTAP-DEC-010 ok (" + String(errors) + " errors, " + String(oks) + " tolerated)"
+    )
 
     # traces and metrics: the same treatment on a smaller scale
     var tenc = OtapTracesEncoder()

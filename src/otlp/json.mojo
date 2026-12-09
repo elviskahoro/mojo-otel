@@ -3,20 +3,30 @@
 int64/uint64 values are emitted as decimal strings, trace/span ids as hex.
 """
 
-from mojo_otel.sdk.types import AnyValue, KeyValue, LogGroup, LogRecord, Resource, Scope, id_is_set
+from mojo_otel.sdk.types import (
+    AnyValue,
+    KeyValue,
+    LogGroup,
+    LogRecord,
+    Resource,
+    Scope,
+    id_is_set,
+)
 
 
 def _hex(b: List[UInt8]) -> String:
     var digits = "0123456789abcdef"
     var out = String()
     for x in b:
-        out += String(digits[byte = Int(x >> 4)])
-        out += String(digits[byte = Int(x & 15)])
+        out += String(digits[byte=Int(x >> 4)])
+        out += String(digits[byte=Int(x & 15)])
     return out^
 
 
 def _b64(data: List[UInt8]) -> String:
-    var t = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/".as_bytes()
+    var t = (
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/".as_bytes()
+    )
     var out = List[UInt8]()
     var i = 0
     var n = len(data)
@@ -68,7 +78,9 @@ def json_string(s: String) -> String:
         else:
             out.append(b)  # bytes >= 0x80 pass through: UTF-8 stays intact
     out.append(34)
-    return String(unsafe_from_utf8=Span(out))  # input was valid UTF-8; escapes are ASCII
+    return String(
+        unsafe_from_utf8=Span(out)
+    )  # input was valid UTF-8; escapes are ASCII
 
 
 def _any_value(v: AnyValue) -> String:
@@ -107,7 +119,13 @@ def _attrs(kvs: List[KeyValue]) -> String:
     for i in range(len(kvs)):
         if i > 0:
             out += ","
-        out += '{"key":' + json_string(kvs[i].key) + ',"value":' + _any_value(kvs[i].value) + "}"
+        out += (
+            '{"key":'
+            + json_string(kvs[i].key)
+            + ',"value":'
+            + _any_value(kvs[i].value)
+            + "}"
+        )
     out += "]"
     return out^
 
@@ -186,9 +204,7 @@ def encode_log_groups(groups: List[LogGroup]) -> String:
     return out^
 
 
-def encode_logs(
-    resource: Resource, scope: Scope, records: List[LogRecord]
-) -> String:
+def encode_logs(resource: Resource, scope: Scope, records: List[LogRecord]) -> String:
     """Encode an ExportLogsServiceRequest with one ResourceLogs/ScopeLogs."""
     var g = LogGroup(resource, scope)
     g.records = records.copy()

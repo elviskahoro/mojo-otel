@@ -6,25 +6,58 @@ def ua_regex_records() -> List[String]:
     r.append("U\t\t(GeoEvent Server) (\\d+)(?:\\.(\\d+)(?:\\.(\\d+)|)|)\t\t\t\t")
     r.append("U\t\t(ArcGIS Pro)(?: (\\d+)\\.(\\d+)\\.([^ ]+)|)\t\t\t\t")
     r.append("U\t\tArcGIS Client Using WinInet\tArcMap\t\t\t")
-    r.append("U\t\t(OperationsDashboard)-(?:Windows)-(\\d+)\\.(\\d+)\\.(\\d+)\tOperations Dashboard for ArcGIS\t\t\t")
+    r.append(
+        "U\t\t(OperationsDashboard)-(?:Windows)-(\\d+)\\.(\\d+)\\.(\\d+)\tOperations"
+        " Dashboard for ArcGIS\t\t\t"
+    )
     r.append("U\t\t(arcgisearth)/(\\d+)\\.(\\d+)(?:\\.(\\d+)|)\tArcGIS Earth\t\t\t")
-    r.append("U\t\tcom.esri.(earth).phone/(\\d+)\\.(\\d+)(?:\\.(\\d+)|)\tArcGIS Earth\t\t\t")
-    r.append("U\t\t(arcgis-explorer)/(\\d+)\\.(\\d+)\\.(\\d+)\tExplorer for ArcGIS\t\t\t")
-    r.append("U\t\tarcgis-(collector|aurora)/(\\d+)\\.(\\d+)\\.(\\d+)\tCollector for ArcGIS\t\t\t")
-    r.append("U\t\t(arcgis-workforce)/(\\d+)\\.(\\d+)\\.(\\d+)\tWorkforce for ArcGIS\t\t\t")
-    r.append("U\t\t(Collector|Explorer|Workforce)-(?:Android|iOS)-(\\d+)\\.(\\d+)(?:\\.(\\d+)|)\t$1 for ArcGIS\t\t\t")
+    r.append(
+        "U\t\tcom.esri.(earth).phone/(\\d+)\\.(\\d+)(?:\\.(\\d+)|)\tArcGIS Earth\t\t\t"
+    )
+    r.append(
+        "U\t\t(arcgis-explorer)/(\\d+)\\.(\\d+)\\.(\\d+)\tExplorer for ArcGIS\t\t\t"
+    )
+    r.append(
+        "U\t\tarcgis-(collector|aurora)/(\\d+)\\.(\\d+)\\.(\\d+)\tCollector for"
+        " ArcGIS\t\t\t"
+    )
+    r.append(
+        "U\t\t(arcgis-workforce)/(\\d+)\\.(\\d+)\\.(\\d+)\tWorkforce for ArcGIS\t\t\t"
+    )
+    r.append(
+        "U\t\t(Collector|Explorer|Workforce)-(?:Android|iOS)-(\\d+)\\.(\\d+)(?:\\.(\\d+)|)\t$1"
+        " for ArcGIS\t\t\t"
+    )
     r.append("U\t\t(Explorer|Collector)/(\\d+) CFNetwork\t$1 for ArcGIS\t\t\t")
-    r.append("U\t\tArcGISRuntime-(Android|iOS|NET|Qt)/(\\d+)\\.(\\d+)(?:\\.(\\d+)|)\tArcGIS Runtime SDK for $1\t\t\t")
-    r.append("U\t\tArcGIS\\.?(iOS|Android|NET|Qt)(?:-|\\.)(\\d+)\\.(\\d+)(?:\\.(\\d+)|)\tArcGIS Runtime SDK for $1\t\t\t")
-    r.append("U\t\tArcGIS\\.Runtime\\.(Qt)\\.(\\d+)\\.(\\d+)(?:\\.(\\d+)|)\tArcGIS Runtime SDK for $1\t\t\t")
+    r.append(
+        "U\t\tArcGISRuntime-(Android|iOS|NET|Qt)/(\\d+)\\.(\\d+)(?:\\.(\\d+)|)\tArcGIS"
+        " Runtime SDK for $1\t\t\t"
+    )
+    r.append(
+        "U\t\tArcGIS\\.?(iOS|Android|NET|Qt)(?:-|\\.)(\\d+)\\.(\\d+)(?:\\.(\\d+)|)\tArcGIS"
+        " Runtime SDK for $1\t\t\t"
+    )
+    r.append(
+        "U\t\tArcGIS\\.Runtime\\.(Qt)\\.(\\d+)\\.(\\d+)(?:\\.(\\d+)|)\tArcGIS Runtime"
+        " SDK for $1\t\t\t"
+    )
     r.append("U\t\t^(Luminary)[Stage]+/(\\d+) CFNetwork\t\t\t\t")
     r.append("U\t\t(ESPN)[%20| ]+Radio/(\\d+)\\.(\\d+)\\.(\\d+) CFNetwork\t\t\t\t")
     r.append("U\t\t(Antenna)/(\\d+) CFNetwork\tAntennaPod\t\t\t")
     r.append("U\t\t(TopPodcasts)Pro/(\\d+) CFNetwork\t\t\t\t")
     r.append("U\t\t(MusicDownloader)Lite/(\\d+)\\.(\\d+)\\.(\\d+) CFNetwork\t\t\t\t")
-    r.append("U\t\t^(.{0,200})-iPad\\/(\\d+)(?:\\.(\\d+)|)(?:\\.(\\d+)|)(?:\\.(\\d+)|) CFNetwork\t\t\t\t")
-    r.append("U\t\t^(.{0,200})-iPhone/(\\d+)(?:\\.(\\d+)|)(?:\\.(\\d+)|)(?:\\.(\\d+)|) CFNetwork\t\t\t\t")
-    r.append("U\t\t^(.{0,200})/(\\d+)(?:\\.(\\d+)|)(?:\\.(\\d+)|)(?:\\.(\\d+)|) CFNetwork\t\t\t\t")
+    r.append(
+        "U\t\t^(.{0,200})-iPad\\/(\\d+)(?:\\.(\\d+)|)(?:\\.(\\d+)|)(?:\\.(\\d+)|)"
+        " CFNetwork\t\t\t\t"
+    )
+    r.append(
+        "U\t\t^(.{0,200})-iPhone/(\\d+)(?:\\.(\\d+)|)(?:\\.(\\d+)|)(?:\\.(\\d+)|)"
+        " CFNetwork\t\t\t\t"
+    )
+    r.append(
+        "U\t\t^(.{0,200})/(\\d+)(?:\\.(\\d+)|)(?:\\.(\\d+)|)(?:\\.(\\d+)|)"
+        " CFNetwork\t\t\t\t"
+    )
     r.append("U\t\t^(Luminary)/(\\d+)(?:\\.(\\d+)|)(?:\\.(\\d+)|)\t\t\t\t")
     r.append("U\t\t(espn\\.go)\tESPN\t\t\t")
     r.append("U\t\t(espnradio\\.com)\tESPN\t\t\t")
@@ -39,45 +72,135 @@ def ua_regex_records() -> List[String]:
     r.append("U\t\tX11; (Datanyze); Linux\t\t\t\t")
     r.append("U\t\t(NewRelicPinger)/(\\d+)\\.(\\d+)\tNewRelicPingerBot\t\t\t")
     r.append("U\t\t(Tableau)/(\\d+)\\.(\\d+)\tTableau\t\t\t")
-    r.append("U\t\tAppleWebKit/\\d{1,10}\\.\\d{1,10}.{0,200} Safari.{0,200} (CreativeCloud)/(\\d+)\\.(\\d+).(\\d+)\tAdobe CreativeCloud\t\t\t")
+    r.append(
+        "U\t\tAppleWebKit/\\d{1,10}\\.\\d{1,10}.{0,200} Safari.{0,200}"
+        " (CreativeCloud)/(\\d+)\\.(\\d+).(\\d+)\tAdobe CreativeCloud\t\t\t"
+    )
     r.append("U\t\t(Salesforce)(?:.)\\/(\\d+)\\.(\\d?)\t\t\t\t")
     r.append("U\t\t(\\(StatusCake\\))\tStatusCakeBot\t\t\t")
     r.append("U\t\t(facebookexternalhit)/(\\d+)\\.(\\d+)\tFacebookBot\t\t\t")
     r.append("U\t\tGoogle.{0,50}/\\+/web/snippet\tGooglePlusBot\t\t\t")
     r.append("U\t\tvia ggpht\\.com GoogleImageProxy\tGmailImageProxy\t\t\t")
-    r.append("U\t\tYahooMailProxy; https://help\\.yahoo\\.com/kb/yahoo-mail-proxy-SLN28749\\.html\tYahooMailProxy\t\t\t")
+    r.append(
+        "U\t\tYahooMailProxy;"
+        " https://help\\.yahoo\\.com/kb/yahoo-mail-proxy-SLN28749\\.html\tYahooMailProxy\t\t\t"
+    )
     r.append("U\t\t(Twitterbot)/(\\d+)\\.(\\d+)\tTwitterbot\t\t\t")
-    r.append("U\t\t/((?:Ant-|)Nutch|[A-z]+[Bb]ot|[A-z]+[Ss]pider|Axtaris|fetchurl|Isara|ShopSalad|Tailsweep)[ \\-](\\d+)(?:\\.(\\d+)|)(?:\\.(\\d+)|)\t\t\t\t")
-    r.append("U\t\t\\b(008|Altresium|Argus|BaiduMobaider|BoardReader|DNSGroup|DataparkSearch|EDI|Goodzer|Grub|INGRID|Infohelfer|LinkedInBot|LOOQ|Nutch|OgScrper|Pandora|PathDefender|Peew|PostPost|Steeler|Twitterbot|VSE|WebCrunch|WebZIP|Y!J-BR[A-Z]|YahooSeeker|envolk|sproose|wminer)/(\\d+)(?:\\.(\\d+)|)(?:\\.(\\d+)|)\t\t\t\t")
-    r.append("U\t\t(MSIE) (\\d+)\\.(\\d+)([a-z]\\d|[a-z]|);.{0,200} MSIECrawler\tMSIECrawler\t\t\t")
+    r.append(
+        "U\t\t/((?:Ant-|)Nutch|[A-z]+[Bb]ot|[A-z]+[Ss]pider|Axtaris|fetchurl|Isara|ShopSalad|Tailsweep)["
+        " \\-](\\d+)(?:\\.(\\d+)|)(?:\\.(\\d+)|)\t\t\t\t"
+    )
+    r.append(
+        "U\t\t\\b(008|Altresium|Argus|BaiduMobaider|BoardReader|DNSGroup|DataparkSearch|EDI|Goodzer|Grub|INGRID|Infohelfer|LinkedInBot|LOOQ|Nutch|OgScrper|Pandora|PathDefender|Peew|PostPost|Steeler|Twitterbot|VSE|WebCrunch|WebZIP|Y!J-BR[A-Z]|YahooSeeker|envolk|sproose|wminer)/(\\d+)(?:\\.(\\d+)|)(?:\\.(\\d+)|)\t\t\t\t"
+    )
+    r.append(
+        "U\t\t(MSIE) (\\d+)\\.(\\d+)([a-z]\\d|[a-z]|);.{0,200}"
+        " MSIECrawler\tMSIECrawler\t\t\t"
+    )
     r.append("U\t\t(DAVdroid)/(\\d+)\\.(\\d+)(?:\\.(\\d+)|)\t\t\t\t")
-    r.append("U\t\t(Google-HTTP-Java-Client|Apache-HttpClient|PostmanRuntime|Go-http-client|scalaj-http|http%20client|Python-urllib|HttpMonitor|TLSProber|WinHTTP|JNLP|okhttp|aihttp|reqwest|axios|unirest-(?:java|python|ruby|nodejs|php|net))(?:[ /](\\d+)(?:\\.(\\d+)|)(?:\\.(\\d+)|)|)\t\t\t\t")
-    r.append("U\t\t(Pinterest(?:bot|))/(\\d+)(?:\\.(\\d+)|)(?:\\.(\\d+)|)[;\\s(]+\\+https://www.pinterest.com/bot.html\tPinterestbot\t\t\t")
-    r.append("U\t\t(CSimpleSpider|Cityreview Robot|CrawlDaddy|CrawlFire|Finderbots|Index crawler|Job Roboter|KiwiStatus Spider|Lijit Crawler|QuerySeekerSpider|ScollSpider|Trends Crawler|USyd-NLP-Spider|SiteCat Webbot|BotName\\/\\$BotVersion|123metaspider-Bot|1470\\.net crawler|50\\.nu|8bo Crawler Bot|Aboundex|Accoona-[A-z]{1,30}-Agent|AdsBot-Google(?:-[a-z]{1,30}|)|altavista|AppEngine-Google|archive.{0,30}\\.org_bot|archiver|Ask Jeeves|[Bb]ai[Dd]u[Ss]pider(?:-[A-Za-z]{1,30})(?:-[A-Za-z]{1,30}|)|bingbot|BingPreview|blitzbot|BlogBridge|Bloglovin|BoardReader Blog Indexer|BoardReader Favicon Fetcher|boitho.com-dc|BotSeer|BUbiNG|\\b\\w{0,30}favicon\\w{0,30}\\b|\\bYeti(?:-[a-z]{1,30}|)|Catchpoint(?: bot|)|[Cc]harlotte|Checklinks|clumboot|Comodo HTTP\\(S\\) Crawler|Comodo-Webinspector-Crawler|ConveraCrawler|CRAWL-E|CrawlConvera|Daumoa(?:-feedfetcher|)|Feed Seeker Bot|Feedbin|findlinks|Flamingo_SearchEngine|FollowSite Bot|furlbot|Genieo|gigabot|GomezAgent|gonzo1|(?:[a-zA-Z]{1,30}-|)Googlebot(?:-[a-zA-Z]{1,30}|)|Google SketchUp|grub-client|gsa-crawler|heritrix|HiddenMarket|holmes|HooWWWer|htdig|ia_archiver|ICC-Crawler|Icarus6j|ichiro(?:/mobile|)|IconSurf|IlTrovatore(?:-Setaccio|)|InfuzApp|Innovazion Crawler|InternetArchive|IP2[a-z]{1,30}Bot|jbot\\b|KaloogaBot|Kraken|Kurzor|larbin|LEIA|LesnikBot|Linguee Bot|LinkAider|LinkedInBot|Lite Bot|Llaut|lycos|Mail\\.RU_Bot|masscan|masidani_bot|Mediapartners-Google|Microsoft .{0,30} Bot|mogimogi|mozDex|MJ12bot|msnbot(?:-media {0,2}|)|msrbot|Mtps Feed Aggregation System|netresearch|Netvibes|NewsGator[^/]{0,30}|^NING|Nutch[^/]{0,30}|Nymesis|ObjectsSearch|OgScrper|Orbiter|OOZBOT|PagePeeker|PagesInventory|PaxleFramework|Peeplo Screenshot Bot|PHPCrawl|PlantyNet_WebRobot|Pompos|Qwantify|Read%20Later|Reaper|RedCarpet|Retreiver|Riddler|Rival IQ|scooter|Scrapy|Scrubby|searchsight|seekbot|semanticdiscovery|SemrushBot|Simpy|SimplePie|SEOstats|SimpleRSS|SiteCon|Slackbot-LinkExpanding|Slack-ImgProxy|Slurp|snappy|Speedy Spider|Squrl Java|Stringer|TheUsefulbot|ThumbShotsBot|Thumbshots\\.ru|Tiny Tiny RSS|Twitterbot|WhatsApp|URL2PNG|Vagabondo|VoilaBot|^vortex|Votay bot|^voyager|WASALive.Bot|Web-sniffer|WebThumb|WeSEE:[A-z]{1,30}|WhatWeb|WIRE|WordPress|Wotbox|www\\.almaden\\.ibm\\.com|Xenu(?:.s|) Link Sleuth|Xerka [A-z]{1,30}Bot|yacy(?:bot|)|YahooSeeker|Yahoo! Slurp|Yandex\\w{1,30}|YodaoBot(?:-[A-z]{1,30}|)|YottaaMonitor|Yowedo|^Zao|^Zao-Crawler|ZeBot_www\\.ze\\.bz|ZooShot|ZyBorg|ArcGIS Hub Indexer)(?:[ /]v?(\\d+)(?:\\.(\\d+)(?:\\.(\\d+)|)|)|)\t\t\t\t")
-    r.append("U\t\t\\b(Boto3?|JetS3t|aws-(?:cli|sdk-(?:cpp|go|go-v\\d|java|nodejs|ruby2?|dotnet-(?:\\d{1,2}|core)))|s3fs)/(\\d+)\\.(\\d+)(?:\\.(\\d+)|)\t\t\t\t")
+    r.append(
+        "U\t\t(Google-HTTP-Java-Client|Apache-HttpClient|PostmanRuntime|Go-http-client|scalaj-http|http%20client|Python-urllib|HttpMonitor|TLSProber|WinHTTP|JNLP|okhttp|aihttp|reqwest|axios|unirest-(?:java|python|ruby|nodejs|php|net))(?:["
+        " /](\\d+)(?:\\.(\\d+)|)(?:\\.(\\d+)|)|)\t\t\t\t"
+    )
+    r.append(
+        "U\t\t(Pinterest(?:bot|))/(\\d+)(?:\\.(\\d+)|)(?:\\.(\\d+)|)[;\\s(]+\\+https://www.pinterest.com/bot.html\tPinterestbot\t\t\t"
+    )
+    r.append(
+        "U\t\t(CSimpleSpider|Cityreview Robot|CrawlDaddy|CrawlFire|Finderbots|Index"
+        " crawler|Job Roboter|KiwiStatus Spider|Lijit"
+        " Crawler|QuerySeekerSpider|ScollSpider|Trends Crawler|USyd-NLP-Spider|SiteCat"
+        " Webbot|BotName\\/\\$BotVersion|123metaspider-Bot|1470\\.net"
+        " crawler|50\\.nu|8bo Crawler"
+        " Bot|Aboundex|Accoona-[A-z]{1,30}-Agent|AdsBot-Google(?:-[a-z]{1,30}|)|altavista|AppEngine-Google|archive.{0,30}\\.org_bot|archiver|Ask"
+        " Jeeves|[Bb]ai[Dd]u[Ss]pider(?:-[A-Za-z]{1,30})(?:-[A-Za-z]{1,30}|)|bingbot|BingPreview|blitzbot|BlogBridge|Bloglovin|BoardReader"
+        " Blog Indexer|BoardReader Favicon"
+        " Fetcher|boitho.com-dc|BotSeer|BUbiNG|\\b\\w{0,30}favicon\\w{0,30}\\b|\\bYeti(?:-[a-z]{1,30}|)|Catchpoint(?:"
+        " bot|)|[Cc]harlotte|Checklinks|clumboot|Comodo HTTP\\(S\\)"
+        " Crawler|Comodo-Webinspector-Crawler|ConveraCrawler|CRAWL-E|CrawlConvera|Daumoa(?:-feedfetcher|)|Feed"
+        " Seeker Bot|Feedbin|findlinks|Flamingo_SearchEngine|FollowSite"
+        " Bot|furlbot|Genieo|gigabot|GomezAgent|gonzo1|(?:[a-zA-Z]{1,30}-|)Googlebot(?:-[a-zA-Z]{1,30}|)|Google"
+        " SketchUp|grub-client|gsa-crawler|heritrix|HiddenMarket|holmes|HooWWWer|htdig|ia_archiver|ICC-Crawler|Icarus6j|ichiro(?:/mobile|)|IconSurf|IlTrovatore(?:-Setaccio|)|InfuzApp|Innovazion"
+        " Crawler|InternetArchive|IP2[a-z]{1,30}Bot|jbot\\b|KaloogaBot|Kraken|Kurzor|larbin|LEIA|LesnikBot|Linguee"
+        " Bot|LinkAider|LinkedInBot|Lite"
+        " Bot|Llaut|lycos|Mail\\.RU_Bot|masscan|masidani_bot|Mediapartners-Google|Microsoft"
+        " .{0,30} Bot|mogimogi|mozDex|MJ12bot|msnbot(?:-media {0,2}|)|msrbot|Mtps Feed"
+        " Aggregation"
+        " System|netresearch|Netvibes|NewsGator[^/]{0,30}|^NING|Nutch[^/]{0,30}|Nymesis|ObjectsSearch|OgScrper|Orbiter|OOZBOT|PagePeeker|PagesInventory|PaxleFramework|Peeplo"
+        " Screenshot"
+        " Bot|PHPCrawl|PlantyNet_WebRobot|Pompos|Qwantify|Read%20Later|Reaper|RedCarpet|Retreiver|Riddler|Rival"
+        " IQ|scooter|Scrapy|Scrubby|searchsight|seekbot|semanticdiscovery|SemrushBot|Simpy|SimplePie|SEOstats|SimpleRSS|SiteCon|Slackbot-LinkExpanding|Slack-ImgProxy|Slurp|snappy|Speedy"
+        " Spider|Squrl Java|Stringer|TheUsefulbot|ThumbShotsBot|Thumbshots\\.ru|Tiny"
+        " Tiny RSS|Twitterbot|WhatsApp|URL2PNG|Vagabondo|VoilaBot|^vortex|Votay"
+        " bot|^voyager|WASALive.Bot|Web-sniffer|WebThumb|WeSEE:[A-z]{1,30}|WhatWeb|WIRE|WordPress|Wotbox|www\\.almaden\\.ibm\\.com|Xenu(?:.s|)"
+        " Link Sleuth|Xerka [A-z]{1,30}Bot|yacy(?:bot|)|YahooSeeker|Yahoo!"
+        " Slurp|Yandex\\w{1,30}|YodaoBot(?:-[A-z]{1,30}|)|YottaaMonitor|Yowedo|^Zao|^Zao-Crawler|ZeBot_www\\.ze\\.bz|ZooShot|ZyBorg|ArcGIS"
+        " Hub Indexer)(?:[ /]v?(\\d+)(?:\\.(\\d+)(?:\\.(\\d+)|)|)|)\t\t\t\t"
+    )
+    r.append(
+        "U\t\t\\b(Boto3?|JetS3t|aws-(?:cli|sdk-(?:cpp|go|go-v\\d|java|nodejs|ruby2?|dotnet-(?:\\d{1,2}|core)))|s3fs)/(\\d+)\\.(\\d+)(?:\\.(\\d+)|)\t\t\t\t"
+    )
     r.append("U\t\t(FME)\\/(\\d+\\.\\d+)\\.(\\d+)\\.(\\d+)\t\t\t\t")
     r.append("U\t\t(QGIS)\\/(\\d)\\.?0?(\\d{1,2})\\.?0?(\\d{1,2})\t\t\t\t")
     r.append("U\t\t(JOSM)/(\\d+)\\.(\\d+)\t\t\t\t")
-    r.append("U\t\t(Tygron Platform) \\((\\d+)\\.(\\d+)\\.(\\d+(?:\\.\\d+| RC \\d+\\.\\d+))\t\t\t\t")
-    r.append("U\t\t\\[(FBAN/MessengerForiOS|FB_IAB/MESSENGER);FBAV/(\\d+)(?:\\.(\\d+)(?:\\.(\\d+)(?:\\.(\\d+)|)|)|)\tFacebook Messenger\t\t\t")
-    r.append("U\t\t\\[FB.{0,300};(FBAV)/(\\d+)(?:\\.(\\d+)|)(?:\\.(\\d+)|)\tFacebook\t\t\t")
+    r.append(
+        "U\t\t(Tygron Platform) \\((\\d+)\\.(\\d+)\\.(\\d+(?:\\.\\d+| RC"
+        " \\d+\\.\\d+))\t\t\t\t"
+    )
+    r.append(
+        "U\t\t\\[(FBAN/MessengerForiOS|FB_IAB/MESSENGER);FBAV/(\\d+)(?:\\.(\\d+)(?:\\.(\\d+)(?:\\.(\\d+)|)|)|)\tFacebook"
+        " Messenger\t\t\t"
+    )
+    r.append(
+        "U\t\t\\[FB.{0,300};(FBAV)/(\\d+)(?:\\.(\\d+)|)(?:\\.(\\d+)|)\tFacebook\t\t\t"
+    )
     r.append("U\t\t\\[FB.{0,300};\tFacebook\t\t\t")
     r.append("U\t\t(RecipeRadar)/(\\d+)\\.(\\d+)(?:\\.(\\d+)|)\t\t\t\t")
-    r.append("U\t\t^.{0,200}?(?:\\/[A-Za-z0-9\\.]{0,50}|) {0,2}([A-Za-z0-9 \\-_\\!\\[\\]:]{0,50}(?:[Aa]rchiver|[Ii]ndexer|[Ss]craper|[Bb]ot|[Ss]pider|[Cc]rawl[a-z]{0,50}))[/ ](\\d+)(?:\\.(\\d+)(?:\\.(\\d+)|)|)\t\t\t\t")
-    r.append("U\t\t^.{0,200}?((?:[A-Za-z][A-Za-z0-9 -]{0,50}|)[^C][^Uu][Bb]ot)\\b(?:(?:[ /]| v)(\\d+)(?:\\.(\\d+)|)(?:\\.(\\d+)|)|)\t\t\t\t")
-    r.append("U\t\t^.{0,200}?((?:[A-z0-9]{1,50}|[A-z\\-]{1,50} ?|)(?: the |)(?:[Ss][Pp][Ii][Dd][Ee][Rr]|[Ss]crape|[Cc][Rr][Aa][Ww][Ll])[A-z0-9]{0,50})(?:(?:[ /]| v)(\\d+)(?:\\.(\\d+)|)(?:\\.(\\d+)|)|)\t\t\t\t")
+    r.append(
+        "U\t\t^.{0,200}?(?:\\/[A-Za-z0-9\\.]{0,50}|) {0,2}([A-Za-z0-9"
+        " \\-_\\!\\[\\]:]{0,50}(?:[Aa]rchiver|[Ii]ndexer|[Ss]craper|[Bb]ot|[Ss]pider|[Cc]rawl[a-z]{0,50}))[/"
+        " ](\\d+)(?:\\.(\\d+)(?:\\.(\\d+)|)|)\t\t\t\t"
+    )
+    r.append(
+        "U\t\t^.{0,200}?((?:[A-Za-z][A-Za-z0-9 -]{0,50}|)[^C][^Uu][Bb]ot)\\b(?:(?:[ /]|"
+        " v)(\\d+)(?:\\.(\\d+)|)(?:\\.(\\d+)|)|)\t\t\t\t"
+    )
+    r.append(
+        "U\t\t^.{0,200}?((?:[A-z0-9]{1,50}|[A-z\\-]{1,50} ?|)(?: the"
+        " |)(?:[Ss][Pp][Ii][Dd][Ee][Rr]|[Ss]crape|[Cc][Rr][Aa][Ww][Ll])[A-z0-9]{0,50})(?:(?:["
+        " /]| v)(\\d+)(?:\\.(\\d+)|)(?:\\.(\\d+)|)|)\t\t\t\t"
+    )
     r.append("U\t\t(HbbTV)/(\\d+)\\.(\\d+)\\.(\\d+) \\(\t\t\t\t")
-    r.append("U\t\t(Chimera|SeaMonkey|Camino|Waterfox)/(\\d+)\\.(\\d+)\\.?([ab]?\\d+[a-z]*|)\t\t\t\t")
-    r.append("U\t\t(SailfishBrowser)/(\\d+)\\.(\\d+)(?:\\.(\\d+)|)\tSailfish Browser\t\t\t")
+    r.append(
+        "U\t\t(Chimera|SeaMonkey|Camino|Waterfox)/(\\d+)\\.(\\d+)\\.?([ab]?\\d+[a-z]*|)\t\t\t\t"
+    )
+    r.append(
+        "U\t\t(SailfishBrowser)/(\\d+)\\.(\\d+)(?:\\.(\\d+)|)\tSailfish Browser\t\t\t"
+    )
     r.append("U\t\t\\[(Pinterest)/[^\\]]{1,50}\\]\t\t\t\t")
-    r.append("U\t\t(Pinterest)(?: for Android(?: Tablet|)|)/(\\d+)(?:\\.(\\d+)|)(?:\\.(\\d+)|)\t\t\t\t")
-    r.append("U\t\tMozilla.{1,200}Mobile.{1,100}(Instagram).(\\d+)\\.(\\d+)\\.(\\d+)\t\t\t\t")
-    r.append("U\t\tMozilla.{1,200}Mobile.{1,100}(Flipboard).(\\d+)\\.(\\d+)\\.(\\d+)\t\t\t\t")
-    r.append("U\t\tMozilla.{1,200}Mobile.{1,100}(Flipboard-Briefing).(\\d+)\\.(\\d+)\\.(\\d+)\t\t\t\t")
-    r.append("U\t\tMozilla.{1,200}Mobile.{1,100}(Onefootball)\\/Android.(\\d+)\\.(\\d+)\\.(\\d+)\t\t\t\t")
+    r.append(
+        "U\t\t(Pinterest)(?: for Android(?:"
+        " Tablet|)|)/(\\d+)(?:\\.(\\d+)|)(?:\\.(\\d+)|)\t\t\t\t"
+    )
+    r.append(
+        "U\t\tMozilla.{1,200}Mobile.{1,100}(Instagram).(\\d+)\\.(\\d+)\\.(\\d+)\t\t\t\t"
+    )
+    r.append(
+        "U\t\tMozilla.{1,200}Mobile.{1,100}(Flipboard).(\\d+)\\.(\\d+)\\.(\\d+)\t\t\t\t"
+    )
+    r.append(
+        "U\t\tMozilla.{1,200}Mobile.{1,100}(Flipboard-Briefing).(\\d+)\\.(\\d+)\\.(\\d+)\t\t\t\t"
+    )
+    r.append(
+        "U\t\tMozilla.{1,200}Mobile.{1,100}(Onefootball)\\/Android.(\\d+)\\.(\\d+)\\.(\\d+)\t\t\t\t"
+    )
     r.append("U\t\t(Snapchat)\\/(\\d+)\\.(\\d+)\\.(\\d+)\\.(\\d+)\t\t\t\t")
-    r.append("U\t\t(Twitter for (?:iPhone|iPad)|TwitterAndroid)(?:\\/(\\d+)\\.(\\d+)|)\tTwitter\t\t\t")
-    r.append("U\t\tMozilla.{1,200}Mobile.{1,100}(Phantom\\/ios|Phantom\\/android).(\\d+)\\.(\\d+)\\.(\\d+)\tPhantom\t\t\t")
+    r.append(
+        "U\t\t(Twitter for"
+        " (?:iPhone|iPad)|TwitterAndroid)(?:\\/(\\d+)\\.(\\d+)|)\tTwitter\t\t\t"
+    )
+    r.append(
+        "U\t\tMozilla.{1,200}Mobile.{1,100}(Phantom\\/ios|Phantom\\/android).(\\d+)\\.(\\d+)\\.(\\d+)\tPhantom\t\t\t"
+    )
     r.append("U\t\tMozilla.{1,100}Mobile.{1,100}(AspiegelBot|PetalBot)\tSpider\t\t\t")
     r.append("U\t\tAspiegelBot|PetalBot\tSpider\t\t\t")
     r.append("U\t\t(Firefox)/(\\d+)\\.(\\d+) Basilisk/(\\d+)\tBasilisk\t\t\t")
@@ -85,14 +208,30 @@ def ua_regex_records() -> List[String]:
     r.append("U\t\t(Fennec)/(\\d+)\\.(\\d+)\\.?([ab]?\\d+[a-z]*)\tFirefox Mobile\t\t\t")
     r.append("U\t\t(Fennec)/(\\d+)\\.(\\d+)(pre)\tFirefox Mobile\t\t\t")
     r.append("U\t\t(Fennec)/(\\d+)\\.(\\d+)\tFirefox Mobile\t\t\t")
-    r.append("U\t\t(?:Mobile|Tablet);.{0,200}(Firefox)/(\\d+)\\.(\\d+)\tFirefox Mobile\t\t\t")
-    r.append("U\t\t(Namoroka|Shiretoko|Minefield)/(\\d+)\\.(\\d+)\\.(\\d+(?:pre|))\tFirefox ($1)\t\t\t")
+    r.append(
+        "U\t\t(?:Mobile|Tablet);.{0,200}(Firefox)/(\\d+)\\.(\\d+)\tFirefox Mobile\t\t\t"
+    )
+    r.append(
+        "U\t\t(Namoroka|Shiretoko|Minefield)/(\\d+)\\.(\\d+)\\.(\\d+(?:pre|))\tFirefox"
+        " ($1)\t\t\t"
+    )
     r.append("U\t\t(Firefox)/(\\d+)\\.(\\d+)(a\\d+[a-z]*)\tFirefox Alpha\t\t\t")
     r.append("U\t\t(Firefox)/(\\d+)\\.(\\d+)(b\\d+[a-z]*)\tFirefox Beta\t\t\t")
-    r.append("U\t\t(Firefox)-(?:\\d+\\.\\d+|)/(\\d+)\\.(\\d+)(a\\d+[a-z]*)\tFirefox Alpha\t\t\t")
-    r.append("U\t\t(Firefox)-(?:\\d+\\.\\d+|)/(\\d+)\\.(\\d+)(b\\d+[a-z]*)\tFirefox Beta\t\t\t")
-    r.append("U\t\t(Namoroka|Shiretoko|Minefield)/(\\d+)\\.(\\d+)([ab]\\d+[a-z]*|)\tFirefox ($1)\t\t\t")
-    r.append("U\t\t(Firefox).{0,200}Tablet browser (\\d+)\\.(\\d+)\\.(\\d+)\tMicroB\t\t\t")
+    r.append(
+        "U\t\t(Firefox)-(?:\\d+\\.\\d+|)/(\\d+)\\.(\\d+)(a\\d+[a-z]*)\tFirefox"
+        " Alpha\t\t\t"
+    )
+    r.append(
+        "U\t\t(Firefox)-(?:\\d+\\.\\d+|)/(\\d+)\\.(\\d+)(b\\d+[a-z]*)\tFirefox"
+        " Beta\t\t\t"
+    )
+    r.append(
+        "U\t\t(Namoroka|Shiretoko|Minefield)/(\\d+)\\.(\\d+)([ab]\\d+[a-z]*|)\tFirefox"
+        " ($1)\t\t\t"
+    )
+    r.append(
+        "U\t\t(Firefox).{0,200}Tablet browser (\\d+)\\.(\\d+)\\.(\\d+)\tMicroB\t\t\t"
+    )
     r.append("U\t\t(MozillaDeveloperPreview)/(\\d+)\\.(\\d+)([ab]\\d+[a-z]*|)\t\t\t\t")
     r.append("U\t\t(FxiOS)/(\\d+)\\.(\\d+)(\\.(\\d+)|)(\\.(\\d+)|)\tFirefox iOS\t\t\t")
     r.append("U\t\t(Flock)/(\\d+)\\.(\\d+)(b\\d+?)\t\t\t\t")
@@ -101,15 +240,25 @@ def ua_regex_records() -> List[String]:
     r.append("U\t\t(Navigator)/(\\d+)\\.(\\d+)([ab]\\d+)\tNetscape\t\t\t")
     r.append("U\t\t(Netscape6)/(\\d+)\\.(\\d+)\\.?([ab]?\\d+|)\tNetscape\t\t\t")
     r.append("U\t\t(MyIBrow)/(\\d+)\\.(\\d+)\tMy Internet Browser\t\t\t")
-    r.append("U\t\t(UC? ?Browser|UCWEB|U3)[ /]?(\\d+)\\.(\\d+)\\.(\\d+)\tUC Browser\t\t\t")
+    r.append(
+        "U\t\t(UC? ?Browser|UCWEB|U3)[ /]?(\\d+)\\.(\\d+)\\.(\\d+)\tUC Browser\t\t\t"
+    )
     r.append("U\t\t(Opera Tablet).{0,200}Version/(\\d+)\\.(\\d+)(?:\\.(\\d+)|)\t\t\t\t")
     r.append("U\t\t(Opera Mini)(?:/att|)/?(\\d+|)(?:\\.(\\d+)|)(?:\\.(\\d+)|)\t\t\t\t")
-    r.append("U\t\t(Opera)/.{1,100}Opera Mobi.{1,100}Version/(\\d+)\\.(\\d+)\tOpera Mobile\t\t\t")
+    r.append(
+        "U\t\t(Opera)/.{1,100}Opera Mobi.{1,100}Version/(\\d+)\\.(\\d+)\tOpera"
+        " Mobile\t\t\t"
+    )
     r.append("U\t\t(Opera)/(\\d+)\\.(\\d+).{1,100}Opera Mobi\tOpera Mobile\t\t\t")
-    r.append("U\t\tOpera Mobi.{1,100}(Opera)(?:/|\\s+)(\\d+)\\.(\\d+)\tOpera Mobile\t\t\t")
+    r.append(
+        "U\t\tOpera Mobi.{1,100}(Opera)(?:/|\\s+)(\\d+)\\.(\\d+)\tOpera Mobile\t\t\t"
+    )
     r.append("U\t\tOpera Mobi\tOpera Mobile\t\t\t")
     r.append("U\t\t(Opera)/9.80.{0,200}Version/(\\d+)\\.(\\d+)(?:\\.(\\d+)|)\t\t\t\t")
-    r.append("U\t\t(?:Mobile Safari).{1,300}(OPR)/(\\d+)\\.(\\d+)\\.(\\d+)\tOpera Mobile\t\t\t")
+    r.append(
+        "U\t\t(?:Mobile Safari).{1,300}(OPR)/(\\d+)\\.(\\d+)\\.(\\d+)\tOpera"
+        " Mobile\t\t\t"
+    )
     r.append("U\t\t(?:Chrome).{1,300}(OPR)/(\\d+)\\.(\\d+)\\.(\\d+)\tOpera\t\t\t")
     r.append("U\t\t(Coast)/(\\d+).(\\d+).(\\d+)\tOpera Coast\t\t\t")
     r.append("U\t\t(OPiOS)/(\\d+).(\\d+).(\\d+)\tOpera Mini\t\t\t")
@@ -117,9 +266,16 @@ def ua_regex_records() -> List[String]:
     r.append("U\t\t(hpw|web)OS/(\\d+)\\.(\\d+)(?:\\.(\\d+)|)\twebOS Browser\t\t\t")
     r.append("U\t\t(luakit)\tLuaKit\t\t\t")
     r.append("U\t\t(Snowshoe)/(\\d+)\\.(\\d+).(\\d+)\t\t\t\t")
-    r.append("U\t\tGecko/\\d+ (Lightning)/(\\d+)\\.(\\d+)\\.?((?:[ab]?\\d+[a-z]*)|(?:\\d*))\t\t\t\t")
-    r.append("U\t\t(Firefox)/(\\d+)\\.(\\d+)\\.(\\d+(?:pre|)) \\(Swiftfox\\)\tSwiftfox\t\t\t")
-    r.append("U\t\t(Firefox)/(\\d+)\\.(\\d+)([ab]\\d+[a-z]*|) \\(Swiftfox\\)\tSwiftfox\t\t\t")
+    r.append(
+        "U\t\tGecko/\\d+"
+        " (Lightning)/(\\d+)\\.(\\d+)\\.?((?:[ab]?\\d+[a-z]*)|(?:\\d*))\t\t\t\t"
+    )
+    r.append(
+        "U\t\t(Firefox)/(\\d+)\\.(\\d+)\\.(\\d+(?:pre|)) \\(Swiftfox\\)\tSwiftfox\t\t\t"
+    )
+    r.append(
+        "U\t\t(Firefox)/(\\d+)\\.(\\d+)([ab]\\d+[a-z]*|) \\(Swiftfox\\)\tSwiftfox\t\t\t"
+    )
     r.append("U\t\t(rekonq)/(\\d+)\\.(\\d+)(?:\\.(\\d+)|) Safari\tRekonq\t\t\t")
     r.append("U\t\trekonq\tRekonq\t\t\t")
     r.append("U\t\t(conkeror|Conkeror)/(\\d+)\\.(\\d+)(?:\\.(\\d+)|)\tConkeror\t\t\t")
@@ -131,23 +287,46 @@ def ua_regex_records() -> List[String]:
     r.append("U\t\tPLAYSTATION 3\tNetFront\t\t\t")
     r.append("U\t\t(PlayStation Portable)\tNetFront\t\t\t")
     r.append("U\t\t(PlayStation Vita)\tNetFront NX\t\t\t")
-    r.append("U\t\tAppleWebKit.{1,200} (NX)/(\\d+)\\.(\\d+)\\.(\\d+)\tNetFront NX\t\t\t")
+    r.append(
+        "U\t\tAppleWebKit.{1,200} (NX)/(\\d+)\\.(\\d+)\\.(\\d+)\tNetFront NX\t\t\t"
+    )
     r.append("U\t\t(Nintendo 3DS)\tNetFront NX\t\t\t")
-    r.append("U\t\t(HuaweiBrowser)/(\\d+)\\.(\\d+)\\.(\\d+)\\.\\d+\tHuawei Browser\t\t\t")
+    r.append(
+        "U\t\t(HuaweiBrowser)/(\\d+)\\.(\\d+)\\.(\\d+)\\.\\d+\tHuawei Browser\t\t\t"
+    )
     r.append("U\t\t(AVG)/(\\d+)\\.(\\d+)\\.(\\d+)\\.\\d+\tAVG\t\t\t")
-    r.append("U\t\t(AvastSecureBrowser|Avast)/(\\d+)\\.(\\d+)\\.(\\d+)\tAvast Secure Browser\t\t\t")
+    r.append(
+        "U\t\t(AvastSecureBrowser|Avast)/(\\d+)\\.(\\d+)\\.(\\d+)\tAvast Secure"
+        " Browser\t\t\t"
+    )
     r.append("U\t\t(Instabridge)/(\\d+)(?:\\.(\\d+)|)(?:\\.(\\d+)|)\t\t\t\t")
-    r.append("U\t\t(AlohaBrowser)/(\\d+)\\.(\\d+)\\.(\\d+)(?:\\.(\\d+)|)\tAloha Browser\t\t\t")
-    r.append("U\t\t((?:B|b)rave(?:\\sChrome)?)/(\\d+)(?:\\.(\\d+)|)(?:\\.(\\d+)|)(?:\\.(\\d+)|)\tBrave\t\t\t")
+    r.append(
+        "U\t\t(AlohaBrowser)/(\\d+)\\.(\\d+)\\.(\\d+)(?:\\.(\\d+)|)\tAloha"
+        " Browser\t\t\t"
+    )
+    r.append(
+        "U\t\t((?:B|b)rave(?:\\sChrome)?)/(\\d+)(?:\\.(\\d+)|)(?:\\.(\\d+)|)(?:\\.(\\d+)|)\tBrave\t\t\t"
+    )
     r.append("U\t\t(Silk)/(\\d+)\\.(\\d+)(?:\\.([0-9\\-]+)|)\tAmazon Silk\t\t\t")
     r.append("U\t\t(Puffin)/(\\d+)\\.(\\d+)(?:\\.(\\d+)|)\t\t\t\t")
     r.append("U\t\tWindows Phone .{0,200}(Edge)/(\\d+)\\.(\\d+)\tEdge Mobile\t\t\t")
-    r.append("U\t\t(EdgiOS|EdgA)/(\\d+)(?:\\.(\\d+)|)(?:\\.(\\d+)|)(?:\\.(\\d+)|)\tEdge Mobile\t\t\t")
-    r.append("U\t\t(OculusBrowser)/(\\d+)\\.(\\d+).0.0(?:\\.([0-9\\-]+)|)\tOculus Browser\t\t\t")
+    r.append(
+        "U\t\t(EdgiOS|EdgA)/(\\d+)(?:\\.(\\d+)|)(?:\\.(\\d+)|)(?:\\.(\\d+)|)\tEdge"
+        " Mobile\t\t\t"
+    )
+    r.append(
+        "U\t\t(OculusBrowser)/(\\d+)\\.(\\d+).0.0(?:\\.([0-9\\-]+)|)\tOculus"
+        " Browser\t\t\t"
+    )
     r.append("U\t\t(SamsungBrowser)/(\\d+)\\.(\\d+)\tSamsung Internet\t\t\t")
-    r.append("U\t\t(SznProhlizec)/(\\d+)\\.(\\d+)(?:\\.(\\d+)|)\tSeznam prohlížeč\t\t\t")
+    r.append(
+        "U\t\t(SznProhlizec)/(\\d+)\\.(\\d+)(?:\\.(\\d+)|)\tSeznam prohlížeč\t\t\t"
+    )
     r.append("U\t\t(coc_coc_browser)/(\\d+)\\.(\\d+)(?:\\.(\\d+)|)\tCoc Coc\t\t\t")
-    r.append("U\t\t(baidubrowser)[/\\s](\\d+)(?:\\.(\\d+)|)(?:\\.(\\d+)|)\tBaidu Browser\t\t\t")
+    r.append(
+        "U\t\t(baidubrowser)[/\\s](\\d+)(?:\\.(\\d+)|)(?:\\.(\\d+)|)\tBaidu"
+        " Browser\t\t\t"
+    )
     r.append("U\t\t(FlyFlow)/(\\d+)\\.(\\d+)\tBaidu Explorer\t\t\t")
     r.append("U\t\t(MxBrowser)/(\\d+)\\.(\\d+)(?:\\.(\\d+)|)\tMaxthon\t\t\t")
     r.append("U\t\t(Crosswalk)/(\\d+)\\.(\\d+)\\.(\\d+)\\.(\\d+)\t\t\t\t")
@@ -155,25 +334,62 @@ def ua_regex_records() -> List[String]:
     r.append("U\t\t(MiuiBrowser)/(\\d+)\\.(\\d+)\\.(\\d+)\tMiuiBrowser\t\t\t")
     r.append("U\t\t(Mint Browser)/(\\d+)\\.(\\d+)\\.(\\d+)\tMint Browser\t\t\t")
     r.append("U\t\t(TopBuzz)/(\\d+).(\\d+).(\\d+)\tTopBuzz\t\t\t")
-    r.append("U\t\tMozilla.{1,200}Android.{1,200}(GSA)/(\\d+)\\.(\\d+)\\.(\\d+)\tGoogle\t\t\t")
-    r.append("U\t\t(MQQBrowser/Mini)(?:(\\d+)(?:\\.(\\d+)|)(?:\\.(\\d+)|)|)\tQQ Browser Mini\t\t\t")
-    r.append("U\t\t(MQQBrowser)(?:/(\\d+)(?:\\.(\\d+)|)(?:\\.(\\d+)|)|)\tQQ Browser Mobile\t\t\t")
-    r.append("U\t\t(QQBrowser)(?:/(\\d+)(?:\\.(\\d+)\\.(\\d+)(?:\\.(\\d+)|)|)|)\tQQ Browser\t\t\t")
-    r.append("U\t\tMozilla.{1,200}Mobile.{1,100}(DuckDuckGo)/(\\d+)\tDuckDuckGo Mobile\t\t\t")
+    r.append(
+        "U\t\tMozilla.{1,200}Android.{1,200}(GSA)/(\\d+)\\.(\\d+)\\.(\\d+)\tGoogle\t\t\t"
+    )
+    r.append(
+        "U\t\t(MQQBrowser/Mini)(?:(\\d+)(?:\\.(\\d+)|)(?:\\.(\\d+)|)|)\tQQ Browser"
+        " Mini\t\t\t"
+    )
+    r.append(
+        "U\t\t(MQQBrowser)(?:/(\\d+)(?:\\.(\\d+)|)(?:\\.(\\d+)|)|)\tQQ Browser"
+        " Mobile\t\t\t"
+    )
+    r.append(
+        "U\t\t(QQBrowser)(?:/(\\d+)(?:\\.(\\d+)\\.(\\d+)(?:\\.(\\d+)|)|)|)\tQQ"
+        " Browser\t\t\t"
+    )
+    r.append(
+        "U\t\tMozilla.{1,200}Mobile.{1,100}(DuckDuckGo)/(\\d+)\tDuckDuckGo Mobile\t\t\t"
+    )
     r.append("U\t\tMozilla.{1,200}(DuckDuckGo)/(\\d+)\tDuckDuckGo\t\t\t")
-    r.append("U\t\tMozilla.{1,200}Mobile.{1,100}(Ddg)/(\\d+)(?:\\.(\\d+)|)\tDuckDuckGo Mobile\t\t\t")
+    r.append(
+        "U\t\tMozilla.{1,200}Mobile.{1,100}(Ddg)/(\\d+)(?:\\.(\\d+)|)\tDuckDuckGo"
+        " Mobile\t\t\t"
+    )
     r.append("U\t\tMozilla.{1,200}(Ddg)/(\\d+)(?:\\.(\\d+)|)\tDuckDuckGo\t\t\t")
     r.append("U\t\t(Tenta/)(\\d+)\\.(\\d+)\\.(\\d+)\tTenta Browser\t\t\t")
-    r.append("U\t\t(Ecosia) ios@(\\d+)(?:\\.(\\d+)|)(?:\\.(\\d+)|)(?:\\.(\\d+)|)\tEcosia iOS\t\t\t")
-    r.append("U\t\t(Ecosia) android@(\\d+)(?:\\.(\\d+)|)(?:\\.(\\d+)|)(?:\\.(\\d+)|)\tEcosia Android\t\t\t")
+    r.append(
+        "U\t\t(Ecosia) ios@(\\d+)(?:\\.(\\d+)|)(?:\\.(\\d+)|)(?:\\.(\\d+)|)\tEcosia"
+        " iOS\t\t\t"
+    )
+    r.append(
+        "U\t\t(Ecosia) android@(\\d+)(?:\\.(\\d+)|)(?:\\.(\\d+)|)(?:\\.(\\d+)|)\tEcosia"
+        " Android\t\t\t"
+    )
     r.append("U\t\t(VivoBrowser)\\/(\\d+)\\.(\\d+)\\.(\\d+)\\.(\\d+)\t\t\t\t")
     r.append("U\t\t(HiBrowser)\\/v(\\d+)\\.(\\d+)\\.(\\d+)\\.(\\d+)\t\t\t\t")
-    r.append("U\t\tVersion/.{1,300}(Chrome)/(\\d+)\\.(\\d+)\\.(\\d+)\\.(\\d+)\tChrome Mobile WebView\t\t\t")
-    r.append("U\t\t; wv\\).{1,300}(Chrome)/(\\d+)\\.(\\d+)\\.(\\d+)\\.(\\d+)\tChrome Mobile WebView\t\t\t")
+    r.append(
+        "U\t\tVersion/.{1,300}(Chrome)/(\\d+)\\.(\\d+)\\.(\\d+)\\.(\\d+)\tChrome Mobile"
+        " WebView\t\t\t"
+    )
+    r.append(
+        "U\t\t; wv\\).{1,300}(Chrome)/(\\d+)\\.(\\d+)\\.(\\d+)\\.(\\d+)\tChrome Mobile"
+        " WebView\t\t\t"
+    )
     r.append("U\t\t(CrMo)/(\\d+)\\.(\\d+)\\.(\\d+)\\.(\\d+)\tChrome Mobile\t\t\t")
-    r.append("U\t\t(CriOS)/(\\d+)(?:\\.(\\d+)|)(?:\\.(\\d+)|)(?:\\.(\\d+)|)\tChrome Mobile iOS\t\t\t")
-    r.append("U\t\t(Chrome)/(\\d+)\\.(\\d+)\\.(\\d+)\\.(\\d+) Mobile(?:[ /]|$)\tChrome Mobile\t\t\t")
-    r.append("U\t\t Mobile .{1,300}(Chrome)/(\\d+)\\.(\\d+)\\.(\\d+)\\.(\\d+)\tChrome Mobile\t\t\t")
+    r.append(
+        "U\t\t(CriOS)/(\\d+)(?:\\.(\\d+)|)(?:\\.(\\d+)|)(?:\\.(\\d+)|)\tChrome Mobile"
+        " iOS\t\t\t"
+    )
+    r.append(
+        "U\t\t(Chrome)/(\\d+)\\.(\\d+)\\.(\\d+)\\.(\\d+) Mobile(?:[ /]|$)\tChrome"
+        " Mobile\t\t\t"
+    )
+    r.append(
+        "U\t\t Mobile .{1,300}(Chrome)/(\\d+)\\.(\\d+)\\.(\\d+)\\.(\\d+)\tChrome"
+        " Mobile\t\t\t"
+    )
     r.append("U\t\t(chromeframe)/(\\d+)\\.(\\d+)\\.(\\d+)\tChrome Frame\t\t\t")
     r.append("U\t\t(SLP Browser)/(\\d+)\\.(\\d+)\tTizen Browser\t\t\t")
     r.append("U\t\t(SE 2\\.X) MetaSr (\\d+)\\.(\\d+)\tSogou Explorer\t\t\t")
@@ -182,45 +398,82 @@ def ua_regex_records() -> List[String]:
     r.append("U\t\t(PyAMF)/(\\d+)\\.(\\d+)\\.(\\d+)\t\t\t\t")
     r.append("U\t\t(YaBrowser)/(\\d+)\\.(\\d+)\\.(\\d+)\tYandex Browser\t\t\t")
     r.append("U\t\t(YaSearchBrowser)/(\\d+)\\.(\\d+)\\.(\\d+)\tYandex Browser\t\t\t")
-    r.append("U\t\t(Chrome)/(\\d+)\\.(\\d+)\\.(\\d+).{0,100} MRCHROME\tMail.ru Chromium Browser\t\t\t")
+    r.append(
+        "U\t\t(Chrome)/(\\d+)\\.(\\d+)\\.(\\d+).{0,100} MRCHROME\tMail.ru Chromium"
+        " Browser\t\t\t"
+    )
     r.append("U\t\t(AOL) (\\d+)\\.(\\d+); AOLBuild (\\d+)\t\t\t\t")
-    r.append("U\t\t(PodCruncher|Downcast)[ /]?(\\d+)(?:\\.(\\d+)|)(?:\\.(\\d+)|)(?:\\.(\\d+)|)\t\t\t\t")
+    r.append(
+        "U\t\t(PodCruncher|Downcast)["
+        " /]?(\\d+)(?:\\.(\\d+)|)(?:\\.(\\d+)|)(?:\\.(\\d+)|)\t\t\t\t"
+    )
     r.append("U\t\t (BoxNotes)/(\\d+)\\.(\\d+)\\.(\\d+)\t\t\t\t")
-    r.append("U\t\t(Whale)/(\\d+)\\.(\\d+)\\.(\\d+)\\.(\\d+) Mobile(?:[ /]|$)\tWhale\t\t\t")
+    r.append(
+        "U\t\t(Whale)/(\\d+)\\.(\\d+)\\.(\\d+)\\.(\\d+) Mobile(?:[ /]|$)\tWhale\t\t\t"
+    )
     r.append("U\t\t(Whale)/(\\d+)\\.(\\d+)\\.(\\d+)\tWhale\t\t\t")
     r.append("U\t\t(1Password)/(\\d+)\\.(\\d+)\\.(\\d+)\t\t\t\t")
     r.append("U\t\t(Ghost)/(\\d+)\\.(\\d+)\\.(\\d+)\t\t\t\t")
-    r.append("U\t\tPAN (GlobalProtect)/(\\d+)\\.(\\d+)\\.(\\d+) .{1,100} \\(X11; Linux x86_64\\)\t\t\t\t")
+    r.append(
+        "U\t\tPAN (GlobalProtect)/(\\d+)\\.(\\d+)\\.(\\d+) .{1,100} \\(X11; Linux"
+        " x86_64\\)\t\t\t\t"
+    )
     r.append("U\t\t^(surveyon)/(\\d+)\\.(\\d+)\\.(\\d+)\tSurveyon\t\t\t")
     r.append("U\t\t(Slack_SSB)/(\\d+)\\.(\\d+)\\.(\\d+)\tSlack Desktop Client\t\t\t")
     r.append("U\t\t(HipChat)/?(\\d+|)\tHipChat Desktop Client\t\t\t")
-    r.append("U\t\t\\b(MobileIron|FireWeb|Jasmine|ANTGalio|Midori|Fresco|Lobo|PaleMoon|Maxthon|Lynx|OmniWeb|Dillo|Camino|Demeter|Fluid|Fennec|Epiphany|Shiira|Sunrise|Spotify|Flock|Netscape|Lunascape|WebPilot|NetFront|Netfront|Konqueror|SeaMonkey|Kazehakase|Vienna|Iceape|Iceweasel|IceWeasel|Iron|K-Meleon|Sleipnir|Galeon|GranParadiso|Opera Mini|iCab|NetNewsWire|ThunderBrowse|Iris|UP\\.Browser|Bunjalloo|Google Earth|Raven for Mac|Openwave|MacOutlook|Electron|OktaMobile)/(\\d+)\\.(\\d+)\\.(\\d+)\t\t\t\t")
-    r.append("U\t\tMicrosoft Office Outlook 12\\.\\d+\\.\\d+|MSOffice 12\tOutlook\t2007\t\t")
+    r.append(
+        "U\t\t\\b(MobileIron|FireWeb|Jasmine|ANTGalio|Midori|Fresco|Lobo|PaleMoon|Maxthon|Lynx|OmniWeb|Dillo|Camino|Demeter|Fluid|Fennec|Epiphany|Shiira|Sunrise|Spotify|Flock|Netscape|Lunascape|WebPilot|NetFront|Netfront|Konqueror|SeaMonkey|Kazehakase|Vienna|Iceape|Iceweasel|IceWeasel|Iron|K-Meleon|Sleipnir|Galeon|GranParadiso|Opera"
+        " Mini|iCab|NetNewsWire|ThunderBrowse|Iris|UP\\.Browser|Bunjalloo|Google"
+        " Earth|Raven for"
+        " Mac|Openwave|MacOutlook|Electron|OktaMobile)/(\\d+)\\.(\\d+)\\.(\\d+)\t\t\t\t"
+    )
+    r.append(
+        "U\t\tMicrosoft Office Outlook 12\\.\\d+\\.\\d+|MSOffice 12\tOutlook\t2007\t\t"
+    )
     r.append("U\t\tMicrosoft Outlook 14\\.\\d+\\.\\d+|MSOffice 14\tOutlook\t2010\t\t")
     r.append("U\t\tMicrosoft Outlook 15\\.\\d+\\.\\d+\tOutlook\t2013\t\t")
-    r.append("U\t\tMicrosoft Outlook (?:Mail )?16\\.\\d+\\.\\d+|MSOffice 16\tOutlook\t2016\t\t")
+    r.append(
+        "U\t\tMicrosoft Outlook (?:Mail )?16\\.\\d+\\.\\d+|MSOffice"
+        " 16\tOutlook\t2016\t\t"
+    )
     r.append("U\t\tMicrosoft Office (Word) 2014\t\t\t\t")
     r.append("U\t\tOutlook-Express\\/7\\.0\tWindows Live Mail\t\t\t")
     r.append("U\t\t(Airmail) (\\d+)\\.(\\d+)(?:\\.(\\d+)|)\t\t\t\t")
-    r.append("U\t\t(Thunderbird)/(\\d+)\\.(\\d+)(?:\\.(\\d+(?:pre|))|)\tThunderbird\t\t\t")
+    r.append(
+        "U\t\t(Thunderbird)/(\\d+)\\.(\\d+)(?:\\.(\\d+(?:pre|))|)\tThunderbird\t\t\t"
+    )
     r.append("U\t\t(Postbox)/(\\d+)\\.(\\d+)\\.(\\d+)\tPostbox\t\t\t")
     r.append("U\t\t(Barca(?:Pro)?)/(\\d+)\\.(\\d+)(?:\\.(\\d+)|)\tBarca\t\t\t")
     r.append("U\t\t(Lotus-Notes)/(\\d+)\\.(\\d+)(?:\\.(\\d+)|)\tLotus Notes\t\t\t")
     r.append("U\t\tSuperhuman\tSuperhuman\t\t\t")
     r.append("U\t\t(Vivaldi)/(\\d+)(?:\\.(\\d+)|)(?:\\.(\\d+)|)\t\t\t\t")
-    r.append("U\t\t(Edge?)/(\\d+)(?:\\.(\\d+)|)(?:\\.(\\d+)|)(?:\\.(\\d+)|)\tEdge\t\t\t")
+    r.append(
+        "U\t\t(Edge?)/(\\d+)(?:\\.(\\d+)|)(?:\\.(\\d+)|)(?:\\.(\\d+)|)\tEdge\t\t\t"
+    )
     r.append("U\t\t(Chrome)/(\\d+)\\.(\\d+)\\.(\\d+)[\\d.]{0,100} Iron[^/]\tIron\t\t\t")
-    r.append("U\t\t\\b(Dolphin)(?: |HDCN/|/INT\\-)(\\d+)\\.(\\d+)(?:\\.(\\d+)|)\t\t\t\t")
+    r.append(
+        "U\t\t\\b(Dolphin)(?: |HDCN/|/INT\\-)(\\d+)\\.(\\d+)(?:\\.(\\d+)|)\t\t\t\t"
+    )
     r.append("U\t\t(HeadlessChrome)(?:/(\\d+)\\.(\\d+)\\.(\\d+)|)\t\t\t\t")
     r.append("U\t\t(Evolution)/(\\d+)\\.(\\d+)\\.(\\d+\\.\\d+)\t\t\t\t")
     r.append("U\t\t(RCM CardDAV plugin)/(\\d+)\\.(\\d+)\\.(\\d+(?:-dev|))\t\t\t\t")
-    r.append("U\t\t(bingbot|Bolt|AdobeAIR|Jasmine|IceCat|Skyfire|Midori|Maxthon|Lynx|Arora|IBrowse|Dillo|Camino|Shiira|Fennec|Phoenix|Flock|Netscape|Lunascape|Epiphany|WebPilot|Opera Mini|Opera|NetFront|Netfront|Konqueror|Googlebot|SeaMonkey|Kazehakase|Vienna|Iceape|Iceweasel|IceWeasel|Iron|K-Meleon|Sleipnir|Galeon|GranParadiso|iCab|iTunes|MacAppStore|NetNewsWire|Space Bison|Stainless|Orca|Dolfin|BOLT|Minimo|Tizen Browser|Polaris|Abrowser|Planetweb|ICE Browser|mDolphin|qutebrowser|Otter|QupZilla|MailBar|kmail2|YahooMobileMail|ExchangeWebServices|ExchangeServicesClient|Dragon|Outlook-iOS-Android)/(\\d+)\\.(\\d+)(?:\\.(\\d+)|)\t\t\t\t")
-    r.append("U\t\t(Chromium|Chrome)/(\\d+)\\.(\\d+)(?:\\.(\\d+)|)(?:\\.(\\d+)|)\t\t\t\t")
+    r.append(
+        "U\t\t(bingbot|Bolt|AdobeAIR|Jasmine|IceCat|Skyfire|Midori|Maxthon|Lynx|Arora|IBrowse|Dillo|Camino|Shiira|Fennec|Phoenix|Flock|Netscape|Lunascape|Epiphany|WebPilot|Opera"
+        " Mini|Opera|NetFront|Netfront|Konqueror|Googlebot|SeaMonkey|Kazehakase|Vienna|Iceape|Iceweasel|IceWeasel|Iron|K-Meleon|Sleipnir|Galeon|GranParadiso|iCab|iTunes|MacAppStore|NetNewsWire|Space"
+        " Bison|Stainless|Orca|Dolfin|BOLT|Minimo|Tizen"
+        " Browser|Polaris|Abrowser|Planetweb|ICE"
+        " Browser|mDolphin|qutebrowser|Otter|QupZilla|MailBar|kmail2|YahooMobileMail|ExchangeWebServices|ExchangeServicesClient|Dragon|Outlook-iOS-Android)/(\\d+)\\.(\\d+)(?:\\.(\\d+)|)\t\t\t\t"
+    )
+    r.append(
+        "U\t\t(Chromium|Chrome)/(\\d+)\\.(\\d+)(?:\\.(\\d+)|)(?:\\.(\\d+)|)\t\t\t\t"
+    )
     r.append("U\t\t(IEMobile)[ /](\\d+)\\.(\\d+)\tIE Mobile\t\t\t")
     r.append("U\t\t(BacaBerita App)\\/(\\d+)\\.(\\d+)\\.(\\d+)\t\t\t\t")
     r.append("U\t\t^(bPod|Pocket Casts|Player FM)$\t\t\t\t")
     r.append("U\t\t^(AlexaMediaPlayer|VLC)/(\\d+)\\.(\\d+)\\.([^.\\s]+)\t\t\t\t")
-    r.append("U\t\t^(AntennaPod|WMPlayer|Zune|Podkicker|Radio|ExoPlayerDemo|Overcast|PocketTunes|NSPlayer|okhttp|DoggCatcher|QuickNews|QuickTime|Peapod|Podcasts|GoldenPod|VLC|Spotify|Miro|MediaGo|Juice|iPodder|gPodder|Banshee)/(\\d+)\\.(\\d+)(?:\\.(\\d+)|)(?:\\.(\\d+)|)\t\t\t\t")
+    r.append(
+        "U\t\t^(AntennaPod|WMPlayer|Zune|Podkicker|Radio|ExoPlayerDemo|Overcast|PocketTunes|NSPlayer|okhttp|DoggCatcher|QuickNews|QuickTime|Peapod|Podcasts|GoldenPod|VLC|Spotify|Miro|MediaGo|Juice|iPodder|gPodder|Banshee)/(\\d+)\\.(\\d+)(?:\\.(\\d+)|)(?:\\.(\\d+)|)\t\t\t\t"
+    )
     r.append("U\t\t^(Peapod|Liferea)/([^.\\s]+)\\.([^.\\s]+|)\\.?([^.\\s]+|)\t\t\t\t")
     r.append("U\t\t^(bPod|Player FM) BMID/(\\S+)\t\t\t\t")
     r.append("U\t\t^(Podcast ?Addict)/v(\\d+) \t\t\t\t")
@@ -230,9 +483,15 @@ def ua_regex_records() -> List[String]:
     r.append("U\t\t(CITA) RSS Aggregator/(\\d+)\\.(\\d+)\t\t\t\t")
     r.append("U\t\t(Pocket Casts)$\t\t\t\t")
     r.append("U\t\t(Player FM)$\t\t\t\t")
-    r.append("U\t\t(LG Player|Doppler|FancyMusic|MediaMonkey|Clementine) (\\d+)\\.(\\d+)\\.?([^.\\s]+|)\\.?([^.\\s]+|)\t\t\t\t")
+    r.append(
+        "U\t\t(LG Player|Doppler|FancyMusic|MediaMonkey|Clementine)"
+        " (\\d+)\\.(\\d+)\\.?([^.\\s]+|)\\.?([^.\\s]+|)\t\t\t\t"
+    )
     r.append("U\t\t(philpodder)/(\\d+)\\.(\\d+)\\.?([^.\\s]+|)\\.?([^.\\s]+|)\t\t\t\t")
-    r.append("U\t\t(Player FM|Pocket Casts|DoggCatcher|Spotify|MediaMonkey|MediaGo|BashPodder)\t\t\t\t")
+    r.append(
+        "U\t\t(Player FM|Pocket"
+        " Casts|DoggCatcher|Spotify|MediaMonkey|MediaGo|BashPodder)\t\t\t\t"
+    )
     r.append("U\t\t(QuickTime)\\.(\\d+)\\.(\\d+)\\.(\\d+)\t\t\t\t")
     r.append("U\t\t(Kinoma)(\\d+)\t\t\t\t")
     r.append("U\t\t(Fancy) Cloud Music (\\d+)\\.(\\d+)\tFancyMusic\t\t\t")
@@ -246,7 +505,10 @@ def ua_regex_records() -> List[String]:
     r.append("U\t\t^(RSSRadio)[ /]?(\\d+|)\t\t\t\t")
     r.append("U\t\t(RSS_Radio) (\\d+)\\.(\\d+)\tRSSRadio\t\t\t")
     r.append("U\t\t(Podkicker) \\S+/(\\d+)\\.(\\d+)\\.(\\d+)\tPodkicker\t\t\t")
-    r.append("U\t\t^(HTC) Streaming Player \\S+ / \\S+ / \\S+ / (\\d+)\\.(\\d+)(?:\\.(\\d+)|)\t\t\t\t")
+    r.append(
+        "U\t\t^(HTC) Streaming Player \\S+ / \\S+ / \\S+ /"
+        " (\\d+)\\.(\\d+)(?:\\.(\\d+)|)\t\t\t\t"
+    )
     r.append("U\t\t^(Stitcher)/iOS\t\t\t\t")
     r.append("U\t\t^(Stitcher)/Android\t\t\t\t")
     r.append("U\t\t^(VLC) .{0,200}version (\\d+)\\.(\\d+)\\.(\\d+)\t\t\t\t")
@@ -256,8 +518,14 @@ def ua_regex_records() -> List[String]:
     r.append("U\t\t^(Clementine)\\S{1,10} (\\d+)\\.(\\d+|)\\.?(\\d+|)\t\t\t\t")
     r.append("U\t\t(amarok)/(\\d+)\\.(\\d+|)\\.?(\\d+|)\tAmarok\t\t\t")
     r.append("U\t\t(Custom)-Feed Reader\t\t\t\t")
-    r.append("U\t\t(iRider|Crazy Browser|SkipStone|iCab|Lunascape|Sleipnir|Maemo Browser) (\\d+)\\.(\\d+)\\.(\\d+)\t\t\t\t")
-    r.append("U\t\t(iCab|Lunascape|Opera|Android|Jasmine|Polaris|Microsoft SkyDriveSync|The Bat!) (\\d+)(?:\\.(\\d+)|)(?:\\.(\\d+)|)\t\t\t\t")
+    r.append(
+        "U\t\t(iRider|Crazy Browser|SkipStone|iCab|Lunascape|Sleipnir|Maemo Browser)"
+        " (\\d+)\\.(\\d+)\\.(\\d+)\t\t\t\t"
+    )
+    r.append(
+        "U\t\t(iCab|Lunascape|Opera|Android|Jasmine|Polaris|Microsoft SkyDriveSync|The"
+        " Bat!) (\\d+)(?:\\.(\\d+)|)(?:\\.(\\d+)|)\t\t\t\t"
+    )
     r.append("U\t\t(Kindle)/(\\d+)\\.(\\d+)\t\t\t\t")
     r.append("U\t\t(Android) Donut\t\t1\t2\t")
     r.append("U\t\t(Android) Eclair\t\t2\t1\t")
@@ -268,8 +536,14 @@ def ua_regex_records() -> List[String]:
     r.append("U\t\t(Nextcloud)\t\t\t\t")
     r.append("U\t\t(mirall)/(\\d+)\\.(\\d+)\\.(\\d+)\t\t\t\t")
     r.append("U\t\t(ownCloud-android)/(\\d+)\\.(\\d+)\\.(\\d+)\tOwncloud\t\t\t")
-    r.append("U\t\t(OC)/(\\d+)\\.(\\d+)\\.(\\d+)\\.(\\d+) \\(Skype for Business\\)\tSkype\t\t\t")
-    r.append("U\t\t(OpenVAS)(?:-VT)?(?:[ \\/](\\d+)(?:\\.(\\d+)|)(?:\\.(\\d+)|)|)\tOpenVAS Scanner\t\t\t")
+    r.append(
+        "U\t\t(OC)/(\\d+)\\.(\\d+)\\.(\\d+)\\.(\\d+) \\(Skype for"
+        " Business\\)\tSkype\t\t\t"
+    )
+    r.append(
+        "U\t\t(OpenVAS)(?:-VT)?(?:[ \\/](\\d+)(?:\\.(\\d+)|)(?:\\.(\\d+)|)|)\tOpenVAS"
+        " Scanner\t\t\t"
+    )
     r.append("U\t\t(AnyConnect)\\/(\\d+)(?:\\.(\\d+)(?:\\.(\\d+)|)|)\t\t\t\t")
     r.append("U\t\tcompatible; monitis\tMonitis\t\t\t")
     r.append("U\t\t(Obigo)InternetBrowser\t\t\t\t")
@@ -283,16 +557,35 @@ def ua_regex_records() -> List[String]:
     r.append("U\t\t(Embider)/(\\d+)\\.(\\d+)\tPolaris\t\t\t")
     r.append("U\t\t(BonEcho)/(\\d+)\\.(\\d+)\\.?([ab]?\\d+|)\tBon Echo\t\t\t")
     r.append("U\t\t(TopBuzz) com.alex.NewsMaster/(\\d+).(\\d+).(\\d+)\tTopBuzz\t\t\t")
-    r.append("U\t\t(TopBuzz) com.mobilesrepublic.newsrepublic/(\\d+).(\\d+).(\\d+)\tTopBuzz\t\t\t")
+    r.append(
+        "U\t\t(TopBuzz)"
+        " com.mobilesrepublic.newsrepublic/(\\d+).(\\d+).(\\d+)\tTopBuzz\t\t\t"
+    )
     r.append("U\t\t(TopBuzz) com.topbuzz.videoen/(\\d+).(\\d+).(\\d+)\tTopBuzz\t\t\t")
-    r.append("U\t\t(iPod|iPhone|iPad).{1,200}GSA/(\\d+)\\.(\\d+)\\.(\\d+)(?:\\.(\\d+)|) Mobile\tGoogle\t\t\t")
-    r.append("U\t\t(iPod|iPhone|iPad).{1,200}Version/(\\d+)\\.(\\d+)(?:\\.(\\d+)|).{1,200}[ +]Safari\tMobile Safari\t\t\t")
-    r.append("U\t\t(iPod|iPod touch|iPhone|iPad);.{0,30}CPU.{0,30}OS[ +](\\d+)_(\\d+)(?:_(\\d+)|).{0,30} AppleNews\\/\\d+\\.\\d+(?:\\.\\d+|)\tMobile Safari UI/WKWebView\t\t\t")
-    r.append("U\t\t(iPod|iPhone|iPad).{1,200}Version/(\\d+)\\.(\\d+)(?:\\.(\\d+)|)\tMobile Safari UI/WKWebView\t\t\t")
+    r.append(
+        "U\t\t(iPod|iPhone|iPad).{1,200}GSA/(\\d+)\\.(\\d+)\\.(\\d+)(?:\\.(\\d+)|)"
+        " Mobile\tGoogle\t\t\t"
+    )
+    r.append(
+        "U\t\t(iPod|iPhone|iPad).{1,200}Version/(\\d+)\\.(\\d+)(?:\\.(\\d+)|).{1,200}["
+        " +]Safari\tMobile Safari\t\t\t"
+    )
+    r.append(
+        "U\t\t(iPod|iPod touch|iPhone|iPad);.{0,30}CPU.{0,30}OS["
+        " +](\\d+)_(\\d+)(?:_(\\d+)|).{0,30}"
+        " AppleNews\\/\\d+\\.\\d+(?:\\.\\d+|)\tMobile Safari UI/WKWebView\t\t\t"
+    )
+    r.append(
+        "U\t\t(iPod|iPhone|iPad).{1,200}Version/(\\d+)\\.(\\d+)(?:\\.(\\d+)|)\tMobile"
+        " Safari UI/WKWebView\t\t\t"
+    )
     r.append("U\t\t(iPod|iPod touch|iPhone|iPad).{0,200} Safari\tMobile Safari\t\t\t")
     r.append("U\t\t(iPod|iPod touch|iPhone|iPad)\tMobile Safari UI/WKWebView\t\t\t")
     r.append("U\t\t(Watch)(\\d+),(\\d+)\tApple $1 App\t\t\t")
-    r.append("U\t\t(Outlook-iOS)/\\d+\\.\\d+\\.prod\\.iphone \\((\\d+)\\.(\\d+)\\.(\\d+)\\)\t\t\t\t")
+    r.append(
+        "U\t\t(Outlook-iOS)/\\d+\\.\\d+\\.prod\\.iphone"
+        " \\((\\d+)\\.(\\d+)\\.(\\d+)\\)\t\t\t\t"
+    )
     r.append("U\t\t(AvantGo) (\\d+).(\\d+)\t\t\t\t")
     r.append("U\t\t(OneBrowser)/(\\d+).(\\d+)\tONE Browser\t\t\t")
     r.append("U\t\t(Avant)\t\t1\t\t")
@@ -306,10 +599,18 @@ def ua_regex_records() -> List[String]:
     r.append("U\t\t(BrowserNG)/(\\d+)\\.(\\d+).(\\d+)\tNokia Browser\t\t\t")
     r.append("U\t\t(Series60)/5\\.0\tNokia Browser\t7\t0\t")
     r.append("U\t\t(Series60)/(\\d+)\\.(\\d+)\tNokia OSS Browser\t\t\t")
-    r.append("U\t\t(S40OviBrowser)/(\\d+)\\.(\\d+)\\.(\\d+)\\.(\\d+)\tOvi Browser\t\t\t")
+    r.append(
+        "U\t\t(S40OviBrowser)/(\\d+)\\.(\\d+)\\.(\\d+)\\.(\\d+)\tOvi Browser\t\t\t"
+    )
     r.append("U\t\t(Nokia)[EN]?(\\d+)\t\t\t\t")
-    r.append("U\t\t(PlayBook).{1,200}RIM Tablet OS (\\d+)\\.(\\d+)\\.(\\d+)\tBlackBerry WebKit\t\t\t")
-    r.append("U\t\t(Black[bB]erry|BB10).{1,200}Version/(\\d+)\\.(\\d+)\\.(\\d+)\tBlackBerry WebKit\t\t\t")
+    r.append(
+        "U\t\t(PlayBook).{1,200}RIM Tablet OS (\\d+)\\.(\\d+)\\.(\\d+)\tBlackBerry"
+        " WebKit\t\t\t"
+    )
+    r.append(
+        "U\t\t(Black[bB]erry|BB10).{1,200}Version/(\\d+)\\.(\\d+)\\.(\\d+)\tBlackBerry"
+        " WebKit\t\t\t"
+    )
     r.append("U\t\t(Black[bB]erry)\\s?(\\d+)\tBlackBerry\t\t\t")
     r.append("U\t\t(OmniWeb)/v(\\d+)\\.(\\d+)\t\t\t\t")
     r.append("U\t\t(Blazer)/(\\d+)\\.(\\d+)\tPalm Blazer\t\t\t")
@@ -319,8 +620,13 @@ def ua_regex_records() -> List[String]:
     r.append("U\t\t(Links) \\((\\d+)\\.(\\d+)\t\t\t\t")
     r.append("U\t\t(QtWeb) Internet Browser/(\\d+)\\.(\\d+)\t\t\t\t")
     r.append("U\t\t(PhantomJS)/(\\d+)\\.(\\d+)\\.(\\d+)\t\t\t\t")
-    r.append("U\t\t(AppleWebKit)/(\\d+)(?:\\.(\\d+)|)\\+ .{0,200} Safari\tWebKit Nightly\t\t\t")
-    r.append("U\t\t(Version)/(\\d+)\\.(\\d+)(?:\\.(\\d+)|).{0,100}Safari/\tSafari\t\t\t")
+    r.append(
+        "U\t\t(AppleWebKit)/(\\d+)(?:\\.(\\d+)|)\\+ .{0,200} Safari\tWebKit"
+        " Nightly\t\t\t"
+    )
+    r.append(
+        "U\t\t(Version)/(\\d+)\\.(\\d+)(?:\\.(\\d+)|).{0,100}Safari/\tSafari\t\t\t"
+    )
     r.append("U\t\t(Safari)/\\d+\t\t\t\t")
     r.append("U\t\t(OLPC)/Update(\\d+)\\.(\\d+)\t\t\t\t")
     r.append("U\t\t(OLPC)/Update()\\.(\\d+)\t\t0\t\t")
@@ -337,15 +643,32 @@ def ua_regex_records() -> List[String]:
     r.append("U\t\t(Firefox)/(\\d+)\\.(\\d+)(pre|[ab]\\d+[a-z]*|)\t\t\t\t")
     r.append("U\t\t([MS]?IE) (\\d+)\\.(\\d+)\tIE\t\t\t")
     r.append("U\t\t(python-requests)/(\\d+)\\.(\\d+)\tPython Requests\t\t\t")
-    r.append("U\t\t\\b(Windows-Update-Agent|WindowsPowerShell|Microsoft-CryptoAPI|SophosUpdateManager|SophosAgent|Debian APT-HTTP|Ubuntu APT-HTTP|libcurl-agent|libwww-perl|urlgrabber|curl|PycURL|Wget|wget2|aria2|Axel|OpenBSD ftp|lftp|jupdate|insomnia|fetch libfetch|akka-http|got|CloudCockpitBackend|ReactorNetty|axios|Jersey|Vert.x-WebClient|Apache-CXF|Go-CF-client|go-resty|AHC|HTTPie)(?:[ /](\\d+)(?:\\.(\\d+)|)(?:\\.(\\d+)|)|)\t\t\t\t")
+    r.append(
+        "U\t\t\\b(Windows-Update-Agent|WindowsPowerShell|Microsoft-CryptoAPI|SophosUpdateManager|SophosAgent|Debian"
+        " APT-HTTP|Ubuntu"
+        " APT-HTTP|libcurl-agent|libwww-perl|urlgrabber|curl|PycURL|Wget|wget2|aria2|Axel|OpenBSD"
+        " ftp|lftp|jupdate|insomnia|fetch"
+        " libfetch|akka-http|got|CloudCockpitBackend|ReactorNetty|axios|Jersey|Vert.x-WebClient|Apache-CXF|Go-CF-client|go-resty|AHC|HTTPie)(?:["
+        " /](\\d+)(?:\\.(\\d+)|)(?:\\.(\\d+)|)|)\t\t\t\t"
+    )
     r.append("U\t\t^(cf)\\/(\\d+)\\.(\\d+)\\.(\\S+)\tCloudFoundry\t\t\t")
     r.append("U\t\t^(sap-leonardo-iot-sdk-nodejs) \\/ (\\d+)\\.(\\d+)\\.(\\d+)\t\t\t\t")
-    r.append("U\t\t^(SAP NetWeaver Application Server) \\(1.0;(\\d{1})(\\d{2})\\)\t\t\t\t")
+    r.append(
+        "U\t\t^(SAP NetWeaver Application Server) \\(1.0;(\\d{1})(\\d{2})\\)\t\t\t\t"
+    )
     r.append("U\t\t^(\\w+-HTTPClient)\\/(\\d+)\\.(\\d+)-(\\S+)\tHTTPClient\t\t\t")
     r.append("U\t\t^(go-cli)\\s(\\d+)\\.(\\d+).(\\S+)\t\t\t\t")
-    r.append("U\t\t^(Java-EurekaClient|Java-EurekaClient-Replication|HTTPClient|lua-resty-http)\\/v?(\\d+)\\.(\\d+)\\.?(\\d*)\t\t\t\t")
-    r.append("U\t\t^(ping-service|sap xsuaa|Node-oauth|Site24x7|SAP CPI|JAEGER_SECURITY)\t\t\t\t")
-    r.append("U\t\t(Python/3\\.\\d{1,3} aiohttp)/(\\d+)\\.(\\d+)\\.(\\d+)\tPython aiohttp\t\t\t")
+    r.append(
+        "U\t\t^(Java-EurekaClient|Java-EurekaClient-Replication|HTTPClient|lua-resty-http)\\/v?(\\d+)\\.(\\d+)\\.?(\\d*)\t\t\t\t"
+    )
+    r.append(
+        "U\t\t^(ping-service|sap xsuaa|Node-oauth|Site24x7|SAP"
+        " CPI|JAEGER_SECURITY)\t\t\t\t"
+    )
+    r.append(
+        "U\t\t(Python/3\\.\\d{1,3} aiohttp)/(\\d+)\\.(\\d+)\\.(\\d+)\tPython"
+        " aiohttp\t\t\t"
+    )
     r.append("U\t\t(Java)[/ ]?\\d{1}\\.(\\d+)\\.(\\d+)[_-]*([a-zA-Z0-9]+|)\t\t\t\t")
     r.append("U\t\t(Java)[/ ]?(\\d+)\\.(\\d+)\\.(\\d+)\t\t\t\t")
     r.append("U\t\t(minio-go)/v(\\d+)\\.(\\d+)\\.(\\d+)\t\t\t\t")
@@ -354,15 +677,22 @@ def ua_regex_records() -> List[String]:
     r.append("U\t\t^(GuzzleHttp)/(\\d+)\\.(\\d+).(\\d+)\t\t\t\t")
     r.append("U\t\t^(grab)\\b\t\t\t\t")
     r.append("U\t\t^(Cyberduck)/(\\d+)\\.(\\d+)\\.(\\d+)(?:\\.\\d+|)\t\t\t\t")
-    r.append("U\t\t^(S3 Browser) (\\d+)[.-](\\d+)[.-](\\d+)(?:\\s*https?://s3browser\\.com|)\t\t\t\t")
+    r.append(
+        "U\t\t^(S3 Browser)"
+        " (\\d+)[.-](\\d+)[.-](\\d+)(?:\\s*https?://s3browser\\.com|)\t\t\t\t"
+    )
     r.append("U\t\t(S3Gof3r)\t\t\t\t")
-    r.append("U\t\t\\b(ibm-cos-sdk-(?:core|java|js|python))/(\\d+)\\.(\\d+)(?:\\.(\\d+)|)\t\t\t\t")
+    r.append(
+        "U\t\t\\b(ibm-cos-sdk-(?:core|java|js|python))/(\\d+)\\.(\\d+)(?:\\.(\\d+)|)\t\t\t\t"
+    )
     r.append("U\t\t^(rusoto)/(\\d+)\\.(\\d+)\\.(\\d+)\t\t\t\t")
     r.append("U\t\t^(rclone)/v(\\d+)\\.(\\d+)\t\t\t\t")
     r.append("U\t\t^(Roku)/DVP-(\\d+)\\.(\\d+)\t\t\t\t")
     r.append("U\t\t(Kurio)\\/(\\d+)\\.(\\d+)\\.(\\d+)\tKurio App\t\t\t")
     r.append("U\t\t^(Box(?: Sync)?)/(\\d+)\\.(\\d+)\\.(\\d+)\t\t\t\t")
-    r.append("U\t\t^(ViaFree|Viafree)-(?:tvOS-)?[A-Z]{2}/(\\d+)\\.(\\d+)\\.(\\d+)\tViaFree\t\t\t")
+    r.append(
+        "U\t\t^(ViaFree|Viafree)-(?:tvOS-)?[A-Z]{2}/(\\d+)\\.(\\d+)\\.(\\d+)\tViaFree\t\t\t"
+    )
     r.append("U\t\t(Transmit)/(\\d+)\\.(\\d+)\\.(\\d+)\t\t\t\t")
     r.append("U\t\t(Download Master)\t\t\t\t")
     r.append("U\t\t\\b(HTTrack) (\\d+)\\.(\\d+)(?:[\\.\\-](\\d+)|)\t\t\t\t")
@@ -371,23 +701,54 @@ def ua_regex_records() -> List[String]:
     r.append("O\t\tHbbTV/\\d+\\.\\d+\\.\\d+ \\( ;(LG)E ;NetCast 4.0\t\t2013\t\t\t")
     r.append("O\t\tHbbTV/\\d+\\.\\d+\\.\\d+ \\( ;(LG)E ;NetCast 3.0\t\t2012\t\t\t")
     r.append("O\t\tHbbTV/1.1.1 \\(;;;;;\\) Maple_2011\tSamsung\t2011\t\t\t")
-    r.append("O\t\tHbbTV/\\d+\\.\\d+\\.\\d+ \\(;(Samsung);SmartTV([0-9]{4});.{0,200}FXPDEUC\t\t\tUE40F7000\t\t")
-    r.append("O\t\tHbbTV/\\d+\\.\\d+\\.\\d+ \\(;(Samsung);SmartTV([0-9]{4});.{0,200}MST12DEUC\t\t\tUE32F4500\t\t")
+    r.append(
+        "O\t\tHbbTV/\\d+\\.\\d+\\.\\d+"
+        " \\(;(Samsung);SmartTV([0-9]{4});.{0,200}FXPDEUC\t\t\tUE40F7000\t\t"
+    )
+    r.append(
+        "O\t\tHbbTV/\\d+\\.\\d+\\.\\d+"
+        " \\(;(Samsung);SmartTV([0-9]{4});.{0,200}MST12DEUC\t\t\tUE32F4500\t\t"
+    )
     r.append("O\t\tHbbTV/1\\.1\\.1 \\(; (Philips);.{0,200}NETTV/4\t\t2013\t\t\t")
     r.append("O\t\tHbbTV/1\\.1\\.1 \\(; (Philips);.{0,200}NETTV/3\t\t2012\t\t\t")
     r.append("O\t\tHbbTV/1\\.1\\.1 \\(; (Philips);.{0,200}NETTV/2\t\t2011\t\t\t")
-    r.append("O\t\tHbbTV/\\d+\\.\\d+\\.\\d+.{0,100}(firetv)-firefox-plugin (\\d+).(\\d+).(\\d+)\tFireHbbTV\t\t\t\t")
-    r.append("O\t\tHbbTV/\\d+\\.\\d+\\.\\d+ \\(.{0,30}; ?([a-zA-Z]+) ?;.{0,30}(201[1-9]).{0,30}\\)\t\t\t\t\t")
+    r.append(
+        "O\t\tHbbTV/\\d+\\.\\d+\\.\\d+.{0,100}(firetv)-firefox-plugin"
+        " (\\d+).(\\d+).(\\d+)\tFireHbbTV\t\t\t\t"
+    )
+    r.append(
+        "O\t\tHbbTV/\\d+\\.\\d+\\.\\d+ \\(.{0,30}; ?([a-zA-Z]+)"
+        " ?;.{0,30}(201[1-9]).{0,30}\\)\t\t\t\t\t"
+    )
     r.append("O\t\tAspiegelBot|PetalBot\tOther\t\t\t\t")
     r.append("O\t\t(Windows Phone) (?:OS[ /])?(\\d+)\\.(\\d+)\t\t\t\t\t")
-    r.append("O\t\t(CPU[ +]OS|iPhone[ +]OS|CPU[ +]iPhone)[ +]+(\\d+)[_\\.](\\d+)(?:[_\\.](\\d+)|).{0,100}Outlook-iOS-Android\tiOS\t\t\t\t")
-    r.append("O\t\tArcGIS\\.?(iOS|Android)-\\d+\\.\\d+(?:\\.\\d+|)(?:[^\\/]{1,50}|)\\/(\\d+)(?:\\.(\\d+)(?:\\.(\\d+)|)|)\t\t\t\t\t")
-    r.append("O\t\tArcGISRuntime-(?:Android|iOS)\\/\\d+\\.\\d+(?:\\.\\d+|) \\((Android|iOS) (\\d+)(?:\\.(\\d+)(?:\\.(\\d+)|)|);\t\t\t\t\t")
+    r.append(
+        "O\t\t(CPU[ +]OS|iPhone[ +]OS|CPU[ +]iPhone)["
+        " +]+(\\d+)[_\\.](\\d+)(?:[_\\.](\\d+)|).{0,100}Outlook-iOS-Android\tiOS\t\t\t\t"
+    )
+    r.append(
+        "O\t\tArcGIS\\.?(iOS|Android)-\\d+\\.\\d+(?:\\.\\d+|)(?:[^\\/]{1,50}|)\\/(\\d+)(?:\\.(\\d+)(?:\\.(\\d+)|)|)\t\t\t\t\t"
+    )
+    r.append(
+        "O\t\tArcGISRuntime-(?:Android|iOS)\\/\\d+\\.\\d+(?:\\.\\d+|) \\((Android|iOS)"
+        " (\\d+)(?:\\.(\\d+)(?:\\.(\\d+)|)|);\t\t\t\t\t"
+    )
     r.append("O\t\t(Android) (\\d+)(?:\\.(\\d+)).*CrKey\tChromecast Android\t\t\t\t")
-    r.append("O\t\tFuchsia.*(CrKey)(?:[/](\\d+)\\.(\\d+)(?:\\.(\\d+)|)|)\tChromecast Fuchsia\t\t\t\t")
-    r.append("O\t\tLinux.*(CrKey)(?:[/](\\d+)\\.(\\d+)(?:\\.(\\d+)|)|).*DeviceType/SmartSpeaker\tChromecast SmartSpeaker\t\t\t\t")
-    r.append("O\t\tLinux.*(CrKey)(?:[/](\\d+)\\.(\\d+)(?:\\.(\\d+)|)|)\tChromecast Linux\t\t\t\t")
-    r.append("O\t\t(Android)[ \\-/](\\d+)(?:\\.(\\d+)|)(?:[.\\-]([a-z0-9]+)|)\t\t\t\t\t")
+    r.append(
+        "O\t\tFuchsia.*(CrKey)(?:[/](\\d+)\\.(\\d+)(?:\\.(\\d+)|)|)\tChromecast"
+        " Fuchsia\t\t\t\t"
+    )
+    r.append(
+        "O\t\tLinux.*(CrKey)(?:[/](\\d+)\\.(\\d+)(?:\\.(\\d+)|)|).*DeviceType/SmartSpeaker\tChromecast"
+        " SmartSpeaker\t\t\t\t"
+    )
+    r.append(
+        "O\t\tLinux.*(CrKey)(?:[/](\\d+)\\.(\\d+)(?:\\.(\\d+)|)|)\tChromecast"
+        " Linux\t\t\t\t"
+    )
+    r.append(
+        "O\t\t(Android)[ \\-/](\\d+)(?:\\.(\\d+)|)(?:[.\\-]([a-z0-9]+)|)\t\t\t\t\t"
+    )
     r.append("O\t\t(Android) Donut\t\t1\t2\t\t")
     r.append("O\t\t(Android) Eclair\t\t2\t1\t\t")
     r.append("O\t\t(Android) Froyo\t\t2\t2\t\t")
@@ -395,14 +756,31 @@ def ua_regex_records() -> List[String]:
     r.append("O\t\t(Android) Honeycomb\t\t3\t\t\t")
     r.append("O\t\t(Android) (\\d+);\t\t\t\t\t")
     r.append("O\t\t(Android): (\\d+)(?:\\.(\\d+)(?:\\.(\\d+)|)|);\t\t\t\t\t")
-    r.append("O\t\t^UCWEB.{0,200}; (Adr) (\\d+)\\.(\\d+)(?:[.\\-]([a-z0-9]{1,100})|);\tAndroid\t\t\t\t")
-    r.append("O\t\t^UCWEB.{0,200}; (iPad|iPh|iPd) OS (\\d+)_(\\d+)(?:_(\\d+)|);\tiOS\t\t\t\t")
-    r.append("O\t\t^UCWEB.{0,200}; (wds) (\\d+)\\.(\\d+)(?:\\.(\\d+)|);\tWindows Phone\t\t\t\t")
-    r.append("O\t\t^(JUC).{0,200}; ?U; ?(?:Android|)(\\d+)\\.(\\d+)(?:[\\.\\-]([a-z0-9]{1,100})|)\tAndroid\t\t\t\t")
-    r.append("O\t\t(android)\\s(?:mobile\\/)(\\d+)(?:\\.(\\d+)(?:\\.(\\d+)|)|)\tAndroid\t\t\t\t")
+    r.append(
+        "O\t\t^UCWEB.{0,200}; (Adr)"
+        " (\\d+)\\.(\\d+)(?:[.\\-]([a-z0-9]{1,100})|);\tAndroid\t\t\t\t"
+    )
+    r.append(
+        "O\t\t^UCWEB.{0,200}; (iPad|iPh|iPd) OS (\\d+)_(\\d+)(?:_(\\d+)|);\tiOS\t\t\t\t"
+    )
+    r.append(
+        "O\t\t^UCWEB.{0,200}; (wds) (\\d+)\\.(\\d+)(?:\\.(\\d+)|);\tWindows"
+        " Phone\t\t\t\t"
+    )
+    r.append(
+        "O\t\t^(JUC).{0,200}; ?U;"
+        " ?(?:Android|)(\\d+)\\.(\\d+)(?:[\\.\\-]([a-z0-9]{1,100})|)\tAndroid\t\t\t\t"
+    )
+    r.append(
+        "O\t\t(android)\\s(?:mobile\\/)(\\d+)(?:\\.(\\d+)(?:\\.(\\d+)|)|)\tAndroid\t\t\t\t"
+    )
     r.append("O\t\tQuest\tAndroid\t\t\t\t")
     r.append("O\t\t(Silk-Accelerated=[a-z]{4,5})\tAndroid\t\t\t\t")
-    r.append("O\t\t(x86_64|aarch64)\\ (\\d+)\\.(\\d+)\\.(\\d+).{0,100}Chrome.{0,100}(?:CitrixChromeApp)$\tChrome OS\t\t\t\t")
+    r.append(
+        "O\t\t(x86_64|aarch64)\\"
+        " (\\d+)\\.(\\d+)\\.(\\d+).{0,100}Chrome.{0,100}(?:CitrixChromeApp)$\tChrome"
+        " OS\t\t\t\t"
+    )
     r.append("O\t\t(XBLWP7)\tWindows Phone\t\t\t\t")
     r.append("O\t\t(Windows ?Mobile)\tWindows Mobile\t\t\t\t")
     r.append("O\t\t(Windows 10)\tWindows\t10\t\t\t")
@@ -419,29 +797,53 @@ def ua_regex_records() -> List[String]:
     r.append("O\t\t(Windows NT 5\\.0)\tWindows\t2000\t\t\t")
     r.append("O\t\t(WinNT4.0)\tWindows\tNT 4.0\t\t\t")
     r.append("O\t\t(Windows ?CE)\tWindows\tCE\t\t\t")
-    r.append("O\t\tWin(?:dows)? ?(95|98|3.1|NT|ME|2000|XP|Vista|7|CE)\tWindows\t$1\t\t\t")
+    r.append(
+        "O\t\tWin(?:dows)? ?(95|98|3.1|NT|ME|2000|XP|Vista|7|CE)\tWindows\t$1\t\t\t"
+    )
     r.append("O\t\tWin16\tWindows\t3.1\t\t\t")
     r.append("O\t\tWin32\tWindows\t95\t\t\t")
     r.append("O\t\t^Box.{0,200}Windows/([\\d.]+);\tWindows\t$1\t\t\t")
     r.append("O\t\t(Tizen)[/ ](\\d+)\\.(\\d+)\t\t\t\t\t")
     r.append("O\t\tIntel Mac OS X.+(CriOS|EdgiOS)/\\d+\tiOS\t\t\t\t")
-    r.append("O\t\t((?:Mac[ +]?|; )OS[ +]X)[\\s+/](?:(\\d+)[_.](\\d+)(?:[_.](\\d+)|)|Mach-O)\tMac OS X\t\t\t\t")
+    r.append(
+        "O\t\t((?:Mac[ +]?|; )OS["
+        " +]X)[\\s+/](?:(\\d+)[_.](\\d+)(?:[_.](\\d+)|)|Mach-O)\tMac OS X\t\t\t\t"
+    )
     r.append("O\t\tMac OS X\\s.{1,50}\\s(\\d+).(\\d+).(\\d+)\tMac OS X\t$1\t$2\t$3\t")
-    r.append("O\t\t (Dar)(win)/(9).(\\d+).{0,100}\\((?:i386|x86_64|Power Macintosh)\\)\tMac OS X\t10\t5\t\t")
-    r.append("O\t\t (Dar)(win)/(10).(\\d+).{0,100}\\((?:i386|x86_64)\\)\tMac OS X\t10\t6\t\t")
-    r.append("O\t\t (Dar)(win)/(11).(\\d+).{0,100}\\((?:i386|x86_64)\\)\tMac OS X\t10\t7\t\t")
-    r.append("O\t\t (Dar)(win)/(12).(\\d+).{0,100}\\((?:i386|x86_64)\\)\tMac OS X\t10\t8\t\t")
-    r.append("O\t\t (Dar)(win)/(13).(\\d+).{0,100}\\((?:i386|x86_64)\\)\tMac OS X\t10\t9\t\t")
+    r.append(
+        "O\t\t (Dar)(win)/(9).(\\d+).{0,100}\\((?:i386|x86_64|Power Macintosh)\\)\tMac"
+        " OS X\t10\t5\t\t"
+    )
+    r.append(
+        "O\t\t (Dar)(win)/(10).(\\d+).{0,100}\\((?:i386|x86_64)\\)\tMac OS X\t10\t6\t\t"
+    )
+    r.append(
+        "O\t\t (Dar)(win)/(11).(\\d+).{0,100}\\((?:i386|x86_64)\\)\tMac OS X\t10\t7\t\t"
+    )
+    r.append(
+        "O\t\t (Dar)(win)/(12).(\\d+).{0,100}\\((?:i386|x86_64)\\)\tMac OS X\t10\t8\t\t"
+    )
+    r.append(
+        "O\t\t (Dar)(win)/(13).(\\d+).{0,100}\\((?:i386|x86_64)\\)\tMac OS X\t10\t9\t\t"
+    )
     r.append("O\t\tMac_PowerPC\tMac OS\t\t\t\t")
     r.append("O\t\t(?:PPC|Intel) (Mac OS X)\t\t\t\t\t")
     r.append("O\t\t^Box.{0,200};(Darwin)/(10)\\.(1\\d)(?:\\.(\\d+)|)\tMac OS X\t\t\t\t")
     r.append("O\t\tdarwin; arm64\tMac OS X\t\t\t\t")
     r.append("O\t\t(Apple\\s?TV)(?:/(\\d+)\\.(\\d+)|)\tATV OS X\t\t\t\t")
-    r.append("O\t\t(CPU[ +]OS|iPhone[ +]OS|CPU[ +]iPhone|CPU IPhone OS|CPU iPad OS)[ +]+(\\d+)[_\\.](\\d+)(?:[_\\.](\\d+)|)\tiOS\t\t\t\t")
+    r.append(
+        "O\t\t(CPU[ +]OS|iPhone[ +]OS|CPU[ +]iPhone|CPU IPhone OS|CPU iPad OS)["
+        " +]+(\\d+)[_\\.](\\d+)(?:[_\\.](\\d+)|)\tiOS\t\t\t\t"
+    )
     r.append("O\t\t(iPhone|iPad|iPod); Opera\tiOS\t\t\t\t")
-    r.append("O\t\t(iPhone|iPad|iPod).{0,100}Mac OS X.{0,100}Version/(\\d+)\\.(\\d+)\tiOS\t\t\t\t")
+    r.append(
+        "O\t\t(iPhone|iPad|iPod).{0,100}Mac OS"
+        " X.{0,100}Version/(\\d+)\\.(\\d+)\tiOS\t\t\t\t"
+    )
     r.append("O\t\t(CFNetwork)/(5)48\\.0\\.3.{0,100} Darwin/11\\.0\\.0\tiOS\t\t\t\t")
-    r.append("O\t\t(CFNetwork)/(5)48\\.(0)\\.4.{0,100} Darwin/(1)1\\.0\\.0\tiOS\t\t\t\t")
+    r.append(
+        "O\t\t(CFNetwork)/(5)48\\.(0)\\.4.{0,100} Darwin/(1)1\\.0\\.0\tiOS\t\t\t\t"
+    )
     r.append("O\t\t(CFNetwork)/(5)48\\.(1)\\.4\tiOS\t\t\t\t")
     r.append("O\t\t(CFNetwork)/(4)85\\.1(3)\\.9\tiOS\t\t\t\t")
     r.append("O\t\t(CFNetwork)/(6)09\\.(1)\\.4\tiOS\t\t\t\t")
@@ -460,9 +862,18 @@ def ua_regex_records() -> List[String]:
     r.append("O\t\t(CF)(Network)/758\\.(\\d)\tiOS\t9\t\t\t")
     r.append("O\t\tCFNetwork/808\\.3 Darwin/16\\.3\\.\\d+\tiOS\t10\t2\t1\t")
     r.append("O\t\t(CF)(Network)/808\\.(\\d)\tiOS\t10\t\t\t")
-    r.append("O\t\tCFNetwork/.{0,100} Darwin/17\\.\\d+.{0,100}\\(x86_64\\)\tMac OS X\t10\t13\t\t")
-    r.append("O\t\tCFNetwork/.{0,100} Darwin/16\\.\\d+.{0,100}\\(x86_64\\)\tMac OS X\t10\t12\t\t")
-    r.append("O\t\tCFNetwork/8.{0,100} Darwin/15\\.\\d+.{0,100}\\(x86_64\\)\tMac OS X\t10\t11\t\t")
+    r.append(
+        "O\t\tCFNetwork/.{0,100} Darwin/17\\.\\d+.{0,100}\\(x86_64\\)\tMac OS"
+        " X\t10\t13\t\t"
+    )
+    r.append(
+        "O\t\tCFNetwork/.{0,100} Darwin/16\\.\\d+.{0,100}\\(x86_64\\)\tMac OS"
+        " X\t10\t12\t\t"
+    )
+    r.append(
+        "O\t\tCFNetwork/8.{0,100} Darwin/15\\.\\d+.{0,100}\\(x86_64\\)\tMac OS"
+        " X\t10\t11\t\t"
+    )
     r.append("O\t\tCFNetwork/.{0,100} Darwin/(9)\\.\\d+\tiOS\t1\t\t\t")
     r.append("O\t\tCFNetwork/.{0,100} Darwin/(10)\\.\\d+\tiOS\t4\t\t\t")
     r.append("O\t\tCFNetwork/.{0,100} Darwin/(11)\\.\\d+\tiOS\t5\t\t\t")
@@ -516,7 +927,10 @@ def ua_regex_records() -> List[String]:
     r.append("O\t\tCFNetwork/.{0,100} Darwin/24\\.([0-5])\\.\\d+\tiOS\t18\t$1\t\t")
     r.append("O\t\tCFNetwork/.{0,100} Darwin/(24)\\.\\d+\tiOS\t18\t\t\t")
     r.append("O\t\tCFNetwork/.{0,100} Darwin/\tiOS\t\t\t\t")
-    r.append("O\t\t\\b(iOS[ /]|iOS; |iPhone(?:/| v|[ _]OS[/,]|; | OS : |\\d,\\d/|\\d,\\d; )|iPad/)(\\d{1,2})[_\\.](\\d{1,2})(?:[_\\.](\\d+)|)\tiOS\t\t\t\t")
+    r.append(
+        "O\t\t\\b(iOS[ /]|iOS; |iPhone(?:/| v|[ _]OS[/,]|; | OS : |\\d,\\d/|\\d,\\d;"
+        " )|iPad/)(\\d{1,2})[_\\.](\\d{1,2})(?:[_\\.](\\d+)|)\tiOS\t\t\t\t"
+    )
     r.append("O\t\t\\((iOS);\t\t\t\t\t")
     r.append("O\t\t(watchOS)[/ ](\\d+)\\.(\\d+)(?:\\.(\\d+)|)\tWatchOS\t\t\t\t")
     r.append("O\t\tOutlook-(iOS)/\\d+\\.\\d+\\.prod\\.iphone\t\t\t\t\t")
@@ -535,21 +949,54 @@ def ua_regex_records() -> List[String]:
     r.append("O\t\tSymbian [Oo][Ss]\tSymbian OS\t\t\t\t")
     r.append("O\t\tSeries40;\tNokia Series 40\t\t\t\t")
     r.append("O\t\tSeries30Plus;\tNokia Series 30 Plus\t\t\t\t")
-    r.append("O\t\t(BB10);.{1,200}Version/(\\d+)\\.(\\d+)\\.(\\d+)\tBlackBerry OS\t\t\t\t")
-    r.append("O\t\t(Black[Bb]erry)[0-9a-z]+/(\\d+)\\.(\\d+)\\.(\\d+)(?:\\.(\\d+)|)\tBlackBerry OS\t\t\t\t")
-    r.append("O\t\t(Black[Bb]erry).{1,200}Version/(\\d+)\\.(\\d+)\\.(\\d+)(?:\\.(\\d+)|)\tBlackBerry OS\t\t\t\t")
-    r.append("O\t\t(RIM Tablet OS) (\\d+)\\.(\\d+)\\.(\\d+)\tBlackBerry Tablet OS\t\t\t\t")
+    r.append(
+        "O\t\t(BB10);.{1,200}Version/(\\d+)\\.(\\d+)\\.(\\d+)\tBlackBerry OS\t\t\t\t"
+    )
+    r.append(
+        "O\t\t(Black[Bb]erry)[0-9a-z]+/(\\d+)\\.(\\d+)\\.(\\d+)(?:\\.(\\d+)|)\tBlackBerry"
+        " OS\t\t\t\t"
+    )
+    r.append(
+        "O\t\t(Black[Bb]erry).{1,200}Version/(\\d+)\\.(\\d+)\\.(\\d+)(?:\\.(\\d+)|)\tBlackBerry"
+        " OS\t\t\t\t"
+    )
+    r.append(
+        "O\t\t(RIM Tablet OS) (\\d+)\\.(\\d+)\\.(\\d+)\tBlackBerry Tablet OS\t\t\t\t"
+    )
     r.append("O\t\t(Play[Bb]ook)\tBlackBerry Tablet OS\t\t\t\t")
     r.append("O\t\t(Black[Bb]erry)\tBlackBerry OS\t\t\t\t")
     r.append("O\t\t(K[Aa][Ii]OS)\\/(\\d+)\\.(\\d+)(?:\\.(\\d+)|)\tKaiOS\t\t\t\t")
-    r.append("O\t\t\\((?:Mobile|Tablet);.{1,200}Gecko/18.0 Firefox/\\d+\\.\\d+\tFirefox OS\t1\t0\t1\t")
-    r.append("O\t\t\\((?:Mobile|Tablet);.{1,200}Gecko/18.1 Firefox/\\d+\\.\\d+\tFirefox OS\t1\t1\t\t")
-    r.append("O\t\t\\((?:Mobile|Tablet);.{1,200}Gecko/26.0 Firefox/\\d+\\.\\d+\tFirefox OS\t1\t2\t\t")
-    r.append("O\t\t\\((?:Mobile|Tablet);.{1,200}Gecko/28.0 Firefox/\\d+\\.\\d+\tFirefox OS\t1\t3\t\t")
-    r.append("O\t\t\\((?:Mobile|Tablet);.{1,200}Gecko/30.0 Firefox/\\d+\\.\\d+\tFirefox OS\t1\t4\t\t")
-    r.append("O\t\t\\((?:Mobile|Tablet);.{1,200}Gecko/32.0 Firefox/\\d+\\.\\d+\tFirefox OS\t2\t0\t\t")
-    r.append("O\t\t\\((?:Mobile|Tablet);.{1,200}Gecko/34.0 Firefox/\\d+\\.\\d+\tFirefox OS\t2\t1\t\t")
-    r.append("O\t\t\\((?:Mobile|Tablet);.{1,200}Firefox/\\d+\\.\\d+\tFirefox OS\t\t\t\t")
+    r.append(
+        "O\t\t\\((?:Mobile|Tablet);.{1,200}Gecko/18.0 Firefox/\\d+\\.\\d+\tFirefox"
+        " OS\t1\t0\t1\t"
+    )
+    r.append(
+        "O\t\t\\((?:Mobile|Tablet);.{1,200}Gecko/18.1 Firefox/\\d+\\.\\d+\tFirefox"
+        " OS\t1\t1\t\t"
+    )
+    r.append(
+        "O\t\t\\((?:Mobile|Tablet);.{1,200}Gecko/26.0 Firefox/\\d+\\.\\d+\tFirefox"
+        " OS\t1\t2\t\t"
+    )
+    r.append(
+        "O\t\t\\((?:Mobile|Tablet);.{1,200}Gecko/28.0 Firefox/\\d+\\.\\d+\tFirefox"
+        " OS\t1\t3\t\t"
+    )
+    r.append(
+        "O\t\t\\((?:Mobile|Tablet);.{1,200}Gecko/30.0 Firefox/\\d+\\.\\d+\tFirefox"
+        " OS\t1\t4\t\t"
+    )
+    r.append(
+        "O\t\t\\((?:Mobile|Tablet);.{1,200}Gecko/32.0 Firefox/\\d+\\.\\d+\tFirefox"
+        " OS\t2\t0\t\t"
+    )
+    r.append(
+        "O\t\t\\((?:Mobile|Tablet);.{1,200}Gecko/34.0 Firefox/\\d+\\.\\d+\tFirefox"
+        " OS\t2\t1\t\t"
+    )
+    r.append(
+        "O\t\t\\((?:Mobile|Tablet);.{1,200}Firefox/\\d+\\.\\d+\tFirefox OS\t\t\t\t"
+    )
     r.append("O\t\t(BREW)[ /](\\d+)\\.(\\d+)\\.(\\d+)\t\t\t\t\t")
     r.append("O\t\t(BREW);\t\t\t\t\t")
     r.append("O\t\t(Brew MP|BMP)[ /](\\d+)\\.(\\d+)\\.(\\d+)\tBrew MP\t\t\t\t")
@@ -558,11 +1005,20 @@ def ua_regex_records() -> List[String]:
     r.append("O\t\t(WebTV)/(\\d+).(\\d+)\t\t\t\t\t")
     r.append("O\t\t(hpw|web)OS/(\\d+)\\.(\\d+)(?:\\.(\\d+)|)\twebOS\t\t\t\t")
     r.append("O\t\t(VRE);\t\t\t\t\t")
-    r.append("O\t\t(Fedora|Red Hat|PCLinuxOS|Puppy|Ubuntu|Kindle|Bada|Sailfish|Lubuntu|BackTrack|Slackware|(?:Free|Open|Net|\\b)BSD)[/ ](\\d+)\\.(\\d+)(?:\\.(\\d+)|)(?:\\.(\\d+)|)\t\t\t\t\t")
-    r.append("O\t\t(Linux)[ /](\\d+)\\.(\\d+)(?:\\.(\\d+)|).{0,100}gentoo\tGentoo\t\t\t\t")
+    r.append(
+        "O\t\t(Fedora|Red"
+        " Hat|PCLinuxOS|Puppy|Ubuntu|Kindle|Bada|Sailfish|Lubuntu|BackTrack|Slackware|(?:Free|Open|Net|\\b)BSD)[/"
+        " ](\\d+)\\.(\\d+)(?:\\.(\\d+)|)(?:\\.(\\d+)|)\t\t\t\t\t"
+    )
+    r.append(
+        "O\t\t(Linux)[ /](\\d+)\\.(\\d+)(?:\\.(\\d+)|).{0,100}gentoo\tGentoo\t\t\t\t"
+    )
     r.append("O\t\t\\((Bada);\t\t\t\t\t")
     r.append("O\t\t(Windows|Android|WeTab|Maemo|Web0S)\t\t\t\t\t")
-    r.append("O\t\t(Ubuntu|Kubuntu|Arch Linux|CentOS|Slackware|Gentoo|openSUSE|SUSE|Red Hat|Fedora|PCLinuxOS|Mageia|SerenityOS|(?:Free|Open|Net|\\b)BSD)\t\t\t\t\t")
+    r.append(
+        "O\t\t(Ubuntu|Kubuntu|Arch Linux|CentOS|Slackware|Gentoo|openSUSE|SUSE|Red"
+        " Hat|Fedora|PCLinuxOS|Mageia|SerenityOS|(?:Free|Open|Net|\\b)BSD)\t\t\t\t\t"
+    )
     r.append("O\t\t(Linux)(?:[ /](\\d+)\\.(\\d+)(?:\\.(\\d+)|)|)\t\t\t\t\t")
     r.append("O\t\tSunOS\tSolaris\t\t\t\t")
     r.append("O\t\t\\(linux-gnu\\)\tLinux\t\t\t\t")

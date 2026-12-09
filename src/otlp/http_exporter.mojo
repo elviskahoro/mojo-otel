@@ -43,9 +43,7 @@ struct HttpLogExporter(LogExporter):
         keep_alive: Bool = True,
         proxy: String = "",
     ):
-        self.client = HttpClient(
-            verify, ca_file, keep_alive=keep_alive, proxy=proxy
-        )
+        self.client = HttpClient(verify, ca_file, keep_alive=keep_alive, proxy=proxy)
         self.compression = compression
         self.endpoint = endpoint
         self.resource = resource.copy()
@@ -118,7 +116,12 @@ struct HttpLogExporter(LogExporter):
                 )
                 if r.status >= 200 and r.status < 300:
                     ok = True
-                elif r.status == 429 or r.status == 502 or r.status == 503 or r.status == 504:
+                elif (
+                    r.status == 429
+                    or r.status == 502
+                    or r.status == 503
+                    or r.status == 504
+                ):
                     retryable = True
                     if r.status == 429 or r.status == 503:
                         retry_after = retry_after_seconds(

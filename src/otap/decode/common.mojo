@@ -266,9 +266,7 @@ struct AnyCols(Movable):
         raise Error("AnyValue type " + String(t) + " is out of range 0-7")
 
 
-def any_cols(
-    s: Col, i: Col, d: Col, b: Col, y: Col, ser: Col, type: Col
-) -> AnyCols:
+def any_cols(s: Col, i: Col, d: Col, b: Col, y: Col, ser: Col, type: Col) -> AnyCols:
     var c = AnyCols()
     c.s = s.copy()
     c.i = i.copy()
@@ -284,11 +282,7 @@ def _same_value(a: AnyValue, b: AnyValue) -> Bool:
     """Quasi-delta equality: map, slice and empty values never match."""
     if a.kind != b.kind:
         return False
-    if (
-        a.kind == AnyValue.MAP
-        or a.kind == AnyValue.ARRAY
-        or a.kind == AnyValue.EMPTY
-    ):
+    if a.kind == AnyValue.MAP or a.kind == AnyValue.ARRAY or a.kind == AnyValue.EMPTY:
         return False
     return any_equal(a, b)
 
@@ -323,12 +317,7 @@ def attrs_from(batch: RecordBatch) raises -> AttrStore:
         var v = vals.value(r)
         var d = parent.int(r)
         var pid = d
-        if (
-            not plain
-            and have_prev
-            and k == prev_key
-            and _same_value(prev_val, v)
-        ):
+        if not plain and have_prev and k == prev_key and _same_value(prev_val, v):
             pid = (prev_pid + d) & m
         have_prev = True
         prev_key = k

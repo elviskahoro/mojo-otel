@@ -10,14 +10,18 @@ from mojo_otel.collector.promrecv import PrometheusReceiver
 from mojo_otel.collector.receivers import Inbound, TestdataReceiver
 from mojo_otel.server.sock import PollFd
 
-comptime ReceiverVariant = Variant[TestdataReceiver, NetReceiver, FilelogReceiver, PrometheusReceiver]
+comptime ReceiverVariant = Variant[
+    TestdataReceiver, NetReceiver, FilelogReceiver, PrometheusReceiver
+]
 
 
 def receiver_single_instance(type_name: String) -> Bool:
     """True for receivers that must run in one worker only (they own a
     non-shareable resource or generate data): `testdata`. Network receivers
     bind with SO_REUSEPORT and run in every worker."""
-    return type_name == "testdata" or type_name == "filelog" or type_name == "prometheus"
+    return (
+        type_name == "testdata" or type_name == "filelog" or type_name == "prometheus"
+    )
 
 
 def build_receiver(d: ComponentDef) raises -> ReceiverVariant:
@@ -56,12 +60,16 @@ def rx_fds(v: ReceiverVariant, mut out: List[PollFd]):
         v[NetReceiver].fds(out)
 
 
-def rx_service(mut v: ReceiverVariant, ready: List[PollFd], mut inbox: List[Inbound]) raises:
+def rx_service(
+    mut v: ReceiverVariant, ready: List[PollFd], mut inbox: List[Inbound]
+) raises:
     if v.isa[NetReceiver]():
         v[NetReceiver].service(ready, inbox)
 
 
-def rx_complete(mut v: ReceiverVariant, token: Int, accepted: Bool, message: String) raises:
+def rx_complete(
+    mut v: ReceiverVariant, token: Int, accepted: Bool, message: String
+) raises:
     if v.isa[TestdataReceiver]():
         v[TestdataReceiver].complete(token, accepted, message)
     elif v.isa[FilelogReceiver]():
@@ -106,7 +114,9 @@ def rx_shutdown(mut v: ReceiverVariant):
         v[PrometheusReceiver].shutdown()
 
 
-def attach_receiver_auth(cfg: CollectorConfig, d: ComponentDef, mut v: ReceiverVariant) raises:
+def attach_receiver_auth(
+    cfg: CollectorConfig, d: ComponentDef, mut v: ReceiverVariant
+) raises:
     """`protocols.http|grpc.auth.authenticator` of an otlp/otelarrow receiver."""
     if not v.isa[NetReceiver]():
         return

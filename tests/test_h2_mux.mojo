@@ -94,7 +94,9 @@ def test_003_rst_one_stream() raises:
         pass
     var r = List[UInt8]()
     check(not ch.call_recv(c2, r), "c2 has no message")
-    check(c2.status_code == 14, "c2 UNAVAILABLE after RST, got " + String(c2.status_code))
+    check(
+        c2.status_code == 14, "c2 UNAVAILABLE after RST, got " + String(c2.status_code)
+    )
     check(ch.call_recv(c1, r), "c1 message")
     check(ch.call_recv(c3, r), "c3 message")
     ch.call_wait(c1)
@@ -113,7 +115,9 @@ def test_004_max_concurrent_streams() raises:
     var c1 = ch.open_call("/raw.Test/Run")
     ch.call_send(c1, Span(m), True)
     var c2 = ch.open_call("/raw.Test/Run")  # blocks until c1 is finished
-    check(c1.finished or ch.h2.streams[c1.slot].remote_closed, "c1 done before c2 opened")
+    check(
+        c1.finished or ch.h2.streams[c1.slot].remote_closed, "c1 done before c2 opened"
+    )
     ch.call_send(c2, Span(m), True)
     var c3 = ch.open_call("/raw.Test/Run")
     ch.call_send(c3, Span(m), True)

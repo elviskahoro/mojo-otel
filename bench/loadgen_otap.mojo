@@ -20,7 +20,12 @@ from mojo_otel.proto.arrow import BatchArrowRecords
 from mojo_otel.sdk.trace import Span, SpanGroup
 from mojo_otel.sdk.types import AnyValue, KeyValue, LogGroup, LogRecord, Resource, Scope
 
-comptime BODY = "GET /api/v1/orders/12345 200 18ms user=ada region=eu-west-1 cache=miss upstream=10.1.2.3:8080 request completed successfully; payload processed, items=17 total=129.50 currency=EUR note=lorem ipsum dolor sit amet consectetur adipiscing"
+comptime BODY = (
+    "GET /api/v1/orders/12345 200 18ms user=ada region=eu-west-1 cache=miss"
+    " upstream=10.1.2.3:8080 request completed successfully; payload processed,"
+    " items=17 total=129.50 currency=EUR note=lorem ipsum dolor sit amet consectetur"
+    " adipiscing"
+)
 
 
 def _attrs(i: Int) -> List[KeyValue]:
@@ -132,8 +137,18 @@ def main() raises:
     res.attributes.append(KeyValue("host.name", AnyValue("bench-host")))
     var logs = signal == "logs"
     var stream = OtapStream(
-        host, port, LOGS_PATH if logs else TRACES_PATH, False, "", True, 3,
-        inflight, 1000, 50000, comp, False,
+        host,
+        port,
+        LOGS_PATH if logs else TRACES_PATH,
+        False,
+        "",
+        True,
+        3,
+        inflight,
+        1000,
+        50000,
+        comp,
+        False,
     )
     var src = ReplaySource(logs, res, batch, fresh)
     var t0 = monotonic()
@@ -148,4 +163,14 @@ def main() raises:
         done += chunk
     stream.shutdown()
     var secs = Float64(monotonic() - t0) / 1e9
-    print('{"records": ' + String(batches * batch) + ', "seconds": ' + String(secs) + ', "exported": ' + String(stream.exported) + ', "dropped": ' + String(stream.dropped) + "}")
+    print(
+        '{"records": '
+        + String(batches * batch)
+        + ', "seconds": '
+        + String(secs)
+        + ', "exported": '
+        + String(stream.exported)
+        + ', "dropped": '
+        + String(stream.dropped)
+        + "}"
+    )

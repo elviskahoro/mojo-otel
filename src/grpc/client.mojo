@@ -92,7 +92,12 @@ def percent_decode(s: String) -> String:
     var o = List[UInt8]()
     var i = 0
     while i < len(b):
-        if b[i] == 37 and i + 2 < len(b) + 0 and _hexv(b[i + 1]) >= 0 and _hexv(b[i + 2]) >= 0:
+        if (
+            b[i] == 37
+            and i + 2 < len(b) + 0
+            and _hexv(b[i + 1]) >= 0
+            and _hexv(b[i + 2]) >= 0
+        ):
             o.append(UInt8(_hexv(b[i + 1]) * 16 + _hexv(b[i + 2])))
             i += 3
         else:
@@ -292,7 +297,9 @@ struct GrpcChannel(Movable):
 
     def _finalize(mut self):
         """Derive the call status once the stream has ended."""
-        var hs = self.h2.trailers.copy() if self.h2.got_trailers else self.h2.resp_headers.copy()
+        var hs = (
+            self.h2.trailers.copy() if self.h2.got_trailers else self.h2.resp_headers.copy()
+        )
         var gs = header_value(hs, "grpc-status")
         if gs.byte_length() > 0:
             var code = _parse_int(gs)
@@ -373,7 +380,9 @@ struct GrpcChannel(Movable):
                     self.h2.data_buf.clear()
                     continue
                 if len(self.inbuf) - self.inpos > 0:
-                    self._finish_with(GRPC_INTERNAL, "truncated message at end of stream")
+                    self._finish_with(
+                        GRPC_INTERNAL, "truncated message at end of stream"
+                    )
                     return False
                 self._finalize()
                 return False
@@ -411,7 +420,9 @@ struct GrpcChannel(Movable):
         var got = self.recv_message(resp)
         self.wait_status()
         if self.status_code != GRPC_OK:
-            raise Error("grpc: status " + String(self.status_code) + ": " + self.status_message)
+            raise Error(
+                "grpc: status " + String(self.status_code) + ": " + self.status_message
+            )
         if not got:
             raise Error("grpc: no response message")
         return resp^
@@ -491,7 +502,9 @@ struct GrpcChannel(Movable):
         self.h2.cancel_on(c.slot)
         self._call_finish(c, GRPC_DEADLINE_EXCEEDED, "deadline exceeded", ERR_CANCEL)
 
-    def call_send(mut self, mut c: GrpcCall, msg: Span[UInt8, _], end: Bool = False) raises:
+    def call_send(
+        mut self, mut c: GrpcCall, msg: Span[UInt8, _], end: Bool = False
+    ) raises:
         """Send one length-prefixed message; `end` also half-closes."""
         if c.finished or c.released:
             raise Error("grpc: no active call")
@@ -567,14 +580,18 @@ struct GrpcChannel(Movable):
         self._call_drain(c)
         var rc = self.h2.streams[c.slot].reset_code
         var got = self.h2.streams[c.slot].got_headers
-        var hs = c.trailers.copy() if self.h2.streams[c.slot].got_trailers else c.resp_headers.copy()
+        var hs = c.trailers.copy() if self.h2.streams[
+            c.slot
+        ].got_trailers else c.resp_headers.copy()
         var gs = header_value(hs, "grpc-status")
         if gs.byte_length() > 0:
             var code = _parse_int(gs)
             if code < 0:
                 self._call_finish(c, GRPC_INTERNAL, "invalid grpc-status: " + gs, 0)
                 return
-            self._call_finish(c, code, percent_decode(header_value(hs, "grpc-message")), 0)
+            self._call_finish(
+                c, code, percent_decode(header_value(hs, "grpc-message")), 0
+            )
             return
         if rc >= 0 and not got:
             self._call_finish(
@@ -590,7 +607,10 @@ struct GrpcChannel(Movable):
             return
         if rc >= 0:
             self._call_finish(
-                c, GRPC_UNAVAILABLE, "stream reset by peer (h2 error " + String(rc) + ")", 0
+                c,
+                GRPC_UNAVAILABLE,
+                "stream reset by peer (h2 error " + String(rc) + ")",
+                0,
             )
             return
         self._call_finish(c, GRPC_INTERNAL, "missing grpc-status in response", 0)
@@ -643,7 +663,9 @@ struct GrpcChannel(Movable):
                 if self._refused(c) and self._call_retry(c):
                     continue
                 if len(c.inbuf) - c.inpos > 0:
-                    self._call_finish(c, GRPC_INTERNAL, "truncated message at end of stream", 0)
+                    self._call_finish(
+                        c, GRPC_INTERNAL, "truncated message at end of stream", 0
+                    )
                     return False
                 self._call_finalize(c)
                 return False

@@ -47,8 +47,14 @@ def _bytes(s: String) -> List[UInt8]:
 
 # ---------------------------------------------------------------- CEF
 
+
 def _cef_key_char(c: UInt8) -> Bool:
-    return (c >= 65 and c <= 90) or (c >= 97 and c <= 122) or (c >= 48 and c <= 57) or c == 95
+    return (
+        (c >= 65 and c <= 90)
+        or (c >= 97 and c <= 122)
+        or (c >= 48 and c <= 57)
+        or c == 95
+    )
 
 
 def _cef_key_len(ext: Span[UInt8, _], i: Int) -> Int:
@@ -147,7 +153,10 @@ def parse_cef(message: String) raises -> AnyValue:
     if not done:
         fields.append(from_bytes(cur))
         if len(fields) < 7:
-            raise Error("invalid CEF header: expected at least 7 pipe-delimited fields, got " + String(len(fields)))
+            raise Error(
+                "invalid CEF header: expected at least 7 pipe-delimited fields, got "
+                + String(len(fields))
+            )
     var version = fields[0]
     if starts_with(version, "CEF:"):
         version = sub(version, 4, version.byte_length())
@@ -175,7 +184,11 @@ def parse_cef(message: String) raises -> AnyValue:
                 var kl = _cef_key_len(eb, k)
                 if kl > 0:
                     if have:
-                        _put_str(ext, key, _cef_unescape_value(_rtrim_spaces(sub(e, vstart, k))))
+                        _put_str(
+                            ext,
+                            key,
+                            _cef_unescape_value(_rtrim_spaces(sub(e, vstart, k))),
+                        )
                     key = sub(e, k, k + kl)
                     vstart = k + kl + 1
                     have = True
@@ -190,7 +203,7 @@ def parse_cef(message: String) raises -> AnyValue:
 
 # ---------------------------------------------------------------- CLF
 
-comptime _CLF_Q = "\"((?:[^\"\\\\]|\\\\.)*)\""
+comptime _CLF_Q = '"((?:[^"\\\\]|\\\\.)*)"'
 
 
 def _hexv(c: UInt8) -> Int:
@@ -263,7 +276,9 @@ def _parse_int64(s: String, what: String) raises -> Int:
 
 
 def parse_clf(message: String, combined: Bool) raises -> AnyValue:
-    var pat = String("^(\\S+) (\\S+) (\\S+) \\[([^\\]]+)\\] ") + _CLF_Q + " (\\S+) (\\S+)"
+    var pat = (
+        String("^(\\S+) (\\S+) (\\S+) \\[([^\\]]+)\\] ") + _CLF_Q + " (\\S+) (\\S+)"
+    )
     if combined:
         pat += " " + _CLF_Q + " " + _CLF_Q
     pat += "$"
@@ -304,6 +319,7 @@ def parse_clf(message: String, combined: Bool) raises -> AnyValue:
 
 
 # ---------------------------------------------------------------- ELF
+
 
 def _elf_lines(s: String) -> List[String]:
     """Non-empty trimmed lines (\\r\\n, \\r and \\n endings)."""
@@ -454,6 +470,7 @@ def parse_elf(input: String) raises -> AnyValue:
 
 # ---------------------------------------------------------------- LEEF
 
+
 def _split_n(s: String, sep: String, n: Int) -> List[String]:
     """strings.SplitN(s, sep, n) for n > 0."""
     var out = List[String]()
@@ -482,12 +499,17 @@ def _leef_delim(spec: String) raises -> String:
         if len(hb) % 2 != 0:
             raise Error("invalid LEEF 2.0 delimiter: invalid hex delimiter " + spec)
         if len(hb) != 2:
-            raise Error("invalid LEEF 2.0 delimiter: hex delimiter must decode to a single byte")
+            raise Error(
+                "invalid LEEF 2.0 delimiter: hex delimiter must decode to a single byte"
+            )
         var one = List[UInt8]()
         one.append(UInt8(_hexv(hb[0]) * 16 + _hexv(hb[1])))
         return from_bytes(one)
     if spec.byte_length() != 1:
-        raise Error("invalid LEEF 2.0 delimiter: delimiter must be a single character or 0x-prefixed hex value")
+        raise Error(
+            "invalid LEEF 2.0 delimiter: delimiter must be a single character or"
+            " 0x-prefixed hex value"
+        )
     return spec
 
 

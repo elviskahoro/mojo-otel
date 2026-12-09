@@ -15,7 +15,10 @@ from tests.pyref.harness import check, sh, sleep_ms
 
 def main() raises:
     check(sh("bash scripts/fetch_otelcol.sh") == 0, "fetch collector")
-    _ = sh("rm -f /tmp/otelcol_idict_logs.jsonl /tmp/otelcol_idict_traces.jsonl /tmp/otelcol_idict_metrics.jsonl")
+    _ = sh(
+        "rm -f /tmp/otelcol_idict_logs.jsonl /tmp/otelcol_idict_traces.jsonl"
+        " /tmp/otelcol_idict_metrics.jsonl"
+    )
     _ = sh(
         "build/otelcol/otelcol-contrib --config tests/pyref/otelcol_idict.yaml >"
         " /tmp/otelcol_idict.log 2>&1 & echo $! > /tmp/otelcol_idict.pid"

@@ -80,7 +80,9 @@ struct Report(Movable):
         self.seen.append(label)
         print("FAIL", label, "seed", seed, ":", detail)
 
-    def check(mut self, label: String, seed: Int, want: List[String], got: List[String]):
+    def check(
+        mut self, label: String, seed: Int, want: List[String], got: List[String]
+    ):
         var d = first_diff(want, got)
         if d.byte_length() > 0:
             self.note(label, seed, d)
@@ -101,7 +103,9 @@ def test_logs(mut rep: Report) raises:
                 rep.note("logs/otap", seed, "raised " + String(e))
             try:
                 var pb = encode_logs_request(gs)
-                rep.check("logs/proto", seed, want, canon_logs(decode_logs_request(Span(pb))))
+                rep.check(
+                    "logs/proto", seed, want, canon_logs(decode_logs_request(Span(pb)))
+                )
             except e:
                 rep.note("logs/proto", seed, "raised " + String(e))
             try:
@@ -130,7 +134,12 @@ def test_traces(mut rep: Report) raises:
                 rep.note("traces/otap", seed, "raised " + String(e))
             try:
                 var pb = encode_traces_request(gs)
-                rep.check("traces/proto", seed, want, canon_spans(decode_traces_request(Span(pb))))
+                rep.check(
+                    "traces/proto",
+                    seed,
+                    want,
+                    canon_spans(decode_traces_request(Span(pb))),
+                )
             except e:
                 rep.note("traces/proto", seed, "raised " + String(e))
             try:
@@ -161,7 +170,10 @@ def test_metrics(mut rep: Report) raises:
             try:
                 var pb = encode_metrics_request(gs)
                 rep.check(
-                    "metrics/proto", seed, want, canon_metrics(decode_metrics_request(Span(pb)))
+                    "metrics/proto",
+                    seed,
+                    want,
+                    canon_metrics(decode_metrics_request(Span(pb))),
                 )
             except e:
                 rep.note("metrics/proto", seed, "raised " + String(e))

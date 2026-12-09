@@ -27,7 +27,9 @@ from mojo_otel.sdk.logger import now_unix_nano
 from mojo_otel.sdk.types import AnyValue, KeyValue, LogGroup, LogRecord, Resource, Scope
 from mojo_otel.server.sock import PollFd
 
-comptime SCOPE_NAME = "github.com/open-telemetry/opentelemetry-collector-contrib/receiver/filelogreceiver"
+comptime SCOPE_NAME = (
+    "github.com/open-telemetry/opentelemetry-collector-contrib/receiver/filelogreceiver"
+)
 comptime SCOPE_VERSION = "0.166.0"
 comptime READ_CHUNK = 4 * 1024 * 1024
 comptime MAX_BATCH_ENTRIES = 5000
@@ -105,10 +107,14 @@ def decode_text(raw: List[UInt8], a: Int, b: Int, enc: Int) -> String:
         return from_bytes(out)
     var i = a
     while i + 1 < b:
-        var u = (Int(raw[i]) | (Int(raw[i + 1]) << 8)) if enc == _Enc.UTF16LE else ((Int(raw[i]) << 8) | Int(raw[i + 1]))
+        var u = (Int(raw[i]) | (Int(raw[i + 1]) << 8)) if enc == _Enc.UTF16LE else (
+            (Int(raw[i]) << 8) | Int(raw[i + 1])
+        )
         i += 2
         if u >= 0xD800 and u < 0xDC00 and i + 1 < b:
-            var lo = (Int(raw[i]) | (Int(raw[i + 1]) << 8)) if enc == _Enc.UTF16LE else ((Int(raw[i]) << 8) | Int(raw[i + 1]))
+            var lo = (
+                Int(raw[i]) | (Int(raw[i + 1]) << 8)
+            ) if enc == _Enc.UTF16LE else ((Int(raw[i]) << 8) | Int(raw[i + 1]))
             if lo >= 0xDC00 and lo < 0xE000:
                 u = 0x10000 + ((u - 0xD800) << 10) + (lo - 0xDC00)
                 i += 2
@@ -237,14 +243,27 @@ struct FilelogReceiver(Receiver):
         for i in range(len(n.keys)):
             var k = n.keys[i]
             var ok = (
-                k == "include" or k == "exclude" or k == "start_at" or k == "poll_interval"
-                or k == "fingerprint_size" or k == "encoding" or k == "multiline"
-                or k == "include_file_name" or k == "include_file_path"
-                or k == "include_file_name_resolved" or k == "include_file_path_resolved"
-                or k == "include_file_record_number" or k == "max_log_size"
-                or k == "max_concurrent_files" or k == "force_flush_period"
-                or k == "operators" or k == "offset_file" or k == "storage"
-                or k == "attributes" or k == "resource" or k == "acquire_fs_lock"
+                k == "include"
+                or k == "exclude"
+                or k == "start_at"
+                or k == "poll_interval"
+                or k == "fingerprint_size"
+                or k == "encoding"
+                or k == "multiline"
+                or k == "include_file_name"
+                or k == "include_file_path"
+                or k == "include_file_name_resolved"
+                or k == "include_file_path_resolved"
+                or k == "include_file_record_number"
+                or k == "max_log_size"
+                or k == "max_concurrent_files"
+                or k == "force_flush_period"
+                or k == "operators"
+                or k == "offset_file"
+                or k == "storage"
+                or k == "attributes"
+                or k == "resource"
+                or k == "acquire_fs_lock"
             )
             if not ok:
                 raise Error("filelog: unsupported option '" + k + "'")
@@ -278,7 +297,10 @@ struct FilelogReceiver(Receiver):
             var sp = ml.str_("line_start_pattern")
             var ep = ml.str_("line_end_pattern")
             if sp != "" and ep != "":
-                raise Error("filelog: multiline: only one of line_start_pattern and line_end_pattern")
+                raise Error(
+                    "filelog: multiline: only one of line_start_pattern and"
+                    " line_end_pattern"
+                )
             if sp != "":
                 r.start_re = Regex(sp)
                 r.has_start = True
@@ -345,14 +367,18 @@ struct FilelogReceiver(Receiver):
         var body = String()
         for i in range(len(self.tracked)):
             ref t = self.tracked[i]
-            body += hex_of(t.fp) + " " + String(t.offset) + " " + String(t.records) + "\n"
+            body += (
+                hex_of(t.fp) + " " + String(t.offset) + " " + String(t.records) + "\n"
+            )
         var tmp = self.offset_file + ".tmp"
         try:
             with open(tmp, "w") as f:
                 f.write(body)
             var a = _nul_terminated(tmp)
             var b = _nul_terminated(self.offset_file)
-            var rc = external_call["rename", Int32](Int(a.unsafe_ptr()), Int(b.unsafe_ptr()))
+            var rc = external_call["rename", Int32](
+                Int(a.unsafe_ptr()), Int(b.unsafe_ptr())
+            )
             _ = a[0]  # keep the buffers alive across the call
             _ = b[0]
             if rc != 0:
@@ -361,7 +387,9 @@ struct FilelogReceiver(Receiver):
             self.dirty = False
         except e:
             self.errors += 1
-            print("filelog: cannot save offsets to " + self.offset_file + ": " + String(e))
+            print(
+                "filelog: cannot save offsets to " + self.offset_file + ": " + String(e)
+            )
 
     # ---- contract ----
 
@@ -598,7 +626,14 @@ struct FilelogReceiver(Receiver):
         self.emitted += len(ents)
         inbox.append(Inbound(b^, ti))
 
-    def _emit(mut self, raw: List[UInt8], a: Int, b: Int, mut ents: List[Entry], mut rec_no: Int):
+    def _emit(
+        mut self,
+        raw: List[UInt8],
+        a: Int,
+        b: Int,
+        mut ents: List[Entry],
+        mut rec_no: Int,
+    ):
         var text = trim(decode_text(raw, a, b, self.enc))
         rec_no += 1  # empty tokens count too (as in the real receiver)
         if text.byte_length() == 0:
@@ -660,7 +695,9 @@ struct FilelogReceiver(Receiver):
                     q += 1
             else:
                 while q + 1 < n:
-                    if (self.enc == _Enc.UTF16LE and raw[q] == 10 and raw[q + 1] == 0) or (
+                    if (
+                        self.enc == _Enc.UTF16LE and raw[q] == 10 and raw[q + 1] == 0
+                    ) or (
                         self.enc == _Enc.UTF16BE and raw[q] == 0 and raw[q + 1] == 10
                     ):
                         le = q
