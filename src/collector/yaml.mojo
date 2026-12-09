@@ -219,56 +219,47 @@ def scalar_int(n: Node, what: String) raises -> Int:
 
 
 def parse_float(t: String) -> Optional[Float64]:
-    """Decimal float (`1`, `-1.5`, `2e3`); None if not numeric."""
+    """Decimal float (`1`, `-1.5`, `2e3`, `.5`, `5.`); None if not numeric.
+
+    The syntax is checked here with one linear scan and the value comes from the
+    standard library's correctly rounded `atof`. Nothing in this function loops on the
+    *value* of the exponent: a hand-rolled accumulation did (`1e99999999999` spun for
+    about an hour), and this is reachable from untrusted OTLP/JSON bodies and from
+    `ParseJSON` on log bodies. Out-of-range values give +-inf or 0 as in IEEE 754."""
     var b = t.as_bytes()
     var n = len(b)
     if n == 0:
         return None
     var i = 0
-    var neg = False
     if b[0] == 45 or b[0] == 43:
-        neg = b[0] == 45
         i = 1
     var digits = 0
-    var v = Float64(0)
     while i < n and b[i] >= 48 and b[i] <= 57:
-        v = v * 10.0 + Float64(Int(b[i] - 48))
         i += 1
         digits += 1
     if i < n and b[i] == 46:
         i += 1
-        var scale = 0.1
         while i < n and b[i] >= 48 and b[i] <= 57:
-            v += Float64(Int(b[i] - 48)) * scale
-            scale /= 10.0
             i += 1
             digits += 1
     if digits == 0:
         return None
     if i < n and (b[i] == 101 or b[i] == 69):
         i += 1
-        var eneg = False
         if i < n and (b[i] == 45 or b[i] == 43):
-            eneg = b[i] == 45
             i += 1
-        var e = 0
         var ed = 0
         while i < n and b[i] >= 48 and b[i] <= 57:
-            e = e * 10 + Int(b[i] - 48)
             i += 1
             ed += 1
         if ed == 0:
             return None
-        for _ in range(e):
-            v = v / 10.0 if eneg else v * 10.0
     if i != n:
         return None
-    # the digits above only validate the syntax; the accumulated value is inexact (0.75 became
-    # 0.7500000000000001), so convert with the correctly rounding parser
     try:
         return atof(t)
     except:
-        return -v if neg else v
+        return None
 
 
 def scalar_float(n: Node, what: String) raises -> Float64:
