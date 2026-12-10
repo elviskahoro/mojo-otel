@@ -417,6 +417,8 @@ def open_hup_fd() -> Int:
         set_nonblock(r)
         set_nonblock(w)
     if external_call["dup2", Int32](Int32(w), Int32(249)) < 0:
+        _ = external_call["close", Int32](Int32(w))  # SEC-111: no fd leak
+        _ = external_call["close", Int32](Int32(r))
         return -1
     _ = external_call["close", Int32](Int32(w))
     _ = external_call["sigset", Int](Int32(1), _hup_handler)

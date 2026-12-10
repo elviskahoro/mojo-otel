@@ -41,6 +41,9 @@ from .schema import (
 
 comptime _MAX_DEPTH = 32
 comptime _MAX_FIELDS = 100000
+# SEC-112: rows per record batch. A 1-byte column compresses ~1000:1, so rows were
+# bounded only by the 64 MiB buffer cap while each row decodes to a full record.
+comptime _MAX_ROWS = 4 << 20
 
 # Arrow Type union tags (flatbuffers Type.fbs)
 comptime _T_NULL = 1
@@ -510,11 +513,13 @@ struct _Cursor(Movable):
     var bi: Int
     var codec: Int  # -1 none, 0 LZ4_FRAME, 1 ZSTD
     var out_total: Int  # SEC-010: cumulative decompressed bytes in this batch
+    var gather_total: Int  # SEC-104: bytes materialised from dictionaries
     var budget_addr: Int  # SEC-100: shared in-flight budget (0 = none)
 
     def __init__(out self):
         self.codec = -1
         self.out_total = 0
+        self.gather_total = 0
         self.budget_addr = 0
         self.node_len = List[Int]()
         self.node_nulls = List[Int]()
@@ -620,7 +625,7 @@ def _empty_like(f: Field, length: Int) -> ArrowArray:
     return a^
 
 
-def _gather(dv: ArrowArray, idx: ArrowArray) raises -> ArrowArray:
+def _gather(dv: ArrowArray, idx: ArrowArray, mut cur: _Cursor) raises -> ArrowArray:
     """Materialise dictionary-encoded rows: dv[idx[i]] (null stays null)."""
     var out = ArrowArray(dv.kind, idx.length)
     out.width = dv.width
@@ -639,6 +644,10 @@ def _gather(dv: ArrowArray, idx: ArrowArray) raises -> ArrowArray:
                     out.data.append(0)
             continue
         var j = idx.int_at(i)
+        # SEC-104: indices are 1 byte per row (and compress ~1000:1) but each can
+        # name a large entry, so the materialised column is bounded explicitly.
+        if len(out.data) + cur.gather_total > MAX_BATCH_OUT:
+            raise Error("array: dictionary expansion exceeds the batch budget")
         if j < 0 or j >= dv.length:
             raise Error(
                 "dictionary index " + String(j) + " out of range " + String(dv.length)
@@ -650,6 +659,7 @@ def _gather(dv: ArrowArray, idx: ArrowArray) raises -> ArrowArray:
         else:
             for k in range(j * dv.width, (j + 1) * dv.width):
                 out.data.append(dv.data[k])
+    cur.gather_total += len(out.data)
     return out^
 
 
@@ -684,7 +694,7 @@ def _read_array(
     cur.node(length, nulls)
     # FUZZ-110: a node length near 2**63 made `length * width` wrap around, so
     # the "buffer too small" checks passed and column reads ran off the end.
-    if length < 0 or length > 0x7FFFFFFF or nulls < -1 or nulls > length:
+    if length < 0 or length > _MAX_ROWS or nulls < -1 or nulls > length:
         raise Error("array " + f.name + ": implausible length or null count")
     var validity = cur.buf(body)
     var has_validity = len(validity) > 0
@@ -706,9 +716,9 @@ def _read_array(
             idx.valid = validity^
         idx.null_count = nulls
         if f.dict_id in dicts:
-            return _gather(dicts[f.dict_id], idx)
+            return _gather(dicts[f.dict_id], idx, cur)
         if f.dict_id in dict_fields:
-            return _gather(_empty_like(dict_fields[f.dict_id], 0), idx)
+            return _gather(_empty_like(dict_fields[f.dict_id], 0), idx, cur)
         raise Error("dictionary " + String(f.dict_id) + " was never defined")
 
     var a = ArrowArray(f.kind, length)
@@ -768,7 +778,7 @@ def _load_cursor(fb: FbBuf, rb: Int, mut cur: _Cursor) raises -> Int:
         if fb.get_int(comp, 1, 1) != 0:
             raise Error("record batch: unknown compression method")
     var length = fb.get_int(rb, 0, 8)
-    if length < 0 or length > 0x7FFFFFFF:
+    if length < 0 or length > _MAX_ROWS:
         raise Error("record batch: implausible length")
     var nn = fb.vec_count(rb, 1, 16)
     var ns = fb.vec_start(rb, 1)
@@ -849,6 +859,8 @@ struct IpcReader(Movable):
         if is_delta:
             if id not in self.dicts:
                 raise Error("ipc: delta dictionary " + String(id) + " has no base")
+            if len(self.dicts[id].data) + len(vals.data) > MAX_BATCH_OUT:
+                raise Error("ipc: dictionary " + String(id) + " grew past the cap")
             _concat(self.dicts[id], vals)
         else:
             self.dicts[id] = vals^

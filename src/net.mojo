@@ -179,7 +179,13 @@ struct Conn(Movable):
             _ = external_call["close", Int32](self.fd)
             raise Error("connect to " + host + ":" + String(port) + " failed")
         if use_tls:
-            self._handshake(host, verify, ca_file, prefix, alpn)
+            # SEC-111: an __init__ that raises is not closed by anyone; a peer
+            # with a bad certificate must not cost a descriptor per retry
+            try:
+                self._handshake(host, verify, ca_file, prefix, alpn)
+            except e:
+                self.close()
+                raise e^
 
     def _handshake(
         mut self,
@@ -262,13 +268,18 @@ struct Conn(Movable):
                 cstr(h),
             )
         if verify:
+            # SEC-109: a failed call would leave the name unchecked (any
+            # CA-trusted certificate would pass), so it must fail closed
+            var hrc = Int32(0)
             if _is_ip_literal(host):
-                _ = self.lib.call["X509_VERIFY_PARAM_set1_ip_asc", Int32](
+                hrc = self.lib.call["X509_VERIFY_PARAM_set1_ip_asc", Int32](
                     self.lib.call["SSL_get0_param", Int](self.ssl),
                     cstr(h),
                 )
             else:
-                _ = self.lib.call["SSL_set1_host", Int32](self.ssl, cstr(h))
+                hrc = self.lib.call["SSL_set1_host", Int32](self.ssl, cstr(h))
+            if hrc != 1:
+                raise Error("tls: cannot set the host name to verify: " + host)
         _ = h.byte_length()  # keepalive: C copies the host during the calls above
         var rc = self.lib.call["SSL_connect", Int32](self.ssl)
         if rc != 1:
@@ -320,7 +331,11 @@ struct Conn(Movable):
         self.lib = OwnedDLHandle(sslname)
         self.crypto = OwnedDLHandle(cryptoname)
         self.tls = True
-        self._handshake(host, verify, ca_file, prefix, alpn)
+        try:
+            self._handshake(host, verify, ca_file, prefix, alpn)
+        except e:
+            self.close()  # SEC-111: do not leak the tunnel descriptor
+            raise e^
 
     def send_all(mut self, data: Span[UInt8, _]) raises:
         var off = 0
@@ -362,7 +377,9 @@ struct Conn(Movable):
             if self.tls and self.ssl != 0:
                 _ = self.lib.call["SSL_shutdown", Int32](self.ssl)
                 self.lib.call["SSL_free", NoneType](self.ssl)
-                self.lib.call["SSL_CTX_free", NoneType](self.ctx)
                 self.ssl = 0
+            if self.tls and self.ctx != 0:
+                self.lib.call["SSL_CTX_free", NoneType](self.ctx)
+                self.ctx = 0
             _ = external_call["close", Int32](self.fd)
             self.fd = -1

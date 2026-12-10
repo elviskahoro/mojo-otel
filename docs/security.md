@@ -3,7 +3,7 @@
 Adversarial review of our own code, done by reading it and by attacking our own
 processes on localhost. Defensive scope only. Attack tests live in
 `tests/test_sec_server.mojo` (driver `tests/pyref/sec_attack.py`) and
-`tests/test_sec_units.mojo`; `grep -r SEC-020 tests/` finds the test for an id.
+`tests/test_sec_units.mojo`, `tests/test_sec_ottl.mojo`; `grep -r SEC-020 tests/` finds the test for an id.
 
 ## Threat model
 
@@ -69,15 +69,32 @@ record what was attacked and held.
 | SEC-101 | basicauth | An unknown user returned before any bcrypt work (timing user enumeration), and the per-user lockout let anyone lock a real user out for the window by failing logins as that user | Low | Fixed: unknown users cost one dummy bcrypt of the same cost (shares the `bcrypt_budget`, so no free CPU amplification); a locked user is throttled to one verification per second instead of shut out, so the right password still gets in and a guesser is held to 1 guess/s/user. Chosen over per-source accounting because the peer address does not reach the auth layer. Residual: a locked-out user answers faster than an unknown one when the attempt is throttled, and a known user with a non-bcrypt entry is not equalised | SEC-101 (units) |
 | SEC-102 | http_forwarder | Followed redirects across schemes (https to http downgrade, target chosen by the upstream) and echoed the egress URL, including any userinfo, in 502 bodies | Low | Fixed: an https to http redirect is refused (502); userinfo is replaced by `REDACTED` in the 502 body. Redirects to other hosts of the same scheme are still followed like Go's client, and the `authorization`/cookie headers are dropped on a cross-origin hop | SEC-102 (units) |
 
+| SEC-104 | OTAP / Arrow | Dictionary expansion: a 1 MiB dictionary entry referenced by N one-byte indices (which compress about 1000:1) materialised N MiB per column, uncounted; delta dictionaries could grow without bound | High | Fixed: materialised bytes per batch capped at 256 MiB (`MAX_BATCH_OUT`), dictionary size capped likewise | SEC-104 (units) |
+| SEC-112 | OTAP / Arrow | Row count bounded only by buffer size (64M one-byte rows from a few KB of zstd) while each row decodes to a record | Medium | Fixed: 4M rows per batch. Decoded-object accounting is #52 | SEC-112 (units) |
+| SEC-105 | XML / XPath | 200k-deep XML in GetXML/RemoveXML/ConvertTextToElementsXML (no depth cap in the tree parser) and 200k-deep or 100k-operator XPath expressions overflowed the stack (segfault) | Medium (needs attacker-influenced XML/XPath in OTTL) | Fixed: depth 10000 in `xml_parse_tree`, 2000 tokens per XPath expression | SEC-105a-j |
+| SEC-105 | XML | DOCTYPE entities (billion laughs): only the five predefined entities are decoded, nothing is expanded | n/a | Not vulnerable | SEC-105f |
+| SEC-106 | OTTL | `Format("%9999999999s")` padded in a loop to the requested width (and width/precision overflowed Int) | Low (format string is config, unless built from telemetry) | Fixed: width/precision over 1e6 refused, like Go | SEC-106a-c |
+| SEC-106 | OTTL | Split of 100k fields, Concat, Substring/Slice/ParseInt/Duration with Int64 extremes, 300k-deep ParseJSON. OTTL has no loops or Repeat/Pad functions | n/a | Not vulnerable (linear, errors not crashes) | SEC-106d-f |
+| SEC-107 | basicauth | `user:` (empty password) in htpasswd was accepted, so `Authorization: Basic user:` authenticated | Medium | Fixed: refused at load | SEC-107 (units) |
+| SEC-107 | basicauth | Bad htpasswd lines (no colon, empty user, malformed or `$2x$` hashes, cost above `max_bcrypt_cost`, cost 31/99), CRLF files, a colon in the password, truncated credentials; bcrypt cost is bounded at load (4..max 16, default 12) so no entry can cost more than the operator allowed | n/a | Not vulnerable | SEC-107 (units) |
+| SEC-108 | filelog | `**` followed symlinked directories: two self-links (`l1 -> .`, `l2 -> .`) in a watched directory (writable by any workload, e.g. `/var/log/pods`) fanned out to links^40 `listdir` calls | Medium | Fixed: `**` does not descend through symlinked directories (a literal path through a symlink still resolves) | SEC-108 (units) |
+| SEC-109 | TLS | The return of `SSL_set1_host` / `set1_ip_asc` was ignored: if it failed the name was not checked and any CA-trusted certificate passed | Low | Fixed: fail closed | SEC-109 |
+| SEC-109 | TLS | Hostname verification through a CONNECT proxy (checked against the origin, not the proxy), minimum TLS 1.2 on client and server, no cipher configuration is exposed (OpenSSL defaults) | n/a | Not vulnerable | SEC-109 (HTTP-017, test_http_client) |
+| SEC-110 | Reload | SIGHUP storm (80 signals while the config alternates valid, empty and garbage): signals coalesce through a 64-byte drain of the hup socket, a bad file keeps the running config | n/a | Not vulnerable | SEC-110 |
+| SEC-111 | Resources | A TLS handshake that failed (bad cert, name mismatch, ALPN) left the socket, SSL and SSL_CTX open: one descriptor per retry against a hostile endpoint, direct or through CONNECT; `open_hup_fd` leaked two descriptors if `dup2` failed | Medium | Fixed (closed on every error path) | SEC-111 |
+| SEC-113 | Debug endpoints | `/debug/servicez`, `pipelinez`, `extensionz`, `runtime` print component ids, counters, pid, RSS, fds and the version only: no settings, headers or credentials; all text is HTML-escaped | n/a | Not vulnerable (review) | none |
+| SEC-114 | Supply chain | `pixi.lock`: every conda and pypi artifact has a sha256, sources are conda.anaconda.org, conda.modular.com and files.pythonhosted.org over https; CI installs with `--locked`; Python test dependencies (bcrypt, opentelemetry-proto, grpcio, pyarrow, protobuf, cryptography, zstandard) are test-only and locked. `mojo = "*"` floats only through the reviewed `bump-mojo` PR | n/a | Not vulnerable | review |
+
 ### Reviewed, open (GitHub issues)
 
 | ID | Finding | Severity |
 | --- | --- | --- |
-| SEC-103 | Not deeply reviewed or attacked: OTAP decode row/dictionary caps, XML/XPath entity and recursion limits, OTTL resource bombs (Split/Format/Concat), filelog globs and symlinks, `/debug/*` secret redaction, TLS cipher configuration, hostname verification through CONNECT proxies, htpasswd parsing edge cases, bcrypt cost bound, SIGHUP reload races, Buf bounds/fd-leak audit, pixi.lock integrity | n/a |
+| #51 | Quadratic or exponential work in config-trusted parsers: GetXML output on deep trees, xmlns prefix lookups, glob braces and `**` | Low |
+| #52 | `Buf.get/set` are unchecked (no exploitable caller today); decoded OTAP records are not counted against the in-flight budget | Low |
 
 ### Behaviour notes
 
-- filelog follows symlinks and does not confine globs to a directory: whoever
+- filelog follows symlinks (except while expanding `**`, SEC-108) and does not confine globs to a directory: whoever
   writes the config (or remote config) can read any file the process can read.
 - The file exporter writes to any path the config names.
 - Passwords in `basicauth` `htpasswd` are compared in constant time except for

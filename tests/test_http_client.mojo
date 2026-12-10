@@ -1,6 +1,6 @@
 """HTTP-010..HTTP-019: keep-alive, gzip, Retry-After dates, proxies."""
 
-from std.os import setenv
+from std.os import listdir, setenv
 from mojo_otel.http.client import (
     HttpClient,
     no_proxy_matches,
@@ -277,6 +277,57 @@ def test_017_connect_tunnel() raises:
     print("HTTP-017 ok")
 
 
+def test_019_connect_hostname() raises:
+    """SEC-109: through a CONNECT proxy the certificate is checked against the
+    origin host name, not only against the CA: a trusted cert for another name
+    (the proxy or a MITM presenting its own valid cert) is refused."""
+    _ = sh(
+        "rm -rf /tmp/mo_hc_tls && mkdir -p /tmp/mo_hc_tls && python3 -I"
+        " tests/pyref/mkcert.py /tmp/mo_hc_tls"
+    )
+    start_server("tm", 18327, "OTLP_KEEPALIVE=1", tls=True)
+    start_proxy(18328, 18327)
+    var p = String("{}")
+    var c = HttpClient(ca_file="/tmp/mo_hc_tls/ca.pem", proxy="http://127.0.0.1:18328")
+    var failed = False
+    try:
+        _ = c.post("https://otel.test:18327/v1/logs", p.as_bytes(), "application/json")
+    except:
+        failed = True
+    check(failed, "SEC-109 CA-trusted cert for localhost refused for otel.test")
+    # SEC-111: failed handshakes (direct and through the tunnel) leak no descriptors
+    var before = len(listdir("/proc/self/fd"))
+    for _i in range(30):
+        try:
+            _ = c.post(
+                "https://otel.test:18327/v1/logs", p.as_bytes(), "application/json"
+            )
+        except:
+            pass
+        var cd = HttpClient()
+        try:
+            _ = cd.post(
+                "https://localhost:18327/v1/logs", p.as_bytes(), "application/json"
+            )
+        except:
+            pass
+        var cu = HttpClient(proxy="http://127.0.0.1:18328")
+        try:
+            _ = cu.post(
+                "https://localhost:18327/v1/logs", p.as_bytes(), "application/json"
+            )
+        except:
+            pass
+    var after = len(listdir("/proc/self/fd"))
+    check(
+        after - before < 5,
+        "SEC-111 failed TLS handshakes leak descriptors: " + String(after - before),
+    )
+    _ = sh("kill $(cat /tmp/mo_hc_proxy.pid) 2>/dev/null")
+    stop("tm")
+    print("SEC-109 ok")
+
+
 def test_018_env_proxy() raises:
     """HTTP-018: HTTP_PROXY / NO_PROXY from the environment."""
     start_server("ev", 18309, "")
@@ -316,4 +367,5 @@ def main() raises:
     test_013_gzip()
     test_016_plain_proxy()
     test_017_connect_tunnel()
+    test_019_connect_hostname()
     test_018_env_proxy()

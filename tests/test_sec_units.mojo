@@ -14,6 +14,7 @@ from mojo_otel.budget import (
 )
 from mojo_otel.mem import Buf
 from mojo_otel.collector.auth import AuthSpec, b64_encode
+from mojo_otel.collector.fileglob import expand_glob
 from mojo_otel.collector.extensions import _is_downgrade, _redact_url
 from mojo_otel.collector.regex import Regex
 from mojo_otel.collector.util import mono_ms
@@ -51,6 +52,40 @@ def arrow_cases() raises:
             raised = True
         check(raised, "SEC-010 forged uncompressed length '" + n + "' is rejected")
     print("SEC-010 ok")
+    # SEC-104: a 1 MiB dictionary entry referenced by 300 rows would expand to 300 MiB
+    var dok = List[UInt8]()
+    with open("/tmp/sec_arrow/dict_ok.arrow", "r") as f:
+        dok = f.read_bytes()
+    var rd0 = IpcReader()
+    check(len(rd0.read(dok)) == 1, "SEC-104 control: modest dictionary expansion reads")
+    var dbomb = List[UInt8]()
+    with open("/tmp/sec_arrow/dict_bomb.arrow", "r") as f:
+        dbomb = f.read_bytes()
+    var rd1 = IpcReader()
+    var dr = False
+    try:
+        _ = rd1.read(dbomb)
+    except:
+        dr = True
+    check(dr, "SEC-104 dictionary expansion beyond the batch budget is rejected")
+    print("SEC-104 ok")
+    # SEC-112: a batch with more rows than the cap
+    var rok = List[UInt8]()
+    with open("/tmp/sec_arrow/rows_ok.arrow", "r") as f:
+        rok = f.read_bytes()
+    var rd2 = IpcReader()
+    check(len(rd2.read(rok)) == 1, "SEC-112 control: 1000-row batch reads")
+    var rbomb = List[UInt8]()
+    with open("/tmp/sec_arrow/rows_bomb.arrow", "r") as f:
+        rbomb = f.read_bytes()
+    var rd3 = IpcReader()
+    var rr = False
+    try:
+        _ = rd3.read(rbomb)
+    except:
+        rr = True
+    check(rr, "SEC-112 a batch of 5M rows is rejected")
+    print("SEC-112 ok")
 
 
 def http_head_cases() raises:
@@ -262,7 +297,67 @@ def auth_cases() raises:
     print("SEC-101 ok")
 
 
+def htpasswd_cases() raises:
+    var e2 = "$2a$05$CCCCCCCCCCCCCCCCCCCCC.E5YPO9kmyuRGyh0XouQYb4YMJKvyOeW"
+    var bad = List[String]()
+    bad.append("bob:")  # empty password would accept `bob:`
+    bad.append("bob:\n")
+    bad.append("bob")  # no colon
+    bad.append(":pw")  # empty user
+    bad.append("bob:$2a$31$" + "C" * 22 + "." * 31)  # cost 31, wrong shape
+    bad.append("bob:$2a$05$short")
+    bad.append("bob:$2x$05$CCCCCCCCCCCCCCCCCCCCC.E5YPO9kmyuRGyh0XouQYb4YMJKvyOeW")
+    bad.append("bob:$2a$13$CCCCCCCCCCCCCCCCCCCCC.E5YPO9kmyuRGyh0XouQYb4YMJKvyOeW")
+    bad.append("bob:$2a$99$CCCCCCCCCCCCCCCCCCCCC.E5YPO9kmyuRGyh0XouQYb4YMJKvyOeW")
+    for i in range(len(bad)):
+        var a = AuthSpec()
+        a.kind = 1
+        var raised = False
+        try:
+            a.add_htpasswd(bad[i])
+        except:
+            raised = True
+        check(raised, "SEC-107 htpasswd entry " + String(i) + " is rejected")
+    # CRLF files, comments, blank lines, a colon inside the password
+    var a = AuthSpec()
+    a.kind = 1
+    a.add_htpasswd("# c\r\n\r\nu:p:w\r\n")
+    check(
+        a.check("Basic " + b64_encode(List[UInt8]("u:p:w".as_bytes()))),
+        "SEC-107 CRLF line and a password containing a colon",
+    )
+    check(
+        not a.check("Basic " + b64_encode(List[UInt8]("u:".as_bytes())))
+        and not a.check("Basic " + b64_encode(List[UInt8]("u:p".as_bytes())))
+        and not a.check("Basic " + b64_encode(List[UInt8]("u".as_bytes())))
+        and not a.check("Basic ")
+        and not a.check("Basic !!!!"),
+        "SEC-107 truncated or malformed credentials are refused",
+    )
+    print("SEC-107 ok")
+
+
+def glob_cases() raises:
+    _ = sh(
+        "rm -rf /tmp/sec_glob && mkdir -p /tmp/sec_glob/d/sub && cd /tmp/sec_glob/d &&"
+        " ln -s . l1 && ln -s . l2 && ln -s .. l3 && ln -s . sub/l4 && ln -s . sub/l5"
+        " && echo x > f.log && echo y > sub/g.log"
+    )
+    var t0 = mono_ms()
+    var r = expand_glob("/tmp/sec_glob/**/*.log")
+    check(
+        len(r) == 2 and mono_ms() - t0 < 2000,
+        "SEC-108 `**` does not loop through self-referencing directory symlinks",
+    )
+    var r2 = expand_glob("/tmp/sec_glob/**")
+    check(len(r2) < 100, "SEC-108 trailing `**` is bounded on symlink loops")
+    _ = sh("rm -rf /tmp/sec_glob")
+    print("SEC-108 ok")
+
+
 def main() raises:
+    glob_cases()
+    htpasswd_cases()
     budget_cases()
     auth_cases()
     forwarder_cases()

@@ -262,6 +262,10 @@ struct XParser(Movable):
 
     def __init__(out self, src: String) raises:
         self.t = _lex(src)
+        # SEC-105: the parser and evaluator recurse once per nested or chained
+        # token, so an unbounded expression overflows the stack
+        if len(self.t) > 2000:
+            raise Error("XPath expression too long (more than 2000 tokens)")
         self.i = 0
         self.e = XExpr()
 

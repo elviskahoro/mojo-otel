@@ -94,6 +94,36 @@ def main() raises:
         )
         == 0
     )
+    # SEC-110: a SIGHUP storm while the config file flips between valid, empty
+    # and garbage must neither kill the collector nor leave it without listeners
+    for i in range(40):
+        if i % 3 == 1:
+            _ = sh("printf '' > /tmp/sec_srv.yaml")
+        elif i % 3 == 2:
+            _ = sh("printf 'receivers: [[[ garbage' > /tmp/sec_srv.yaml")
+        else:
+            with open("/tmp/sec_srv.yaml", "w") as f:
+                f.write(String(CFG))
+        _ = signal_collector("/tmp/sec_srv.yaml", "/tmp/sec_srv.pid", "HUP")
+        _ = signal_collector("/tmp/sec_srv.yaml", "/tmp/sec_srv.pid", "HUP")
+    with open("/tmp/sec_srv.yaml", "w") as f:
+        f.write(String(CFG))
+    _ = signal_collector("/tmp/sec_srv.yaml", "/tmp/sec_srv.pid", "HUP")
+    var served = wait_health(14603)
+    var posted = False
+    for _i in range(50):
+        if (
+            sh(
+                "curl -s --noproxy '*' -o /dev/null -w '%{http_code}' -X POST -H"
+                " 'content-type: application/json' -d '{\"resourceLogs\":[]}'"
+                " http://127.0.0.1:14601/v1/logs | grep -q 200"
+            )
+            == 0
+        ):
+            posted = True
+            break
+        sleep_ms(200)
+    check(served and posted, "SEC-110 collector serves after a SIGHUP storm")
     var alive = collector_alive("/tmp/sec_srv.yaml", "/tmp/sec_srv.pid")
     _ = signal_collector("/tmp/sec_srv.yaml", "/tmp/sec_srv.pid", "TERM")
     check(mode_ok, "SEC-050 file exporter output must exist with mode 0600")

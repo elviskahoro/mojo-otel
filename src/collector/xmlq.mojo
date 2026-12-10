@@ -886,6 +886,9 @@ def xml_parse_tree(text: String) raises -> XTree:
         if tok.kind == K_EOF:
             break
         if tok.kind == K_START:
+            # SEC-105: the tree walkers (xpath, output, inner text) recurse
+            if level > 10000:
+                raise Error("exceeded maximum XML nesting depth of 10000")
             if level == 0:
                 var d = t.new_node(T_DECL, "xml", 1)
                 t.attrs[d].append(XAttr("", "version", "1.0"))

@@ -6,7 +6,7 @@ Patterns follow doublestar: `*` (any run of non-`/`), `?` (one non-`/` char),
 """
 
 from std.os import listdir
-from std.os.path import isdir, exists
+from std.os.path import isdir, exists, islink
 
 from mojo_otel.collector.util import sub
 
@@ -228,7 +228,9 @@ def _walk(
         sort_strings(names)
         for n in names:
             var p = _join(dir, n)
-            if isdir(p):
+            # SEC-108: `**` never descends through a symlinked directory: a
+            # self-link (`l -> .`) made the walk fan out as links^40
+            if isdir(p) and not islink(p):
                 _walk(p, comps, idx, depth + 1, out)
         return
     if not _has_meta(comp):
@@ -269,7 +271,8 @@ def _walk_all(dir: String, depth: Int, mut out: List[String]):
     for n in names:
         var p = _join(dir, n)
         if isdir(p):
-            _walk_all(p, depth + 1, out)
+            if not islink(p):
+                _walk_all(p, depth + 1, out)
         else:
             out.append(p)
 

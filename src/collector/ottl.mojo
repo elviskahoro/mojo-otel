@@ -2965,6 +2965,8 @@ def _sprintf(fmt: String, vals: AnyValue) raises -> String:
         var width = 0
         while i < n and b[i] >= 48 and b[i] <= 57:
             width = width * 10 + Int(b[i] - 48)
+            if width > 1000000:  # SEC-106: Go's fmt refuses widths over 1e6 too
+                raise Error("ottl: Format width too large")
             i += 1
         var prec = -1
         if i < n and b[i] == 46:
@@ -2972,6 +2974,8 @@ def _sprintf(fmt: String, vals: AnyValue) raises -> String:
             i += 1
             while i < n and b[i] >= 48 and b[i] <= 57:
                 prec = prec * 10 + Int(b[i] - 48)
+                if prec > 1000000:
+                    raise Error("ottl: Format precision too large")
                 i += 1
         if i >= n:
             out += "%!(NOVERB)"

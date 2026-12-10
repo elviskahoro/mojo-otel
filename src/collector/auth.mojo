@@ -332,6 +332,11 @@ struct AuthSpec(Copyable, Movable):
             if c <= 0:
                 raise Error("basicauth: bad htpasswd line (want user:password)")
             var secret = sub(line, c + 1, line.byte_length())
+            if secret.byte_length() == 0:
+                # SEC-107: "user:" would let `Authorization: Basic user:` in
+                raise Error(
+                    "basicauth: empty password for user '" + sub(line, 0, c) + "'"
+                )
             if starts_with(secret, "$2"):
                 var cost = bcrypt_cost(secret)
                 if cost < 0:
