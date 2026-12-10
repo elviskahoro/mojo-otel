@@ -25,3 +25,10 @@ format-check = "bash scripts/format_check.sh"
 [pypi-dependencies]
 opentelemetry-proto = ">=1.45.3, <2"
 bcrypt = ">=4"
+
+# Environment for building the Python extension against CPython 3.14.
+[feature.python314.dependencies]
+python = "3.14.*"
+
+[environments]
+python314 = { features = ["python314"], solve-group = "default" }
