@@ -34,6 +34,7 @@ from mojo_otel.server.sock import (
     tcp_listen,
 )
 from mojo_otel.server.tls import ALPN_HTTP1, TlsCtx
+from mojo_otel.budget import budget_available, budget_release, budget_reserve
 from mojo_otel.zlib import gzip_compress, gzip_decompress
 
 
@@ -107,6 +108,7 @@ struct HttpConfig(Copyable, Movable):
     var request_timeout_ms: Int  # first byte of a request to its last byte
     var max_wbuf: Int
     var max_requests_per_conn: Int  # 0 = unlimited
+    var budget_addr: Int  # SEC-100: shared in-flight decoded-bytes budget, 0 = none
 
     def __init__(out self):
         self.max_header_bytes = 32768
@@ -117,6 +119,7 @@ struct HttpConfig(Copyable, Movable):
         self.request_timeout_ms = 30000
         self.max_wbuf = 1048576
         self.max_requests_per_conn = 0
+        self.budget_addr = 0
 
 
 def reason_phrase(code: Int) -> String:
@@ -247,6 +250,7 @@ struct H1Conn(Movable):
     var req_started: Int  # 0 when no request is in flight
     var served: Int
     var sent_continue: Bool
+    var reserved: Int  # budget bytes held by the request being handled
     var cfg: HttpConfig
 
     def __init__(out self, var io: ConnIO, cfg: HttpConfig):
@@ -259,6 +263,7 @@ struct H1Conn(Movable):
         self.req_started = 0
         self.served = 0
         self.sent_continue = False
+        self.reserved = 0
         self.cfg = cfg.copy()
 
     def fail(mut self, code: Int, msg: String):
@@ -447,20 +452,30 @@ struct H1Conn(Movable):
         self.state = _ST_HEAD
         self.scan = 0
         self.sent_continue = False
+        var ba = self.cfg.budget_addr
         if self.req.header("content-encoding").lower() == "gzip":
+            # SEC-100: inflate at most what is left of the server-wide budget
+            var cap = min(self.cfg.max_decoded_bytes, budget_available(ba))
             try:
-                var out = gzip_decompress(
-                    Span(self.req.body), self.cfg.max_decoded_bytes
-                )
+                var out = gzip_decompress(Span(self.req.body), cap)
                 self.req.body = out^
                 self.req.was_gzip = True
             except e:
                 var m = String(e)
                 if m.find("exceeds limit"):
-                    self.fail(413, "decompressed body too large")
+                    if cap < self.cfg.max_decoded_bytes:
+                        _ = budget_reserve(ba, cap + 1)  # counts the refusal
+                        self.fail(429, "server decode memory budget exhausted")
+                    else:
+                        self.fail(413, "decompressed body too large")
                 else:
                     self.fail(400, "bad gzip body")
                 return STEP_FAILED
+        var n = len(self.req.body)
+        if not budget_reserve(ba, n):
+            self.fail(429, "server decode memory budget exhausted")
+            return STEP_FAILED
+        self.reserved = n
         return STEP_REQUEST
 
     def step(mut self) -> Int:
@@ -798,6 +813,8 @@ struct HttpServer[H: HttpHandler](Movable):
                 resp.set_text("handler error: " + String(e))
                 resp.set_header("content-type", "text/plain")
             swap(req, self.conns[i].req)
+            budget_release(self.cfg.budget_addr, self.conns[i].reserved)
+            self.conns[i].reserved = 0
             self.conns[i].send_response(resp, failed or self.stopping)
 
     def _service_conn(mut self, i: Int, rev: Int) raises:

@@ -79,6 +79,7 @@ struct RxGrpcHandler(GrpcHandler):
     var engine_addr: Int
     var rx_index: Int
     var otlp: Bool
+    var budget_addr: Int  # SEC-100
     var arrow: Bool
     var stream_ids: List[Int]
     var states: List[OtapDecodeState]
@@ -89,6 +90,7 @@ struct RxGrpcHandler(GrpcHandler):
         self.engine_addr = 0
         self.rx_index = 0
         self.otlp = otlp
+        self.budget_addr = 0
         self.arrow = arrow
         self.stream_ids = List[Int]()
         self.states = List[OtapDecodeState]()
@@ -101,7 +103,9 @@ struct RxGrpcHandler(GrpcHandler):
             if self.stream_ids[i] == stream_id:
                 return i
         self.stream_ids.append(stream_id)
-        self.states.append(OtapDecodeState())
+        var st = OtapDecodeState()
+        st.budget_addr = self.budget_addr
+        self.states.append(st^)
         return len(self.stream_ids) - 1
 
     def on_message(
@@ -379,6 +383,9 @@ struct NetReceiver(Receiver):
             h.engine_addr = self.engine_addr
             h.rx_index = self.rx_index
             var cfg = GrpcConfig()
+            var ba = _engine(self.engine_addr)[].budget.addr()
+            h.budget_addr = ba
+            cfg.budget_addr = ba
             cfg.max_recv_msg_bytes = self.grpc_max_mib * 1048576
             try:
                 if self.grpc_cert != "":
@@ -412,6 +419,7 @@ struct NetReceiver(Receiver):
             h.engine_addr = self.engine_addr
             h.rx_index = self.rx_index
             var cfg = HttpConfig()
+            cfg.budget_addr = _engine(self.engine_addr)[].budget.addr()
             cfg.max_body_bytes = 16 * 1048576
             try:
                 if self.http_cert != "":

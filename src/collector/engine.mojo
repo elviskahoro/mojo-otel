@@ -13,7 +13,9 @@ makes `dispatch` return (False, message); receivers answer UNAVAILABLE / 503.
 
 from std.ffi import external_call
 
+from mojo_otel.budget import BUDGET_BLOCK_BYTES, budget_init, budget_limit_from_env
 from mojo_otel.collector.batch import Batch
+from mojo_otel.mem import Buf
 from mojo_otel.collector.config import CollectorConfig, Kind, Signal
 from mojo_otel.collector.exporters import ExporterVariant, exp_consume, exp_shutdown
 from mojo_otel.collector.processors import (
@@ -291,8 +293,11 @@ struct Engine(Movable):
     var pipelines: List[Pipeline]
     var exporters: List[ExporterSlot]
     var metrics: SelfMetrics
+    var budget: Buf  # SEC-100: server-wide in-flight decoded-bytes budget
 
     def __init__(out self):
+        self.budget = Buf(BUDGET_BLOCK_BYTES)
+        budget_init(self.budget.addr(), budget_limit_from_env())
         self.rx_stats = List[Int]()
         self.pipelines = List[Pipeline]()
         self.exporters = List[ExporterSlot]()

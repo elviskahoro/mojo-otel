@@ -58,7 +58,10 @@ def main() raises:
     with open("/tmp/sec_srv.yaml", "w") as f:
         f.write(String(CFG))
     check(
-        sh(collector_cmd("/tmp/sec_srv.yaml", "/tmp/sec_srv.log", "/tmp/sec_srv.pid"))
+        sh(
+            "MOJO_OTELCOL_MAX_INFLIGHT_DECODED_MIB=2 "  # SEC-100: tiny budget
+            + collector_cmd("/tmp/sec_srv.yaml", "/tmp/sec_srv.log", "/tmp/sec_srv.pid")
+        )
         == 0,
         "start",
     )

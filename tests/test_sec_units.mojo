@@ -3,6 +3,16 @@
 verification), SEC-070 (regex: evil patterns/inputs stay linear and bounded)."""
 
 from mojo_otel.arrow.reader import IpcReader
+from mojo_otel.budget import (
+    BUDGET_BLOCK_BYTES,
+    budget_available,
+    budget_in_flight,
+    budget_init,
+    budget_refused,
+    budget_release,
+    budget_reserve,
+)
+from mojo_otel.mem import Buf
 from mojo_otel.collector.auth import AuthSpec, b64_encode
 from mojo_otel.collector.extensions import _is_downgrade, _redact_url
 from mojo_otel.collector.regex import Regex
@@ -159,6 +169,42 @@ def regex_cases() raises:
     print("SEC-070 ok in " + String(mono_ms() - t0) + " ms")
 
 
+def budget_cases() raises:
+    var b = Buf(BUDGET_BLOCK_BYTES)
+    var a = b.addr()
+    budget_init(a, 1000)
+    check(budget_reserve(a, 600), "SEC-100 reserve within the budget")
+    check(not budget_reserve(a, 401), "SEC-100 reserve past the budget refused")
+    check(budget_reserve(a, 400), "SEC-100 exact fit")
+    check(budget_available(a) == 0 and budget_refused(a) == 1, "SEC-100 accounting")
+    budget_release(a, 1000)
+    check(budget_in_flight(a) == 0, "SEC-100 release returns the bytes")
+    check(budget_reserve(0, 1 << 40), "SEC-100 address 0 = no budget")
+    # Arrow: batch decompression draws on the shared budget and gives it back
+    var raw = List[UInt8]()
+    check(sh("python3 -I tests/pyref/sec_arrow_gen.py") == 0, "generate arrow")
+    with open("/tmp/sec_arrow/ok.arrow", "r") as f:
+        raw = f.read_bytes()
+    budget_init(a, 64)
+    var r1 = IpcReader()
+    r1.budget_addr = a
+    var raised = False
+    try:
+        _ = r1.read(raw)
+    except e:
+        raised = "budget" in String(e)
+    check(raised, "SEC-100 arrow batch over the budget is refused")
+    check(budget_in_flight(a) == 0, "SEC-100 arrow refusal leaves nothing reserved")
+    budget_init(a, 256 << 20)
+    var r2 = IpcReader()
+    r2.budget_addr = a
+    var got = r2.read(raw)
+    check(len(got) == 1, "SEC-100 arrow batch within the budget reads")
+    check(budget_in_flight(a) == 0, "SEC-100 arrow batch gives the budget back")
+    _ = b.n  # keep the buffer alive until here (Mojo destroys values early)
+    print("SEC-100 ok")
+
+
 def forwarder_cases() raises:
     check(
         _redact_url("http://bob:s3cret@h:80/x?a=b@c") == "http://REDACTED@h:80/x?a=b@c",
@@ -217,6 +263,7 @@ def auth_cases() raises:
 
 
 def main() raises:
+    budget_cases()
     auth_cases()
     forwarder_cases()
     arrow_cases()

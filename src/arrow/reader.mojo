@@ -21,6 +21,7 @@ reader is one Arrow IPC stream (OTAP: one per payload type and schema_id).
 from std.collections import Dict
 from std.memory import ArcPointer, bitcast
 
+from mojo_otel.budget import budget_release, budget_reserve
 from .zstd import MAX_BATCH_OUT, zstd_decompress
 from .schema import (
     Field,
@@ -509,10 +510,12 @@ struct _Cursor(Movable):
     var bi: Int
     var codec: Int  # -1 none, 0 LZ4_FRAME, 1 ZSTD
     var out_total: Int  # SEC-010: cumulative decompressed bytes in this batch
+    var budget_addr: Int  # SEC-100: shared in-flight budget (0 = none)
 
     def __init__(out self):
         self.codec = -1
         self.out_total = 0
+        self.budget_addr = 0
         self.node_len = List[Int]()
         self.node_nulls = List[Int]()
         self.buf_off = List[Int]()
@@ -552,6 +555,8 @@ struct _Cursor(Movable):
                 raise Error("record batch: LZ4 compressed bodies are not supported")
             if ulen < 0 or ulen > MAX_BATCH_OUT - self.out_total:
                 raise Error("record batch: decompressed size exceeds limit")
+            if not budget_reserve(self.budget_addr, ulen):
+                raise Error("record batch: server decode budget exhausted")
             self.out_total += ulen
             return zstd_decompress(body, off + 8, n - 8, ulen)
         var out = List[UInt8](capacity=n)
@@ -793,8 +798,10 @@ struct IpcReader(Movable):
     var dict_fields: Dict[Int, Field]
     var schemas_seen: Int
     var batches_read: Int
+    var budget_addr: Int  # SEC-100: shared in-flight decoded-bytes budget, 0 = none
 
     def __init__(out self):
+        self.budget_addr = 0
         self.schema = Schema()
         self.has_schema = False
         self.dicts = Dict[Int, ArrowArray]()
@@ -853,6 +860,18 @@ struct IpcReader(Movable):
             raise Error("ipc: RecordBatch before the Schema")
         var rb = msg
         var cur = _Cursor()
+        cur.budget_addr = self.budget_addr
+        try:
+            var r = self._record_batch_in(fb, rb, cur, body)
+            budget_release(self.budget_addr, cur.out_total)
+            return r^
+        except e:
+            budget_release(self.budget_addr, cur.out_total)
+            raise e^
+
+    def _record_batch_in(
+        mut self, fb: FbBuf, rb: Int, mut cur: _Cursor, body: List[UInt8]
+    ) raises -> RecordBatch:
         var rows = _load_cursor(fb, rb, cur)
         var out = RecordBatch()
         out.num_rows = rows

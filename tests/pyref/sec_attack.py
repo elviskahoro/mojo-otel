@@ -204,9 +204,40 @@ def http1_cases():
     before = rss_mb()
     r = raw(HTTP, b"POST /v1/logs HTTP/1.1\r\nHost: x\r\nContent-Encoding: gzip\r\nContent-Type: application/x-protobuf\r\nContent-Length: %d\r\nConnection: close\r\n\r\n" % len(bomb) + bomb)
     st = statuses(r)
-    check("SEC-010a", len(st) == 1 and st[0] in (400, 413), "gzip bomb (%d bytes) -> %r" % (len(bomb), r[:40]))
+    check("SEC-010a", len(st) == 1 and st[0] in (400, 413, 429), "gzip bomb (%d bytes) -> %r" % (len(bomb), r[:40]))
     after = rss_mb()
     check("SEC-010b", before == 0 or after - before < 400, "RSS grew %d -> %d MB" % (before, after))
+
+
+def budget_cases():
+    """SEC-100: the collector runs with MOJO_OTELCOL_MAX_INFLIGHT_DECODED_MIB=2, so
+    a message that would inflate past the server-wide budget is refused (429 /
+    RESOURCE_EXHAUSTED naming the budget) even though it is under every per-request cap."""
+    z = zlib.compressobj(9, zlib.DEFLATED, 31)
+    bomb = z.compress(b"\0" * (40 << 20)) + z.flush()  # 40 MiB < max_decoded (64 MiB)
+    r = raw(HTTP, b"POST /v1/logs HTTP/1.1\r\nHost: x\r\nContent-Encoding: gzip\r\nContent-Type: application/x-protobuf\r\nContent-Length: %d\r\nConnection: close\r\n\r\n" % len(bomb) + bomb)
+    check("SEC-100a", statuses(r) == [429] and b"budget" in r, "http gzip over the budget -> %r" % r[:60])
+    plain = b"\0" * (3 << 20)  # identity body larger than the budget
+    r = raw(HTTP, b"POST /v1/logs HTTP/1.1\r\nHost: x\r\nContent-Type: application/x-protobuf\r\nContent-Length: %d\r\nConnection: close\r\n\r\n" % len(plain) + plain)
+    check("SEC-100b", statuses(r) == [429], "http identity body over the budget -> %r" % r[:60])
+    small = b'{"resourceLogs":[]}'
+    r = raw(HTTP, b"POST /v1/logs HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nContent-Length: %d\r\nConnection: close\r\n\r\n" % len(small) + small)
+    check("SEC-100c", statuses(r) == [200], "a small request still passes: %r" % r[:60])
+    try:
+        import grpc
+    except ImportError:
+        print("skip SEC-100d (grpcio missing)")
+        return
+    path = "/opentelemetry.proto.collector.logs.v1.LogsService/Export"
+    ch = grpc.insecure_channel("127.0.0.1:%d" % GRPC, options=[("grpc.max_send_message_length", -1), ("grpc.max_receive_message_length", -1)])
+    call = ch.unary_unary(path, request_serializer=lambda b: b, response_deserializer=lambda b: b)
+    try:
+        call(b"\0" * (3 << 20), timeout=30, compression=grpc.Compression.Gzip)  # 3 MiB < 4 MiB message cap
+        fail("SEC-100d", "gzip message over the budget was accepted")
+    except grpc.RpcError as e:
+        check("SEC-100d", e.code() == grpc.StatusCode.RESOURCE_EXHAUSTED and "budget" in (e.details() or ""), "status %s %s" % (e.code(), e.details()))
+    ch.close()
+    check("SEC-100e", http_alive() and h2_alive(), "alive after budget rejections")
 
 
 def deep_nesting():
@@ -507,7 +538,7 @@ def default_bind():
 if __name__ == "__main__":
     t = threading.Thread(target=slowloris)
     t.start()
-    for fn in (http1_cases, deep_nesting, h2_cases, forwarder, default_bind):
+    for fn in (http1_cases, budget_cases, deep_nesting, h2_cases, forwarder, default_bind):
         try:
             fn()
         except Exception as e:  # noqa: BLE001

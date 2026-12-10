@@ -28,6 +28,7 @@ struct OtapDecodeState(Movable):
     var ids: List[String]
     var resets: Int  # schema resets seen (a payload type got a new schema_id)
     var batches: Int  # BatchArrowRecords decoded successfully
+    var budget_addr: Int  # SEC-100: shared decoded-bytes budget, 0 = none
 
     def __init__(out self):
         self.readers = List[IpcReader]()
@@ -35,6 +36,7 @@ struct OtapDecodeState(Movable):
         self.ids = List[String]()
         self.resets = 0
         self.batches = 0
+        self.budget_addr = 0
 
     def _index(mut self, ptype: Int, schema_id: String) -> Int:
         var count = 0
@@ -53,7 +55,9 @@ struct OtapDecodeState(Movable):
             _ = self.readers.pop(oldest)
             _ = self.types.pop(oldest)
             _ = self.ids.pop(oldest)
-        self.readers.append(IpcReader())
+        var rd = IpcReader()
+        rd.budget_addr = self.budget_addr
+        self.readers.append(rd^)
         self.types.append(ptype)
         self.ids.append(schema_id)
         return len(self.readers) - 1

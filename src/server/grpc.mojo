@@ -51,6 +51,7 @@ from mojo_otel.server.sock import (
     tcp_listen,
 )
 from mojo_otel.server.tls import TlsCtx
+from mojo_otel.budget import budget_available, budget_release, budget_reserve
 from mojo_otel.zlib import gzip_compress, gzip_decompress
 from mojo_otel.zstd import (
     zstd_compress,
@@ -103,12 +104,14 @@ struct GrpcConfig(Copyable, Movable):
     var max_recv_msg_bytes: Int
     var compress_replies: Bool  # gzip replies for clients that accept gzip (a client that compresses its request is always answered with the same codec)
     var paths: List[String]  # when non-empty, other paths -> UNIMPLEMENTED
+    var budget_addr: Int  # SEC-100: shared in-flight decoded-bytes budget, 0 = none
 
     def __init__(out self):
         self.h2 = H2Config()
         self.max_recv_msg_bytes = 4194304
         self.compress_replies = False
         self.paths = List[String]()
+        self.budget_addr = 0
 
 
 def grpc_message_encode(s: String) -> String:
@@ -175,6 +178,8 @@ def _error_status(e: Error) -> Tuple[Int, String]:
                     code = code * 10 + Int(b) - 48
             if ok:
                 return (code, String(rest[byte = c.value() + 1 :]))
+    if m.find("decode budget exhausted"):
+        return (GRPC_RESOURCE_EXHAUSTED, m)
     return (GRPC_INTERNAL, m)
 
 
@@ -483,28 +488,42 @@ struct GrpcServer[H: GrpcHandler](Movable):
                         i, si, GRPC_INTERNAL, "compressed message without grpc-encoding"
                     )
                     return
+                # SEC-100: inflate at most what is left of the server-wide budget
+                var cap = min(
+                    self.cfg.max_recv_msg_bytes, budget_available(self.cfg.budget_addr)
+                )
                 try:
                     var d: List[UInt8]
                     if qenc == "gzip":
-                        d = gzip_decompress(Span(msg), self.cfg.max_recv_msg_bytes)
+                        d = gzip_decompress(Span(msg), cap)
                     else:
-                        d = zstd_decompress_capped(
-                            Span(msg), self.cfg.max_recv_msg_bytes
-                        )
+                        d = zstd_decompress_capped(Span(msg), cap)
                     msg = d^
                 except e:
                     if String(e).find("exceeds limit"):
+                        var short = cap < self.cfg.max_recv_msg_bytes
+                        if short:
+                            _ = budget_reserve(self.cfg.budget_addr, cap + 1)
                         self._finish(
                             i,
                             si,
                             GRPC_RESOURCE_EXHAUSTED,
-                            "decompressed message too large",
+                            "server decode memory budget exhausted" if short else "decompressed message too large",
                         )
                     else:
                         self._finish(i, si, GRPC_INTERNAL, "bad compressed message")
                     return
             elif flag != 0:
                 self._finish(i, si, GRPC_INTERNAL, "bad compression flag")
+                return
+            var held = len(msg)
+            if not budget_reserve(self.cfg.budget_addr, held):
+                self._finish(
+                    i,
+                    si,
+                    GRPC_RESOURCE_EXHAUSTED,
+                    "server decode memory budget exhausted",
+                )
                 return
             self.messages += 1
             var replies = List[List[UInt8]]()
@@ -517,6 +536,7 @@ struct GrpcServer[H: GrpcHandler](Movable):
             except e:
                 failed = True
                 self._call_handler_error(i, si, e)
+            budget_release(self.cfg.budget_addr, held)
             if failed:
                 return
             try:
