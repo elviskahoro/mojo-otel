@@ -136,6 +136,29 @@ def _origin(url: String) -> String:
     return url if slash < 0 else sub(url, 0, slash)
 
 
+def _redact_url(url: String) -> String:
+    """SEC-102: `scheme://user:pass@host/..` -> `scheme://REDACTED@host/..`, so error
+    bodies never echo credentials configured as userinfo in the egress endpoint."""
+    var sch = find_at(url, "://")
+    if sch < 0:
+        return url
+    var start = sch + 3
+    var slash = find_at(url, "/", start)
+    var auth_end = url.byte_length() if slash < 0 else slash
+    var at = -1
+    for i in range(start, auth_end):
+        if url.as_bytes()[i] == 64:
+            at = i
+    if at < 0:
+        return url
+    return sub(url, 0, start) + "REDACTED" + sub(url, at, url.byte_length())
+
+
+def _is_downgrade(prev: String, nxt: String) -> Bool:
+    """SEC-102: a redirect from https to http."""
+    return starts_with(lower(prev), "https://") and starts_with(lower(nxt), "http://")
+
+
 def _resolve(base: String, loc: String) -> String:
     """`loc` (a Location header) against the URL `base`."""
     if starts_with(loc, "http://") or starts_with(loc, "https://"):
@@ -302,6 +325,10 @@ struct ExtHandler(HttpHandler):
                     raise Error("stopped after 10 redirects")
                 var prev = url
                 url = _resolve(url, loc)
+                if _is_downgrade(prev, url):
+                    # SEC-102: never follow https -> http (credentials and bodies
+                    # would travel in clear text, target chosen by the upstream)
+                    raise Error("refusing redirect from https to http")
                 if r.status != 307 and r.status != 308:
                     if method != "GET" and method != "HEAD":
                         method = "GET"
@@ -329,7 +356,9 @@ struct ExtHandler(HttpHandler):
             resp.status = 502
             resp.set_header("content-type", "text/plain; charset=utf-8")
             resp.set_header("x-content-type-options", "nosniff")
-            resp.set_text(req.method + ' "' + url + '": ' + String(e) + "\n")
+            resp.set_text(
+                req.method + ' "' + _redact_url(url) + '": ' + String(e) + "\n"
+            )
 
     def _health(mut self, req: HttpRequest, mut resp: HttpResponse) raises:
         if req.path != self.path:

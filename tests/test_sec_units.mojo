@@ -3,6 +3,7 @@
 verification), SEC-070 (regex: evil patterns/inputs stay linear and bounded)."""
 
 from mojo_otel.arrow.reader import IpcReader
+from mojo_otel.collector.extensions import _is_downgrade, _redact_url
 from mojo_otel.collector.regex import Regex
 from mojo_otel.collector.util import mono_ms
 from mojo_otel.collector.yaml import parse_yaml
@@ -157,7 +158,27 @@ def regex_cases() raises:
     print("SEC-070 ok in " + String(mono_ms() - t0) + " ms")
 
 
+def forwarder_cases() raises:
+    check(
+        _redact_url("http://bob:s3cret@h:80/x?a=b@c") == "http://REDACTED@h:80/x?a=b@c",
+        "SEC-102 userinfo redacted in the egress URL",
+    )
+    check(
+        _redact_url("https://tok@h/x") == "https://REDACTED@h/x",
+        "SEC-102 user-only userinfo redacted",
+    )
+    check(
+        _redact_url("http://h:80/p@q") == "http://h:80/p@q",
+        "SEC-102 an @ in the path is not userinfo",
+    )
+    check(_is_downgrade("https://a/x", "http://b/y"), "SEC-102 https->http refused")
+    check(not _is_downgrade("http://a/x", "https://b/y"), "SEC-102 http->https allowed")
+    check(not _is_downgrade("https://a/x", "https://b/y"), "SEC-102 https->https ok")
+    print("SEC-102 ok")
+
+
 def main() raises:
+    forwarder_cases()
     arrow_cases()
     http_head_cases()
     opamp_tls()

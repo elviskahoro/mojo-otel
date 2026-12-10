@@ -65,6 +65,7 @@ record what was attacked and held.
 | SEC-090 | Supply chain | `fetch_otelcol.sh`, `fetch_opampsupervisor.sh` executed unverified downloads; `fetch_clickhouse.sh` fetched the unauthenticated `master` build | High (CI) | Fixed: pinned SHA-256 (GitHub release asset digests), fail closed; ClickHouse pinned to a stable release | scripts |
 | SEC-091 | Supply chain | CI installed pixi by piping the `pixi.sh` install script | Medium (CI) | Fixed: pinned release tarball with SHA-256 in all `.rwx/*.yml` | CI |
 | SEC-092 | CI | Third-party actions pinned by tag; `platforms.yml` had default write token | Medium (CI) | Fixed: commit SHAs with tag comments; `contents: read`; `persist-credentials: false`. `bump-mojo` keeps `contents` + `pull-requests` write (needs push and PR). No `pull_request_target`, no secrets besides `GITHUB_TOKEN` | workflows |
+| SEC-102 | http_forwarder | Followed redirects across schemes (https to http downgrade, target chosen by the upstream) and echoed the egress URL, including any userinfo, in 502 bodies | Low | Fixed: an https to http redirect is refused (502); userinfo is replaced by `REDACTED` in the 502 body. Redirects to other hosts of the same scheme are still followed like Go's client, and the `authorization`/cookie headers are dropped on a cross-origin hop | SEC-102 (units) |
 
 ### Reviewed, open (GitHub issues)
 
@@ -72,7 +73,6 @@ record what was attacked and held.
 | --- | --- | --- |
 | SEC-100 | No global decompression/memory budget across connections: each HTTP/1 connection may inflate 64 MiB (`max_decoded_bytes`) and there are up to 1024 connections | Medium |
 | SEC-101 | Auth: an unknown user returns before any bcrypt work (timing user enumeration); the per-user lockout lets anyone lock a real user out for 60 s by failing logins as that user (a cached valid credential keeps working). By design, same exposure as the real basicauth | Low |
-| SEC-102 | http_forwarder follows redirects (like Go) including https to http and to internal hosts; its 502 page echoes the egress URL | Low |
 | SEC-103 | Not deeply reviewed or attacked: OTAP decode row/dictionary caps, XML/XPath entity and recursion limits, OTTL resource bombs (Split/Format/Concat), filelog globs and symlinks, `/debug/*` secret redaction, TLS cipher configuration, hostname verification through CONNECT proxies, htpasswd parsing edge cases, bcrypt cost bound, SIGHUP reload races, Buf bounds/fd-leak audit, pixi.lock integrity | n/a |
 
 ### Behaviour notes
