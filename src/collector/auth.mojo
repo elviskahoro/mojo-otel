@@ -7,7 +7,7 @@ and `headers_setter`, server side (receivers) and client side (exporters).
             `$apr1$` (Apache MD5), `{SHA}` (base64 SHA-1), plain text.
             htpasswd tuning: `max_bcrypt_cost` (12; entries above it are
             rejected at startup, hard limit 16), `max_failures` (10 per
-            `failure_window`, 60 s, per user, then the user is locked out
+            `failure_window`, 60 s, per user, then the user is throttled to one attempt per second
             for the rest of the window without computing), `cache_ttl` (5 m;
             verified credentials are cached keyed by a SHA-256 of
             user, password and hash), `bcrypt_budget` (500 ms of bcrypt
@@ -284,9 +284,11 @@ struct AuthSpec(Copyable, Movable):
     var fail_count: List[Int]
     var fail_start: List[Int]
     var fail_lock: List[Int]
+    var fail_last: List[Int]  # time of the last verification of a failing user
     var budget_start: Int
     var budget_spent: Int
     var hash_computations: Int
+    var dummy_computations: Int  # SEC-101 equalising work for unknown users
 
     def __init__(out self):
         self.kind = 0
@@ -312,9 +314,11 @@ struct AuthSpec(Copyable, Movable):
         self.fail_count = List[Int]()
         self.fail_start = List[Int]()
         self.fail_lock = List[Int]()
+        self.fail_last = List[Int]()
         self.budget_start = 0
         self.budget_spent = 0
         self.hash_computations = 0
+        self.dummy_computations = 0
 
     def enabled(self) -> Bool:
         return self.kind != 0
@@ -365,7 +369,13 @@ struct AuthSpec(Copyable, Movable):
                 break
         var fi = self._fail_index(user)
         if fi >= 0 and self.fail_lock[fi] > now:
-            return False
+            # SEC-101: a locked user is throttled, not shut out: one verification
+            # per second still runs, so the real user gets in with the right
+            # password even while a third party hammers the name, and a guesser
+            # is held to 1 guess/s/user. (No per-source accounting: the peer
+            # address does not reach the auth layer.)
+            if now - self.fail_last[fi] < 1000:
+                return False
         if now - self.budget_start >= 1000:
             self.budget_start = now
             self.budget_spent = 0
@@ -376,6 +386,8 @@ struct AuthSpec(Copyable, Movable):
         var spent = mono_ms() - now
         self.budget_spent += spent if spent > 1 else 1
         now += spent
+        if fi >= 0:
+            self.fail_last[fi] = now
         if ok:
             if fi >= 0:
                 self.fail_count[fi] = 0
@@ -400,6 +412,7 @@ struct AuthSpec(Copyable, Movable):
             self.fail_count.append(0)
             self.fail_start.append(now)
             self.fail_lock.append(0)
+            self.fail_last.append(now)
             fi = len(self.fail_users) - 1
         if now - self.fail_start[fi] > self.fail_window_ms:
             self.fail_start[fi] = now
@@ -408,6 +421,28 @@ struct AuthSpec(Copyable, Movable):
         if self.fail_count[fi] >= self.max_failures:
             self.fail_lock[fi] = now + self.fail_window_ms
         return False
+
+    def _dummy_verify(mut self, pw: String):
+        """SEC-101: an unknown user costs the same bcrypt work as a known one
+        (same cost, shared budget), so response time does not reveal which users
+        exist. The result is discarded."""
+        var secret = String("")
+        for i in range(len(self.secrets)):
+            if starts_with(self.secrets[i], "$2"):
+                secret = self.secrets[i]
+                break
+        if secret.byte_length() == 0:
+            return
+        var now = mono_ms()
+        if now - self.budget_start >= 1000:
+            self.budget_start = now
+            self.budget_spent = 0
+        if self.budget_spent >= self.budget_ms:
+            return
+        _ = bcrypt_hash(pw, secret)
+        self.dummy_computations += 1
+        var spent = mono_ms() - now
+        self.budget_spent += spent if spent > 1 else 1
 
     def _verify(mut self, user: String, secret: String, pw: String) -> Bool:
         if starts_with(secret, "$2"):
@@ -445,11 +480,16 @@ struct AuthSpec(Copyable, Movable):
             var user = sub(cred, 0, c)
             var pw = sub(cred, c + 1, cred.byte_length())
             var ok = False
+            var known = False
             for i in range(len(self.users)):
                 var sec = self.secrets[i]
-                if self.users[i] == user and self._verify(user, sec, pw):
-                    ok = True
-                    break
+                if self.users[i] == user:
+                    known = True
+                    if self._verify(user, sec, pw):
+                        ok = True
+                        break
+            if not known:
+                self._dummy_verify(pw)
             return ok
         if self.kind == 2:
             var pre = self.scheme + " "

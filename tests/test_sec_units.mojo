@@ -3,6 +3,7 @@
 verification), SEC-070 (regex: evil patterns/inputs stay linear and bounded)."""
 
 from mojo_otel.arrow.reader import IpcReader
+from mojo_otel.collector.auth import AuthSpec, b64_encode
 from mojo_otel.collector.extensions import _is_downgrade, _redact_url
 from mojo_otel.collector.regex import Regex
 from mojo_otel.collector.util import mono_ms
@@ -177,7 +178,46 @@ def forwarder_cases() raises:
     print("SEC-102 ok")
 
 
+def auth_cases() raises:
+    var e2 = "$2a$05$CCCCCCCCCCCCCCCCCCCCC.E5YPO9kmyuRGyh0XouQYb4YMJKvyOeW"
+    var a = AuthSpec()
+    a.kind = 1
+    a.max_failures = 3
+    a.add_htpasswd("alice:" + e2 + "\n")
+    var good = "Basic " + b64_encode(List[UInt8]("alice:U*U".as_bytes()))
+    # timing equalisation: an unknown user costs bcrypt work too
+    _ = a.check("Basic " + b64_encode(List[UInt8]("mallory:x".as_bytes())))
+    check(
+        a.dummy_computations == 1 and a.hash_computations == 0,
+        "SEC-101 unknown user does dummy bcrypt work",
+    )
+    # targeted lockout: a third party fails as alice, the real alice still gets in
+    for _i in range(3):
+        _ = a.check("Basic " + b64_encode(List[UInt8]("alice:bad".as_bytes())))
+    var c = a.hash_computations
+    check(
+        not a.check("Basic " + b64_encode(List[UInt8]("alice:bad2".as_bytes())))
+        and a.hash_computations == c,
+        "SEC-101 locked user: guesses within 1 s are rejected without computing",
+    )
+    a.fail_last[0] -= 1500  # one second later
+    check(
+        a.check(good),
+        "SEC-101 the real user's right password gets through a lockout",
+    )
+    # and a guesser is still held to 1 verification per second
+    for _i in range(3):
+        _ = a.check("Basic " + b64_encode(List[UInt8]("alice:bad".as_bytes())))
+    a.fail_last[0] -= 1500
+    _ = a.check("Basic " + b64_encode(List[UInt8]("alice:bad3".as_bytes())))
+    c = a.hash_computations
+    _ = a.check("Basic " + b64_encode(List[UInt8]("alice:bad4".as_bytes())))
+    check(a.hash_computations == c, "SEC-101 guesser throttled to 1/s while locked")
+    print("SEC-101 ok")
+
+
 def main() raises:
+    auth_cases()
     forwarder_cases()
     arrow_cases()
     http_head_cases()
