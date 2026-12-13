@@ -83,7 +83,7 @@ def _parse_headers(text: String) -> List[String]:
         if not found:
             continue
         var eq = found.value()
-        var name = String(entry[byte = 0:eq].strip())
+        var name = String(entry[byte=0:eq].strip())
         var value = String(entry[byte = eq + 1 :].strip())
         if name.byte_length() > 0:
             out.append(name + ": " + value)
@@ -175,9 +175,7 @@ struct Telemetry(Movable, Writable):
         mut self, name: String, outcome: String, seconds: Float64, now: UInt64
     ):
         """Add one delta histogram point per operation."""
-        var hist = Metric.histogram(
-            "inbox.operation.duration", Temporality.DELTA
-        )
+        var hist = Metric.histogram("inbox.operation.duration", Temporality.DELTA)
         hist.unit = "s"
         var p = HistogramDataPoint(now)
         p.start_time_unix_nano = now
@@ -230,9 +228,7 @@ struct Telemetry(Movable, Writable):
             var now = now_unix_nano()
             for entry in self.counts.items():
                 var parts = entry.key.split("\x00")
-                var m = Metric.sum(
-                    "inbox.operation.count", Temporality.DELTA, True
-                )
+                var m = Metric.sum("inbox.operation.count", Temporality.DELTA, True)
                 var dp = NumberDataPoint(entry.value, now)
                 dp.start_time_unix_nano = now
                 dp.attributes.append(KeyValue("operation", AnyValue(String(parts[0]))))
@@ -257,7 +253,9 @@ def _telemetry_init(
     )
 
 
-def _log(py_self: PythonObject, level: PythonObject, msg: PythonObject) raises -> PythonObject:
+def _log(
+    py_self: PythonObject, level: PythonObject, msg: PythonObject
+) raises -> PythonObject:
     var t = py_self.downcast_value_ptr[Telemetry]()
     t[].add_log(Int(py=level), String(py=msg))
     return PythonObject(None)
@@ -270,9 +268,7 @@ def _record_operation(
     outcome: PythonObject,
 ) raises -> PythonObject:
     var t = py_self.downcast_value_ptr[Telemetry]()
-    t[].add_operation(
-        String(py=name), Float64(py=seconds), String(py=outcome)
-    )
+    t[].add_operation(String(py=name), Float64(py=seconds), String(py=outcome))
     return PythonObject(None)
 
 
