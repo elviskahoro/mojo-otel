@@ -1,0 +1,69 @@
+# Builds the CPython extension, import-checks it, and (on tag/dispatch with a
+# release tag) attaches wheels + SHA-256 files to a GitHub release.
+name: python-ext
+permissions:
+  contents: read
+on:
+  pull_request:
+    paths: ['src/**', 'pixi.toml', 'pixi.lock', 'scripts/build_python_ext.sh', 'scripts/make_wheel.py', '.github/workflows/python-ext.yml']
+  push:
+    branches: [main]
+    paths: ['pixi.lock']   # merged Mojo bump
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'publish wheels to this release tag (empty: build only)'
+        default: ''
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: prefix-dev/setup-pixi@ba3bb36eb2066252b2363392b7739741bb777659 # v0.8.1
+        with:
+          locked: true
+          cache: true
+          environments: python314
+      - name: Build extension
+        run: pixi run -e python314 build-python-ext build/python_ext
+      - name: Build wheel
+        run: pixi run -e python314 python scripts/make_wheel.py build/python_ext dist
+      - name: Smoke test wheel in a clean venv (no pixi on PATH)
+        run: |
+          pixi run -e python314 python -m venv /tmp/v
+          /tmp/v/bin/python -m pip install dist/*.whl
+          env -i PATH=/usr/bin:/bin /tmp/v/bin/python -I -c 'import mojo_otel_python as m; assert m.Telemetry; print("ok")'
+      - name: SHA-256
+        run: cd dist && for f in *.whl; do sha256sum "$f" > "$f.sha256"; done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: wheel-${{ matrix.os }}
+          path: dist/*
+
+  release:
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && inputs.release_tag != ''
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag }}
+        run: |
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
+            || gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --notes "Python extension wheels (cp314). Mojo version: see pixi.lock at this commit."
+          gh release upload "$TAG" dist/* --clobber --repo "$GITHUB_REPOSITORY"

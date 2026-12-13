@@ -29,6 +29,11 @@ bcrypt = ">=4"
 # Environment for building the Python extension against CPython 3.14.
 [feature.python314.dependencies]
 python = "3.14.*"
+[feature.python314.target.linux.dependencies]
+patchelf = "*"
+
+[feature.python314.tasks]
+build-python-ext = "bash scripts/build_python_ext.sh"
 
 [environments]
 python314 = { features = ["python314"], solve-group = "default" }
