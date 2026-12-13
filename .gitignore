@@ -7,3 +7,4 @@ __pycache__/
 mojo-otelcol-state/
 access/
 preprocessed_configs/
+/dist/

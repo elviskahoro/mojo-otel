@@ -123,6 +123,35 @@ structured logs; see docs/collector.md.
 Benchmarks against the real Collector, fuzz/chaos tests and an opt-in soak are described in
 [bench/README.md](bench/README.md), `tests/test_fuzz_*.mojo` and `scripts/soak.sh` (`SOAK=1`).
 
+## Python extension
+
+`src/mojo_otel_python.mojo` builds a CPython extension (**3.14 only** today)
+exporting one class, `Telemetry`:
+
+```python
+import mojo_otel_python
+t = mojo_otel_python.Telemetry(endpoint="https://otlp.example.com", service_name="svc",
+                               environment="production", headers_text="x-api-key=secret, other=1")
+t.log(20, "message")                      # Python logging level
+t.record_operation("webhook", 0.2, "ok")  # one span + a count + a duration
+t.flush()                                 # POST /v1/{logs,traces,metrics}
+```
+
+It speaks OTLP/HTTP with JSON only (no gRPC, no OTAP). `headers_text` is
+comma-separated `name=value` pairs. Unlike the Mojo-native SDK, nothing is sent
+until `flush()`; each request has a 2 s timeout, is never retried, and a failed
+batch is dropped, so telemetry cannot stall its caller.
+
+Build it (output plus bundled libraries, `$ORIGIN` rpath, import check):
+
+```bash
+pixi run -e python314 build-python-ext [OUT_DIR] [LIB_DIR]
+```
+
+The `python-ext` workflow builds it on linux x86_64/aarch64 for every relevant PR,
+packs a wheel (`scripts/make_wheel.py`) and smoke-tests it in a clean venv. Run it
+with `release_tag` set to attach the wheels and `.sha256` files to a GitHub release.
+
 ## Develop
 
 Targets the newest Mojo, the **1.3 nightly line** (stable 1.2.0 is no longer
@@ -136,7 +165,7 @@ rwx sandbox exec -- pixi run test   # same, in the RWX sandbox (Linux, like CI)
 pixi run mojo run -I build -I . tests/test_otap_logs.mojo   # one file
 ```
 
-Run builds, tests and servers in the RWX sandbox only (never as a local workload); local use is
+Run builds, tests and servers in the RWX sandbox only (never as a local workload, and never in an agent's own workspace VM such as Conductor's; see `AGENTS.md`); local use is
 editing, git and the `gh` / `rwx` CLIs:
 
 - `export RWX_ACCESS_TOKEN="$(printenv RWX_ACCESS_TOKEN_<OWNER>)"`, then `rwx sandbox exec -- <cmd>`
