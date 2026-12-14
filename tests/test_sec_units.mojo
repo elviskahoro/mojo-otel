@@ -15,7 +15,10 @@ from mojo_otel.budget import (
 from mojo_otel.mem import Buf
 from mojo_otel.collector.auth import AuthSpec, b64_encode
 from mojo_otel.collector.extensions import _is_downgrade, _redact_url
+from mojo_otel.collector.fileglob import expand_braces, glob_match
 from mojo_otel.collector.regex import Regex
+from mojo_otel.collector.xmlfuncs import get_xml
+from mojo_otel.collector.xmlq import xml_parse_tree
 from mojo_otel.collector.util import mono_ms
 from mojo_otel.collector.yaml import parse_yaml
 from mojo_otel.http.client import HttpClient
@@ -312,7 +315,50 @@ def htpasswd_cases() raises:
     print("SEC-103 ok")
 
 
+def xml_glob_cases() raises:
+    # SEC-104: GetXML `//a` over deep nesting serialised every subtree (n^2/2 bytes)
+    var deep = String("")
+    for _ in range(6000):
+        deep += "<a>"
+    for _ in range(6000):
+        deep += "</a>"
+    var raised = False
+    try:
+        _ = get_xml(deep, "//a")
+    except:
+        raised = True
+    check(raised, "SEC-104 GetXML output is capped")
+    # SEC-105: unbounded distinct xmlns prefixes made every lookup linear
+    var ns = String("<r")
+    for i in range(3000):
+        ns += " xmlns:p" + String(i) + '="u' + String(i) + '"'
+    ns += "/>"
+    raised = False
+    try:
+        _ = xml_parse_tree(ns)
+    except:
+        raised = True
+    check(raised, "SEC-105 xmlns declarations are capped")
+    # SEC-106: 2^k brace expansion and O(path^k) consecutive `**`
+    var pat = String("")
+    for _ in range(30):
+        pat += "{a,b}"
+    check(len(expand_braces(pat)) <= 1024, "SEC-106 brace expansion is capped")
+    var gp = String("")
+    var path = String("")
+    for _ in range(12):
+        gp += "**/x/"
+    for _ in range(300):
+        path += "x/"
+    gp += "y"
+    check(
+        not glob_match(gp, path + "z"), "SEC-106 stacked ** matches in polynomial time"
+    )
+    print("SEC-104..106 ok")
+
+
 def main() raises:
+    xml_glob_cases()
     budget_cases()
     auth_cases()
     htpasswd_cases()

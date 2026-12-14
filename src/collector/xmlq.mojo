@@ -798,6 +798,10 @@ struct XTree(Copyable, Movable):
         return ""
 
 
+comptime XML_OUTPUT_MAX = 16 * 1024 * 1024  # SEC-104
+comptime XML_MAX_PREFIXES = 1024  # SEC-105
+
+
 struct _Prefix(Copyable, Movable):
     var uri: String
     var name: String
@@ -898,6 +902,12 @@ def xml_parse_tree(text: String) raises -> XTree:
                     if pi < 0 or ps[pi].level >= level:
                         _set_prefix(ps, tok.attrs[i].value, "", level)
                 elif tok.attrs[i].space == "xmlns":
+                    if len(ps) >= XML_MAX_PREFIXES:
+                        raise Error(
+                            "xmlquery: too many namespace declarations (max "
+                            + String(XML_MAX_PREFIXES)
+                            + ")"
+                        )
                     _set_prefix(ps, tok.attrs[i].value, tok.attrs[i].local, level)
             if tok.space != "":
                 if _find_prefix(ps, tok.space) < 0:
@@ -1017,6 +1027,8 @@ def _output(t: XTree, n: Int, preserve0: Bool, mut out: String):
         preserve = True
     elif sp == "default":
         preserve = False
+    if out.byte_length() > XML_OUTPUT_MAX:
+        return  # SEC-104: stop serialising once over the cap
     var ty = t.typ[n]
     if ty == T_TEXT:
         out += _escape(t.data[n] if preserve else _trim_space(t.data[n]))

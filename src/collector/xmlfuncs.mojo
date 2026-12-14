@@ -20,6 +20,7 @@ from mojo_otel.collector.xmlq import (
     XAttr,
     XTree,
     xml_output,
+    XML_OUTPUT_MAX,
     xml_parse_tree,
 )
 from mojo_otel.collector.xpath import ATTR_BASE, XCtx, XExpr, xpath_compile, xpath_nodes
@@ -264,7 +265,10 @@ def get_xml(target: String, xpath: String) raises -> String:
         elif ty == T_CDATA:
             var tn = c.t.new_node(T_TEXT, c.t.inner_text(n))
             c.t.add_child(result, tn)
-    return xml_output(c.t, result)
+    var res = xml_output(c.t, result)
+    if res.byte_length() > XML_OUTPUT_MAX:
+        raise Error("GetXML: output exceeds " + String(XML_OUTPUT_MAX) + " bytes")
+    return res^
 
 
 def insert_xml(target: String, xpath: String, sub_doc: String) raises -> String:
