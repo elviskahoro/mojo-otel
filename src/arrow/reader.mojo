@@ -39,6 +39,7 @@ from .schema import (
     K_LIST,
 )
 
+comptime ROW_COST = 64  # bytes charged per decoded row against the budget
 comptime _MAX_DEPTH = 32
 comptime _MAX_FIELDS = 100000
 
@@ -532,6 +533,14 @@ struct _Cursor(Movable):
         if length < 0 or nulls < -1 or nulls > length:
             raise Error("record batch: bad node length / null count")
 
+    def reserve_rows(mut self, rows: Int) raises:
+        """Charge the decoded-object footprint of `rows` records (a tiny row
+        still costs ROW_COST bytes once decoded) to the shared budget."""
+        var cost = rows * ROW_COST
+        if not budget_reserve(self.budget_addr, cost):
+            raise Error("record batch: server decode budget exhausted (rows)")
+        self.out_total += cost
+
     def buf(mut self, body: List[UInt8]) raises -> List[UInt8]:
         if self.bi >= len(self.buf_off):
             raise Error("record batch: fewer buffers than the schema needs")
@@ -873,6 +882,7 @@ struct IpcReader(Movable):
         mut self, fb: FbBuf, rb: Int, mut cur: _Cursor, body: List[UInt8]
     ) raises -> RecordBatch:
         var rows = _load_cursor(fb, rb, cur)
+        cur.reserve_rows(rows)
         var out = RecordBatch()
         out.num_rows = rows
         out.meta_keys = self.schema.meta_keys.copy()
