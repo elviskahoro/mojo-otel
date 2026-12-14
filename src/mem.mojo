@@ -28,12 +28,24 @@ struct Buf(Movable):
 
     def get(self, i: Int) -> UInt8:
         if i < 0 or i >= self.n:
-            abort("Buf.get: index " + String(i) + " out of bounds (n=" + String(self.n) + ")")
+            abort(
+                "Buf.get: index "
+                + String(i)
+                + " out of bounds (n="
+                + String(self.n)
+                + ")"
+            )
         return self.mem.unsafe_ptr().unsafe_load(i)
 
     def set(mut self, i: Int, v: UInt8):
         if i < 0 or i >= self.n:
-            abort("Buf.set: index " + String(i) + " out of bounds (n=" + String(self.n) + ")")
+            abort(
+                "Buf.set: index "
+                + String(i)
+                + " out of bounds (n="
+                + String(self.n)
+                + ")"
+            )
         self.mem.unsafe_ptr().unsafe_store(i, v)
 
     def get_int(self, byte_off: Int) -> Int:

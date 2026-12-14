@@ -281,10 +281,16 @@ def auth_cases() raises:
 def buf_abort_case() raises:
     # Buf misuse aborts: run a child that reads one past the end, expect nonzero exit.
     check(sh("mkdir -p build && ln -sfn ../src build/mojo_otel") == 0, "link")
-    var src = "from mojo_otel.mem import Buf\ndef main():\n    var b = Buf(4)\n    print(b.get(4))\n"
+    var src = (
+        "from mojo_otel.mem import Buf\ndef main():\n    var b = Buf(4)\n   "
+        " print(b.get(4))\n"
+    )
     with open("/tmp/buf_oob.mojo", "w") as f:
         f.write(src)
-    check(sh("mojo run -I build /tmp/buf_oob.mojo >/dev/null 2>&1") != 0, "SEC-114 Buf.get out of bounds aborts")
+    check(
+        sh("mojo run -I build /tmp/buf_oob.mojo >/dev/null 2>&1") != 0,
+        "SEC-114 Buf.get out of bounds aborts",
+    )
     var b = Buf(4)
     b.set(3, 7)
     check(b.get(3) == 7, "SEC-114 in-bounds access works")
