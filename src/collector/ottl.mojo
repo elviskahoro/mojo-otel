@@ -2963,16 +2963,30 @@ def _sprintf(fmt: String, vals: AnyValue) raises -> String:
                 plus = True
             i += 1
         var width = 0
+        # SEC-103: Go rejects widths/precisions above 1e6 (BADWIDTH/BADPREC); an
+        # uncapped width let a config string allocate gigabytes (or overflow).
+        var bad_num = False
         while i < n and b[i] >= 48 and b[i] <= 57:
-            width = width * 10 + Int(b[i] - 48)
+            if width <= 1000000:
+                width = width * 10 + Int(b[i] - 48)
             i += 1
+        if width > 1000000:
+            bad_num = True
         var prec = -1
         if i < n and b[i] == 46:
             prec = 0
             i += 1
             while i < n and b[i] >= 48 and b[i] <= 57:
-                prec = prec * 10 + Int(b[i] - 48)
+                if prec <= 1000000:
+                    prec = prec * 10 + Int(b[i] - 48)
                 i += 1
+            if prec > 1000000:
+                bad_num = True
+        if bad_num:
+            out += "%!(BADWIDTH)" if width > 1000000 else "%!(BADPREC)"
+            if i < n:
+                i += 1
+            continue
         if i >= n:
             out += "%!(NOVERB)"
             break
