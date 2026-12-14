@@ -35,7 +35,7 @@ jobs:
       - name: Build extension
         run: pixi run -e python314 build-python-ext build/python_ext
       - name: Build wheel
-        run: pixi run -e python314 python scripts/make_wheel.py build/python_ext dist
+        run: MOJO_VERSION="$(pixi run -e python314 mojo --version)" pixi run -e python314 python scripts/make_wheel.py build/python_ext dist
       - name: Smoke test wheel in a clean venv (no pixi on PATH)
         run: |
           pixi run -e python314 python -m venv /tmp/v
@@ -50,7 +50,7 @@ jobs:
 
   release:
     needs: build
-    if: github.event_name == 'workflow_dispatch' && inputs.release_tag != ''
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -62,8 +62,9 @@ jobs:
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ inputs.release_tag }}
+          TAG: ${{ inputs.release_tag || format('wheels-{0}', github.sha) }}
         run: |
+          mojo="$(unzip -p "$(ls dist/*.whl | head -1)" '*.dist-info/METADATA' | sed -n 's/^Mojo-Version: //p')"
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
-            || gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --notes "Python extension wheels (cp314). Mojo version: see pixi.lock at this commit."
+            || gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --notes "Python extension wheels (cp314). Mojo version: $mojo. Each wheel has a .sha256 file."
           gh release upload "$TAG" dist/* --clobber --repo "$GITHUB_REPOSITORY"

@@ -149,8 +149,9 @@ pixi run -e python314 build-python-ext [OUT_DIR] [LIB_DIR]
 ```
 
 The `python-ext` workflow builds it on linux x86_64/aarch64 for every relevant PR,
-packs a wheel (`scripts/make_wheel.py`) and smoke-tests it in a clean venv. Run it
-with `release_tag` set to attach the wheels and `.sha256` files to a GitHub release.
+packs a wheel (`scripts/make_wheel.py`) and smoke-tests it in a clean venv. Wheels record the Mojo version in their metadata. Every merged Mojo bump
+(`pixi.lock` on `main`) publishes wheels and `.sha256` files to a `wheels-<sha>`
+GitHub release; run the workflow with `release_tag` set to publish on demand.
 
 ## Develop
 

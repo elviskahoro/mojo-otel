@@ -17,7 +17,10 @@ for root, _, fs in os.walk(ext):
     for f in fs:
         p = os.path.join(root, f)
         files[os.path.relpath(p, ext)] = open(p, "rb").read()
-files[f"{dist}/METADATA"] = f"Metadata-Version: 2.1\nName: mojo-otel-python\nVersion: {version}\nRequires-Python: ==3.14.*\n".encode()
+mojo = os.environ.get("MOJO_VERSION", "").strip()
+summary = f"Summary: mojo-otel Python extension (built with {mojo})\n" if mojo else ""
+mojo_hdr = f"Mojo-Version: {mojo}\n" if mojo else ""
+files[f"{dist}/METADATA"] = f"Metadata-Version: 2.1\nName: mojo-otel-python\nVersion: {version}\n{summary}{mojo_hdr}Requires-Python: ==3.14.*\n".encode()
 files[f"{dist}/WHEEL"] = f"Wheel-Version: 1.0\nGenerator: make_wheel.py\nRoot-Is-Purelib: false\nTag: cp314-cp314-{plat}\n".encode()
 rec = []
 for k, v in files.items():
