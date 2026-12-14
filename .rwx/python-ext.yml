@@ -59,6 +59,10 @@ tasks:
       pixi run -e python314 python -m venv /tmp/v
       /tmp/v/bin/python -m pip install dist/*.whl
       env -i PATH=/usr/bin:/bin /tmp/v/bin/python -I -c 'import mojo_otel_python as m; assert m.Telemetry; print("ok")'
+      pixi run -e python314 python -m venv /tmp/aw
+      /tmp/aw/bin/pip install auditwheel
+      /tmp/aw/bin/auditwheel show dist/*.whl
+      /tmp/aw/bin/auditwheel show dist/*.whl | grep -q 'platform tag: "manylinux_2_35_'
       cd dist && for f in *.whl; do sha256sum "$f" > "$f.sha256"; done
   - key: publish
     use: [build, build-tools]

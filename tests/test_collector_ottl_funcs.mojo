@@ -145,6 +145,12 @@ def main() raises:
         "COL-1302 Format bad verbs follow Go",
     )
     check(
+        r1('Format("%99999999999999d", [1])') == '"%!(BADWIDTH)%!(EXTRA int64=1)"'
+        and r1('Format("%.2000000f", [1.5])') == '"%!(BADPREC)%!(EXTRA float64=1.5)"'
+        and r1('Format("%1000000d", [1])') != "<error>",
+        "SEC-103 Format width/precision above 1e6 is refused like Go",
+    )
+    check(
         r1('Sort(["b", "c", "a"], "desc")') == '["c","b","a"]'
         and r1("Sort([3, 1.5, 2])") == "[1.5,2,3]",
         "COL-1302 Sort",
