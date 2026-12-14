@@ -283,8 +283,14 @@ def htpasswd_cases() raises:
     check(_htpasswd_rejects("alice:$2a$31$" + h5[byte=7:]), "SEC-103 cost 31 refused")
     check(_htpasswd_rejects("alice:$2a$03$" + h5[byte=7:]), "SEC-103 cost 3 refused")
     check(_htpasswd_rejects("alice:$2a$99$" + h5[byte=7:]), "SEC-103 cost 99 refused")
-    check(_htpasswd_rejects("alice:$2a$0x$" + h5[byte=7:]), "SEC-103 non-digit cost refused")
-    check(_htpasswd_rejects("alice:$2x$05$" + h5[byte=7:]), "SEC-103 unknown variant refused")
+    check(
+        _htpasswd_rejects("alice:$2a$0x$" + h5[byte=7:]),
+        "SEC-103 non-digit cost refused",
+    )
+    check(
+        _htpasswd_rejects("alice:$2x$05$" + h5[byte=7:]),
+        "SEC-103 unknown variant refused",
+    )
     check(_htpasswd_rejects("alice:" + h5[byte=0:59]), "SEC-103 truncated hash refused")
     check(_htpasswd_rejects("alice:" + h5 + "x"), "SEC-103 overlong hash refused")
     check(_htpasswd_rejects(":" + h5), "SEC-103 empty user refused")
