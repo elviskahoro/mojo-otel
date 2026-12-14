@@ -151,6 +151,12 @@ pixi run -e python314 build-python-ext [OUT_DIR] [LIB_DIR]
 The `python-ext` workflow builds it on linux x86_64/aarch64 for every relevant PR,
 packs a wheel (`scripts/make_wheel.py`) and smoke-tests it in a clean venv. Run it
 with `release_tag` set to attach the wheels and `.sha256` files to a GitHub release.
+Only that manual dispatch publishes (Mojo bumps build but do not release); the release
+notes and the wheel `METADATA` record the pinned Mojo version.
+
+Not done yet: macOS arm64 wheels (the build script's Darwin branch is untested; set
+`WHEEL_PLAT` to override the tag), other CPython versions, PyPI (wheels stay on GitHub
+releases) and an `auditwheel` check of the `manylinux_2_28` tag.
 
 ## Develop
 
