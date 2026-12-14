@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, ubuntu-24.04-arm]
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-14]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
@@ -41,8 +41,14 @@ jobs:
           pixi run -e python314 python -m venv /tmp/v
           /tmp/v/bin/python -m pip install dist/*.whl
           env -i PATH=/usr/bin:/bin /tmp/v/bin/python -I -c 'import mojo_otel_python as m; assert m.Telemetry; print("ok")'
+      - name: Check manylinux tag with auditwheel
+        if: runner.os == 'Linux'
+        run: |
+          pixi run -e python314 python -m pip install auditwheel
+          pixi run -e python314 python -m auditwheel show dist/*.whl
+          pixi run -e python314 python -m auditwheel show dist/*.whl | grep -q 'is consistent with the following platform tag: "manylinux_2_28_'
       - name: SHA-256
-        run: cd dist && for f in *.whl; do sha256sum "$f" > "$f.sha256"; done
+        run: cd dist && for f in *.whl; do shasum -a 256 "$f" > "$f.sha256"; done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: wheel-${{ matrix.os }}
@@ -66,5 +72,5 @@ jobs:
         run: |
           MOJO=$(unzip -p dist/*x86_64.whl '*/METADATA' | sed -n 's/^Built with Mojo \(.*\)\.$/\1/p')
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
-            || gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --notes "Python extension wheels (cp314, linux x86_64 and aarch64). Built with Mojo $MOJO."
+            || gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --notes "Python extension wheels (cp314, linux x86_64 and aarch64, macOS arm64). Built with Mojo $MOJO."
           gh release upload "$TAG" dist/* --clobber --repo "$GITHUB_REPOSITORY"
