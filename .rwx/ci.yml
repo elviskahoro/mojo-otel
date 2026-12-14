@@ -59,3 +59,9 @@ tasks:
     use: [code, pixi, build-tools, pixi-install]
     timeout: 10m
     run: pixi run format-check
+  # Module boundaries: imports between top-level packages must match
+  # mojo-boundaries.toml. Regenerate with scripts/mojo_boundaries.py init.
+  - key: boundaries
+    use: [code, pixi, pixi-install]
+    timeout: 5m
+    run: pixi run boundaries

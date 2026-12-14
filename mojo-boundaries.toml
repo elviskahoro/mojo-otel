@@ -1,0 +1,85 @@
+[settings]
+root = "src"
+package = "mojo_otel"
+extra = { cmd = "cmd" }
+allowed_cycles = [["collector", "opamp"], ["collector", "otap"]]
+
+[[module]]
+name = "arrow"
+depends_on = ["budget", "mem"]
+
+[[module]]
+name = "budget"
+depends_on = ["mem"]
+
+[[module]]
+name = "clickhouse"
+depends_on = ["otlp", "sdk"]
+
+[[module]]
+name = "cmd"
+depends_on = ["collector", "opamp"]
+
+[[module]]
+name = "collector"
+depends_on = ["budget", "clickhouse", "grpc", "h2", "http", "mem", "opamp", "otap", "otlp", "proto", "sdk", "server"]
+
+[[module]]
+name = "grpc"
+depends_on = ["h2", "zlib", "zstd"]
+
+[[module]]
+name = "h2"
+depends_on = ["net"]
+
+[[module]]
+name = "http"
+depends_on = ["mem", "net", "zlib"]
+
+[[module]]
+name = "mem"
+depends_on = []
+
+[[module]]
+name = "mojo_otel_python"
+depends_on = ["http", "otlp", "sdk"]
+
+[[module]]
+name = "net"
+depends_on = ["mem"]
+
+[[module]]
+name = "opamp"
+depends_on = ["collector", "http", "mem", "net", "proto", "server"]
+
+[[module]]
+name = "otap"
+depends_on = ["arrow", "collector", "grpc", "h2", "proto", "sdk"]
+
+[[module]]
+name = "otlp"
+depends_on = ["http", "proto", "sdk"]
+
+[[module]]
+name = "proto"
+depends_on = []
+
+[[module]]
+name = "sdk"
+depends_on = ["mem"]
+
+[[module]]
+name = "server"
+depends_on = ["budget", "h2", "mem", "net", "zlib", "zstd"]
+
+[[module]]
+name = "telemetry"
+depends_on = ["otap", "sdk"]
+
+[[module]]
+name = "zlib"
+depends_on = ["mem"]
+
+[[module]]
+name = "zstd"
+depends_on = ["mem"]
