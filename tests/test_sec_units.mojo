@@ -351,7 +351,9 @@ def xml_glob_cases() raises:
     for _ in range(300):
         path += "x/"
     gp += "y"
-    check(not glob_match(gp, path + "z"), "SEC-106 stacked ** matches in polynomial time")
+    check(
+        not glob_match(gp, path + "z"), "SEC-106 stacked ** matches in polynomial time"
+    )
     print("SEC-104..106 ok")
 
 
