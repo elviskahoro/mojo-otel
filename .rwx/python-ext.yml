@@ -1,0 +1,77 @@
+# Builds (linux x86_64) the CPython extension, smoke-tests the wheel in a clean venv, and (on
+# main pixi.lock changes or a release_tag) publishes wheels + SHA-256 files to a
+# GitHub release. Publishing needs a vault secret GITHUB_TOKEN (contents write).
+#   rwx run .rwx/python-ext.yml --wait   [--init release-tag=<tag>]
+on:
+  github:
+    pull_request:
+      init:
+        commit-sha: ${{ event.git.sha }}
+    push:
+      init:
+        commit-sha: ${{ event.git.sha }}
+        publish: 'true'
+      if: ${{ event.git.branch == 'main' }}
+  cli:
+    init:
+      commit-sha: ${{ event.git.sha }}
+      release-tag: ''
+
+base:
+  image: ubuntu:26.04
+  config: rwx/base 1.2.2
+  arch: x86_64
+
+tasks:
+  - key: code
+    call: git/clone 2.4.1
+    with:
+      repository: https://github.com/elviskahoro/mojo-otel.git
+      ref: ${{ init.commit-sha }}
+  - key: pixi
+    run: |
+      # SEC-091: pinned pixi release tarball, SHA-256 verified (fails closed); no
+      # unauthenticated install script. Update: gh api repos/prefix-dev/pixi/releases/tags/vX
+      #   --jq '.assets[]|"\(.digest) \(.name)"' | grep linux-musl.tar.gz
+      case "$(uname -m)" in
+        x86_64) pa=x86_64; ph=6d2a576bde0a7b26533a068fec0aea6e4ee21c36668efc1dc73fce90110906ae ;;
+        aarch64) pa=aarch64; ph=0957b6352d077bb3ffcce913f90b1e6cfbc6b98888a45d59ee2910e8c4811110 ;;
+      esac
+      curl -fsSL --retry 3 -o /tmp/pixi.tgz "https://github.com/prefix-dev/pixi/releases/download/v0.84.2/pixi-$pa-unknown-linux-musl.tar.gz"
+      echo "$ph  /tmp/pixi.tgz" | sha256sum -c -
+      mkdir -p "$HOME/.pixi/bin"
+      tar xzf /tmp/pixi.tgz -C "$HOME/.pixi/bin" pixi
+      echo "$HOME/.pixi/bin" >> "$RWX_ENV/PATH"
+  - key: build-tools
+    run: |
+      sudo apt-get update -qq
+      sudo apt-get install -y -qq build-essential git unzip
+  - key: pixi-install
+    use: [code, pixi]
+    filter: [pixi.toml, pixi.lock]
+    run: pixi install --locked -e python314
+  - key: build
+    use: [code, pixi, build-tools, pixi-install]
+    timeout: 60m
+    run: |
+      pixi run -e python314 build-python-ext build/python_ext
+      pixi run -e python314 python scripts/make_wheel.py build/python_ext dist
+      pixi run -e python314 python -m venv /tmp/v
+      /tmp/v/bin/python -m pip install dist/*.whl
+      env -i PATH=/usr/bin:/bin /tmp/v/bin/python -I -c 'import mojo_otel_python as m; assert m.Telemetry; print("ok")'
+      cd dist && for f in *.whl; do sha256sum "$f" > "$f.sha256"; done
+  - key: publish
+    use: [build, build-tools]
+    if: ${{ init.publish == 'true' || init.release-tag != '' }}
+    env:
+      GH_TOKEN: ${{ vaults.default.secrets.GITHUB_TOKEN }}
+      TAG_IN: ${{ init.release-tag }}
+      SHA: ${{ init.commit-sha }}
+    run: |
+      sudo apt-get install -y -qq gh
+      TAG=${TAG_IN:-wheels-$SHA}
+      R=elviskahoro/mojo-otel
+      MOJO=$(unzip -p dist/*.whl '*/METADATA' | sed -n 's/^Built with Mojo \(.*\)\.$/\1/p')
+      gh release view "$TAG" --repo "$R" >/dev/null 2>&1 \
+        || gh release create "$TAG" --repo "$R" --target "$SHA" --notes "Python extension wheels (cp314, linux x86_64 and aarch64). Built with Mojo $MOJO."
+      gh release upload "$TAG" dist/* --clobber --repo "$R"
