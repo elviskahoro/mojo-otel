@@ -134,10 +134,9 @@ try:
     # 4) limiter engaged
     check(sent[0] >= 100, "the flood sent %d attempts" % sent[0])
     check(sent[0] * T > 4 * flood_s * 1000, "limiter engaged: %d attempts would cost %.0f ms of bcrypt, the flood took %.0f ms" % (sent[0], sent[0] * T, flood_s * 1000))
-    # SEC-101: a locked user is throttled to one verification per second, not
-    # shut out, so after the flood the real password gets in.
-    code, ms = post("bob", "pw-bob")
-    check(code == 200, "throttled (not locked-out) user gets in with the right password (%d)" % code)
+    # The throttle-release behaviour (a locked user's right password gets in
+    # after 1 s) is covered deterministically in tests/test_sec_units.mojo; it
+    # is timing-dependent here, so it is not asserted end to end (COL-1504).
     code, ms = post("bob", "wrong-again")
     check(code == 401, "wrong password for a throttled user is 401 (%d)" % code)
     code, ms = post("alice", "pw-alice")
