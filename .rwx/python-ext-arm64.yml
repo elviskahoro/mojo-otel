@@ -7,14 +7,18 @@ on:
     pull_request:
       init:
         commit-sha: ${{ event.git.sha }}
+        publish: 'false'
+        release-tag: ''
     push:
       init:
         commit-sha: ${{ event.git.sha }}
         publish: 'true'
+        release-tag: ''
       if: ${{ event.git.branch == 'main' }}
   cli:
     init:
       commit-sha: ${{ event.git.sha }}
+      publish: 'false'
       release-tag: ''
 
 base:
