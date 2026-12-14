@@ -48,7 +48,7 @@ from mojo_otel.otlp.proto_traces import decode_traces_request
 from mojo_otel.proto.arrow import BatchArrowRecords
 from mojo_otel.sdk.metrics import MetricGroup
 from mojo_otel.sdk.trace import Span as TraceSpan, SpanGroup
-from mojo_otel.sdk.types import KeyValue, LogGroup, Resource, Scope
+from mojo_otel.sdk.types import AnyValue, KeyValue, LogGroup, Resource, Scope
 from tests.pyref.harness import check, read_text, sh, sleep_ms
 from tests.pyref.rand_models import (
     Rng,
@@ -110,6 +110,25 @@ struct _MetricSrc(Movable, OtapSource):
 
     def reset(mut self):
         self.enc = OtapMetricsEncoder()
+
+    def encode_batch(mut self, idx: Int) raises -> BatchArrowRecords:
+        return self.enc.encode_groups(self.batches[idx])
+
+
+struct _AttrMetricSrc(Movable, OtapSource):
+    """Metrics with `emit_metric_attrs` on (METRIC_ATTRS, payload 26)."""
+
+    var enc: OtapMetricsEncoder
+    var batches: List[List[MetricGroup]]
+
+    def __init__(out self):
+        self.enc = OtapMetricsEncoder()
+        self.enc.emit_metric_attrs = True
+        self.batches = List[List[MetricGroup]]()
+
+    def reset(mut self):
+        self.enc = OtapMetricsEncoder()
+        self.enc.emit_metric_attrs = True
 
     def encode_batch(mut self, idx: Int) raises -> BatchArrowRecords:
         return self.enc.encode_groups(self.batches[idx])
@@ -573,6 +592,38 @@ def test_negative_duration() raises:
     print("E2E-GAP-004 ok: end before start survives the real otelarrow receiver")
 
 
+def test_metric_attrs_probe() raises:
+    """E2E-GAP-005: tripwire for issue #4 (otel-arrow#5005). The real receiver
+    must still reject a batch carrying METRIC_ATTRS. When this fails because the
+    batch was accepted, flip the `emit_metric_attrs` default (and drop
+    strip_metrics)."""
+    var r = Rng(4242)
+    var mg = rand_metric_groups(r, 30)
+    var tagged = 0
+    for g in range(len(mg)):
+        for m in range(len(mg[g].metrics)):
+            mg[g].metrics[m].metadata = List[KeyValue]()
+            mg[g].metrics[m].metadata.append(KeyValue("probe", AnyValue("1")))
+            tagged += 1
+    check(tagged > 0, "probe needs at least one metric")
+    var src = _AttrMetricSrc()
+    src.batches.append(mg^)
+    var st = OtapStream("127.0.0.1", 15100, METRICS_PATH)
+    st.max_retries = 1
+    var sizes = List[Int]()
+    sizes.append(1)
+    st.send_all(src, sizes)
+    st.shutdown()
+    check(
+        st.exported == 0 and st.dropped == 1,
+        (
+            "the real receiver now ACCEPTS METRIC_ATTRS: enable emit_metric_attrs by"
+            " default (issue #4, otel-arrow#5005)"
+        ),
+    )
+    print("E2E-GAP-005 ok: real otelarrow receiver still rejects METRIC_ATTRS")
+
+
 def main() raises:
     check(sh("bash scripts/fetch_otelcol.sh") == 0, "fetch collector")
     _ = sh("rm -f /tmp/mg_*.jsonl; rm -rf " + CAP + " && mkdir -p " + CAP)
@@ -603,6 +654,7 @@ def main() raises:
         send_ours(c)
         test_real_exporter(c)
         test_negative_duration()
+        test_metric_attrs_probe()
     finally:
         c.close()
         _ = sh("kill $(cat /tmp/mg_col.pid) 2>/dev/null")
