@@ -152,9 +152,9 @@ The extension is compiled for a portable CPU baseline (`x86-64-v2` on x86_64,
 `generic` on aarch64) so it runs on hosts other than the builder. Override with
 `MOJO_OTEL_TARGET_CPU=<cpu>` (e.g. `x86-64-v3`), or `host` for host-tuned code.
 
-The `python-ext` workflow builds it on linux x86_64/aarch64 for every relevant PR,
+The `.rwx/python-ext.yml` and `.rwx/python-ext-arm64.yml` workflows build it on linux x86_64/aarch64 for every relevant PR,
 packs a wheel (`scripts/make_wheel.py`) and smoke-tests it in a clean venv. Run it
-with `release_tag` set to attach the wheels and `.sha256` files to a GitHub release.
+with `--init release-tag=<tag>` set to attach the wheels and `.sha256` files to a GitHub release.
 Every merged Mojo bump (`pixi.lock` on `main`) also publishes to a `wheels-<sha>`
 release; the release notes and the wheel `METADATA` record the pinned Mojo version.
 

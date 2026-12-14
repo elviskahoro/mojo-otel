@@ -417,7 +417,7 @@ generators in `tests/pyref/rand_models.mojo`).
   nested in an array / map arrive as null (CBOR). Tests avoid them for that
   direction only.
 
-## macOS arm64 port (GitHub Actions `platforms.yml`, macos-latest)
+## macOS arm64 port (historical; CI is RWX-only now, so macOS is no longer exercised, `.rwx/platforms.yml` covers linux arm64)
 
 - **Variadic C calls**: on Apple arm64 the variadic arguments of `fcntl`/`open`
   go on the stack, but `external_call` passes them in registers, so

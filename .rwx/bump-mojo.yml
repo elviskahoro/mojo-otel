@@ -1,0 +1,66 @@
+# Daily: move pixi.lock to the newest Mojo nightly and open a PR (rwx-pr-opener
+# GitHub app token). The PR is checked by .rwx/ci.yml.
+# Manual: rwx run .rwx/bump-mojo.yml --wait
+on:
+  cron:
+    - key: bump-mojo
+      schedule: '41 5 * * *'
+      init:
+        commit-sha: ${{ event.git.sha }}
+  cli:
+    init:
+      commit-sha: ${{ event.git.sha }}
+
+base:
+  image: ubuntu:26.04
+  config: rwx/base 1.2.2
+
+tasks:
+  - key: code
+    call: git/clone 2.4.1
+    with:
+      repository: https://github.com/elviskahoro/mojo-otel.git
+      ref: ${{ init.commit-sha }}
+      preserve-git-dir: true
+  - key: pixi
+    run: |
+      # SEC-091: pinned pixi release tarball, SHA-256 verified (fails closed); no
+      # unauthenticated install script. Update: gh api repos/prefix-dev/pixi/releases/tags/vX
+      #   --jq '.assets[]|"\(.digest) \(.name)"' | grep linux-musl.tar.gz
+      case "$(uname -m)" in
+        x86_64) pa=x86_64; ph=6d2a576bde0a7b26533a068fec0aea6e4ee21c36668efc1dc73fce90110906ae ;;
+        aarch64) pa=aarch64; ph=0957b6352d077bb3ffcce913f90b1e6cfbc6b98888a45d59ee2910e8c4811110 ;;
+      esac
+      curl -fsSL --retry 3 -o /tmp/pixi.tgz "https://github.com/prefix-dev/pixi/releases/download/v0.84.2/pixi-$pa-unknown-linux-musl.tar.gz"
+      echo "$ph  /tmp/pixi.tgz" | sha256sum -c -
+      mkdir -p "$HOME/.pixi/bin"
+      tar xzf /tmp/pixi.tgz -C "$HOME/.pixi/bin" pixi
+      echo "$HOME/.pixi/bin" >> "$RWX_ENV/PATH"
+  - key: build-tools
+    run: |
+      sudo apt-get update -qq
+      sudo apt-get install -y -qq build-essential git
+  - key: build-tools
+    run: |
+      sudo apt-get update -qq
+      sudo apt-get install -y -qq build-essential git
+  - key: bump
+    use: [code, pixi, build-tools]
+    cache: false # the newest nightly changes without any file changing
+    run: |
+      before=$(pixi run mojo --version)
+      pixi update mojo
+      after=$(pixi run mojo --version)
+      echo "$before -> $after" | tee "$RWX_VALUES/bump"
+
+  - key: create-pull-request
+    use: bump
+    call: github/create-pull-request 1.3.0
+    with:
+      github-token: ${{ vaults.rwx-pr-opener.github-apps.rwx-pr-opener-elviskahoro.token }}
+      branch-prefix: bump-mojo
+      pull-request-title: "Move to the newest Mojo nightly to keep tracking the latest toolchain"
+      pull-request-body: |
+        The project always targets the newest Mojo. `pixi update mojo` moved `pixi.lock`: ${{ tasks.bump.values.bump }}
+
+        The RWX CI runs the sharded suite on this PR. Merge when it is green; if it is red, the nightly broke something and the failure shows what.
