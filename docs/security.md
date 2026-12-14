@@ -71,12 +71,13 @@ record what was attacked and held.
 | SEC-104 | xmlfuncs | GetXML `//a` on a document nested 10000 deep serialised every subtree: about n^2/2 bytes | Low | Fixed: serialisation stops past 16 MiB and GetXML raises | SEC-104 (units) |
 | SEC-105 | xmlq | Each distinct `xmlns:pN` added a prefix looked up linearly by every later element: quadratic | Low | Fixed: more than 1024 prefixes in a document is a parse error | SEC-105 (units) |
 | SEC-106 | fileglob | `{a,b}` repeated k times expanded to 2^k patterns and k `**` segments matched in O(path^k); the pattern comes from config or OpAMP remote config | Low | Fixed: brace expansion capped at 1024 alternatives; `**` matching memoises failures (polynomial). Filesystem walking with stacked `**` is bounded only by the existing depth limit | SEC-106 (units) |
+| SEC-107 | OTTL Format | `%<width>d` / `%.<prec>f` were uncapped: a config string such as `%2000000000s` built a multi-gigabyte pad (and the digit loop could overflow) | Low (config trust) | Fixed: width or precision above 1e6 yields `%!(BADWIDTH)` / `%!(BADPREC)` like Go. Split/Concat output is bounded by input size | SEC-103 (ottl funcs) |
 
 ### Reviewed, open (GitHub issues)
 
 | ID | Finding | Severity |
 | --- | --- | --- |
-| SEC-103 | Follow-up audit, partly done. Reviewed and found sound: htpasswd parsing edge cases and the bcrypt cost bound (`max_bcrypt_cost` 4..16, hashes above it refuse to load; pinned by SEC-103 units), `/debug/*` pages (they list only component ids, counters and runtime stats, no config values or secrets). Still not deeply reviewed or attacked: OTAP decode row/dictionary caps, XML/XPath entity and recursion limits, OTTL resource bombs (Split/Format/Concat), filelog globs and symlinks, TLS cipher configuration, hostname verification through CONNECT proxies, SIGHUP reload races, Buf bounds/fd-leak audit, pixi.lock integrity | n/a |
+| SEC-103 | Follow-up audit, partly done. Reviewed and found sound: htpasswd parsing edge cases and the bcrypt cost bound (`max_bcrypt_cost` 4..16, hashes above it refuse to load; pinned by SEC-103 units), `/debug/*` pages (they list only component ids, counters and runtime stats, no config values or secrets). Still not deeply reviewed or attacked: OTAP decode row/dictionary caps, XML/XPath entity and recursion limits, OTTL loops, filelog globs and symlinks, TLS cipher configuration, hostname verification through CONNECT proxies, SIGHUP reload races, Buf bounds/fd-leak audit, pixi.lock integrity | n/a |
 
 ### Behaviour notes
 
