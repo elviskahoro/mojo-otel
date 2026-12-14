@@ -299,7 +299,6 @@ def buf_abort_case() raises:
     check(b.get(3) == 7, "SEC-114 in-bounds access works")
 
 
-
 def _htpasswd_rejects(line: String, max_cost: Int = 12) -> Bool:
     var a = AuthSpec()
     a.kind = 1
