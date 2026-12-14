@@ -51,6 +51,11 @@ Newest Mojo, nightly 1.3 line (`mojo = "*"` on the max-nightly channel), pinned 
 - `METRIC_ATTRS` (26) is implemented (`OtapMetricsEncoder.emit_metric_attrs`,
   from `Metric.metadata`) but off by default: the Go otelarrow receiver
   (`RelatedDataFrom`) fails the whole batch with an unknown payload type.
+  Re-tested live on contrib v0.167.0 (otel-arrow go v0.60.4): the receiver still
+  fails with `RelatedDataFrom ... unknown payload type`. `E2E-GAP-005`
+  (`tests/test_e2e_modelgaps.mojo`) is a tripwire that fails once a collector
+  accepts METRIC_ATTRS; then flip the default. Tracked upstream:
+  open-telemetry/otel-arrow#5005 (issue #4).
 - Metric type codes follow pmetric (Gauge 1, Sum 2, Histogram 3,
   ExponentialHistogram 4, Summary 5). `flags` is null when 0.
 
