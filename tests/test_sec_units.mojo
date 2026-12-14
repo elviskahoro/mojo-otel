@@ -2,7 +2,7 @@
 (CR/LF/NUL in request heads), SEC-060 (opamp `tls.insecure` alone keeps certificate
 verification), SEC-070 (regex: evil patterns/inputs stay linear and bounded)."""
 
-from mojo_otel.arrow.reader import IpcReader
+from mojo_otel.arrow.reader import IpcReader, ROW_COST, _Cursor
 from mojo_otel.budget import (
     BUDGET_BLOCK_BYTES,
     budget_available,
@@ -204,6 +204,22 @@ def budget_cases() raises:
     var got = r2.read(raw)
     check(len(got) == 1, "SEC-100 arrow batch within the budget reads")
     check(budget_in_flight(a) == 0, "SEC-100 arrow batch gives the budget back")
+    # decoded-object cap: 1M tiny rows are bounded by the budget, not just bytes
+    budget_init(a, 32 << 20)
+    var cur = _Cursor()
+    cur.budget_addr = a
+    var refused = False
+    try:
+        cur.reserve_rows(1000000)
+    except e:
+        refused = "budget" in String(e)
+    check(refused, "SEC-113 1M-row batch over the budget is refused")
+    check(budget_in_flight(a) == 0, "SEC-113 refused rows reserve nothing")
+    budget_init(a, 128 << 20)
+    cur.reserve_rows(1000000)
+    check(budget_in_flight(a) == 1000000 * ROW_COST, "SEC-113 rows are charged")
+    budget_release(a, cur.out_total)
+    check(budget_in_flight(a) == 0, "SEC-113 rows released")
     _ = b.n  # keep the buffer alive until here (Mojo destroys values early)
     print("SEC-100 ok")
 
@@ -263,6 +279,24 @@ def auth_cases() raises:
     _ = a.check("Basic " + b64_encode(List[UInt8]("alice:bad4".as_bytes())))
     check(a.hash_computations == c, "SEC-101 guesser throttled to 1/s while locked")
     print("SEC-101 ok")
+
+
+def buf_abort_case() raises:
+    # Buf misuse aborts: run a child that reads one past the end, expect nonzero exit.
+    check(sh("mkdir -p build && ln -sfn ../src build/mojo_otel") == 0, "link")
+    var src = (
+        "from mojo_otel.mem import Buf\ndef main():\n    var b = Buf(4)\n   "
+        " print(b.get(4))\n"
+    )
+    with open("/tmp/buf_oob.mojo", "w") as f:
+        f.write(src)
+    check(
+        sh("mojo run -I build /tmp/buf_oob.mojo >/dev/null 2>&1") != 0,
+        "SEC-114 Buf.get out of bounds aborts",
+    )
+    var b = Buf(4)
+    b.set(3, 7)
+    check(b.get(3) == 7, "SEC-114 in-bounds access works")
 
 
 def _htpasswd_rejects(line: String, max_cost: Int = 12) -> Bool:
@@ -358,6 +392,7 @@ def xml_glob_cases() raises:
 
 
 def main() raises:
+    buf_abort_case()
     xml_glob_cases()
     budget_cases()
     auth_cases()

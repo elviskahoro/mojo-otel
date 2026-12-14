@@ -135,7 +135,10 @@ try:
     check(sent[0] >= 100, "the flood sent %d attempts" % sent[0])
     check(sent[0] * T > 4 * flood_s * 1000, "limiter engaged: %d attempts would cost %.0f ms of bcrypt, the flood took %.0f ms" % (sent[0], sent[0] * T, flood_s * 1000))
     # SEC-101: a locked user is throttled to one verification per second, not
-    # shut out, so after the flood the real password gets in.
+    # shut out, so once the 1 s throttle window since the flood's last attempt
+    # has passed, the real password gets in. Without the wait, the final flood
+    # attempt can land <1 s earlier and the throttle correctly answers 401.
+    time.sleep(1.2)
     code, ms = post("bob", "pw-bob")
     check(code == 200, "throttled (not locked-out) user gets in with the right password (%d)" % code)
     code, ms = post("bob", "wrong-again")
