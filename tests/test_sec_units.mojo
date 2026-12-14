@@ -262,9 +262,60 @@ def auth_cases() raises:
     print("SEC-101 ok")
 
 
+def _htpasswd_rejects(line: String, max_cost: Int = 12) -> Bool:
+    var a = AuthSpec()
+    a.kind = 1
+    a.max_cost = max_cost
+    try:
+        a.add_htpasswd(line)
+    except:
+        return True
+    return False
+
+
+def htpasswd_cases() raises:
+    """SEC-103: htpasswd parsing edge cases and the bcrypt cost bound."""
+    var h5 = "$2a$05$CCCCCCCCCCCCCCCCCCCCC.E5YPO9kmyuRGyh0XouQYb4YMJKvyOeW"
+    check(not _htpasswd_rejects("alice:" + h5), "SEC-103 valid cost-5 hash loads")
+    check(not _htpasswd_rejects("alice:" + h5 + "\r\n"), "SEC-103 CRLF line loads")
+    check(not _htpasswd_rejects("# c\n\nalice:" + h5), "SEC-103 comments/blank ok")
+    check(_htpasswd_rejects("alice:" + h5, 4), "SEC-103 cost above max_bcrypt_cost")
+    check(_htpasswd_rejects("alice:$2a$31$" + h5[byte=7:]), "SEC-103 cost 31 refused")
+    check(_htpasswd_rejects("alice:$2a$03$" + h5[byte=7:]), "SEC-103 cost 3 refused")
+    check(_htpasswd_rejects("alice:$2a$99$" + h5[byte=7:]), "SEC-103 cost 99 refused")
+    check(
+        _htpasswd_rejects("alice:$2a$0x$" + h5[byte=7:]),
+        "SEC-103 non-digit cost refused",
+    )
+    check(
+        _htpasswd_rejects("alice:$2x$05$" + h5[byte=7:]),
+        "SEC-103 unknown variant refused",
+    )
+    check(_htpasswd_rejects("alice:" + h5[byte=0:59]), "SEC-103 truncated hash refused")
+    check(_htpasswd_rejects("alice:" + h5 + "x"), "SEC-103 overlong hash refused")
+    check(_htpasswd_rejects(":" + h5), "SEC-103 empty user refused")
+    check(_htpasswd_rejects("nocolon"), "SEC-103 line without colon refused")
+    # a colon inside the password does not split the Basic credential wrongly
+    var a = AuthSpec()
+    a.kind = 1
+    a.add_htpasswd("bob:p:w\n")
+    check(
+        a.check("Basic " + b64_encode(List[UInt8]("bob:p:w".as_bytes()))),
+        "SEC-103 colon in password",
+    )
+    check(
+        not a.check("Basic " + b64_encode(List[UInt8]("bob:p".as_bytes()))),
+        "SEC-103 prefix of password rejected",
+    )
+    check(not a.check("Basic !!!"), "SEC-103 bad base64 rejected")
+    check(not a.check("Basic"), "SEC-103 missing credentials rejected")
+    print("SEC-103 ok")
+
+
 def main() raises:
     budget_cases()
     auth_cases()
+    htpasswd_cases()
     forwarder_cases()
     arrow_cases()
     http_head_cases()
