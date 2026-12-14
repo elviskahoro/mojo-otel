@@ -616,8 +616,10 @@ def test_metric_attrs_probe() raises:
     st.shutdown()
     check(
         st.exported == 0 and st.dropped == 1,
-        "the real receiver now ACCEPTS METRIC_ATTRS: enable emit_metric_attrs by"
-        " default (issue #4, otel-arrow#5005)",
+        (
+            "the real receiver now ACCEPTS METRIC_ATTRS: enable emit_metric_attrs by"
+            " default (issue #4, otel-arrow#5005)"
+        ),
     )
     print("E2E-GAP-005 ok: real otelarrow receiver still rejects METRIC_ATTRS")
 
