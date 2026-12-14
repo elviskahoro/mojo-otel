@@ -12,7 +12,7 @@ if os.environ.get("WHEEL_PLAT"):
 elif platform.system() == "Darwin":
     plat = "macosx_14_0_arm64" if arch == "arm64" else f"macosx_14_0_{arch}"
 else:
-    plat = {"x86_64": "manylinux_2_28_x86_64", "aarch64": "manylinux_2_28_aarch64"}.get(arch, arch)
+    plat = {"x86_64": "manylinux_2_35_x86_64", "aarch64": "manylinux_2_35_aarch64"}.get(arch, arch)
 # Pinned Mojo compiler build, recorded in the wheel metadata.
 m = re.search(r"/mojo-(\d[^/\s]*?)-[^-/\s]+\.conda", open("pixi.lock").read())
 mojo_version = m.group(1) if m else "unknown"

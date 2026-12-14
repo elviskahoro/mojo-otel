@@ -47,7 +47,7 @@ jobs:
           python3 -m venv /tmp/aw
           /tmp/aw/bin/pip install auditwheel
           /tmp/aw/bin/auditwheel show dist/*.whl
-          /tmp/aw/bin/auditwheel show dist/*.whl | grep -q 'is consistent with the following platform tag: "manylinux_2_28_'
+          /tmp/aw/bin/auditwheel show dist/*.whl | grep -q 'is consistent with the following platform tag: "manylinux_2_35_'
       - name: SHA-256
         run: cd dist && for f in *.whl; do shasum -a 256 "$f" > "$f.sha256"; done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
