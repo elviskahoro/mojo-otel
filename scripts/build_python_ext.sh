@@ -8,11 +8,10 @@
 #                                         needs from the pixi env; the .so gets an
 #                                         $ORIGIN-relative RUNPATH to LIB_DIR when
 #                                         LIB_DIR sits inside OUT_DIR (patchelf, Linux).
-#
-# MOJO_OTEL_TARGET_CPU selects the CPU baseline (mojo build --target-cpu). The
-# default is a portable baseline, NOT the build host's CPU, so the .so does not
-# SIGILL on hosts lacking e.g. AVX-512. Set to "native" to opt in to the host CPU.
-#   x86_64 default: x86-64-v3   aarch64 default: generic
+# MOJO_OTEL_TARGET_CPU   CPU baseline for codegen (default: x86-64-v2 on x86_64,
+#                        generic on aarch64 Linux). mojo defaults to the *build host's*
+#                        CPU, which SIGILLs on hosts lacking e.g. AVX-512. Set to
+#                        "host" to opt back in to host-specific tuning.
 # Must run inside the python314 pixi environment (CONDA_PREFIX set).
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -21,21 +20,19 @@ out="${1:-build/python_ext}"
 libs="${2:-$out/libs}"
 : "${CONDA_PREFIX:?run via: pixi run -e python314 build-python-ext}"
 
-if [ -z "${MOJO_OTEL_TARGET_CPU:-}" ]; then
-  case "$(uname -m)" in
-  x86_64) MOJO_OTEL_TARGET_CPU=x86-64-v3 ;;
-  arm64 | aarch64) MOJO_OTEL_TARGET_CPU=generic ;;
-  esac
-fi
-cpu_args=()
-if [ -n "${MOJO_OTEL_TARGET_CPU:-}" ] && [ "$MOJO_OTEL_TARGET_CPU" != native ]; then
-  cpu_args=(--target-cpu "$MOJO_OTEL_TARGET_CPU")
-fi
-
 mkdir -p build "$out" "$libs"
 ln -sfn ../src build/mojo_otel
-mojo build -I build -I . src/mojo_otel_python.mojo --emit shared-lib \
-  "${cpu_args[@]}" \
+cpu_args=()
+default_cpu=""
+case "$(uname -s)-$(uname -m)" in
+Linux-x86_64) default_cpu=x86-64-v2 ;;
+Linux-aarch64 | Linux-arm64) default_cpu=generic ;;
+esac
+target_cpu="${MOJO_OTEL_TARGET_CPU:-$default_cpu}"
+if [ -n "$target_cpu" ] && [ "$target_cpu" != host ]; then
+  cpu_args=(--target-cpu "$target_cpu")
+fi
+mojo build "${cpu_args[@]}" -I build -I . src/mojo_otel_python.mojo --emit shared-lib \
   -o "$out/mojo_otel_python.so"
 
 so="$out/mojo_otel_python.so"

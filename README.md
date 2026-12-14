@@ -146,8 +146,11 @@ Build it (output plus bundled libraries, `$ORIGIN` rpath, import check):
 
 ```bash
 pixi run -e python314 build-python-ext [OUT_DIR] [LIB_DIR]
-# MOJO_OTEL_TARGET_CPU=<cpu> overrides the portable CPU baseline (default x86-64-v3 / generic)
 ```
+
+The extension is compiled for a portable CPU baseline (`x86-64-v2` on x86_64,
+`generic` on aarch64) so it runs on hosts other than the builder. Override with
+`MOJO_OTEL_TARGET_CPU=<cpu>` (e.g. `x86-64-v3`), or `host` for host-tuned code.
 
 The `python-ext` workflow builds it on linux x86_64/aarch64 for every relevant PR,
 packs a wheel (`scripts/make_wheel.py`) and smoke-tests it in a clean venv. Run it
