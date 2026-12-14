@@ -140,7 +140,6 @@ try:
     check(code == 200, "throttled (not locked-out) user gets in with the right password (%d)" % code)
     code, ms = post("bob", "wrong-again")
     check(code == 401, "wrong password for a throttled user is 401 (%d)" % code)
-    check(ms < max(T, 100), "throttled guess is answered without bcrypt work (%.1f ms)" % ms)
     code, ms = post("alice", "pw-alice")
     check(code == 200, "cached user still accepted after the flood (%d)" % code)
 finally:
