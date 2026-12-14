@@ -41,6 +41,9 @@ def sort_strings(mut l: List[String]):
         width *= 2
 
 
+comptime MAX_BRACE_ALTS = 1024  # SEC-106
+
+
 def expand_braces(pat: String) -> List[String]:
     """`a{b,c}d` -> [`abd`, `acd`] (nested braces allowed)."""
     var out = List[String]()
@@ -73,6 +76,8 @@ def expand_braces(pat: String) -> List[String]:
         start = commas[k] + 1
         var rest = expand_braces(pre + alt + post)
         for r in range(len(rest)):
+            if len(out) >= MAX_BRACE_ALTS:
+                return out^
             out.append(rest[r])
     return out^
 
@@ -162,21 +167,36 @@ def _bytes(s: String) -> List[UInt8]:
     return out^
 
 
-def _match_segs(ps: List[String], pi: Int, ss: List[String], si: Int) -> Bool:
+def _match_segs(
+    ps: List[String], pi: Int, ss: List[String], si: Int, mut dead: List[Bool]
+) -> Bool:
     if pi == len(ps):
         return si == len(ss)
+    # SEC-106: memoise failures so k `**` cost O(k * path^2), not O(path^k)
+    var key = pi * (len(ss) + 1) + si
+    if dead[key]:
+        return False
+    var r = _match_segs1(ps, pi, ss, si, dead)
+    if not r:
+        dead[key] = True
+    return r
+
+
+def _match_segs1(
+    ps: List[String], pi: Int, ss: List[String], si: Int, mut dead: List[Bool]
+) -> Bool:
     if ps[pi] == "**":
         if pi + 1 == len(ps):
             return si < len(ss)  # trailing ** matches one or more segments
         for k in range(si, len(ss) + 1):
-            if _match_segs(ps, pi + 1, ss, k):
+            if _match_segs(ps, pi + 1, ss, k, dead):
                 return True
         return False
     if si >= len(ss):
         return False
     if not seg_match(_bytes(ps[pi]), 0, _bytes(ss[si]), 0):
         return False
-    return _match_segs(ps, pi + 1, ss, si + 1)
+    return _match_segs(ps, pi + 1, ss, si + 1, dead)
 
 
 def glob_match(pattern: String, path: String) -> Bool:
@@ -184,7 +204,9 @@ def glob_match(pattern: String, path: String) -> Bool:
     var alts = expand_braces(pattern)
     var ss = _segments(path)
     for a in range(len(alts)):
-        if _match_segs(_segments(alts[a]), 0, ss, 0):
+        var ps = _segments(alts[a])
+        var dead = List[Bool](length=(len(ps) + 1) * (len(ss) + 1), fill=False)
+        if _match_segs(ps, 0, ss, 0, dead):
             return True
     return False
 

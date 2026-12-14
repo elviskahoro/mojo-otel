@@ -15,7 +15,10 @@ from mojo_otel.budget import (
 from mojo_otel.mem import Buf
 from mojo_otel.collector.auth import AuthSpec, b64_encode
 from mojo_otel.collector.extensions import _is_downgrade, _redact_url
+from mojo_otel.collector.fileglob import expand_braces, glob_match
 from mojo_otel.collector.regex import Regex
+from mojo_otel.collector.xmlfuncs import get_xml
+from mojo_otel.collector.xmlq import xml_parse_tree
 from mojo_otel.collector.util import mono_ms
 from mojo_otel.collector.yaml import parse_yaml
 from mojo_otel.http.client import HttpClient
@@ -296,10 +299,105 @@ def buf_abort_case() raises:
     check(b.get(3) == 7, "SEC-114 in-bounds access works")
 
 
+
+def _htpasswd_rejects(line: String, max_cost: Int = 12) -> Bool:
+    var a = AuthSpec()
+    a.kind = 1
+    a.max_cost = max_cost
+    try:
+        a.add_htpasswd(line)
+    except:
+        return True
+    return False
+
+
+def htpasswd_cases() raises:
+    """SEC-103: htpasswd parsing edge cases and the bcrypt cost bound."""
+    var h5 = "$2a$05$CCCCCCCCCCCCCCCCCCCCC.E5YPO9kmyuRGyh0XouQYb4YMJKvyOeW"
+    check(not _htpasswd_rejects("alice:" + h5), "SEC-103 valid cost-5 hash loads")
+    check(not _htpasswd_rejects("alice:" + h5 + "\r\n"), "SEC-103 CRLF line loads")
+    check(not _htpasswd_rejects("# c\n\nalice:" + h5), "SEC-103 comments/blank ok")
+    check(_htpasswd_rejects("alice:" + h5, 4), "SEC-103 cost above max_bcrypt_cost")
+    check(_htpasswd_rejects("alice:$2a$31$" + h5[byte=7:]), "SEC-103 cost 31 refused")
+    check(_htpasswd_rejects("alice:$2a$03$" + h5[byte=7:]), "SEC-103 cost 3 refused")
+    check(_htpasswd_rejects("alice:$2a$99$" + h5[byte=7:]), "SEC-103 cost 99 refused")
+    check(
+        _htpasswd_rejects("alice:$2a$0x$" + h5[byte=7:]),
+        "SEC-103 non-digit cost refused",
+    )
+    check(
+        _htpasswd_rejects("alice:$2x$05$" + h5[byte=7:]),
+        "SEC-103 unknown variant refused",
+    )
+    check(_htpasswd_rejects("alice:" + h5[byte=0:59]), "SEC-103 truncated hash refused")
+    check(_htpasswd_rejects("alice:" + h5 + "x"), "SEC-103 overlong hash refused")
+    check(_htpasswd_rejects(":" + h5), "SEC-103 empty user refused")
+    check(_htpasswd_rejects("nocolon"), "SEC-103 line without colon refused")
+    # a colon inside the password does not split the Basic credential wrongly
+    var a = AuthSpec()
+    a.kind = 1
+    a.add_htpasswd("bob:p:w\n")
+    check(
+        a.check("Basic " + b64_encode(List[UInt8]("bob:p:w".as_bytes()))),
+        "SEC-103 colon in password",
+    )
+    check(
+        not a.check("Basic " + b64_encode(List[UInt8]("bob:p".as_bytes()))),
+        "SEC-103 prefix of password rejected",
+    )
+    check(not a.check("Basic !!!"), "SEC-103 bad base64 rejected")
+    check(not a.check("Basic"), "SEC-103 missing credentials rejected")
+    print("SEC-103 ok")
+
+
+def xml_glob_cases() raises:
+    # SEC-104: GetXML `//a` over deep nesting serialised every subtree (n^2/2 bytes)
+    var deep = String("")
+    for _ in range(6000):
+        deep += "<a>"
+    for _ in range(6000):
+        deep += "</a>"
+    var raised = False
+    try:
+        _ = get_xml(deep, "//a")
+    except:
+        raised = True
+    check(raised, "SEC-104 GetXML output is capped")
+    # SEC-105: unbounded distinct xmlns prefixes made every lookup linear
+    var ns = String("<r")
+    for i in range(3000):
+        ns += " xmlns:p" + String(i) + '="u' + String(i) + '"'
+    ns += "/>"
+    raised = False
+    try:
+        _ = xml_parse_tree(ns)
+    except:
+        raised = True
+    check(raised, "SEC-105 xmlns declarations are capped")
+    # SEC-106: 2^k brace expansion and O(path^k) consecutive `**`
+    var pat = String("")
+    for _ in range(30):
+        pat += "{a,b}"
+    check(len(expand_braces(pat)) <= 1024, "SEC-106 brace expansion is capped")
+    var gp = String("")
+    var path = String("")
+    for _ in range(12):
+        gp += "**/x/"
+    for _ in range(300):
+        path += "x/"
+    gp += "y"
+    check(
+        not glob_match(gp, path + "z"), "SEC-106 stacked ** matches in polynomial time"
+    )
+    print("SEC-104..106 ok")
+
+
 def main() raises:
     buf_abort_case()
+    xml_glob_cases()
     budget_cases()
     auth_cases()
+    htpasswd_cases()
     forwarder_cases()
     arrow_cases()
     http_head_cases()

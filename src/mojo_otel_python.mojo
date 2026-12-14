@@ -279,7 +279,7 @@ def _flush(py_self: PythonObject) raises -> PythonObject:
 
 
 @export
-def PyInit_mojo_otel_python() -> PythonObject:
+def PyInit_mojo_otel_python() abi("C") -> PythonObject:
     try:
         var m = PythonModuleBuilder("mojo_otel_python")
         _ = (
