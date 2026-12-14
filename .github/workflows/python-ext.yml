@@ -41,8 +41,15 @@ jobs:
           pixi run -e python314 python -m venv /tmp/v
           /tmp/v/bin/python -m pip install dist/*.whl
           env -i PATH=/usr/bin:/bin /tmp/v/bin/python -I -c 'import mojo_otel_python as m; assert m.Telemetry; print("ok")'
+      - name: Check manylinux tag with auditwheel
+        if: runner.os == 'Linux'
+        run: |
+          python3 -m venv /tmp/aw
+          /tmp/aw/bin/pip install auditwheel
+          /tmp/aw/bin/auditwheel show dist/*.whl
+          /tmp/aw/bin/auditwheel show dist/*.whl | grep -q 'platform tag: "manylinux_2_35_'
       - name: SHA-256
-        run: cd dist && for f in *.whl; do sha256sum "$f" > "$f.sha256"; done
+        run: cd dist && for f in *.whl; do shasum -a 256 "$f" > "$f.sha256"; done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: wheel-${{ matrix.os }}
