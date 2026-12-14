@@ -1,6 +1,6 @@
 # Builds (linux x86_64) the CPython extension, smoke-tests the wheel in a clean venv, and (on
 # main pixi.lock changes or a release_tag) publishes wheels + SHA-256 files to a
-# GitHub release. Publishing needs a vault secret GITHUB_TOKEN (contents write).
+# GitHub release. Publishing needs a rwx-pr-opener GitHub app token (needs contents write).
 #   rwx run .rwx/python-ext.yml --wait   [--init release-tag=<tag>]
 on:
   github:
@@ -64,7 +64,7 @@ tasks:
     use: [build, build-tools]
     if: ${{ init.publish == 'true' || init.release-tag != '' }}
     env:
-      GH_TOKEN: ${{ vaults.default.secrets.GITHUB_TOKEN }}
+      GH_TOKEN: ${{ vaults.rwx-pr-opener.github-apps.rwx-pr-opener-elviskahoro.token }}
       TAG_IN: ${{ init.release-tag }}
       SHA: ${{ init.commit-sha }}
     run: |
