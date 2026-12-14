@@ -134,9 +134,13 @@ try:
     # 4) limiter engaged
     check(sent[0] >= 100, "the flood sent %d attempts" % sent[0])
     check(sent[0] * T > 4 * flood_s * 1000, "limiter engaged: %d attempts would cost %.0f ms of bcrypt, the flood took %.0f ms" % (sent[0], sent[0] * T, flood_s * 1000))
+    # SEC-101: a locked user is throttled to one verification per second, not
+    # shut out, so after the flood the real password gets in.
     code, ms = post("bob", "pw-bob")
-    check(code == 401, "locked-out user with the right but uncached password is 401 (%d)" % code)
-    check(ms < max(T, 100), "locked-out answer is immediate (%.1f ms)" % ms)
+    check(code == 200, "throttled (not locked-out) user gets in with the right password (%d)" % code)
+    code, ms = post("bob", "wrong-again")
+    check(code == 401, "wrong password for a throttled user is 401 (%d)" % code)
+    check(ms < max(T, 100), "throttled guess is answered without bcrypt work (%.1f ms)" % ms)
     code, ms = post("alice", "pw-alice")
     check(code == 200, "cached user still accepted after the flood (%d)" % code)
 finally:
