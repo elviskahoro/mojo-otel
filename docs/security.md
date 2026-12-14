@@ -73,7 +73,7 @@ record what was attacked and held.
 
 | ID | Finding | Severity |
 | --- | --- | --- |
-| SEC-103 | Not deeply reviewed or attacked: OTAP decode row/dictionary caps, XML/XPath entity and recursion limits, OTTL resource bombs (Split/Format/Concat), filelog globs and symlinks, `/debug/*` secret redaction, TLS cipher configuration, hostname verification through CONNECT proxies, htpasswd parsing edge cases, bcrypt cost bound, SIGHUP reload races, Buf bounds/fd-leak audit, pixi.lock integrity | n/a |
+| SEC-103 | Follow-up audit, partly done. Reviewed and found sound: htpasswd parsing edge cases and the bcrypt cost bound (`max_bcrypt_cost` 4..16, hashes above it refuse to load; pinned by SEC-103 units), `/debug/*` pages (they list only component ids, counters and runtime stats, no config values or secrets). Still not deeply reviewed or attacked: OTAP decode row/dictionary caps, XML/XPath entity and recursion limits, OTTL resource bombs (Split/Format/Concat), filelog globs and symlinks, TLS cipher configuration, hostname verification through CONNECT proxies, SIGHUP reload races, Buf bounds/fd-leak audit, pixi.lock integrity | n/a |
 
 ### Behaviour notes
 

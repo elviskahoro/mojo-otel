@@ -8,7 +8,7 @@ on:
     paths: ['src/**', 'pixi.toml', 'pixi.lock', 'scripts/build_python_ext.sh', 'scripts/make_wheel.py', '.github/workflows/python-ext.yml']
   push:
     branches: [main]
-    paths: ['pixi.lock']   # merged Mojo bump
+    paths: ['pixi.lock']   # merged Mojo bump: build only
   workflow_dispatch:
     inputs:
       release_tag:
@@ -35,7 +35,7 @@ jobs:
       - name: Build extension
         run: pixi run -e python314 build-python-ext build/python_ext
       - name: Build wheel
-        run: MOJO_VERSION="$(pixi run -e python314 mojo --version)" pixi run -e python314 python scripts/make_wheel.py build/python_ext dist
+        run: pixi run -e python314 python scripts/make_wheel.py build/python_ext dist
       - name: Smoke test wheel in a clean venv (no pixi on PATH)
         run: |
           pixi run -e python314 python -m venv /tmp/v
@@ -64,7 +64,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.release_tag || format('wheels-{0}', github.sha) }}
         run: |
-          mojo="$(unzip -p "$(ls dist/*.whl | head -1)" '*.dist-info/METADATA' | sed -n 's/^Mojo-Version: //p')"
+          MOJO=$(unzip -p dist/*x86_64.whl '*/METADATA' | sed -n 's/^Built with Mojo \(.*\)\.$/\1/p')
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
-            || gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --notes "Python extension wheels (cp314). Mojo version: $mojo. Each wheel has a .sha256 file."
+            || gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --notes "Python extension wheels (cp314, linux x86_64 and aarch64). Built with Mojo $MOJO."
           gh release upload "$TAG" dist/* --clobber --repo "$GITHUB_REPOSITORY"
