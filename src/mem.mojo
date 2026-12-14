@@ -6,6 +6,7 @@
 
 from std.memory import alloc, Layout
 from std.memory.alloc import ManagedAllocation
+from std.os import abort
 
 
 struct Buf(Movable):
@@ -22,10 +23,17 @@ struct Buf(Movable):
     def addr(self) -> Int:
         return Int(self.mem.unsafe_ptr())
 
+    def in_bounds(self, i: Int) -> Bool:
+        return i >= 0 and i < self.n
+
     def get(self, i: Int) -> UInt8:
+        if i < 0 or i >= self.n:
+            abort("Buf.get: index " + String(i) + " out of bounds (n=" + String(self.n) + ")")
         return self.mem.unsafe_ptr().unsafe_load(i)
 
     def set(mut self, i: Int, v: UInt8):
+        if i < 0 or i >= self.n:
+            abort("Buf.set: index " + String(i) + " out of bounds (n=" + String(self.n) + ")")
         self.mem.unsafe_ptr().unsafe_store(i, v)
 
     def get_int(self, byte_off: Int) -> Int:
