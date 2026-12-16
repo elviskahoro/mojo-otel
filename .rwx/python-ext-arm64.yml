@@ -72,7 +72,7 @@ tasks:
     use: [build, build-tools]
     if: ${{ init.publish == 'true' || init.release-tag != '' }}
     env:
-      GH_TOKEN: ${{ vaults.rwx-pr-opener.github-apps.rwx-pr-opener-elviskahoro.token }}
+      GH_TOKEN: ${{ vaults.rwx-pr-opener.github-apps.rwx-automation-elviskahoro.token }}
       TAG_IN: ${{ init.release-tag }}
       SHA: ${{ init.commit-sha }}
     run: |

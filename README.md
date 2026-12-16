@@ -158,6 +158,16 @@ with `--init release-tag=<tag>` set to attach the wheels and `.sha256` files to 
 Every merged Mojo bump (`pixi.lock` on `main`) also publishes to a `wheels-<sha>`
 release; the release notes and the wheel `METADATA` record the pinned Mojo version.
 
+**Installing a wheel.** The supported URL form is
+`https://github.com/elviskahoro/mojo-otel/releases/download/wheels-<sha>/<file>.whl`
+(the `.sha256` file sits next to it). Pin the URL and its hash. Releases are
+never deleted, so a pinned URL stays valid; per-SHA releases simply accumulate.
+There is no `latest` pointer. Find the newest release with:
+
+```bash
+gh release list -R elviskahoro/mojo-otel --limit 1 --json tagName --jq '.[0].tagName'
+```
+
 Linux wheels are tagged `manylinux_2_35` (Mojo's runtime needs glibc 2.35, which `auditwheel show` verifies in CI); set `WHEEL_PLAT` to override the
 platform tag if it suggests a different one. Wheels stay on GitHub releases, not PyPI,
 because they embed a nightly Mojo runtime tied to `pixi.lock`. Only CPython 3.14 is built, and no macOS arm64 wheel: this repo's GitHub runners don't support
