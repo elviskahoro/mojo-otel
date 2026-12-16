@@ -57,7 +57,7 @@ tasks:
     use: bump
     call: github/create-pull-request 1.3.0
     with:
-      github-token: ${{ vaults.rwx-pr-opener.github-apps.rwx-pr-opener-elviskahoro.token }}
+      github-token: ${{ vaults.rwx-pr-opener.github-apps.rwx-automation-elviskahoro.token }}
       branch-prefix: bump-mojo
       pull-request-title: "Move to the newest Mojo nightly to keep tracking the latest toolchain"
       pull-request-body: |
