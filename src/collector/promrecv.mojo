@@ -222,7 +222,7 @@ def _merged_labels(t: ScrapeTarget, s: PSample, skip: String) -> List[KeyValue]:
         if k == "job" or k == "instance":
             if t.honor_labels:
                 continue
-            k = "exported_" + k
+            k = "exported_" + String(k)
         var clash = False
         for j in range(len(out)):
             if out[j].key == k:
@@ -232,7 +232,7 @@ def _merged_labels(t: ScrapeTarget, s: PSample, skip: String) -> List[KeyValue]:
             if t.honor_labels:
                 _set_attr(out, k, v)
                 continue
-            k = "exported_" + k
+            k = "exported_" + String(k)
         _set_attr(out, k, v)
     _sort_kv(out)
     return out^
@@ -614,7 +614,7 @@ struct PrometheusReceiver(Receiver):
                 )
             var path = sc.str_("metrics_path", "/metrics")
             if not path.startswith("/"):
-                path = "/" + path
+                path = "/" + String(path)
             var tls = sc.get("tls_config")
             var secs = (timeout + 999) // 1000
             if secs < 1:

@@ -2888,7 +2888,7 @@ def _fmt_fixed(d: Float64, prec: Int) -> String:
     if prec > 0:
         var fs = String(fp)
         while fs.byte_length() < prec:
-            fs = "0" + fs
+            fs = "0" + String(fs)
         out += "." + fs
     return ("-" + out) if neg else out
 
@@ -3029,14 +3029,14 @@ def _sprintf(fmt: String, vals: AnyValue) raises -> String:
             if v.kind == AnyValue.INT:
                 piece = String(v.i)
                 if plus and v.i >= 0:
-                    piece = "+" + piece
+                    piece = "+" + String(piece)
             else:
                 bad = True
         elif verb == 102 or verb == 70:  # f
             if _is_num(v) and v.kind == AnyValue.DOUBLE:
                 piece = _fmt_fixed(_num(v), prec if prec >= 0 else 6)
                 if plus and _num(v) >= 0:
-                    piece = "+" + piece
+                    piece = "+" + String(piece)
             else:
                 bad = True
         elif verb == 116:  # t
