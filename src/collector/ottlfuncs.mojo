@@ -540,7 +540,7 @@ def _day_names() -> List[String]:
 def _pad_int(v: Int, width: Int, fill: String) -> String:
     var s = String(v)
     while s.byte_length() < width:
-        s = fill + s
+        s = fill + String(s)
     return s^
 
 

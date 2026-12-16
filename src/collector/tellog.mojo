@@ -32,7 +32,7 @@ def kv_i(k: String, v: Int) -> String:
 def _pad(v: Int, w: Int) -> String:
     var s = String(v)
     while s.byte_length() < w:
-        s = "0" + s
+        s = "0" + String(s)
     return s
 
 
