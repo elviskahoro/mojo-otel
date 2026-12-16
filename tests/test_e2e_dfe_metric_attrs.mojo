@@ -26,13 +26,11 @@ struct _AttrMetricSrc(Movable, OtapSource):
     def __init__(out self):
         self.enc = OtapMetricsEncoder()
         self.enc.emit_metric_attrs = True
-        self.enc.set_dictionaries(False)
         self.batches = List[List[MetricGroup]]()
 
     def reset(mut self):
         self.enc = OtapMetricsEncoder()
         self.enc.emit_metric_attrs = True
-        self.enc.set_dictionaries(False)
 
     def encode_batch(mut self, idx: Int) raises -> BatchArrowRecords:
         return self.enc.encode_groups(self.batches[idx])
@@ -70,6 +68,15 @@ def test_metric_attrs_accepted() raises:
             break
         sleep_ms(100)
     check(seen, "Metric.metadata did not reach the file exporter output")
+    # exactly one entry per tagged metric (otel-arrow#5159: duplicated across metrics)
+    check(
+        sh(
+            "test $(cat /tmp/dfe_metrics_*.jsonl | grep -o probe_val | wc -l) -eq "
+            + String(tagged)
+        )
+        == 0,
+        "Metric.metadata entry count != tagged metric count",
+    )
     print("E2E-DFE-001 ok: Rust receiver accepts METRIC_ATTRS and keeps metadata")
 
 
