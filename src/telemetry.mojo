@@ -36,6 +36,7 @@ struct Telemetry(Movable):
         max_inflight: Int = 1,
         min_log_severity: Int = Severity.INFO,
         background_interval_ms: Int = 0,
+        dict_parent_span_id: Bool = True,
     ):
         """`background_interval_ms > 0` enables interval flushing driven by
         `tick()` (cooperative; no thread, see docs/decisions.md)."""
@@ -64,6 +65,7 @@ struct Telemetry(Movable):
                 verify,
                 batch_size,
                 max_inflight=max_inflight,
+                dict_parent_span_id=dict_parent_span_id,
             ),
             batch_size=batch_size,
         )

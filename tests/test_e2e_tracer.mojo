@@ -9,28 +9,16 @@ from mojo_otel.sdk.propagation import parse_traceparent, to_hex
 from mojo_otel.sdk.trace import SpanKind, StatusCode
 from mojo_otel.sdk.tracer import TracerProvider
 from mojo_otel.sdk.types import AnyValue, KeyValue, Resource
+from tests.pyref.dfe import dfe_down, dfe_up
 from tests.pyref.harness import check, sh, sleep_ms
 
 
 def main() raises:
-    check(sh("bash scripts/fetch_otelcol.sh") == 0, "fetch collector")
-    _ = sh("rm -f /tmp/otelcol_tracer_out.jsonl")
-    _ = sh(
-        "build/otelcol/otelcol-contrib --config tests/pyref/otelcol_tracer.yaml >"
-        " /tmp/otelcol_tracer.log 2>&1 & echo $! > /tmp/otelcol_tracer.pid"
-    )
-    var up = False
-    for _i in range(100):
-        if sh("grep -q 'Everything is ready' /tmp/otelcol_tracer.log") == 0:
-            up = True
-            break
-        sleep_ms(100)
-    check(up, "collector did not start; see /tmp/otelcol_tracer.log")
-
+    dfe_up("tracer", 14367)
     var res = Resource()
     res.attributes.append(KeyValue("service.name", AnyValue("tracer-e2e")))
     var t0 = now_unix_nano()
-    var ex = OtapTraceExporter("127.0.0.1", 14367, res)
+    var ex = OtapTraceExporter("127.0.0.1", 14367, res, dict_parent_span_id=False)
     var provider = TracerProvider(ex^, batch_size=4)
     var tracer = provider.tracer("e2e")
 
@@ -114,10 +102,11 @@ def main() raises:
     with open("/tmp/otelcol_tracer_manifest.txt", "w") as f:
         f.write(manifest + "WINDOW " + String(t0) + " " + String(t1) + "\n")
     sleep_ms(1500)
+    _ = sh("cat /tmp/dfe_tracer_traces_*.jsonl > /tmp/otelcol_tracer_out.jsonl")
     var rcode = sh(
         "python3 -I tests/pyref/check_tracer_collector.py /tmp/otelcol_tracer_out.jsonl"
         " /tmp/otelcol_tracer_manifest.txt"
     )
-    _ = sh("kill $(cat /tmp/otelcol_tracer.pid) 2>/dev/null")
-    check(rcode == 0, "collector output mismatch; see /tmp/otelcol_tracer.log")
+    dfe_down("tracer")
+    check(rcode == 0, "engine output mismatch; see /tmp/dfe_tracer.log")
     print("E2E-TRACER-001 ok")

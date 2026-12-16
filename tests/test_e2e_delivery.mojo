@@ -1,4 +1,4 @@
-"""OTAP-DELIVERY-009, 010, 012 (traces: test_e2e_delivery_traces.mojo, Go): Rust otap-dataflow engine (df_engine OTAP receiver)
+"""OTAP-DELIVERY-009..012: Rust otap-dataflow engine (df_engine OTAP receiver)
 is SIGTERMed mid-export of a pipelined stream (max_inflight=8) and restarted
 ~1.2 s later while the exporter keeps sending (it reconnects with backoff and
 resends unacked batches). At-least-once: every log/span/metric arrives (>=1
@@ -9,6 +9,8 @@ run's output across the restart)."""
 
 from mojo_otel.otap.exporter import OtapLogExporter
 from mojo_otel.otap.metric_exporter import OtapMetricExporter
+from mojo_otel.otap.trace_exporter import OtapTraceExporter
+from mojo_otel.sdk.trace import Span, SpanEvent, SpanLink
 from mojo_otel.sdk.types import AnyValue, KeyValue, LogRecord, Resource
 from std.time import perf_counter_ns
 from tests.pyref.dfe import dfe_up
@@ -58,6 +60,28 @@ def finish(kind: String, n: Int, max_lost_pct: Int = 0) raises:
         == 0,
         kind + " lost records across the collector restart",
     )
+
+
+def ident(n: Int, seed: Int) -> List[UInt8]:
+    var b = List[UInt8]()
+    for i in range(n):
+        b.append(UInt8((seed + i) & 255))
+    return b^
+
+
+def fill_traces(mut ex: OtapTraceExporter, n: Int) raises:
+    for i in range(n):
+        var s = Span("span-" + String(i), ident(16, i), ident(8, i))
+        s.start_time_unix_nano = UInt64(1_700_000_000_000_000_000 + i)
+        s.end_time_unix_nano = s.start_time_unix_nano + 100
+        s.attributes.append(KeyValue("n", AnyValue(i)))
+        var ev = SpanEvent("ev", s.start_time_unix_nano + 1)
+        ev.attributes.append(KeyValue("e", AnyValue(i)))
+        s.events.append(ev^)
+        var lk = SpanLink(ident(16, 99), ident(8, 99))
+        lk.attributes.append(KeyValue("l", AnyValue(i)))
+        s.links.append(lk^)
+        ex.emit(s^)
 
 
 def fill_metrics(mut ex: OtapMetricExporter, batches: Int) raises:
@@ -144,6 +168,40 @@ def main() raises:
     )
     finish("logs", n, 2)
     print("OTAP-DELIVERY-010 ok")
+
+    collector_up()
+    schedule_chaos(kill_ms, 1200)
+    var tr = OtapTraceExporter(
+        "127.0.0.1",
+        14467,
+        res,
+        batch_size=5,
+        max_inflight=8,
+        max_retries=200,
+        backoff_max_us=100000,
+        dict_parent_span_id=False,
+    )
+    fill_traces(tr, 10000)
+    tr.shutdown()
+    check(
+        tr.exported == 10000 and tr.dropped == 0,
+        "traces counters " + String(tr.exported) + "/" + String(tr.dropped),
+    )
+    check(
+        tr.reconnects >= 1, "traces: collector was not interrupted mid-export; raise n"
+    )
+    print(
+        "traces: reconnects",
+        tr.reconnects,
+        "resent",
+        tr.resent,
+        "resend_unacked",
+        tr.resend_unacked,
+        "duplicates_possible",
+        tr.duplicates_possible,
+    )
+    finish("traces", 10000, 2)
+    print("OTAP-DELIVERY-011 ok")
 
     collector_up()
     schedule_chaos(kill_ms, 1200)

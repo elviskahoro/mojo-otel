@@ -11,6 +11,7 @@ from mojo_otel.sdk.tracer import TracerProvider
 from mojo_otel.sdk.types import AnyValue, KeyValue, Resource
 from mojo_otel.sdk.views import View
 from tests.pyref.expgen import gen
+from tests.pyref.dfe import dfe_down, dfe_up
 from tests.pyref.harness import check, sh, sleep_ms
 
 
@@ -28,24 +29,11 @@ def exp_view(name: String, size: Int, scale: Int, zt: Float64) -> View:
 
 
 def main() raises:
-    check(sh("bash scripts/fetch_otelcol.sh") == 0, "fetch collector")
-    _ = sh("rm -f /tmp/otelcol_views_metrics.jsonl /tmp/otelcol_views_traces.jsonl")
-    _ = sh(
-        "build/otelcol/otelcol-contrib --config tests/pyref/otelcol_views.yaml >"
-        " /tmp/otelcol_views.log 2>&1 & echo $! > /tmp/otelcol_views.pid"
-    )
-    var up = False
-    for _i in range(100):
-        if sh("grep -q 'Everything is ready' /tmp/otelcol_views.log") == 0:
-            up = True
-            break
-        sleep_ms(100)
-    check(up, "collector did not start; see /tmp/otelcol_views.log")
-
+    dfe_up("views", 14457)
     var res = Resource()
     res.attributes.append(KeyValue("service.name", AnyValue("views-e2e")))
     var tp = TracerProvider(
-        OtapTraceExporter("127.0.0.1", 14457, res), UInt64(11), batch_size=8
+        OtapTraceExporter("127.0.0.1", 14457, res, dict_parent_span_id=False), UInt64(11), batch_size=8
     )
     var tr = tp.tracer("e2e")
 
@@ -113,11 +101,13 @@ def main() raises:
     tp.shutdown()
     var good = rd.exporter.dropped == 0
     sleep_ms(1500)
+    _ = sh("cat /tmp/dfe_views_metrics_*.jsonl > /tmp/otelcol_views_metrics.jsonl")
+    _ = sh("cat /tmp/dfe_views_traces_*.jsonl > /tmp/otelcol_views_traces.jsonl")
     var rc = sh(
         "python3 -I tests/pyref/check_views_collector.py"
         " /tmp/otelcol_views_metrics.jsonl /tmp/otelcol_views_traces.jsonl"
     )
-    _ = sh("kill $(cat /tmp/otelcol_views.pid) 2>/dev/null")
+    dfe_down("views")
     check(good, "exporter dropped data")
-    check(rc == 0, "collector output mismatch; see /tmp/otelcol_views.log")
+    check(rc == 0, "engine output mismatch; see /tmp/dfe_views.log")
     print("SDK-VIEW-E2E-001 ok")
