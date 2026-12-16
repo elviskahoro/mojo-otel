@@ -225,12 +225,13 @@ def links_schema(dropped: Bool = False, flags: Bool = False) -> Schema:
     return s^
 
 
-def spans_specs() -> List[DictSpec]:
+def spans_specs(dict_parent_span_id: Bool = True) -> List[DictSpec]:
     var l = List[DictSpec]()
     l.append(dspec("scope.name"))
     l.append(dspec("scope.version"))
     l.append(dspec("trace_id"))
-    l.append(dspec("parent_span_id"))
+    if dict_parent_span_id:
+        l.append(dspec("parent_span_id"))
     l.append(dspec("name"))
     l.append(dspec("status.code"))
     l.append(dspec("status.status_message"))
@@ -329,8 +330,13 @@ struct OtapTracesEncoder(Movable):
     var lk_dropped: Bool
     var lk_flags: Bool
     var next_batch_id: Int64
+    # The spec allows a dictionary on `parent_span_id`, but the Rust
+    # otap-dataflow receiver rejects it (InvalidSchemaForPayload); set False
+    # to send it plain.
+    var dict_parent_span_id: Bool
 
     def __init__(out self):
+        self.dict_parent_span_id = True
         self.spans = Table()
         self.span_attrs = Table()
         self.events = Table()
@@ -540,7 +546,7 @@ struct OtapTracesEncoder(Movable):
                 PAYLOAD_SPANS,
                 spans_schema(self.cols),
                 rb,
-                spans_specs(),
+                spans_specs(self.dict_parent_span_id),
             )
         )
         if sa.n > 0:

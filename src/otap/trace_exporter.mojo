@@ -26,13 +26,16 @@ comptime TRACES_PATH = (
 struct _TraceSource(Movable, OtapSource):
     var encoder: OtapTracesEncoder
     var batches: List[List[SpanGroup]]
+    var dict_parent_span_id: Bool
 
     def __init__(out self):
         self.encoder = OtapTracesEncoder()
         self.batches = List[List[SpanGroup]]()
+        self.dict_parent_span_id = True
 
     def reset(mut self):
         self.encoder = OtapTracesEncoder()
+        self.encoder.dict_parent_span_id = self.dict_parent_span_id
 
     def encode_batch(mut self, idx: Int) raises -> BatchArrowRecords:
         return self.encoder.encode(self.batches[idx])
@@ -74,6 +77,7 @@ struct OtapTraceExporter(Movable, SpanExporter):
         backoff_max_us: Int = 50000,
         compression: String = "",
         at_most_once: Bool = False,
+        dict_parent_span_id: Bool = True,
     ):
         self.host = host
         self.port = port
@@ -101,6 +105,8 @@ struct OtapTraceExporter(Movable, SpanExporter):
             at_most_once,
         )
         self.src = _TraceSource()
+        self.src.dict_parent_span_id = dict_parent_span_id
+        self.src.encoder.dict_parent_span_id = dict_parent_span_id
         self.sizes = List[Int]()
         self.exported = 0
         self.dropped = 0
