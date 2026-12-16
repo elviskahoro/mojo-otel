@@ -40,10 +40,6 @@ tasks:
     run: |
       sudo apt-get update -qq
       sudo apt-get install -y -qq build-essential git
-  - key: build-tools
-    run: |
-      sudo apt-get update -qq
-      sudo apt-get install -y -qq build-essential git
   - key: bump
     use: [code, pixi, build-tools]
     cache: false # the newest nightly changes without any file changing
