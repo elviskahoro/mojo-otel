@@ -614,7 +614,7 @@ struct PrometheusReceiver(Receiver):
                 )
             var path = sc.str_("metrics_path", "/metrics")
             if not path.startswith("/"):
-                path = "/" + String(path)
+                path = String("/", path)
             var tls = sc.get("tls_config")
             var secs = (timeout + 999) // 1000
             if secs < 1:
