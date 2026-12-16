@@ -72,6 +72,8 @@ def expand_braces(pat: String) -> List[String]:
     var start = open + 1
     commas.append(close)
     for k in range(len(commas)):
+        if len(out) >= MAX_BRACE_ALTS:
+            break  # SEC-106: stop before recursing, else the cost stays 2^k
         var alt = sub(pat, start, commas[k])
         start = commas[k] + 1
         var rest = expand_braces(pre + alt + post)
