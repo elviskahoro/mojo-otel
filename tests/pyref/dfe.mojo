@@ -19,7 +19,10 @@ def dfe_up(name: String, port: Int) raises:
         + ".pid"
     )
     for _i in range(100):
-        if sh("bash -c 'exec 3<>/dev/tcp/127.0.0.1/" + String(port) + "' 2>/dev/null") == 0:
+        if (
+            sh("bash -c 'exec 3<>/dev/tcp/127.0.0.1/" + String(port) + "' 2>/dev/null")
+            == 0
+        ):
             return
         sleep_ms(100)
     raise Error("df_engine did not start; see /tmp/dfe_" + name + ".log")
