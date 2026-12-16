@@ -25,6 +25,7 @@ from mojo_otel.sdk.metrics import (
 from mojo_otel.sdk.trace import Span, SpanGroup, SpanKind
 from mojo_otel.sdk.tracer import SpanExporter, SpanLimits, TracerProvider
 from mojo_otel.sdk.types import AnyValue, KeyValue, LogRecord, Resource, Scope, LogGroup
+from tests.pyref.dfe import dfe_down, dfe_up
 from tests.pyref.harness import check, sh, sleep_ms
 
 comptime PORT = 14427
@@ -112,8 +113,7 @@ def logs_part() raises -> String:
 
 def traces_part() raises -> String:
     var ex = OtapTraceExporter(
-        "127.0.0.1", PORT, res("traces-a", True), batch_size=1000
-    )
+        "127.0.0.1", PORT, res("traces-a", True), batch_size=1000, dict_parent_span_id=False)
     var g1 = ex.add_group(res("traces-b"), scope("lib.b", "2", True))
     var g2 = ex.add_group(res("traces-a", True), scope("lib.c", "3", True))
     var exp = String()
@@ -167,7 +167,7 @@ def sdk_traces_part() raises -> String:
     var r = res("sdk-traces")
     var seen = ArcPointer(List[Span]())
     var provider = TracerProvider(
-        SpanTee(OtapTraceExporter("127.0.0.1", PORT, r), seen),
+        SpanTee(OtapTraceExporter("127.0.0.1", PORT, r, dict_parent_span_id=False), seen),
         limits=SpanLimits(max_attributes=1, max_events=1, max_links=1),
         batch_size=100,
     )
@@ -200,7 +200,7 @@ def sdk_traces_part() raises -> String:
 
 
 def split_part() raises:
-    var ex = OtapTraceExporter("127.0.0.1", PORT, res("split"), batch_size=100000)
+    var ex = OtapTraceExporter("127.0.0.1", PORT, res("split"), batch_size=100000, dict_parent_span_id=False)
     for i in range(70000):
         ex.emit(mk_span(i))
     ex.shutdown()
@@ -296,19 +296,7 @@ def sdk_metrics_part() raises -> String:
 
 
 def main() raises:
-    check(sh("bash scripts/fetch_otelcol.sh") == 0, "fetch collector")
-    _ = sh("rm -f /tmp/otelcol_scopes_*.jsonl /tmp/otelcol_scopes_exp_*")
-    _ = sh(
-        "build/otelcol/otelcol-contrib --config tests/pyref/otelcol_scopes.yaml >"
-        " /tmp/otelcol_scopes.log 2>&1 & echo $! > /tmp/otelcol_scopes.pid"
-    )
-    var up = False
-    for _i in range(100):
-        if sh("grep -q 'Everything is ready' /tmp/otelcol_scopes.log") == 0:
-            up = True
-            break
-        sleep_ms(100)
-    check(up, "collector did not start; see /tmp/otelcol_scopes.log")
+    dfe_up("scopes", 14427)
     try:
         var el = logs_part()
         var et = traces_part()
@@ -320,10 +308,13 @@ def main() raises:
         put("/tmp/otelcol_scopes_exp_traces.jsonl", et)
         put("/tmp/otelcol_scopes_exp_metrics.jsonl", em)
     except e:
-        _ = sh("kill $(cat /tmp/otelcol_scopes.pid) 2>/dev/null")
+        dfe_down("scopes")
         raise e^
     sleep_ms(2000)
+    _ = sh("cat /tmp/dfe_scopes_logs_*.jsonl > /tmp/otelcol_scopes_logs.jsonl")
+    _ = sh("cat /tmp/dfe_scopes_traces_*.jsonl > /tmp/otelcol_scopes_traces.jsonl")
+    _ = sh("cat /tmp/dfe_scopes_metrics_*.jsonl > /tmp/otelcol_scopes_metrics.jsonl")
     var rc = sh("pixi run python3 -I tests/pyref/check_scopes_collector.py")
-    _ = sh("kill $(cat /tmp/otelcol_scopes.pid) 2>/dev/null")
-    check(rc == 0, "collector output mismatch; see /tmp/otelcol_scopes.log")
+    dfe_down("scopes")
+    check(rc == 0, "engine output mismatch; see /tmp/dfe_scopes.log")
     print("E2E-SCOPES-001 ok")

@@ -3,23 +3,12 @@ decoded by the real OpenTelemetry Collector (otelarrow receiver)."""
 
 from mojo_otel.otap.exporter import OtapLogExporter
 from mojo_otel.sdk.types import AnyValue, KeyValue, LogRecord, Resource
+from tests.pyref.dfe import dfe_down, dfe_up
 from tests.pyref.harness import check, sh, sleep_ms
 
 
 def main() raises:
-    check(sh("bash scripts/fetch_otelcol.sh") == 0, "fetch collector")
-    _ = sh("rm -f /tmp/otelcol_gzip_otap.jsonl")
-    _ = sh(
-        "build/otelcol/otelcol-contrib --config tests/pyref/otelcol_gzip.yaml >"
-        " /tmp/otelcol_gzip.log 2>&1 & echo $! > /tmp/otelcol_gzip.pid"
-    )
-    var up = False
-    for _i in range(100):
-        if sh("grep -q 'Everything is ready' /tmp/otelcol_gzip.log") == 0:
-            up = True
-            break
-        sleep_ms(100)
-    check(up, "collector did not start; see /tmp/otelcol_gzip.log")
+    dfe_up("gzip", 14417)
     var res = Resource()
     res.attributes.append(KeyValue("service.name", AnyValue("mojo-demo")))
     var ex = OtapLogExporter("127.0.0.1", 14417, res, batch_size=4, compression="gzip")
@@ -39,10 +28,11 @@ def main() raises:
     ex.shutdown()
     var good = ex.exported == 10 and ex.dropped == 0 and ex.reconnects == 0
     sleep_ms(1500)
+    _ = sh("cat /tmp/dfe_gzip_logs_*.jsonl > /tmp/otelcol_gzip_otap.jsonl")
     var rc = sh(
         "python3 -I tests/pyref/check_collector_out.py /tmp/otelcol_gzip_otap.jsonl 10"
     )
-    _ = sh("kill $(cat /tmp/otelcol_gzip.pid) 2>/dev/null")
+    dfe_down("gzip")
     check(good, "exporter counters")
-    check(rc == 0, "collector output mismatch; see /tmp/otelcol_gzip.log")
+    check(rc == 0, "engine output mismatch; see /tmp/dfe_gzip.log")
     print("E2E-GZ-001 ok")
