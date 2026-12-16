@@ -160,4 +160,3 @@ def main() raises:
     )
     finish("traces", 10000, 2)
     print("OTAP-DELIVERY-011 ok")
-

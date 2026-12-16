@@ -35,10 +35,7 @@ def schedule_chaos(kill_ms: Int, down_ms: Int, grace_ms: Int = 100):
             + String(Float64(grace_ms) / 1000.0)
             + "; kill -KILL $(cat /tmp/dfe_delivery.pid) 2>/dev/null; "
         )
-    s += (
-        "while kill -0 $(cat /tmp/dfe_delivery.pid) 2>/dev/null; do sleep 0.05;"
-        " done; "
-    )
+    s += "while kill -0 $(cat /tmp/dfe_delivery.pid) 2>/dev/null; do sleep 0.05; done; "
     s += "sleep " + String(Float64(down_ms) / 1000.0) + "; exec " + CMD
     s += " > /tmp/dfe_delivery2.log 2>&1' > /dev/null 2>&1 &"
     _ = sh(s)
