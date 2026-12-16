@@ -9,7 +9,7 @@ from tests.pyref.harness import check, sh, sleep_ms
 
 def main() raises:
     dfe_up("telemetry", 14387)
-    var t = Telemetry("127.0.0.1", 14387, "tel-demo", dict_parent_span_id=False)
+    var t = Telemetry("127.0.0.1", 14387, "tel-demo")
     t.logger.info("hello from telemetry")
     var tr = t.tracer("tel-test")
     var span = tr.start_span("work")

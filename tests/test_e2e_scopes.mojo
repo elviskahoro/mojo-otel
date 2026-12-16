@@ -113,7 +113,7 @@ def logs_part() raises -> String:
 
 def traces_part() raises -> String:
     var ex = OtapTraceExporter(
-        "127.0.0.1", PORT, res("traces-a", True), batch_size=1000, dict_parent_span_id=False)
+        "127.0.0.1", PORT, res("traces-a", True), batch_size=1000)
     var g1 = ex.add_group(res("traces-b"), scope("lib.b", "2", True))
     var g2 = ex.add_group(res("traces-a", True), scope("lib.c", "3", True))
     var exp = String()
@@ -167,7 +167,7 @@ def sdk_traces_part() raises -> String:
     var r = res("sdk-traces")
     var seen = ArcPointer(List[Span]())
     var provider = TracerProvider(
-        SpanTee(OtapTraceExporter("127.0.0.1", PORT, r, dict_parent_span_id=False), seen),
+        SpanTee(OtapTraceExporter("127.0.0.1", PORT, r), seen),
         limits=SpanLimits(max_attributes=1, max_events=1, max_links=1),
         batch_size=100,
     )
@@ -200,7 +200,7 @@ def sdk_traces_part() raises -> String:
 
 
 def split_part() raises:
-    var ex = OtapTraceExporter("127.0.0.1", PORT, res("split"), batch_size=100000, dict_parent_span_id=False)
+    var ex = OtapTraceExporter("127.0.0.1", PORT, res("split"), batch_size=100000)
     for i in range(70000):
         ex.emit(mk_span(i))
     ex.shutdown()

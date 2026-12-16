@@ -33,7 +33,7 @@ def main() raises:
     var res = Resource()
     res.attributes.append(KeyValue("service.name", AnyValue("views-e2e")))
     var tp = TracerProvider(
-        OtapTraceExporter("127.0.0.1", 14457, res, dict_parent_span_id=False), UInt64(11), batch_size=8
+        OtapTraceExporter("127.0.0.1", 14457, res), UInt64(11), batch_size=8
     )
     var tr = tp.tracer("e2e")
 

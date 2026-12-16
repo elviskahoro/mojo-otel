@@ -23,7 +23,7 @@ def main() raises:
     for i in range(600):
         lx.emit(dict_log(i))
     lx.shutdown()
-    var tx = OtapTraceExporter("127.0.0.1", 14407, res, batch_size=20, dict_parent_span_id=False)
+    var tx = OtapTraceExporter("127.0.0.1", 14407, res, batch_size=20)
     for i in range(600):
         tx.emit(dict_span(i))
     tx.shutdown()

@@ -179,7 +179,6 @@ def main() raises:
         max_inflight=8,
         max_retries=200,
         backoff_max_us=100000,
-        dict_parent_span_id=False,
     )
     fill_traces(tr, 10000)
     tr.shutdown()

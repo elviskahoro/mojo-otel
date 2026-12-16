@@ -18,7 +18,7 @@ def main() raises:
     var res = Resource()
     res.attributes.append(KeyValue("service.name", AnyValue("tracer-e2e")))
     var t0 = now_unix_nano()
-    var ex = OtapTraceExporter("127.0.0.1", 14367, res, dict_parent_span_id=False)
+    var ex = OtapTraceExporter("127.0.0.1", 14367, res)
     var provider = TracerProvider(ex^, batch_size=4)
     var tracer = provider.tracer("e2e")
 

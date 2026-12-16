@@ -10,26 +10,12 @@ from mojo_otel.otap.metric_exporter import OtapMetricExporter
 from mojo_otel.otap.trace_exporter import OtapTraceExporter
 from mojo_otel.sdk.types import AnyValue, KeyValue, Resource
 from tests.pyref.idict_data import idict_log, idict_metric, idict_span
+from tests.pyref.dfe import dfe_down, dfe_up
 from tests.pyref.harness import check, sh, sleep_ms
 
 
 def main() raises:
-    check(sh("bash scripts/fetch_otelcol.sh") == 0, "fetch collector")
-    _ = sh(
-        "rm -f /tmp/otelcol_idict_logs.jsonl /tmp/otelcol_idict_traces.jsonl"
-        " /tmp/otelcol_idict_metrics.jsonl"
-    )
-    _ = sh(
-        "build/otelcol/otelcol-contrib --config tests/pyref/otelcol_idict.yaml >"
-        " /tmp/otelcol_idict.log 2>&1 & echo $! > /tmp/otelcol_idict.pid"
-    )
-    var up = False
-    for _i in range(100):
-        if sh("grep -q 'Everything is ready' /tmp/otelcol_idict.log") == 0:
-            up = True
-            break
-        sleep_ms(100)
-    check(up, "collector did not start; see /tmp/otelcol_idict.log")
+    dfe_up("idict", 14437)
     var res = Resource()
     res.attributes.append(KeyValue("service.name", AnyValue("mojo-idict")))
 
@@ -51,9 +37,12 @@ def main() raises:
     good = good and mx.exported == 600 and mx.dropped == 0 and mx.reconnects == 0
     var resets = lx.src.encoder.logs.resets
     sleep_ms(2000)
+    _ = sh("cat /tmp/dfe_idict_logs_*.jsonl > /tmp/otelcol_idict_logs.jsonl")
+    _ = sh("cat /tmp/dfe_idict_traces_*.jsonl > /tmp/otelcol_idict_traces.jsonl")
+    _ = sh("cat /tmp/dfe_idict_metrics_*.jsonl > /tmp/otelcol_idict_metrics.jsonl")
     var rc = sh("python3 -I tests/pyref/check_idict_collector.py 600")
-    _ = sh("kill $(cat /tmp/otelcol_idict.pid) 2>/dev/null")
+    dfe_down("idict")
     check(good, "exporter counters")
     check(resets >= 1, "severity_number u8 -> u16 schema reset")
-    check(rc == 0, "collector output mismatch; see /tmp/otelcol_idict.log")
+    check(rc == 0, "engine output mismatch; see /tmp/dfe_idict.log")
     print("E2E-IDICT-001 ok")

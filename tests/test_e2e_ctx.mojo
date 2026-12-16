@@ -24,7 +24,7 @@ def parse(tracer: Tracer[OtapTraceExporter]) raises:
 
 def main() raises:
     dfe_up("ctx", 14447)
-    var t = Telemetry("127.0.0.1", 14447, "ctx-demo", background_interval_ms=200, dict_parent_span_id=False)
+    var t = Telemetry("127.0.0.1", 14447, "ctx-demo", background_interval_ms=200)
     var tr = t.tracer("ctx")
     t.logger.info("tick-flushed log")
     with tr.in_span("handle"):
