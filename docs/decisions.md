@@ -49,24 +49,21 @@ Newest Mojo, nightly 1.3 line (`mojo = "*"` on the max-nightly channel), pinned 
   order (exemplars are a set; verified against the Collector, which keeps row
   order).
 - `METRIC_ATTRS` (26) is implemented (`OtapMetricsEncoder.emit_metric_attrs`,
-  from `Metric.metadata`) but off by default: the Go otelarrow receiver
-  (`RelatedDataFrom`) fails the whole batch with an unknown payload type.
-  Re-tested live on contrib v0.167.0 (otel-arrow go v0.60.4): the receiver still
-  fails with `RelatedDataFrom ... unknown payload type`. `E2E-GAP-005`
-  (`tests/test_e2e_modelgaps.mojo`) is a tripwire that fails once a collector
-  accepts METRIC_ATTRS; then flip the default. Tracked upstream:
-  open-telemetry/otel-arrow#5005 (issue #4).
-  The Rust otap-dataflow receiver (`scripts/build_dfe.sh`, v0.70.0) accepts
-  METRIC_ATTRS and keeps `Metric.metadata`: `E2E-DFE-001`
-  (`tests/test_e2e_dfe_metric_attrs.mojo`). Open: with several tagged metrics it
-  returned 37 attributes for 7 tagged metrics (expected 1 each,
-  open-telemetry/otel-arrow#5159) and rejected our dictionary-encoded exemplar
-  `int_value` (OTAP spec 5.3.6 allows Dict(u8/u16); #5158). Both are fixed on
-  the fork branch `elviskahoro/otel-arrow@metrics-attrs-fixes` (what
-  `scripts/build_dfe.sh` builds): the Rust `PdataView` file exporter built views
-  over still delta-encoded ids (now decoded first, as the parquet exporter does),
-  and the exemplar `int_value` accessor accepts dictionaries. `E2E-DFE-001`
-  checks one `metadata` entry per metric with dictionaries on.
+  from `Metric.metadata`) and **on by default**: the Rust otap-dataflow engine
+  is the target receiver (decision on issue #4). The Go otelarrow receiver
+  (`RelatedDataFrom`) fails the whole batch with an unknown payload type
+  (re-tested on contrib v0.167.0 / otel-arrow go v0.60.4; upstream
+  open-telemetry/otel-arrow#5005), so set `emit_metric_attrs = False` when
+  sending to it. `E2E-GAP-005` (`tests/test_e2e_modelgaps.mojo`) stays as a
+  tripwire that fails once the Go receiver accepts it.
+- Rust receiver (`scripts/build_dfe.sh`): `E2E-DFE-001`
+  (`tests/test_e2e_dfe_metric_attrs.mojo`) checks one `metadata` entry per
+  metric with dictionaries on. Two upstream bugs were fixed on the fork branch
+  `elviskahoro/otel-arrow@metrics-attrs-fixes` (open-telemetry/otel-arrow#5160
+  fixes #5158 and #5159): the file exporter built views over still
+  delta-encoded ids (metadata duplicated across metrics), and the exemplar
+  `int_value` accessor rejected `Dict(u8/u16)` (spec 5.3.6 allows it). Until
+  #5160 is released, `build_dfe.sh` builds the fork.
 - Metric type codes follow pmetric (Gauge 1, Sum 2, Histogram 3,
   ExponentialHistogram 4, Summary 5). `flags` is null when 0.
 

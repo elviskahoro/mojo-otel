@@ -594,9 +594,9 @@ def test_negative_duration() raises:
 
 def test_metric_attrs_probe() raises:
     """E2E-GAP-005: tripwire for issue #4 (otel-arrow#5005). The real receiver
-    must still reject a batch carrying METRIC_ATTRS. When this fails because the
-    batch was accepted, flip the `emit_metric_attrs` default (and drop
-    strip_metrics)."""
+    must still reject a batch carrying METRIC_ATTRS (the encoder default is on for
+    the Rust target, so the Go-collector tests strip metadata). When this fails
+    because the batch was accepted, drop strip_metrics."""
     var r = Rng(4242)
     var mg = rand_metric_groups(r, 30)
     var tagged = 0
@@ -617,8 +617,8 @@ def test_metric_attrs_probe() raises:
     check(
         st.exported == 0 and st.dropped == 1,
         (
-            "the real receiver now ACCEPTS METRIC_ATTRS: enable emit_metric_attrs by"
-            " default (issue #4, otel-arrow#5005)"
+            "the Go receiver now ACCEPTS METRIC_ATTRS: drop strip_metrics and the"
+            " Go-specific handling (issue #4, otel-arrow#5005)"
         ),
     )
     print("E2E-GAP-005 ok: real otelarrow receiver still rejects METRIC_ATTRS")

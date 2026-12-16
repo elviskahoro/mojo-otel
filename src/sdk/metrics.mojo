@@ -233,7 +233,7 @@ struct Metric(Copyable, Movable):
     var exp_histogram_points: List[ExpHistogramDataPoint]
     var summary_points: List[SummaryDataPoint]
     # Metric-level attributes (OTLP `metadata`); encoded as METRIC_ATTRS only
-    # when OtapMetricsEncoder.emit_metric_attrs is set.
+    # unless OtapMetricsEncoder.emit_metric_attrs is False.
     var metadata: List[KeyValue]
     # Scope of the meter that made the metric; exporters group by
     # (resource, scope) when `has_scope` is set (else group 0).

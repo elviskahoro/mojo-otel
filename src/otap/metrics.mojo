@@ -16,9 +16,9 @@ Gauge and Sum share NUMBER_DATA_POINTS. Exemplar `parent_id` is quasi-delta
 encoded exactly as the receivers decode it (equality on int_value /
 double_value, spec 6.4.3). Rows are kept in data point order, so exemplars of
 one data point keep their input order (the spec's value sort is an
-optimisation only). METRIC_ATTRS is off by default
-(`emit_metric_attrs`) because the Go otelarrow receiver rejects that payload
-type.
+optimisation only). METRIC_ATTRS is on by default (`emit_metric_attrs`):
+the Rust otap-dataflow receiver is the target; the Go otelarrow receiver
+rejects that payload type, so set `emit_metric_attrs = False` for it.
 """
 
 from mojo_otel.arrow import *
@@ -450,8 +450,9 @@ struct OtapMetricsEncoder(Movable):
     var scope_attrs: Table
     var root: RootCols
     var next_batch_id: Int64
-    # Send Metric.metadata as METRIC_ATTRS (26). Off by default: the Go
-    # otelarrow receiver fails the whole batch on that payload type.
+    # Send Metric.metadata as METRIC_ATTRS (26). On by default (Rust
+    # otap-dataflow is the target). The Go otelarrow receiver fails the whole
+    # batch on that payload type: set False when sending to it.
     var emit_metric_attrs: Bool
 
     def __init__(out self):
@@ -475,7 +476,7 @@ struct OtapMetricsEncoder(Movable):
         self.scope_attrs = Table()
         self.root = RootCols()
         self.next_batch_id = 0
-        self.emit_metric_attrs = False
+        self.emit_metric_attrs = True
 
     def set_dictionaries(mut self, on: Bool):
         """Disable dictionary encoding (plain columns), e.g. as a size baseline."""
