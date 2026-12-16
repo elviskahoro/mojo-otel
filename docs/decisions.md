@@ -56,6 +56,20 @@ Newest Mojo, nightly 1.3 line (`mojo = "*"` on the max-nightly channel), pinned 
   (`tests/test_e2e_modelgaps.mojo`) is a tripwire that fails once a collector
   accepts METRIC_ATTRS; then flip the default. Tracked upstream:
   open-telemetry/otel-arrow#5005 (issue #4).
+  The Rust otap-dataflow receiver (`scripts/build_dfe.sh`, v0.70.0) accepts
+  METRIC_ATTRS and keeps `Metric.metadata`: `E2E-DFE-001`
+  (`tests/test_e2e_dfe_metric_attrs.mojo`). Open: with several tagged metrics it
+  returned 37 attributes for 7 tagged metrics (1, 6, 6, 6, 6, 6, 6; expected 1
+  each). That is exactly what joining the *raw* (still delta-encoded) values
+  gives: metric ids 0,1,1,1,1,1,1 against attribute parents 0,1,1,1,1,1,1. Filed
+  upstream as open-telemetry/otel-arrow#5159; suspect the Rust side (metrics `id` is
+  `DeltaRemapped` in `transport_optimize.rs` but `MetricAttrs` parents are only
+  materialised).
+- The Rust OTLP view reads exemplar `int_value` as a plain `Int64Array`
+  (`pdata/src/otlp/metrics/exemplar.rs`), so our spec-legal `Dict(u8/u16)`
+  exemplar `int_value` (OTAP spec 5.3.6) fails with `ColumnDataTypeMismatch`.
+  Filed upstream as open-telemetry/otel-arrow#5158.
+  `tests/test_e2e_dfe_metric_attrs.mojo` therefore disables dictionaries.
 - Metric type codes follow pmetric (Gauge 1, Sum 2, Histogram 3,
   ExponentialHistogram 4, Summary 5). `flags` is null when 0.
 

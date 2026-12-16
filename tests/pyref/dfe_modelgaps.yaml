@@ -1,0 +1,28 @@
+# Rust otap-dataflow engine config for the E2E-GAP OTAP tests: the OTAP receiver
+# on 15100 (replaces the Go otelarrow receiver, which rejects METRIC_ATTRS,
+# issue #4) writes OTLP JSONL per signal to /tmp/dfe_<signal>.jsonl.
+version: otel_dataflow/v1
+engine: {}
+groups:
+  default:
+    pipelines:
+      main:
+        policies:
+          channel_capacity:
+            control: { node: 100, pipeline: 100 }
+            pdata: 128
+        nodes:
+          receiver:
+            type: receiver:otap
+            config:
+              listening_addr: "127.0.0.1:15100"
+              response_stream_channel_size: 256
+          file:
+            type: exporter:file
+            config:
+              path: "/tmp/dfe_{signal}_{core_id}_{generation}.jsonl"
+              open_mode: truncate
+              durability: write
+        connections:
+          - from: receiver
+            to: file
