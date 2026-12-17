@@ -1,0 +1,47 @@
+{
+  "skills": {
+    "mojo-ci-sandbox": {
+      "commit": "18e669518cb2c4c48518bc034ce2761a6a29ef27",
+      "computedHash": "11d397622d1cdad265d6276b97a8074531dee06a3f7607f4d8162690ffdd5be5",
+      "skillPath": "skills/mojo-ci-sandbox/SKILL.md",
+      "source": "elviskahoro/mojo-skills",
+      "sourceType": "github"
+    },
+    "mojo-compile-time": {
+      "commit": "18e669518cb2c4c48518bc034ce2761a6a29ef27",
+      "computedHash": "d68122275461310911b23fa4f7ae8aa5aea4b86bf498c1b7b27533060a384d40",
+      "skillPath": "skills/mojo-compile-time/SKILL.md",
+      "source": "elviskahoro/mojo-skills",
+      "sourceType": "github"
+    },
+    "mojo-gotchas": {
+      "commit": "18e669518cb2c4c48518bc034ce2761a6a29ef27",
+      "computedHash": "e0f816f6c8e7b9c69ee4d92288258c5637c6210e120025a97d3cf291669e65bb",
+      "skillPath": "skills/mojo-gotchas/SKILL.md",
+      "source": "elviskahoro/mojo-skills",
+      "sourceType": "github"
+    },
+    "mojo-lifetimes-threads-ffi": {
+      "commit": "18e669518cb2c4c48518bc034ce2761a6a29ef27",
+      "computedHash": "8faa24101c2c1408cb729078ee4f983e233ae1d5f987d4eec00d31e105fcc8ca",
+      "skillPath": "skills/mojo-lifetimes-threads-ffi/SKILL.md",
+      "source": "elviskahoro/mojo-skills",
+      "sourceType": "github"
+    },
+    "mojo-port-from-go": {
+      "commit": "18e669518cb2c4c48518bc034ce2761a6a29ef27",
+      "computedHash": "24769521f38ac7af2150ef4818b6366984d5f1672f128d31c4aa35894f16f63a",
+      "skillPath": "skills/mojo-port-from-go/SKILL.md",
+      "source": "elviskahoro/mojo-skills",
+      "sourceType": "github"
+    },
+    "mojo-testing": {
+      "commit": "18e669518cb2c4c48518bc034ce2761a6a29ef27",
+      "computedHash": "3390ee947277a095c823e474558e0928d6b52bd1451e24434185bcf16f539b63",
+      "skillPath": "skills/mojo-testing/SKILL.md",
+      "source": "elviskahoro/mojo-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
