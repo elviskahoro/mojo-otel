@@ -16,7 +16,7 @@ mkdir -p "$dir"
 # Rebuild when the pinned branch/tag moved since the cached binary was built.
 want="$(git ls-remote "$repo" "$tag" 2>/dev/null | head -1 | cut -f1)"
 if [ -x "$dir/df_engine" ] && { [ -z "$want" ] || [ "$(cat "$dir/.sha" 2>/dev/null)" = "$want" ]; }; then exit 0; fi
-rm -rf "$dir/src" "$dir/df_engine"
+rm -f "$dir/df_engine"  # keep src/ (and its cargo target/) so rebuilds are incremental
 if ! command -v cargo >/dev/null 2>&1; then
   export PATH="$HOME/.cargo/bin:$PATH"
 fi
@@ -27,7 +27,10 @@ if ! command -v cargo >/dev/null 2>&1; then
   export PATH="$HOME/.pixi/bin:$PATH"
 fi
 src="$dir/src"
-if [ ! -d "$src/.git" ]; then
+if [ -d "$src/.git" ]; then
+  git -C "$src" fetch --depth 1 "$repo" "$tag"
+  git -C "$src" checkout -q --force FETCH_HEAD
+else
   git clone --depth 1 --branch "$tag" "$repo" "$src"
 fi
 (cd "$src/rust/otap-dataflow" && cargo build --release --bin df_engine)
