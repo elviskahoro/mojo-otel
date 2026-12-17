@@ -20,9 +20,7 @@ def main() raises:
     rb.attributes.append(KeyValue("service.name", AnyValue("mojo-b")))
     rb.attributes.append(KeyValue("r.ok", AnyValue(True)))
     rb.attributes.append(KeyValue("r.f", AnyValue(2.5)))
-    var ex = OtapTraceExporter(
-        "127.0.0.1", 14327, ra, batch_size=3
-    )
+    var ex = OtapTraceExporter("127.0.0.1", 14327, ra, batch_size=3)
     var gb = ex.add_group(rb, Scope("scope-b", "2.0"))
     for b in range(3):
         ex.emit(make_span(b * 3))

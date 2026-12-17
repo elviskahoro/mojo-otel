@@ -31,8 +31,7 @@ def main() raises:
     sleep_ms(1500)
     _ = sh("cat /tmp/dfe_stream_logs_*.jsonl > /tmp/dfe_stream_all.jsonl")
     var rc = sh(
-        "python3 -I tests/pyref/check_stream_collector.py"
-        " /tmp/dfe_stream_all.jsonl "
+        "python3 -I tests/pyref/check_stream_collector.py /tmp/dfe_stream_all.jsonl "
         + String(n)
     )
     dfe_down("stream")
