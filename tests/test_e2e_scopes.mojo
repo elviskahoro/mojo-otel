@@ -113,7 +113,8 @@ def logs_part() raises -> String:
 
 def traces_part() raises -> String:
     var ex = OtapTraceExporter(
-        "127.0.0.1", PORT, res("traces-a", True), batch_size=1000)
+        "127.0.0.1", PORT, res("traces-a", True), batch_size=1000
+    )
     var g1 = ex.add_group(res("traces-b"), scope("lib.b", "2", True))
     var g2 = ex.add_group(res("traces-a", True), scope("lib.c", "3", True))
     var exp = String()

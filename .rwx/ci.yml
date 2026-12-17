@@ -12,6 +12,15 @@ on:
   cli:
     init:
       commit-sha: ${{ event.git.sha }}
+  # Refresh the df_engine tool cache (48h TTL) on main so PR runs always read a warm one.
+  cache-rebuild:
+    target: [dfe-bin, pixi-install]
+    init:
+      commit-sha: ${{ event.git.sha }}
+
+# Tool caches are writable only from runs the vault is unlocked for (main only).
+tool-cache:
+  vault: mojo-otel-main
 
 base:
   image: ubuntu:26.04
@@ -19,7 +28,7 @@ base:
 
 tasks:
   - key: code
-    call: git/clone 2.4.1
+    call: git/clone 2.4.2
     with:
       repository: https://github.com/elviskahoro/mojo-otel.git
       ref: ${{ init.commit-sha }}
@@ -44,10 +53,31 @@ tasks:
   - key: pixi-install
     use: [code, pixi]
     filter: [pixi.toml, pixi.lock]
+    tool-cache: ci-pixi-install
     run: pixi install --locked
+  # df_engine (Rust otap-dataflow, ~8 min cold) is built once here, not per test shard.
+  # dfe-rev is uncached so the fork branch moving changes dfe's env -> cache miss; the
+  # tool cache then replays on the previous cargo target/, making that rebuild incremental.
+  - key: dfe-rev
+    cache: false
+    run: |
+      repo=https://github.com/elviskahoro/otel-arrow.git
+      git ls-remote "$repo" metrics-attrs-fixes | cut -f1 | tee "$RWX_VALUES/sha"
+  - key: dfe
+    use: [code, pixi, build-tools, dfe-rev]
+    tool-cache: ci-dfe
+    timeout: 30m
+    env:
+      DFE_REV: ${{ tasks.dfe-rev.values.sha }}
+    run: bash scripts/build_dfe.sh
+  # Slim the output handed to the test shards: drop the cargo target/ and source
+  # checkout (kept only inside dfe, where the tool cache snapshots them).
+  - key: dfe-bin
+    use: dfe
+    run: rm -rf build/dfe/src
   # Sharded: the suite is ~60 files and exceeded a single task's time limit.
   - key: test
-    use: [code, pixi, build-tools, pixi-install]
+    use: [code, pixi, build-tools, pixi-install, dfe-bin]
     parallel: 6
     timeout: 25m
     run: pixi run test
