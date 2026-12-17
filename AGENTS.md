@@ -20,3 +20,32 @@ rwx sandbox exec -- pixi run -e python314 build-python-ext build/python_ext
   `rwx sandbox background logs --key <k> --follow`; stop with
   `rwx sandbox background stop --key <k>` and `rwx sandbox stop`.
 - See the "Develop" section of `README.md` for worktree and test conventions.
+
+## Mojo skills
+
+Installed in `.agents/skills/` (from `elviskahoro/mojo-skills`). Read the
+relevant one before touching Mojo code:
+
+- `mojo-gotchas`
+- `mojo-lifetimes-threads-ffi`
+- `mojo-testing`
+- `mojo-compile-time`
+- `mojo-ci-sandbox`
+- `mojo-port-from-go`
+
+**Contributing back.** If you learn something durable and non-obvious about
+Mojo (a compiler/JIT quirk, crash, lifetime bug, CI gotcha, test-runner trick)
+that the skills don't cover or get wrong, file an issue at
+https://github.com/elviskahoro/mojo-skills/issues with
+`gh issue create -R elviskahoro/mojo-skills`. Search existing issues first to
+avoid duplicates. Include:
+
+- Title: `[skill-name] short summary` (or `[new-skill]`)
+- Symptom, cause, and fix/snippet
+- Mojo version
+- Which skill it belongs in
+
+Never include secrets, private repo code, or personal details.
+
+**Refresh skills** with `npx skills update` (or re-run
+`npx skills add elviskahoro/mojo-skills -y`).
