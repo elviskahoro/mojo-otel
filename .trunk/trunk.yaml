@@ -10,6 +10,11 @@ lint:
   definitions:
     - name: mojo-check
       environment:
+        # Trunk runs linters with a scrubbed env; pixi's mojo needs these to find the stdlib.
+        - name: MODULAR_HOME
+          value: "${env.MODULAR_HOME}"
+        - name: CONDA_PREFIX
+          value: "${env.CONDA_PREFIX}"
         # Library files with relative imports can't compile standalone; check
         # entry points and expose src/ as the `mojo_otel` package.
         - name: MOJO_CHECK_ENTRYPOINTS
