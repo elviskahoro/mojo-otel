@@ -22,6 +22,8 @@ test = "bash scripts/test.sh"
 format = "find . -name '*.mojo' -not -path './build/*' -not -path './.pixi/*' -print0 | xargs -0 mojo format -l 88"
 format-check = "bash scripts/format_check.sh"
 boundaries = "python scripts/mojo_boundaries.py check"
+# Type-check via the mojo-check Trunk plugin (needs `trunk` on PATH).
+typecheck = "trunk check --all --filter=mojo-check"
 
 [pypi-dependencies]
 opentelemetry-proto = ">=1.45.3, <2"
