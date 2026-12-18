@@ -28,7 +28,6 @@ tasks:
       repository: https://github.com/elviskahoro/mojo-otel.git
       ref: ${{ init.commit-sha }}
       fetch-full-depth: true
-      github-token: ${{ github.token }}
   - key: pixi
     run: |
       # Same pinned, SHA-256-verified pixi as ci.yml.
