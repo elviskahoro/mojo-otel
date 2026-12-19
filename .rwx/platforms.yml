@@ -46,9 +46,27 @@ tasks:
     use: [code, pixi]
     filter: [pixi.toml, pixi.lock]
     run: pixi install --locked
+  # df_engine (Rust otap-dataflow, ~8+ min cold, longer on arm64) is built once here,
+  # not per test shard: built inside a shard it blows the 600 s per-file test
+  # timeout and fails test_e2e_* (issue #92). Mirrors .rwx/ci.yml.
+  - key: dfe-rev
+    cache: false
+    run: |
+      repo=https://github.com/elviskahoro/otel-arrow.git
+      git ls-remote "$repo" metrics-attrs-fixes | cut -f1 | tee "$RWX_VALUES/sha"
+  - key: dfe
+    use: [code, pixi, build-tools, dfe-rev]
+    tool-cache: platforms-dfe
+    timeout: 30m
+    env:
+      DFE_REV: ${{ tasks.dfe-rev.values.sha }}
+    run: bash scripts/build_dfe.sh
+  - key: dfe-bin
+    use: dfe
+    run: rm -rf build/dfe/src
   # Sharded: the suite is ~60 files and exceeded a single task's time limit.
   - key: test
-    use: [code, pixi, build-tools, pixi-install]
+    use: [code, pixi, build-tools, pixi-install, dfe-bin]
     parallel: 6
     timeout: 25m
     run: pixi run test
