@@ -6,20 +6,39 @@ on:
   github:
     pull_request:
       init:
+        pr-number: ${{ event.github.pull_request.number }}
         commit-sha: ${{ event.git.sha }}
         publish: 'false'
         release-tag: ''
     push:
       init:
+        pr-number: ''
         commit-sha: ${{ event.git.sha }}
         publish: 'true'
         release-tag: ''
       if: ${{ event.git.branch == 'main' }}
-  cli:
+  cache-rebuild:
+    target: [pixi-install]
     init:
       commit-sha: ${{ event.git.sha }}
       publish: 'false'
       release-tag: ''
+      pr-number: ''
+  cli:
+    init:
+      pr-number: ''
+      commit-sha: ${{ event.git.sha }}
+      publish: 'false'
+      release-tag: ''
+
+tool-cache:
+  vault: mojo-otel-main
+
+concurrency-pools:
+  - id: elviskahoro/mojo-otel:python-ext-pr-${{ init.pr-number }}
+    if: ${{ init.pr-number != '' }}
+    capacity: 1
+    on-overflow: cancel-running
 
 base:
   image: ubuntu:26.04
@@ -28,7 +47,7 @@ base:
 
 tasks:
   - key: code
-    call: git/clone 2.4.1
+    call: git/clone 2.4.2
     with:
       repository: https://github.com/elviskahoro/mojo-otel.git
       ref: ${{ init.commit-sha }}
@@ -53,9 +72,12 @@ tasks:
   - key: pixi-install
     use: [code, pixi]
     filter: [pixi.toml, pixi.lock]
+    tool-cache: pyext-pixi-install
     run: pixi install --locked -e python314
   - key: build
     use: [code, pixi, build-tools, pixi-install]
+    # Docs/tests/CI-only changes keep the 60m build cached.
+    filter: [src, scripts/build_python_ext.sh, scripts/make_wheel.py, pixi.toml, pixi.lock]
     timeout: 60m
     run: |
       pixi run -e python314 build-python-ext build/python_ext

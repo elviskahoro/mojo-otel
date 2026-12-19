@@ -21,6 +21,12 @@ rwx sandbox exec -- pixi run -e python314 build-python-ext build/python_ext
   `rwx sandbox background stop --key <k>` and `rwx sandbox stop`.
 - See the "Develop" section of `README.md` for worktree and test conventions.
 
+## RWX skills
+
+Installed in `.agents/skills/` (from `rwx-cloud/skills`): `rwx`, `migrate-from-gha`,
+`review-gha-migration`. Read `rwx` before editing anything in `.rwx/`; run
+`rwx lint` on every change.
+
 ## Mojo skills
 
 Installed in `.agents/skills/` (from `elviskahoro/mojo-skills`). Read the

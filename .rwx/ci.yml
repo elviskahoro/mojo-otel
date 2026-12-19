@@ -4,23 +4,33 @@ on:
   github:
     push:
       init:
+        pr-number: ''
         commit-sha: ${{ event.git.sha }}
       if: ${{ event.git.branch == 'main' }}
     pull_request:
       init:
+        pr-number: ${{ event.github.pull_request.number }}
         commit-sha: ${{ event.git.sha }}
   cli:
     init:
+      pr-number: ''
       commit-sha: ${{ event.git.sha }}
   # Refresh the df_engine tool cache (48h TTL) on main so PR runs always read a warm one.
   cache-rebuild:
     target: [dfe-bin, pixi-install]
     init:
+      pr-number: ''
       commit-sha: ${{ event.git.sha }}
 
 # Tool caches are writable only from runs the vault is unlocked for (main only).
 tool-cache:
   vault: mojo-otel-main
+
+concurrency-pools:
+  - id: elviskahoro/mojo-otel:ci-pr-${{ init.pr-number }}
+    if: ${{ init.pr-number != '' }}
+    capacity: 1
+    on-overflow: cancel-running
 
 base:
   image: ubuntu:26.04
@@ -49,7 +59,7 @@ tasks:
   - key: build-tools
     run: |
       sudo apt-get update -qq
-      sudo apt-get install -y -qq build-essential git
+      sudo apt-get install -y -qq build-essential git unzip
   - key: pixi-install
     use: [code, pixi]
     filter: [pixi.toml, pixi.lock]
