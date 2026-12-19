@@ -4,18 +4,34 @@ on:
   github:
     push:
       init:
+        pr-number: ''
         commit-sha: ${{ event.git.sha }}
         event-type: push
       if: ${{ event.git.branch == 'main' }}
     pull_request:
       init:
+        pr-number: ${{ event.github.pull_request.number }}
         commit-sha: ${{ event.git.sha }}
         base-sha: ${{ event.github.pull_request.pull_request.base.sha }}
         event-type: pull_request
-  cli:
+  cache-rebuild:
+    target: [pixi-install]
     init:
       commit-sha: ${{ event.git.sha }}
       event-type: push
+      base-sha: ''
+      pr-number: ''
+  cli:
+    init:
+      pr-number: ''
+      commit-sha: ${{ event.git.sha }}
+      event-type: push
+
+concurrency-pools:
+  - id: elviskahoro/mojo-otel:mojo-check-pr-${{ init.pr-number }}
+    if: ${{ init.pr-number != '' }}
+    capacity: 1
+    on-overflow: cancel-running
 
 base:
   image: ubuntu:26.04

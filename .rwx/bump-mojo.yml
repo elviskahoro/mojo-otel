@@ -17,7 +17,7 @@ base:
 
 tasks:
   - key: code
-    call: git/clone 2.4.1
+    call: git/clone 2.4.2
     with:
       repository: https://github.com/elviskahoro/mojo-otel.git
       ref: ${{ init.commit-sha }}
@@ -39,7 +39,7 @@ tasks:
   - key: build-tools
     run: |
       sudo apt-get update -qq
-      sudo apt-get install -y -qq build-essential git
+      sudo apt-get install -y -qq build-essential git unzip
   - key: bump
     use: [code, pixi, build-tools]
     cache: false # the newest nightly changes without any file changing

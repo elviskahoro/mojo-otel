@@ -1,5 +1,12 @@
 {
   "skills": {
+    "migrate-from-gha": {
+      "commit": "2dea0e98e191ad2ee6b9b276669cec40fd734452",
+      "computedHash": "5ed703ffab53e2b26eae09c58a87c82a490ea9ab50c02afb3709090272cf95b1",
+      "skillPath": "plugins/rwx/skills/migrate-from-gha/SKILL.md",
+      "source": "rwx-cloud/skills",
+      "sourceType": "github"
+    },
     "mojo-ci-sandbox": {
       "commit": "18e669518cb2c4c48518bc034ce2761a6a29ef27",
       "computedHash": "11d397622d1cdad265d6276b97a8074531dee06a3f7607f4d8162690ffdd5be5",
@@ -40,6 +47,20 @@
       "computedHash": "3390ee947277a095c823e474558e0928d6b52bd1451e24434185bcf16f539b63",
       "skillPath": "skills/mojo-testing/SKILL.md",
       "source": "elviskahoro/mojo-skills",
+      "sourceType": "github"
+    },
+    "review-gha-migration": {
+      "commit": "2dea0e98e191ad2ee6b9b276669cec40fd734452",
+      "computedHash": "a8e1388125ff02476149b73c767eaccb35941479f89bb6a222ed64d552511744",
+      "skillPath": "plugins/rwx/skills/review-gha-migration/SKILL.md",
+      "source": "rwx-cloud/skills",
+      "sourceType": "github"
+    },
+    "rwx": {
+      "commit": "2dea0e98e191ad2ee6b9b276669cec40fd734452",
+      "computedHash": "e6087fac23576c534c48f66ff161fc15e44bafc94984cfaa42567e11805e523d",
+      "skillPath": "plugins/rwx/skills/rwx/SKILL.md",
+      "source": "rwx-cloud/skills",
       "sourceType": "github"
     }
   },
