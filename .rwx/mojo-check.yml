@@ -27,9 +27,6 @@ on:
       commit-sha: ${{ event.git.sha }}
       event-type: push
 
-tool-cache:
-  vault: mojo-otel-main
-
 concurrency-pools:
   - id: elviskahoro/mojo-otel:mojo-check-pr-${{ init.pr-number }}
     if: ${{ init.pr-number != '' }}
@@ -74,7 +71,6 @@ tasks:
   - key: pixi-install
     use: [code, pixi]
     filter: [pixi.toml, pixi.lock]
-    tool-cache: mojo-check-pixi-install
     run: pixi install --locked
   - key: mojo-check-pr
     use: [code, pixi-install, trunk-install]
