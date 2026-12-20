@@ -1,10 +1,11 @@
 """E2E-GAP-001..004: SDK model gaps against the REAL OpenTelemetry Collector
-(tests/pyref/otelcol_modelgaps.yaml, ports 15100-15103).
+(tests/pyref/otelcol_modelgaps.yaml, ports 15101-15103) and the REAL Rust
+otap-dataflow engine (tests/pyref/dfe_modelgaps.yaml, port 15100) for OTAP.
 
 001  The real otlp receiver + file exporter: an absent, empty or all-zero trace /
      span / parent id (OTLP/JSON and protobuf) is written the same way (omitted),
      and our protobuf / JSON decoders normalise the same input to the same model.
-002  OUR OTAP encoders -> the real otelarrow receiver -> file exporter, read back
+002  OUR OTAP encoders -> the real Rust OTAP receiver (df_engine) -> file exporter, read back
      with our OTLP/JSON decoder: random models (event_name, log flags and dropped
      counts, absent ids, spans ending before they start, event / link dropped
      counts, histogram sum presence, exp-histogram zero_threshold, ...) arrive
@@ -23,6 +24,7 @@ from mojo_otel.collector.otlp_json_in import (
     decode_traces_json,
 )
 from mojo_otel.http.client import HttpClient
+from tests.pyref.dfe import dfe_down, dfe_up
 from mojo_otel.otap.decode import (
     OtapDecodeState,
     decode_logs,
@@ -115,25 +117,6 @@ struct _MetricSrc(Movable, OtapSource):
         return self.enc.encode_groups(self.batches[idx])
 
 
-struct _AttrMetricSrc(Movable, OtapSource):
-    """Metrics with `emit_metric_attrs` on (METRIC_ATTRS, payload 26)."""
-
-    var enc: OtapMetricsEncoder
-    var batches: List[List[MetricGroup]]
-
-    def __init__(out self):
-        self.enc = OtapMetricsEncoder()
-        self.enc.emit_metric_attrs = True
-        self.batches = List[List[MetricGroup]]()
-
-    def reset(mut self):
-        self.enc = OtapMetricsEncoder()
-        self.enc.emit_metric_attrs = True
-
-    def encode_batch(mut self, idx: Int) raises -> BatchArrowRecords:
-        return self.enc.encode_groups(self.batches[idx])
-
-
 def _richness(b: Int) -> Int:
     if b == 0:
         return 0
@@ -143,6 +126,15 @@ def _richness(b: Int) -> Int:
 def lines_of(path: String) -> List[String]:
     var out = List[String]()
     try:
+        if path.startswith("/tmp/dfe_modelgaps_"):
+            # the engine writes one file per core/generation: merge them
+            _ = sh(
+                "cat "
+                + String(path.removesuffix(".jsonl"))
+                + "_*.jsonl > "
+                + path
+                + " 2>/dev/null"
+            )
         var t = read_text(path)
         var parts = t.split("\n")
         # the last piece is empty, or a line still being written
@@ -404,19 +396,19 @@ def send_ours(mut c: HttpClient) raises:
     )
 
     var got_l = List[LogGroup]()
-    for t in wait_lines("/tmp/mg_logs_arrow.jsonl", nbatch):
+    for t in wait_lines("/tmp/dfe_modelgaps_logs.jsonl", nbatch):
         var gs = decode_logs_json(t)
         for g in range(len(gs)):
             got_l.append(gs[g].copy())
     diff("ours->real logs", canon_logs(sent_logs), canon_logs(got_l))
     var got_s = List[SpanGroup]()
-    for t in wait_lines("/tmp/mg_traces_arrow.jsonl", nbatch):
+    for t in wait_lines("/tmp/dfe_modelgaps_traces.jsonl", nbatch):
         var gs = decode_traces_json(t)
         for g in range(len(gs)):
             got_s.append(gs[g].copy())
     diff("ours->real traces", canon_spans(sent_spans), canon_spans(got_s))
     var got_m = List[MetricGroup]()
-    for t in wait_lines("/tmp/mg_metrics_arrow.jsonl", nbatch):
+    for t in wait_lines("/tmp/dfe_modelgaps_metrics.jsonl", nbatch):
         var gs = decode_metrics_json(t)
         for g in range(len(gs)):
             got_m.append(gs[g].copy())
@@ -427,7 +419,7 @@ def send_ours(mut c: HttpClient) raises:
     print(
         "E2E-GAP-002 ok:",
         nbatch,
-        "batches per signal through the real otelarrow receiver",
+        "batches per signal through the real Rust OTAP receiver",
     )
 
 
@@ -558,7 +550,7 @@ def test_negative_duration() raises:
     start_time and duration_time (an Int64 Duration); the real receiver computes
     end = start + duration with wrapping, so a negative duration restores the
     exact end. Nothing is clamped (docs/decisions.md)."""
-    var before = len(lines_of("/tmp/mg_traces_arrow.jsonl"))
+    var before = len(lines_of("/tmp/dfe_modelgaps_traces.jsonl"))
     var sp = TraceSpan("backwards", List[UInt8](), List[UInt8](), 1)
     sp.start_time_unix_nano = 2_000_000_000_000_000_100
     sp.end_time_unix_nano = 1_000_000_000_000_000_005
@@ -577,7 +569,7 @@ def test_negative_duration() raises:
     var st = OtapStream("127.0.0.1", 15100, TRACES_PATH)
     st.send_all(src, sizes)
     st.shutdown()
-    var ls = wait_lines("/tmp/mg_traces_arrow.jsonl", before + 1)
+    var ls = wait_lines("/tmp/dfe_modelgaps_traces.jsonl", before + 1)
     var got = decode_traces_json(ls[len(ls) - 1])
     diff("negative duration", canon_spans(gs), canon_spans(got))
     var found = False
@@ -586,46 +578,15 @@ def test_negative_duration() raises:
             found = True
             check(
                 got[0].spans[i].end_time_unix_nano == 1_000_000_000_000_000_005,
-                "end before start not preserved by the real receiver",
+                "end before start not preserved by the Rust receiver",
             )
     check(found, "span missing")
-    print("E2E-GAP-004 ok: end before start survives the real otelarrow receiver")
-
-
-def test_metric_attrs_probe() raises:
-    """E2E-GAP-005: tripwire for issue #4 (otel-arrow#5005). The real receiver
-    must still reject a batch carrying METRIC_ATTRS (the encoder default is on for
-    the Rust target, so the Go-collector tests strip metadata). When this fails
-    because the batch was accepted, drop strip_metrics."""
-    var r = Rng(4242)
-    var mg = rand_metric_groups(r, 30)
-    var tagged = 0
-    for g in range(len(mg)):
-        for m in range(len(mg[g].metrics)):
-            mg[g].metrics[m].metadata = List[KeyValue]()
-            mg[g].metrics[m].metadata.append(KeyValue("probe", AnyValue("1")))
-            tagged += 1
-    check(tagged > 0, "probe needs at least one metric")
-    var src = _AttrMetricSrc()
-    src.batches.append(mg^)
-    var st = OtapStream("127.0.0.1", 15100, METRICS_PATH)
-    st.max_retries = 1
-    var sizes = List[Int]()
-    sizes.append(1)
-    st.send_all(src, sizes)
-    st.shutdown()
-    check(
-        st.exported == 0 and st.dropped == 1,
-        (
-            "the Go receiver now ACCEPTS METRIC_ATTRS: drop strip_metrics and the"
-            " Go-specific handling (issue #4, otel-arrow#5005)"
-        ),
-    )
-    print("E2E-GAP-005 ok: real otelarrow receiver still rejects METRIC_ATTRS")
+    print("E2E-GAP-004 ok: end before start survives the real Rust OTAP receiver")
 
 
 def main() raises:
     check(sh("bash scripts/fetch_otelcol.sh") == 0, "fetch collector")
+    dfe_up("modelgaps", 15100)
     _ = sh("rm -f /tmp/mg_*.jsonl; rm -rf " + CAP + " && mkdir -p " + CAP)
     _ = sh(
         "mojo run -I build -I . tests/pyref/zstd_capture.mojo "
@@ -654,8 +615,8 @@ def main() raises:
         send_ours(c)
         test_real_exporter(c)
         test_negative_duration()
-        test_metric_attrs_probe()
     finally:
         c.close()
         _ = sh("kill $(cat /tmp/mg_col.pid) 2>/dev/null")
+        dfe_down("modelgaps")
         _ = sh("touch " + CAP + "/stop")

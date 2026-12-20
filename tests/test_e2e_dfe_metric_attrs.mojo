@@ -63,7 +63,7 @@ def test_metric_attrs_accepted() raises:
     )
     var seen = False
     for _ in range(100):
-        if sh("grep -q probe_val /tmp/dfe_metrics_*.jsonl 2>/dev/null") == 0:
+        if sh("grep -q probe_val /tmp/dfe_modelgaps_metrics_*.jsonl 2>/dev/null") == 0:
             seen = True
             break
         sleep_ms(100)
@@ -71,7 +71,7 @@ def test_metric_attrs_accepted() raises:
     # exactly one entry per tagged metric (otel-arrow#5159: duplicated across metrics)
     check(
         sh(
-            "test $(cat /tmp/dfe_metrics_*.jsonl | grep -o probe_val | wc -l) -eq "
+            "test $(cat /tmp/dfe_modelgaps_metrics_*.jsonl | grep -o probe_val | wc -l) -eq "
             + String(tagged)
         )
         == 0,
@@ -82,7 +82,7 @@ def test_metric_attrs_accepted() raises:
 
 def main() raises:
     check(sh("bash scripts/build_dfe.sh") == 0, "build df_engine")
-    _ = sh("rm -f /tmp/dfe_*.jsonl")
+    _ = sh("rm -f /tmp/dfe_modelgaps_*.jsonl")
     _ = sh(
         "build/dfe/df_engine --config tests/pyref/dfe_modelgaps.yaml >"
         " /tmp/dfe.log 2>&1 & echo $! > /tmp/dfe.pid"

@@ -1,13 +1,8 @@
-# E2E-GAP-*: ports 15100-15103.
-#  15100 otelarrow receiver -> file (what the real receiver makes of OUR OTAP)
+# E2E-GAP-*: ports 15101-15103 (15100 is the Rust engine, dfe_modelgaps.yaml).
 #  15102 otlp http receiver -> file (real file exporter output for OTLP input)
 #  15101 otlp http receiver -> otelarrow exporter -> 15103 (OUR decoder reads
 #        what the real Go encoder sends)
 receivers:
-  otelarrow:
-    protocols:
-      grpc:
-        endpoint: 127.0.0.1:15100
   otlp/http:
     protocols:
       http:
@@ -17,12 +12,6 @@ receivers:
       http:
         endpoint: 127.0.0.1:15101
 exporters:
-  file/logs_arrow:
-    path: /tmp/mg_logs_arrow.jsonl
-  file/traces_arrow:
-    path: /tmp/mg_traces_arrow.jsonl
-  file/metrics_arrow:
-    path: /tmp/mg_metrics_arrow.jsonl
   file/logs_http:
     path: /tmp/mg_logs_http.jsonl
   file/traces_http:
@@ -45,15 +34,6 @@ service:
     metrics:
       level: none
   pipelines:
-    logs/arrow:
-      receivers: [otelarrow]
-      exporters: [file/logs_arrow]
-    traces/arrow:
-      receivers: [otelarrow]
-      exporters: [file/traces_arrow]
-    metrics/arrow:
-      receivers: [otelarrow]
-      exporters: [file/metrics_arrow]
     logs/http:
       receivers: [otlp/http]
       exporters: [file/logs_http]
