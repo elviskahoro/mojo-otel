@@ -63,11 +63,11 @@ tasks:
   - key: trunk-install
     run: |
       set -euo pipefail
-      v="1.25.0"
+      v="1.31.0"
       [[ "$(uname -m)" == "x86_64" ]] || { echo "x86_64 only" >&2; exit 1; }
       a="$(mktemp)"; d="$(mktemp -d)"
       curl -fsSL "https://trunk.io/releases/${v}/trunk-${v}-linux-x86_64.tar.gz" -o "$a"
-      echo "3845ff76a70cebb10e61a267ff719ffdccfa3ef6d877d51870a2c62b79603ab9  $a" | sha256sum -c -
+      echo "905f0de67f5c16c6923e47ae4e5ecc5dc7e5bf0f966f3aa0d813e17eb7af68f5  $a" | sha256sum -c -
       tar -C "$d" -xzf "$a"
       mkdir -p "$HOME/.local/bin"
       install -m 755 "$(find "$d" -type f -name trunk -perm -u+x -print -quit)" "$HOME/.local/bin/trunk"
@@ -80,6 +80,16 @@ tasks:
   - key: mojo-check-pr
     tool-cache: mojo-otel-mojo-check-mojo-check-pr
     use: [code, pixi-install, trunk-install]
+    filter:
+      - .git
+      - .trunk
+      - "**/*.mojo"
+      - .gitmodules
+      - pixi.toml
+      - pixi.lock
+      - pyproject.toml
+      - uv.lock
+      - .pixi
     if: ${{ init.event-type == 'pull_request' }}
     timeout: 40m
     env:
@@ -91,6 +101,16 @@ tasks:
   - key: mojo-check-all
     tool-cache: mojo-otel-mojo-check-mojo-check-all
     use: [code, pixi-install, trunk-install]
+    filter:
+      - .git
+      - .trunk
+      - "**/*.mojo"
+      - .gitmodules
+      - pixi.toml
+      - pixi.lock
+      - pyproject.toml
+      - uv.lock
+      - .pixi
     if: ${{ init.event-type == 'push' }}
     timeout: 60m
     run: pixi run typecheck --ci < /dev/null
