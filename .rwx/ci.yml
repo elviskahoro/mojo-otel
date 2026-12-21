@@ -24,7 +24,7 @@ on:
 
 # Tool caches are writable only from runs the vault is unlocked for (main only).
 tool-cache:
-  vault: mojo-otel-main
+  vault: mojo-monorepo-main
 
 concurrency-pools:
   - id: elviskahoro/mojo-otel:ci-pr-${{ init.pr-number }}

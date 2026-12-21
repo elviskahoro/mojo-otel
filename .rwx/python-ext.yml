@@ -32,7 +32,7 @@ on:
       release-tag: ''
 
 tool-cache:
-  vault: mojo-otel-main
+  vault: mojo-monorepo-main
 
 concurrency-pools:
   - id: elviskahoro/mojo-otel:python-ext-pr-${{ init.pr-number }}
