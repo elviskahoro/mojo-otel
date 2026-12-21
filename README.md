@@ -58,6 +58,20 @@ Licensed under Apache-2.0 (see [LICENSE](LICENSE)).
 
 ## Use
 
+Install from the Modular community channel (recipe in
+[`recipes/mojo-otel/`](recipes/mojo-otel/recipe.yaml), pinned to stable
+Mojo 1.3):
+
+```toml
+channels = ["conda-forge", "https://conda.modular.com/max", "https://repo.prefix.dev/modular-community"]
+[dependencies]
+mojo-otel = "*"
+```
+
+Then add the installed package to your build's include path
+(`mojo build -I "$PREFIX/lib/mojo" ...`, or `-I .pixi/envs/default/lib/mojo`
+with pixi):
+
 ```mojo
 from mojo_otel.telemetry import Telemetry
 from mojo_otel.sdk.types import KeyValue
