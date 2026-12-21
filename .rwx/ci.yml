@@ -43,6 +43,7 @@ tasks:
       repository: https://github.com/elviskahoro/mojo-otel.git
       ref: ${{ init.commit-sha }}
   - key: pixi
+    tool-cache: mojo-otel-ci-pixi
     run: |
       # SEC-091: pinned pixi release tarball, SHA-256 verified (fails closed); no
       # unauthenticated install script. Update: gh api repos/prefix-dev/pixi/releases/tags/vX
@@ -57,6 +58,7 @@ tasks:
       tar xzf /tmp/pixi.tgz -C "$HOME/.pixi/bin" pixi
       echo "$HOME/.pixi/bin" >> "$RWX_ENV/PATH"
   - key: build-tools
+    tool-cache: mojo-otel-ci-build-tools
     run: |
       sudo apt-get update -qq
       sudo apt-get install -y -qq build-essential git unzip
@@ -87,21 +89,25 @@ tasks:
     run: rm -rf build/dfe/src
   # Sharded: the suite is ~60 files and exceeded a single task's time limit.
   - key: test
+    tool-cache: mojo-otel-ci-test
     use: [code, pixi, build-tools, pixi-install, dfe-bin]
     parallel: 6
     timeout: 25m
     run: pixi run test
   - key: empty-shard-guard
+    tool-cache: mojo-otel-ci-empty-shard-guard
     use: [code]
     run: bash scripts/test_empty_shard.sh
   # Formatting is enforced: `pixi run format` must leave the tree unchanged.
   - key: format-check
+    tool-cache: mojo-otel-ci-format-check
     use: [code, pixi, build-tools, pixi-install]
     timeout: 10m
     run: pixi run format-check
   # Module boundaries: imports between top-level packages must match
   # mojo-boundaries.toml. Regenerate with scripts/mojo_boundaries.py init.
   - key: boundaries
+    tool-cache: mojo-otel-ci-boundaries
     use: [code, pixi, pixi-install]
     timeout: 5m
     run: pixi run boundaries

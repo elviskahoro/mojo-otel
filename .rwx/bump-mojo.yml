@@ -15,6 +15,9 @@ base:
   image: ubuntu:26.04
   config: rwx/base 1.2.2
 
+tool-cache:
+  vault: mojo-monorepo-main
+
 tasks:
   - key: code
     call: git/clone 2.4.2
@@ -23,6 +26,7 @@ tasks:
       ref: ${{ init.commit-sha }}
       preserve-git-dir: true
   - key: pixi
+    tool-cache: mojo-otel-bump-mojo-pixi
     run: |
       # SEC-091: pinned pixi release tarball, SHA-256 verified (fails closed); no
       # unauthenticated install script. Update: gh api repos/prefix-dev/pixi/releases/tags/vX
@@ -37,10 +41,12 @@ tasks:
       tar xzf /tmp/pixi.tgz -C "$HOME/.pixi/bin" pixi
       echo "$HOME/.pixi/bin" >> "$RWX_ENV/PATH"
   - key: build-tools
+    tool-cache: mojo-otel-bump-mojo-build-tools
     run: |
       sudo apt-get update -qq
       sudo apt-get install -y -qq build-essential git unzip
   - key: bump
+    tool-cache: mojo-otel-bump-mojo-bump
     use: [code, pixi, build-tools]
     cache: false # the newest nightly changes without any file changing
     run: |

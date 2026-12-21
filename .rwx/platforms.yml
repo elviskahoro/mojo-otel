@@ -18,6 +18,9 @@ base:
   config: rwx/base 1.2.2
   arch: arm64
 
+tool-cache:
+  vault: mojo-monorepo-main
+
 tasks:
   - key: code
     call: git/clone 2.4.2
@@ -25,6 +28,7 @@ tasks:
       repository: https://github.com/elviskahoro/mojo-otel.git
       ref: ${{ init.commit-sha }}
   - key: pixi
+    tool-cache: mojo-otel-platforms-pixi
     run: |
       # SEC-091: pinned pixi release tarball, SHA-256 verified (fails closed); no
       # unauthenticated install script. Update: gh api repos/prefix-dev/pixi/releases/tags/vX
@@ -39,10 +43,12 @@ tasks:
       tar xzf /tmp/pixi.tgz -C "$HOME/.pixi/bin" pixi
       echo "$HOME/.pixi/bin" >> "$RWX_ENV/PATH"
   - key: build-tools
+    tool-cache: mojo-otel-platforms-build-tools
     run: |
       sudo apt-get update -qq
       sudo apt-get install -y -qq build-essential git unzip
   - key: pixi-install
+    tool-cache: mojo-otel-platforms-pixi-install
     use: [code, pixi]
     filter: [pixi.toml, pixi.lock]
     run: pixi install --locked
@@ -66,6 +72,7 @@ tasks:
     run: rm -rf build/dfe/src
   # Sharded: the suite is ~60 files and exceeded a single task's time limit.
   - key: test
+    tool-cache: mojo-otel-platforms-test
     use: [code, pixi, build-tools, pixi-install, dfe-bin]
     parallel: 6
     timeout: 25m

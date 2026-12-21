@@ -52,6 +52,7 @@ tasks:
       repository: https://github.com/elviskahoro/mojo-otel.git
       ref: ${{ init.commit-sha }}
   - key: pixi
+    tool-cache: mojo-otel-python-ext-arm64-pixi
     run: |
       # SEC-091: pinned pixi release tarball, SHA-256 verified (fails closed); no
       # unauthenticated install script. Update: gh api repos/prefix-dev/pixi/releases/tags/vX
@@ -66,6 +67,7 @@ tasks:
       tar xzf /tmp/pixi.tgz -C "$HOME/.pixi/bin" pixi
       echo "$HOME/.pixi/bin" >> "$RWX_ENV/PATH"
   - key: build-tools
+    tool-cache: mojo-otel-python-ext-arm64-build-tools
     run: |
       sudo apt-get update -qq
       sudo apt-get install -y -qq build-essential git unzip
@@ -75,6 +77,7 @@ tasks:
     tool-cache: pyext-arm64-pixi-install
     run: pixi install --locked -e python314
   - key: build
+    tool-cache: mojo-otel-python-ext-arm64-build
     use: [code, pixi, build-tools, pixi-install]
     # Docs/tests/CI-only changes keep the 60m build cached.
     filter: [src, scripts/build_python_ext.sh, scripts/make_wheel.py, pixi.toml, pixi.lock]
@@ -91,6 +94,7 @@ tasks:
       /tmp/aw/bin/auditwheel show dist/*.whl | grep -q 'platform tag: "manylinux_2_35_'
       cd dist && for f in *.whl; do sha256sum "$f" > "$f.sha256"; done
   - key: publish
+    tool-cache: mojo-otel-python-ext-arm64-publish
     use: [build, build-tools]
     if: ${{ init.publish == 'true' || init.release-tag != '' }}
     env:

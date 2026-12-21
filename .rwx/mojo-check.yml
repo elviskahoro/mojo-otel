@@ -48,6 +48,7 @@ tasks:
       ref: ${{ init.commit-sha }}
       fetch-full-depth: true
   - key: pixi
+    tool-cache: mojo-otel-mojo-check-pixi
     run: |
       # Same pinned, SHA-256-verified pixi as ci.yml.
       case "$(uname -m)" in
@@ -72,6 +73,7 @@ tasks:
       install -m 755 "$(find "$d" -type f -name trunk -perm -u+x -print -quit)" "$HOME/.local/bin/trunk"
       echo "$HOME/.local/bin" >> "$RWX_ENV/PATH"
   - key: pixi-install
+    tool-cache: mojo-otel-mojo-check-pixi-install
     use: [code, pixi]
     filter: [pixi.toml, pixi.lock]
     run: pixi install --locked
