@@ -47,7 +47,7 @@ tasks:
       repository: https://github.com/elviskahoro/mojo-otel.git
       ref: ${{ init.commit-sha }}
       fetch-full-depth: true
-      github-token: ${{ github.token }}
+
 
   - key: system-packages
     run: |
