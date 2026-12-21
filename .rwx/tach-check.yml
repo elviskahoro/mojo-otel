@@ -1,0 +1,89 @@
+# Enforce module boundaries with the elviskahoro/tach fork (Mojo support;
+# stock tach ignores .mojo files). Blocking on PRs and main.
+on:
+  github:
+    push:
+      init:
+        pr-number: ''
+        commit-sha: ${{ event.git.sha }}
+        event-type: push
+      if: ${{ event.git.branch == 'main' }}
+    pull_request:
+      init:
+        pr-number: ${{ event.github.pull_request.number }}
+        commit-sha: ${{ event.git.sha }}
+        base-sha: ${{ event.github.pull_request.pull_request.base.sha }}
+        event-type: pull_request
+  cache-rebuild:
+    target: [tach]
+    init:
+      commit-sha: ${{ event.git.sha }}
+      event-type: push
+      base-sha: ''
+      pr-number: ''
+  cli:
+    init:
+      pr-number: ''
+      commit-sha: ${{ event.git.sha }}
+      event-type: push
+
+concurrency-pools:
+  - id: elviskahoro/mojo-otel:tach-check-pr-${{ init.pr-number }}
+    if: ${{ init.pr-number != '' }}
+    capacity: 1
+    on-overflow: cancel-running
+
+base:
+  image: ubuntu:26.04
+  config: rwx/base 1.2.2
+
+tool-cache:
+  vault: mojo-monorepo-main
+
+tasks:
+  - key: code
+    call: git/clone 2.4.2
+    with:
+      repository: https://github.com/elviskahoro/mojo-otel.git
+      ref: ${{ init.commit-sha }}
+      fetch-full-depth: true
+      github-token: ${{ github.token }}
+
+  - key: system-packages
+    run: |
+      sudo apt-get update -qq
+      sudo apt-get install -y -qq build-essential pkg-config libssl-dev
+
+  - key: uv
+    run: |
+      set -euo pipefail
+      case "$(uname -m)" in
+        x86_64) pa=x86_64; ph=f830ea3d38ae1492acf53cb7f2cd0f81d6ae22b42d2d7310a6c7d42c451e1a43 ;;
+        aarch64) pa=aarch64; ph=12366407dc1fdba5179b10bd69c11ebfc2eff25791366089c0b2f5701056efc5 ;;
+      esac
+      curl -fsSL --retry 3 -o /tmp/uv.tgz "https://github.com/astral-sh/uv/releases/download/0.11.13/uv-$pa-unknown-linux-gnu.tar.gz"
+      echo "$ph  /tmp/uv.tgz" | sha256sum -c -
+      mkdir -p "$HOME/.local/bin"
+      tar xzf /tmp/uv.tgz -C /tmp
+      install -m 755 "/tmp/uv-$pa-unknown-linux-gnu/uv" "$HOME/.local/bin/uv"
+      echo "$HOME/.local/bin" >> "$RWX_ENV/PATH"
+
+  # Fork tach built from source, cached on .rwx/tach-pin only.
+  - key: tach
+    tool-cache: mojo-otel-tach-fork
+    use: [code, system-packages, uv]
+    filter: [.rwx/tach-pin]
+    run: |
+      set -euo pipefail
+      sha="$(awk '{print $2}' .rwx/tach-pin)"
+      uv venv "$HOME/tach-venv" --python 3.12
+      VIRTUAL_ENV="$HOME/tach-venv" uv pip install "rustup>=1.29.0.1" "maturin==1.15.0"
+      export PATH="$HOME/tach-venv/bin:$PATH"
+      VIRTUAL_ENV="$HOME/tach-venv" uv pip install "git+https://github.com/elviskahoro/tach.git@$sha"
+      echo "$HOME/tach-venv/bin" >> "$RWX_ENV/PATH"
+      tach --version
+
+  - key: tach-check
+    use: [code, tach]
+    timeout: 30m
+    run: tach check
