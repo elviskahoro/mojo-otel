@@ -42,11 +42,12 @@ tool-cache:
 
 tasks:
   - key: code
-    call: git/clone 2.4.2
+    call: git/clone 2.5.0
     with:
       repository: https://github.com/elviskahoro/mojo-otel.git
       ref: ${{ init.commit-sha }}
       fetch-full-depth: true
+      github-token: ${{ github.token }}
 
   - key: system-packages
     run: |
