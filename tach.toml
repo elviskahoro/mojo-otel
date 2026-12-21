@@ -1,0 +1,93 @@
+# Module boundaries for mojo-otel, enforced by `tach check` (see
+# .rwx/tach-check.yml; fork tach pinned in .rwx/tach-pin — package_aliases
+# support is elviskahoro/tach#5). Mirrors the top-level modules and edges
+# previously enforced by the homegrown scripts/mojo_boundaries.py
+# (mojo-boundaries.toml); top-level segment = module, deeper files are
+# internal. The collector<->opamp and collector<->otap cycles are the
+# allowed_cycles from that file; circular deps are not forbidden here,
+# so the depends_on edges above are the enforcement.
+source_roots = ["."]
+exclude = ["tests/**", ".pixi/**", "build/**", "vendor/**", "docs/**"]
+
+[package_aliases]
+mojo_otel = "src"
+
+[[modules]]
+path = "cmd"
+depends_on = ["mojo_otel.collector", "mojo_otel.opamp"]
+
+[[modules]]
+path = "mojo_otel.arrow"
+depends_on = ["mojo_otel.budget", "mojo_otel.mem"]
+
+[[modules]]
+path = "mojo_otel.budget"
+depends_on = ["mojo_otel.mem"]
+
+[[modules]]
+path = "mojo_otel.clickhouse"
+depends_on = ["mojo_otel.otlp", "mojo_otel.sdk"]
+
+[[modules]]
+path = "mojo_otel.collector"
+depends_on = ["mojo_otel.budget", "mojo_otel.clickhouse", "mojo_otel.grpc", "mojo_otel.h2", "mojo_otel.http", "mojo_otel.mem", "mojo_otel.opamp", "mojo_otel.otap", "mojo_otel.otlp", "mojo_otel.proto", "mojo_otel.sdk", "mojo_otel.server"]
+
+[[modules]]
+path = "mojo_otel.grpc"
+depends_on = ["mojo_otel.h2", "mojo_otel.zlib", "mojo_otel.zstd"]
+
+[[modules]]
+path = "mojo_otel.h2"
+depends_on = ["mojo_otel.net"]
+
+[[modules]]
+path = "mojo_otel.http"
+depends_on = ["mojo_otel.mem", "mojo_otel.net", "mojo_otel.zlib"]
+
+[[modules]]
+path = "mojo_otel.mem"
+depends_on = []
+
+[[modules]]
+path = "mojo_otel.mojo_otel_python"
+depends_on = ["mojo_otel.http", "mojo_otel.otlp", "mojo_otel.sdk"]
+
+[[modules]]
+path = "mojo_otel.net"
+depends_on = ["mojo_otel.mem"]
+
+[[modules]]
+path = "mojo_otel.opamp"
+depends_on = ["mojo_otel.collector", "mojo_otel.http", "mojo_otel.mem", "mojo_otel.net", "mojo_otel.proto", "mojo_otel.server"]
+
+[[modules]]
+path = "mojo_otel.otap"
+depends_on = ["mojo_otel.arrow", "mojo_otel.collector", "mojo_otel.grpc", "mojo_otel.h2", "mojo_otel.proto", "mojo_otel.sdk"]
+
+[[modules]]
+path = "mojo_otel.otlp"
+depends_on = ["mojo_otel.http", "mojo_otel.proto", "mojo_otel.sdk"]
+
+[[modules]]
+path = "mojo_otel.proto"
+depends_on = []
+
+[[modules]]
+path = "mojo_otel.sdk"
+depends_on = ["mojo_otel.mem"]
+
+[[modules]]
+path = "mojo_otel.server"
+depends_on = ["mojo_otel.budget", "mojo_otel.h2", "mojo_otel.mem", "mojo_otel.net", "mojo_otel.zlib", "mojo_otel.zstd"]
+
+[[modules]]
+path = "mojo_otel.telemetry"
+depends_on = ["mojo_otel.otap", "mojo_otel.sdk"]
+
+[[modules]]
+path = "mojo_otel.zlib"
+depends_on = ["mojo_otel.mem"]
+
+[[modules]]
+path = "mojo_otel.zstd"
+depends_on = ["mojo_otel.mem"]
