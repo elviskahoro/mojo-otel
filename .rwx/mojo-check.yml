@@ -61,6 +61,7 @@ tasks:
       tar xzf /tmp/pixi.tgz -C "$HOME/.pixi/bin" pixi
       echo "$HOME/.pixi/bin" >> "$RWX_ENV/PATH"
   - key: trunk-install
+    tool-cache: trunk-1.31.0-linux-x86_64
     run: |
       set -euo pipefail
       v="1.31.0"
@@ -78,10 +79,10 @@ tasks:
     filter: [pixi.toml, pixi.lock]
     run: pixi install --locked
   - key: mojo-check-pr
-    tool-cache: mojo-otel-mojo-check-mojo-check-pr
     use: [code, pixi-install, trunk-install]
     filter:
       - .git
+      - "!.git/index"
       - .trunk
       - "**/*.mojo"
       - .gitmodules
@@ -99,10 +100,10 @@ tasks:
       git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null || git fetch -q https://github.com/elviskahoro/mojo-otel.git "${BASE_SHA}"
       pixi run -- trunk check --upstream="$(git merge-base "${BASE_SHA}" HEAD)" --filter=mojo-check --ci < /dev/null
   - key: mojo-check-all
-    tool-cache: mojo-otel-mojo-check-mojo-check-all
     use: [code, pixi-install, trunk-install]
     filter:
       - .git
+      - "!.git/index"
       - .trunk
       - "**/*.mojo"
       - .gitmodules
