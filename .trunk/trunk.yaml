@@ -4,7 +4,7 @@ cli:
 plugins:
   sources:
     - id: mojo-check-plugin
-      ref: v0.2.0
+      ref: v0.3.1
       uri: https://github.com/elviskahoro/oss-linter-trunk-mojo-check
 lint:
   definitions:
