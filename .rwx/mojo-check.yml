@@ -101,9 +101,9 @@ tasks:
       pixi run -- trunk check --upstream="$(git merge-base "${BASE_SHA}" HEAD)" --filter=mojo-check --ci < /dev/null
   - key: mojo-check-all
     use: [code, pixi-install, trunk-install]
+    # No .git: trunk check --all needs no merge-base, and .git
+    # changes every commit, busting the cache key on docs-only diffs.
     filter:
-      - .git
-      - "!.git/index"
       - .trunk
       - "**/*.mojo"
       - .gitmodules
