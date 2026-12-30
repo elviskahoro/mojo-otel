@@ -1,0 +1,264 @@
+groups:
+  # Tenancy + actor: REQUIRED on every signal (enforced by policies/tenancy.rego).
+  # Mirrors service.Scope (installation_id, space_id) and service.Actor (name, kind).
+  - id: registry.incidentioss.tenancy
+    type: attribute_group
+    display_name: IncidentIOSS Tenancy
+    brief: Tenant scope and actor identity. Every IncidentIOSS signal MUST carry these.
+    attributes:
+      - id: incidentioss.installation.id
+        type: string
+        brief: Tenant/installation id (Vercel Marketplace installationId, or `default`).
+        stability: development
+        examples: ["default", "icfg_123"]
+      - id: incidentioss.space.id
+        type: string
+        brief: Space id within the installation. Today each installation has one default space.
+        stability: development
+        examples: ["default"]
+      - id: incidentioss.actor.kind
+        type:
+          members:
+            - id: human
+              value: "human"
+              stability: development
+              brief: A human operator.
+            - id: agent
+              value: "agent"
+              stability: development
+              brief: An automated agent (MCP/CLI caller).
+            - id: system
+              value: "system"
+              stability: development
+              brief: IncidentIOSS itself (ingest, worker, auto-resolve).
+        brief: Kind of actor that caused the signal, per service.Actor.kind.
+        stability: development
+        examples: ["system"]
+      - id: incidentioss.actor.name
+        type: string
+        brief: Actor name, per service.Actor.name.
+        stability: development
+        examples: ["system", "triage-agent"]
+      - id: incidentioss.trace.id
+        type: string
+        brief: Optional Langfuse trace id linked to the timeline event (service.add_event trace_id). OTLP trace linkage replaces this once P3 emits spans.
+        stability: development
+        examples: ["trace_abc123"]
+
+  - id: registry.incidentioss.incident
+    type: attribute_group
+    display_name: IncidentIOSS Incident
+    brief: "Incident lifecycle attributes. Incident ids are high-cardinality: never use as metric attributes (policies/cardinality.rego)."
+    attributes:
+      - id: incidentioss.incident.id
+        type: string
+        brief: Incident id.
+        stability: development
+        examples: ["inc_01hxyz"]
+      - id: incidentioss.incident.status
+        type:
+          members:
+            - id: triggered
+              value: "triggered"
+              stability: development
+              brief: Opened, not yet acknowledged.
+            - id: acknowledged
+              value: "acknowledged"
+              stability: development
+              brief: Acknowledged by a human or agent.
+            - id: resolved
+              value: "resolved"
+              stability: development
+              brief: Resolved.
+        brief: Incident status.
+        stability: development
+        examples: ["triggered"]
+      - id: incidentioss.incident.severity
+        type:
+          members:
+            - id: critical
+              value: "critical"
+              stability: development
+            - id: high
+              value: "high"
+              stability: development
+            - id: medium
+              value: "medium"
+              stability: development
+            - id: low
+              value: "low"
+              stability: development
+            - id: info
+              value: "info"
+              stability: development
+        brief: Incident severity, ordered critical > high > medium > low > info (adapters.SEVERITIES).
+        stability: development
+        examples: ["high"]
+      - id: incidentioss.incident.event_kind
+        type:
+          members:
+            - id: triggered
+              value: "triggered"
+              stability: development
+            - id: acknowledged
+              value: "acknowledged"
+              stability: development
+            - id: resolved
+              value: "resolved"
+              stability: development
+            - id: declared
+              value: "declared"
+              stability: development
+            - id: severity_changed
+              value: "severity_changed"
+              stability: development
+            - id: note
+              value: "note"
+              stability: development
+            - id: alert_attached
+              value: "alert_attached"
+              stability: development
+            - id: alert_resolved
+              value: "alert_resolved"
+              stability: development
+        brief: Timeline event kind written by service.add_event.
+        stability: development
+        examples: ["triggered"]
+      - id: incidentioss.incident.group_key
+        type: string
+        brief: Grouping key used to attach alerts to an open incident (alert group_key or fingerprint; `manual:<id>` for declared incidents).
+        stability: development
+        examples: ["disk-full"]
+
+  - id: registry.incidentioss.alert
+    type: attribute_group
+    display_name: IncidentIOSS Alert
+    brief: Alert ingest and adapter normalization attributes.
+    attributes:
+      - id: incidentioss.alert.source.kind
+        type:
+          members:
+            - id: clickstack
+              value: "clickstack"
+              stability: development
+            - id: alertmanager
+              value: "alertmanager"
+              stability: development
+            - id: generic
+              value: "generic"
+              stability: development
+            - id: langfuse
+              value: "langfuse"
+              stability: development
+        brief: Adapter kind (incidentioss/adapters.py normalize dispatch).
+        stability: development
+        examples: ["clickstack"]
+      - id: incidentioss.alert.status
+        type:
+          members:
+            - id: firing
+              value: "firing"
+              stability: development
+            - id: resolved
+              value: "resolved"
+              stability: development
+        brief: Normalized alert status after adapter normalization.
+        stability: development
+        examples: ["firing"]
+      - id: incidentioss.alert.ingest.action
+        type:
+          members:
+            - id: created
+              value: "created"
+              stability: development
+              brief: New alert row created (service._ingest_one).
+            - id: deduped
+              value: "deduped"
+              stability: development
+              brief: Matched an open alert by (source_id, fingerprint); count incremented.
+            - id: resolved
+              value: "resolved"
+              stability: development
+              brief: Open alert resolved by a resolved-status alert.
+            - id: ignored
+              value: "ignored"
+              stability: development
+              brief: Resolved-status alert with no open alert.
+            - id: accepted
+              value: "accepted"
+              stability: development
+              brief: Webhook accepted (202 on the queue path, 200 inline).
+            - id: rejected
+              value: "rejected"
+              stability: development
+              brief: Synchronous 400/401 before queueing (bad payload or auth).
+        brief: Outcome of one alert ingest.
+        stability: development
+        examples: ["created"]
+      - id: incidentioss.alert.count
+        type: int
+        brief: Dedupe count on the matched open alert after increment.
+        stability: development
+        examples: [3]
+
+  - id: registry.incidentioss.queue
+    type: attribute_group
+    display_name: IncidentIOSS Queue Worker
+    brief: Vercel Queues worker processing attributes (incidentioss/worker.py). Reuses upstream messaging.* attrs where they fit; these carry the worker-specific outcome.
+    attributes:
+      - id: incidentioss.queue.consumer
+        type: string
+        brief: Queue consumer name (worker.CONSUMER).
+        stability: development
+        examples: ["alerts-ingest"]
+      - id: incidentioss.queue.outcome
+        type:
+          members:
+            - id: processed
+              value: "processed"
+              stability: development
+              brief: Message applied exactly once in its transaction.
+            - id: duplicate
+              value: "duplicate"
+              stability: development
+              brief: Redelivery skipped via processed_messages conflict.
+            - id: poison
+              value: "poison"
+              stability: development
+              brief: Malformed payload dropped after POISON_ERRORS, not retried.
+        brief: Worker outcome for one delivery.
+        stability: development
+        examples: ["processed"]
+
+  - id: registry.incidentioss.mcp
+    type: attribute_group
+    display_name: IncidentIOSS MCP Tool
+    brief: MCP tool invocation attributes (incidentioss/mcp.py TOOLS).
+    attributes:
+      - id: incidentioss.mcp.tool.name
+        type:
+          members:
+            - id: list_incidents
+              value: "list_incidents"
+              stability: development
+            - id: get_incident
+              value: "get_incident"
+              stability: development
+            - id: list_alerts
+              value: "list_alerts"
+              stability: development
+            - id: acknowledge_incident
+              value: "acknowledge_incident"
+              stability: development
+            - id: resolve_incident
+              value: "resolve_incident"
+              stability: development
+            - id: add_note
+              value: "add_note"
+              stability: development
+            - id: set_severity
+              value: "set_severity"
+              stability: development
+        brief: MCP/REST tool name invoked.
+        stability: development
+        examples: ["acknowledge_incident"]

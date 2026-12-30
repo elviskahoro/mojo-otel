@@ -1,0 +1,210 @@
+groups:
+  # ---- Events: one per timeline/ingest/worker fact. Names mirror service.add_event kinds
+  # and worker outcomes; the event_kind attribute carries the exact stored kind string.
+  - id: event.incidentioss.alert_ingested
+    type: event
+    name: incidentioss.alert_ingested
+    stability: development
+    brief: One alert applied by service.ingest (created, deduped, resolved, or ignored).
+    attributes:
+      - ref: incidentioss.installation.id
+        requirement_level: required
+      - ref: incidentioss.space.id
+        requirement_level: required
+      - ref: incidentioss.actor.kind
+        requirement_level: required
+      - ref: incidentioss.alert.source.kind
+        requirement_level: required
+      - ref: incidentioss.alert.status
+        requirement_level: recommended
+      - ref: incidentioss.alert.ingest.action
+        requirement_level: required
+      - ref: incidentioss.incident.severity
+        requirement_level: recommended
+      - ref: incidentioss.incident.id
+        requirement_level:
+          conditionally_required: Present when the alert attached to or opened an incident (not for info alerts or ignored resolves).
+      - ref: incidentioss.trace.id
+        requirement_level: opt_in
+
+  - id: event.incidentioss.incident_lifecycle
+    type: event
+    name: incidentioss.incident_lifecycle
+    stability: development
+    brief: Incident lifecycle transition or timeline event (triggered, acknowledged, resolved, declared, severity_changed, note, alert_attached, alert_resolved) via service.add_event.
+    attributes:
+      - ref: incidentioss.installation.id
+        requirement_level: required
+      - ref: incidentioss.space.id
+        requirement_level: required
+      - ref: incidentioss.actor.kind
+        requirement_level: required
+      - ref: incidentioss.actor.name
+        requirement_level: recommended
+      - ref: incidentioss.incident.id
+        requirement_level: required
+      - ref: incidentioss.incident.event_kind
+        requirement_level: required
+      - ref: incidentioss.incident.status
+        requirement_level: recommended
+      - ref: incidentioss.incident.severity
+        requirement_level: recommended
+      - ref: incidentioss.trace.id
+        requirement_level: opt_in
+
+  - id: event.incidentioss.queue_message
+    type: event
+    name: incidentioss.queue_message
+    stability: development
+    brief: One Vercel Queues delivery processed by incidentioss/worker.py (processed, duplicate, or poison).
+    attributes:
+      - ref: incidentioss.installation.id
+        requirement_level:
+          conditionally_required: Present once the payload source is parsed; a poison message may have no source scope.
+      - ref: incidentioss.space.id
+        requirement_level:
+          conditionally_required: Present once the payload source is parsed; a poison message may have no source scope.
+      - ref: incidentioss.queue.consumer
+        requirement_level: required
+      - ref: incidentioss.queue.outcome
+        requirement_level: required
+      - ref: messaging.system
+        requirement_level: recommended
+      - ref: messaging.destination.name
+        requirement_level: recommended
+
+  - id: event.incidentioss.mcp_tool_invoked
+    type: event
+    name: incidentioss.mcp_tool_invoked
+    stability: development
+    brief: One MCP (or REST mirror) tool invocation via incidentioss/mcp.call_tool.
+    attributes:
+      - ref: incidentioss.installation.id
+        requirement_level: required
+      - ref: incidentioss.space.id
+        requirement_level: required
+      - ref: incidentioss.actor.kind
+        requirement_level: required
+      - ref: incidentioss.actor.name
+        requirement_level: recommended
+      - ref: incidentioss.mcp.tool.name
+        requirement_level: required
+      - ref: incidentioss.trace.id
+        requirement_level: opt_in
+
+  # ---- Metrics: counters only, low-cardinality dimensions only (see policies/cardinality.rego).
+  - id: metric.incidentioss.alerts_ingested
+    type: metric
+    metric_name: incidentioss.alerts.ingested
+    stability: development
+    brief: Alerts applied by ingest, by action and source kind.
+    instrument: counter
+    unit: "1"
+    attributes:
+      - ref: incidentioss.installation.id
+        requirement_level: required
+      - ref: incidentioss.space.id
+        requirement_level: required
+      - ref: incidentioss.alert.ingest.action
+        requirement_level: required
+      - ref: incidentioss.alert.source.kind
+        requirement_level: required
+
+  - id: metric.incidentioss.incidents_lifecycle
+    type: metric
+    metric_name: incidentioss.incidents.lifecycle
+    stability: development
+    brief: Incident lifecycle events by kind and resulting severity.
+    instrument: counter
+    unit: "1"
+    attributes:
+      - ref: incidentioss.installation.id
+        requirement_level: required
+      - ref: incidentioss.space.id
+        requirement_level: required
+      - ref: incidentioss.incident.event_kind
+        requirement_level: required
+      - ref: incidentioss.incident.severity
+        requirement_level: required
+
+  - id: metric.incidentioss.queue_messages
+    type: metric
+    metric_name: incidentioss.queue.messages
+    stability: development
+    brief: Queue deliveries by consumer and outcome (processed, duplicate, poison).
+    instrument: counter
+    unit: "1"
+    attributes:
+      - ref: incidentioss.installation.id
+        requirement_level:
+          conditionally_required: Present once the payload source is parsed; a poison message may have no source scope.
+      - ref: incidentioss.space.id
+        requirement_level:
+          conditionally_required: Present once the payload source is parsed; a poison message may have no source scope.
+      - ref: incidentioss.queue.consumer
+        requirement_level: required
+      - ref: incidentioss.queue.outcome
+        requirement_level: required
+
+  - id: metric.incidentioss.mcp_tools_invoked
+    type: metric
+    metric_name: incidentioss.mcp.tools.invoked
+    stability: development
+    brief: MCP/REST tool invocations by tool name and actor kind.
+    instrument: counter
+    unit: "1"
+    attributes:
+      - ref: incidentioss.installation.id
+        requirement_level: required
+      - ref: incidentioss.space.id
+        requirement_level: required
+      - ref: incidentioss.mcp.tool.name
+        requirement_level: required
+      - ref: incidentioss.actor.kind
+        requirement_level: required
+
+  # ---- Spans: the two operations that will emit OTLP traces in P3.
+  - id: span.incidentioss.ingest_alert
+    type: span
+    name: incidentioss.ingest_alert
+    stability: development
+    brief: Ingest and apply one normalized alert (service._ingest_one).
+    span_kind: server
+    attributes:
+      - ref: incidentioss.installation.id
+        requirement_level: required
+      - ref: incidentioss.space.id
+        requirement_level: required
+      - ref: incidentioss.alert.source.kind
+        requirement_level: required
+      - ref: incidentioss.alert.ingest.action
+        requirement_level: recommended
+      - ref: incidentioss.incident.id
+        requirement_level:
+          conditionally_required: Present when the alert attached to or opened an incident.
+      - ref: error.type
+        requirement_level: opt_in
+
+  - id: span.incidentioss.worker_process_message
+    type: span
+    name: incidentioss.worker_process_message
+    stability: development
+    brief: Process one Vercel Queues ingest message (worker.process_ingest).
+    span_kind: consumer
+    attributes:
+      - ref: incidentioss.installation.id
+        requirement_level:
+          conditionally_required: Present once the payload source is parsed; a poison message may have no source scope.
+      - ref: incidentioss.space.id
+        requirement_level:
+          conditionally_required: Present once the payload source is parsed; a poison message may have no source scope.
+      - ref: incidentioss.queue.consumer
+        requirement_level: required
+      - ref: incidentioss.queue.outcome
+        requirement_level: recommended
+      - ref: messaging.system
+        requirement_level: recommended
+      - ref: messaging.destination.name
+        requirement_level: recommended
+      - ref: error.type
+        requirement_level: opt_in
