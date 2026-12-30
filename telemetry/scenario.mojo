@@ -100,9 +100,13 @@ def main() raises:
     var logger = Logger(HttpLogExporter(_endpoint(), res))
     var a1 = _tenancy()
     a1.append(_kv(INCIDENTIOSS_ACTOR_KIND, INCIDENTIOSS_ACTOR_KIND_SYSTEM))
-    a1.append(_kv(INCIDENTIOSS_ALERT_SOURCE_KIND, INCIDENTIOSS_ALERT_SOURCE_KIND_GENERIC))
+    a1.append(
+        _kv(INCIDENTIOSS_ALERT_SOURCE_KIND, INCIDENTIOSS_ALERT_SOURCE_KIND_GENERIC)
+    )
     a1.append(_kv(INCIDENTIOSS_ALERT_STATUS, INCIDENTIOSS_ALERT_STATUS_FIRING))
-    a1.append(_kv(INCIDENTIOSS_ALERT_INGEST_ACTION, INCIDENTIOSS_ALERT_INGEST_ACTION_CREATED))
+    a1.append(
+        _kv(INCIDENTIOSS_ALERT_INGEST_ACTION, INCIDENTIOSS_ALERT_INGEST_ACTION_CREATED)
+    )
     a1.append(_kv(INCIDENTIOSS_INCIDENT_SEVERITY, INCIDENTIOSS_INCIDENT_SEVERITY_HIGH))
     a1.append(_kv(INCIDENTIOSS_INCIDENT_ID, "inc_livecheck"))
     _log(logger, EVENT_INCIDENTIOSS_ALERT_INGESTED, a1^)
@@ -117,7 +121,9 @@ def main() raises:
         a2.append(_kv(INCIDENTIOSS_ACTOR_NAME, "system"))
         a2.append(_kv(INCIDENTIOSS_INCIDENT_ID, "inc_livecheck"))
         a2.append(_kv(INCIDENTIOSS_INCIDENT_EVENT_KIND, kind))
-        a2.append(_kv(INCIDENTIOSS_INCIDENT_SEVERITY, INCIDENTIOSS_INCIDENT_SEVERITY_HIGH))
+        a2.append(
+            _kv(INCIDENTIOSS_INCIDENT_SEVERITY, INCIDENTIOSS_INCIDENT_SEVERITY_HIGH)
+        )
         a2.append(_kv(INCIDENTIOSS_TRACE_ID, "trace_livecheck"))
         _log(logger, EVENT_INCIDENTIOSS_INCIDENT_LIFECYCLE, a2^)
 
@@ -129,7 +135,9 @@ def main() raises:
     var a4 = _tenancy()
     a4.append(_kv(INCIDENTIOSS_ACTOR_KIND, INCIDENTIOSS_ACTOR_KIND_AGENT))
     a4.append(_kv(INCIDENTIOSS_ACTOR_NAME, "triage-agent"))
-    a4.append(_kv(INCIDENTIOSS_MCP_TOOL_NAME, INCIDENTIOSS_MCP_TOOL_NAME_ACKNOWLEDGE_INCIDENT))
+    a4.append(
+        _kv(INCIDENTIOSS_MCP_TOOL_NAME, INCIDENTIOSS_MCP_TOOL_NAME_ACKNOWLEDGE_INCIDENT)
+    )
     a4.append(_kv(INCIDENTIOSS_TRACE_ID, "trace_livecheck"))
     _log(logger, EVENT_INCIDENTIOSS_MCP_TOOL_INVOKED, a4^)
     logger.flush()
@@ -140,8 +148,12 @@ def main() raises:
     var s1 = tr.start_span(SPAN_INCIDENTIOSS_INGEST_ALERT, SpanKind.SERVER)
     s1.set_attribute(INCIDENTIOSS_INSTALLATION_ID, "default")
     s1.set_attribute(INCIDENTIOSS_SPACE_ID, "default")
-    s1.set_attribute(INCIDENTIOSS_ALERT_SOURCE_KIND, INCIDENTIOSS_ALERT_SOURCE_KIND_GENERIC)
-    s1.set_attribute(INCIDENTIOSS_ALERT_INGEST_ACTION, INCIDENTIOSS_ALERT_INGEST_ACTION_CREATED)
+    s1.set_attribute(
+        INCIDENTIOSS_ALERT_SOURCE_KIND, INCIDENTIOSS_ALERT_SOURCE_KIND_GENERIC
+    )
+    s1.set_attribute(
+        INCIDENTIOSS_ALERT_INGEST_ACTION, INCIDENTIOSS_ALERT_INGEST_ACTION_CREATED
+    )
     s1.set_attribute(INCIDENTIOSS_INCIDENT_ID, "inc_livecheck")
     s1.end()
     var s2 = tr.start_span(SPAN_INCIDENTIOSS_WORKER_PROCESS_MESSAGE, SpanKind.CONSUMER)
@@ -158,12 +170,20 @@ def main() raises:
     var m = p.meter("livecheck")
     var c1 = m.counter(p, METRIC_INCIDENTIOSS_ALERTS_INGESTED, "1", "alerts ingested")
     var a1m = _tenancy()
-    a1m.append(_kv(INCIDENTIOSS_ALERT_INGEST_ACTION, INCIDENTIOSS_ALERT_INGEST_ACTION_CREATED))
-    a1m.append(_kv(INCIDENTIOSS_ALERT_SOURCE_KIND, INCIDENTIOSS_ALERT_SOURCE_KIND_GENERIC))
+    a1m.append(
+        _kv(INCIDENTIOSS_ALERT_INGEST_ACTION, INCIDENTIOSS_ALERT_INGEST_ACTION_CREATED)
+    )
+    a1m.append(
+        _kv(INCIDENTIOSS_ALERT_SOURCE_KIND, INCIDENTIOSS_ALERT_SOURCE_KIND_GENERIC)
+    )
     c1.add(p, 1, a1m^)
     var c2 = m.counter(p, METRIC_INCIDENTIOSS_INCIDENTS_LIFECYCLE, "1", "lifecycle")
     var a2m = _tenancy()
-    a2m.append(_kv(INCIDENTIOSS_INCIDENT_EVENT_KIND, INCIDENTIOSS_INCIDENT_EVENT_KIND_TRIGGERED))
+    a2m.append(
+        _kv(
+            INCIDENTIOSS_INCIDENT_EVENT_KIND, INCIDENTIOSS_INCIDENT_EVENT_KIND_TRIGGERED
+        )
+    )
     a2m.append(_kv(INCIDENTIOSS_INCIDENT_SEVERITY, INCIDENTIOSS_INCIDENT_SEVERITY_HIGH))
     c2.add(p, 1, a2m^)
     var c3 = m.counter(p, METRIC_INCIDENTIOSS_QUEUE_MESSAGES, "1", "queue messages")
@@ -173,7 +193,9 @@ def main() raises:
     c3.add(p, 1, a3m^)
     var c4 = m.counter(p, METRIC_INCIDENTIOSS_MCP_TOOLS_INVOKED, "1", "mcp tools")
     var a4m = _tenancy()
-    a4m.append(_kv(INCIDENTIOSS_MCP_TOOL_NAME, INCIDENTIOSS_MCP_TOOL_NAME_ACKNOWLEDGE_INCIDENT))
+    a4m.append(
+        _kv(INCIDENTIOSS_MCP_TOOL_NAME, INCIDENTIOSS_MCP_TOOL_NAME_ACKNOWLEDGE_INCIDENT)
+    )
     a4m.append(_kv(INCIDENTIOSS_ACTOR_KIND, INCIDENTIOSS_ACTOR_KIND_AGENT))
     c4.add(p, 1, a4m^)
     var rd = MetricReader(HttpMetricExporter(_endpoint(), res), NoCallbacks(), 1)
