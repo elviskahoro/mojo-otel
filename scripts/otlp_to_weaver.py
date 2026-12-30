@@ -64,7 +64,8 @@ def main() -> int:
         for rm in body.get("resourceMetrics", []):
             for sm in rm.get("scopeMetrics", []):
                 for m in sm.get("metrics", []):
-                    for kind_key, instrument in (("counter", "counter"), ("gauge", "gauge")):
+                    # OTLP/JSON spells a counter's aggregation "sum".
+                    for kind_key, instrument in (("sum", "counter"), ("gauge", "gauge")):
                         agg = m.get(kind_key)
                         if agg:
                             for dp in agg.get("dataPoints", []):
