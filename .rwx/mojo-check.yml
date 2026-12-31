@@ -42,11 +42,14 @@ tool-cache:
 
 tasks:
   - key: code
-    call: git/clone 2.4.2
+    call: git/clone 2.5.0
     with:
       repository: https://github.com/elviskahoro/mojo-otel.git
       ref: ${{ init.commit-sha }}
       fetch-full-depth: true
+      # mojo-check-pr runs `git merge-base $BASE_SHA HEAD`; without the
+      # preserved .git dir it dies with "not a git repository".
+      preserve-git-dir: true
   - key: pixi
     tool-cache: mojo-otel-mojo-check-pixi
     run: |

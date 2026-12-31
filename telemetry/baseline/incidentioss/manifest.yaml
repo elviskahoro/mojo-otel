@@ -1,0 +1,9 @@
+name: incidentioss
+description: IncidentIOSS telemetry semantic conventions (alert ingest, incident lifecycle, queue worker, MCP tools)
+schema_url: https://github.com/SanhedrinTech/incidentio-oss/blob/main/telemetry/registry/schema/0.1.0
+# Format decision (issue #3, P0): Weaver v1 `groups` model, not v2 `definition/2`.
+# v1 is the format Weaver 0.30.0 validates/resolves/diffs/generates against
+# stably; v2 was still release-candidate at pin time. Revisit on Weaver 1.x.
+dependencies:
+  - schema_url: https://opentelemetry.io/schemas/1.37.0
+    registry_path: https://github.com/open-telemetry/semantic-conventions/archive/refs/tags/v1.37.0.zip[model]

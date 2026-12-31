@@ -1,0 +1,83 @@
+# Weaver registry gates for mojo-otel (issue #97): check the consumed
+# IncidentIOSS registry snapshot, prove the generated Mojo constants are
+# fresh, diff against the committed baseline, and live-check real Mojo-sender
+# emissions against the registry. Weaver 0.30.0 pinned (same as
+# incidentio-oss); bump version + checksum together.
+#   rwx run .rwx/telemetry.yml --wait
+on:
+  github:
+    pull_request:
+      init:
+        pr-number: ${{ event.github.pull_request.number }}
+        commit-sha: ${{ event.git.sha }}
+    push:
+      init:
+        pr-number: ''
+        commit-sha: ${{ event.git.sha }}
+      if: ${{ event.git.branch == 'main' }}
+  cli:
+    init:
+      commit-sha: ${{ event.git.sha }}
+
+base:
+  image: ubuntu:26.04
+  config: rwx/base 1.2.2
+
+tool-cache:
+  vault: mojo-monorepo-main
+
+tasks:
+  - key: code
+    call: git/clone 2.5.0
+    with:
+      repository: https://github.com/elviskahoro/mojo-otel.git
+      ref: ${{ init.commit-sha }}
+      preserve-git-dir: true
+  - key: weaver-install
+    run: |
+      set -euo pipefail
+      ver=0.30.0
+      asset="weaver-x86_64-unknown-linux-gnu.tar.xz"
+      curl -fsSL -o "/tmp/${asset}" "https://github.com/open-telemetry/weaver/releases/download/v${ver}/${asset}"
+      echo "2df1261d2418029ca881d90eb1409a1d187d0f807b0b5f2ca8569c7ff5eb7791 /tmp/${asset}" | sha256sum -c -
+      tar -xJf "/tmp/${asset}" -C /tmp
+      echo "/tmp/weaver-x86_64-unknown-linux-gnu" >> $RWX_ENV/PATH
+      /tmp/weaver-x86_64-unknown-linux-gnu/weaver --version
+  - key: pixi
+    tool-cache: mojo-otel-ci-pixi
+    run: |
+      case "$(uname -m)" in
+        x86_64) pa=x86_64; ph=6d2a576bde0a7b26533a068fec0aea6e4ee21c36668efc1dc73fce90110906ae ;;
+        aarch64) pa=aarch64; ph=0957b6352d077bb3ffcce913f90b1e6cfbc6b98888a45d59ee2910e8c4811110 ;;
+      esac
+      curl -fsSL --retry 3 -o /tmp/pixi.tgz "https://github.com/prefix-dev/pixi/releases/download/v0.84.2/pixi-$pa-unknown-linux-musl.tar.gz"
+      echo "$ph  /tmp/pixi.tgz" | sha256sum -c -
+      mkdir -p "$HOME/.pixi/bin"
+      tar xzf /tmp/pixi.tgz -C "$HOME/.pixi/bin" pixi
+      echo "$HOME/.pixi/bin" >> "$RWX_ENV/PATH"
+  - key: build-tools
+    tool-cache: mojo-otel-ci-build-tools
+    run: |
+      sudo apt-get update -qq
+      sudo apt-get install -y -qq build-essential git unzip
+  - key: pixi-install
+    use: [code, pixi]
+    filter: [pixi.toml, pixi.lock]
+    tool-cache: ci-pixi-install
+    run: pixi install --locked
+  - key: registry-check
+    use: [code, weaver-install]
+    run: weaver registry check -r telemetry/registry/incidentioss -p telemetry/registry/incidentioss/policies
+  - key: generate-freshness
+    use: [code, weaver-install]
+    run: bash scripts/telemetry_generate.sh
+  - key: registry-diff
+    use: [code, weaver-install]
+    run: |
+      set -euo pipefail
+      weaver registry diff -r telemetry/registry/incidentioss --baseline-registry telemetry/baseline/incidentioss --format json > /tmp/telemetry-diff.json
+      python3 scripts/telemetry_diff_gate.py /tmp/telemetry-diff.json
+  - key: live-check
+    use: [code, weaver-install, pixi, build-tools, pixi-install]
+    timeout: 20m
+    run: python3 scripts/telemetry_livecheck.py

@@ -33,6 +33,10 @@ name = "h2"
 depends_on = ["net"]
 
 [[module]]
+name = "incidentioss"
+depends_on = []
+
+[[module]]
 name = "http"
 depends_on = ["mem", "net", "zlib"]
 

@@ -569,8 +569,26 @@ def test_negative_duration() raises:
     var st = OtapStream("127.0.0.1", 15100, TRACES_PATH)
     st.send_all(src, sizes)
     st.shutdown()
-    var ls = wait_lines("/tmp/dfe_modelgaps_traces.jsonl", before + 1)
-    var got = decode_traces_json(ls[len(ls) - 1])
+    # Not simply the last line: lines_of merges the dfe engine's per-core
+    # files (not chronological), and late GAP-002 batches can still land
+    # after this send. Find the batch carrying our two spans instead.
+    var got = List[SpanGroup]()
+    for _ in range(300):
+        var ls = lines_of("/tmp/dfe_modelgaps_traces.jsonl")
+        for li in range(before, len(ls)):
+            var cand = decode_traces_json(ls[li])
+            var has_backwards = False
+            for gi in range(len(cand)):
+                for si in range(len(cand[gi].spans)):
+                    if cand[gi].spans[si].name == "backwards":
+                        has_backwards = True
+            if has_backwards:
+                got = cand^
+                break
+        if len(got) > 0:
+            break
+        sleep_ms(100)
+    check(len(got) > 0, "negative-duration batch never reached the file exporter")
     diff("negative duration", canon_spans(gs), canon_spans(got))
     var found = False
     for i in range(len(got[0].spans)):

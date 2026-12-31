@@ -42,6 +42,10 @@ struct Telemetry(Movable):
         `tick()` (cooperative; no thread, see docs/decisions.md)."""
         var res = Resource()
         res.attributes.append(KeyValue("service.name", AnyValue(service_name)))
+        # Semconv resource attributes (pinned 1.37.0; see docs/telemetry.md).
+        res.attributes.append(KeyValue("telemetry.sdk.name", AnyValue("mojo-otel")))
+        res.attributes.append(KeyValue("telemetry.sdk.language", AnyValue("mojo")))
+        res.attributes.append(KeyValue("telemetry.sdk.version", AnyValue("0.1.0")))
         self.logger = Logger(
             OtapLogExporter(
                 host,
