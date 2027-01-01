@@ -89,8 +89,8 @@ struct HttpRequest(Movable):
         out self,
         method: String,
         url: String,
-        headers: List[String] = List[String](),
-        body: List[UInt8] = List[UInt8](),
+        var headers: List[String] = List[String](),
+        var body: List[UInt8] = List[UInt8](),
     ):
         self.method = method
         self.url = url
@@ -130,7 +130,8 @@ def _header_name(line: String) -> String:
 def _header_value(line: String) -> String:
     var c = line.find(":")
     if c:
-        return String(line[byte = c.value() + 1 :]).strip()
+        var v = String(line[byte = c.value() + 1 :])
+        return String(v.strip())
     return ""
 
 
@@ -142,7 +143,7 @@ def _is_idempotent(method: String) -> Bool:
     return method in ("GET", "HEAD", "PUT", "DELETE", "OPTIONS")
 
 
-def origin_of(url: String) raises -> String:
+def http_origin(url: String) raises -> String:
     var u = Url(url)
     var scheme = String("https://") if u.tls else String("http://")
     return scheme + u.host + ":" + String(u.port)
@@ -168,7 +169,8 @@ def resolve_location(current_url: String, location: String) raises -> String:
     var dir = String("/") if not slash else String(u.path[byte = : slash.value() + 1])
     var q2 = dir.find("?")
     if q2:
-        dir = String(dir[byte = : q2.value()])
+        var cut = String(dir[byte = : q2.value()])
+        dir = cut^
     return scheme + authority + dir + location
 
 
@@ -182,7 +184,7 @@ struct H2ResponseStream(Movable):
     `GeneralHttpClient.finish_h2_stream` to return the connection to
     the pool, or `cancel()` to RST_STREAM just this stream."""
 
-    var h2: H2Client
+    var h2s: List[H2Client]  # one element; popped when returned to the pool
     var slot: Int
     var status: Int
     var headers: List[String]
@@ -196,10 +198,11 @@ struct H2ResponseStream(Movable):
         var h2: H2Client,
         slot: Int,
         status: Int,
-        headers: List[String],
+        var headers: List[String],
         pool_key: String,
     ):
-        self.h2 = h2^
+        self.h2s = List[H2Client]()
+        self.h2s.append(h2^)
         self.slot = slot
         self.status = status
         self.headers = headers^
@@ -220,17 +223,17 @@ struct H2ResponseStream(Movable):
             if self.cancelled:
                 raise Error("http: cancelled")
             return False
-        var got = self.h2.take_on(self.slot, out)
+        var got = self.h2s[0].take_on(self.slot, out)
         if not got:
             self.done = True
-            var hs = self.h2.streams[self.slot].trailers
+            var hs = self.h2s[0].streams[self.slot].trailers.copy()
             self.trailers = List[String]()
             for i in range(len(hs)):
                 self.trailers.append(hs[i].name.lower() + ": " + hs[i].value)
         return got
 
     def cancel(mut self):
-        self.h2.cancel_on(self.slot)
+        self.h2s[0].cancel_on(self.slot)
         self.cancelled = True
         self.done = True
 
@@ -253,10 +256,10 @@ def _to_h2_headers(req: HttpRequest, u: Url) -> List[Header]:
     return hs^
 
 
-def _from_h2_headers(hs: List[Header], mut status: Int) -> List[String]:
+def _from_h2_headers(hs: List[Header], mut status: Int) raises -> List[String]:
     var out = List[String]()
     for i in range(len(hs)):
-        var h = hs[i]
+        var h = hs[i].copy()
         if h.name == ":status":
             status = Int(h.value)
         elif not h.name.startswith(":"):
@@ -288,7 +291,7 @@ struct GeneralHttpClient(Movable):
     var h2_conns: List[H2Client]
     var h2_connects: Int
 
-    def __init__(out self, cfg: ClientConfig):
+    def __init__(out self, var cfg: ClientConfig):
         var t = cfg.read_timeout_secs
         if t <= 0:
             t = cfg.connect_timeout_secs
@@ -334,7 +337,7 @@ struct GeneralHttpClient(Movable):
             ca_file=self.cfg.ca_file,
             timeout_secs=t,
             alpn_list="h2,http/1.1" if u.tls else "",
-        )^
+        )
 
     def _h2_release(mut self, key: String, var h2: H2Client):
         if self.cfg.keep_alive and not h2.goaway_received and not h2.closed:
@@ -377,7 +380,7 @@ struct GeneralHttpClient(Movable):
             resp.status = st
             var tst = 0
             resp.trailers = _from_h2_headers(h2.streams[slot].trailers, tst)
-            var db = h2.streams[slot].data_buf
+            var db = h2.streams[slot].data_buf.copy()
             resp.body = db^
             if (
                 self.cfg.max_response_bytes > 0
@@ -393,7 +396,7 @@ struct GeneralHttpClient(Movable):
 
     def _single(mut self, req: HttpRequest) raises -> HttpResponse:
         var u = Url(req.url)
-        var key = origin_of(req.url)
+        var key = http_origin(req.url)
         var want_h2 = self.cfg.prefer_h2 and (u.tls or self.cfg.allow_h2c)
         if want_h2:
             if u.tls:
@@ -408,10 +411,10 @@ struct GeneralHttpClient(Movable):
         var r = self.h1.request(req.method, req.url, req.headers, Span(req.body))
         var resp = HttpResponse()
         resp.status = r.status
-        resp.headers = r.headers^
-        resp.trailers = r.trailers^
-        resp.body = r.body^
         resp.http_version = r.http_version
+        resp.headers = r.headers.copy()
+        resp.trailers = r.trailers.copy()
+        resp.body = r.body.copy()
         return resp^
 
     def request(mut self, var req: HttpRequest) raises -> HttpResponse:
@@ -428,14 +431,14 @@ struct GeneralHttpClient(Movable):
             if hop >= self.cfg.max_redirects:
                 raise Error("http: too many redirects (redirect loop)")
             var next_url = resolve_location(req.url, loc)
-            var same_origin = origin_of(next_url) == origin_of(req.url)
+            var same_origin = http_origin(next_url) == http_origin(req.url)
             var method = req.method
             var body = List[UInt8]()
             var drop_body = resp.status == 303 and method != "HEAD"
             if resp.status in (301, 302) and method == "POST":
                 drop_body = True
             if not drop_body:
-                body = req.body
+                body = req.body.copy()
             if drop_body:
                 method = "GET"
             var headers = List[String]()
@@ -462,7 +465,11 @@ struct GeneralHttpClient(Movable):
         var attempt = 0
         while True:
             try:
-                var r = self.request(req)
+                var r = self.request(
+                    HttpRequest(
+                        req.method, req.url, req.headers.copy(), req.body.copy()
+                    )
+                )
                 var retryable_status = r.status >= 500 and r.status < 600
                 if not retryable_status or attempt >= max_retries:
                     return r^
@@ -508,7 +515,7 @@ struct GeneralHttpClient(Movable):
             upload_chunks,
             self.cfg.max_response_bytes,
             self._deadline_ns(),
-        )^
+        )
 
     def finish1(mut self, mut stream: ResponseStream):
         self.h1.recycle_stream(stream)
@@ -517,7 +524,7 @@ struct GeneralHttpClient(Movable):
         """Streaming HTTP/2 call (h2c plaintext or ALPN-negotiated TLS):
         headers now, body via `next_chunk` with bounded buffering."""
         var u = Url(req.url)
-        var key = origin_of(req.url)
+        var key = http_origin(req.url)
         var h2 = self._h2_acquire(key, u)
         if u.tls and h2.negotiated_alpn() != "h2":
             h2.close()
@@ -540,17 +547,18 @@ struct GeneralHttpClient(Movable):
                 h2.pump()
             var st = 0
             var headers = _from_h2_headers(h2.streams[slot].resp_headers, st)
-            return H2ResponseStream(h2^, slot, st, headers^, key)^
+            return H2ResponseStream(h2^, slot, st, headers^, key)
         except e:
             h2.close()
             raise e^
 
-    def finish_h2_stream(mut self, var stream: H2ResponseStream):
+    def finish_h2_stream(mut self, mut stream: H2ResponseStream):
         """Return a drained h2 stream's connection to the pool (a
         cancelled/reset stream's connection is reused only if the
         stream was individually reset and the connection is healthy)."""
-        stream.h2.release_call(stream.slot)
-        self._h2_release(stream.pool_key, stream.h2^)
+        stream.h2s[0].release_call(stream.slot)
+        var key = stream.pool_key
+        self._h2_release(key, stream.h2s.pop(0))
 
     def close(mut self):
         self.h1.close()

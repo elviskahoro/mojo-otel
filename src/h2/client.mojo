@@ -800,7 +800,7 @@ struct H2Client(Movable):
                     + ")"
                 )
             if len(self.streams[slot].data_buf) > 0:
-                out = self.streams[slot].data_buf^
+                out = self.streams[slot].data_buf.copy()
                 self.streams[slot].data_buf = List[UInt8]()
                 if not self.streams[slot].remote_closed:
                     var inc = DEFAULT_WINDOW - self.streams[slot].recv_window

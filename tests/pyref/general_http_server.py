@@ -118,7 +118,7 @@ def handle(conn):
             elif clean == "/info":
                 conn.sendall(b"HTTP/1.1 100 Continue\r\n\r\n")
                 send(200, echo)
-            elif clean == "/flaky" and n == 1:
+            elif clean in ("/flaky", "/flaky2") and n == 1:
                 send(503, b"busy", extra="Retry-After: 0\r\n")
             elif clean == "/echochunked":
                 send(200, body)

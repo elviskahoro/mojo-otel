@@ -16,6 +16,10 @@ from tests.pyref.harness import check, sh, sleep_ms
 
 
 def start_http(name: String, port: Int, tls: Bool = False) raises:
+    # A server leaked by a failed earlier run in a persistent sandbox would
+    # otherwise keep the port (and its in-memory counters) alive.
+    _ = sh("pkill -f '[g]eneral_http_server.py " + String(port) + "' 2>/dev/null; true")
+    sleep_ms(200)
     _ = sh("rm -f /tmp/mo_gen_" + name + ".requests /tmp/mo_gen_" + name + ".*.count")
     var extra = String()
     if tls:
@@ -59,8 +63,8 @@ def start_h2(name: String, scenario: String) raises -> Int:
     return _read_port(name)
 
 
-def _read_port(name: String) -> Int:
-    var out = String()
+def _read_port(name: String) raises -> Int:
+    var out: String
     try:
         with open("/tmp/mojo_otel_" + name + ".port", "r") as f:
             out = f.read()
@@ -78,26 +82,54 @@ def body_text(b: List[UInt8]) -> String:
 
 
 def req1(
-    method: String, url: String, body: String = "",
+    method: String,
+    url: String,
+    body: String = "",
     headers: List[String] = List[String](),
 ) -> HttpRequest:
     var b = List[UInt8]()
     for x in body.as_bytes():
         b.append(x)
-    return HttpRequest(method, url, headers, b^)
+    return HttpRequest(method, url, headers.copy(), b.copy())
 
 
 def test_001_units() raises:
     """GEN-001: error classification + Location resolution (no I/O)."""
     check(classify_http_error("dns: cannot resolve x") == HttpErrorKind.DNS, "dns kind")
-    check(classify_http_error("connect to x failed") == HttpErrorKind.CONNECT, "connect kind")
-    check(classify_http_error("tls: handshake with x failed") == HttpErrorKind.TLS, "tls kind")
-    check(classify_http_error("recv failed or timed out") == HttpErrorKind.TIMEOUT, "timeout-ish")
-    check(classify_http_error("h2: deadline exceeded") == HttpErrorKind.TIMEOUT, "deadline")
-    check(classify_http_error("http: connection closed before response headers") == HttpErrorKind.RESET, "reset")
-    check(classify_http_error("http: response too large (exceeds configured cap)") == HttpErrorKind.TOO_LARGE, "too large")
-    check(classify_http_error("http: too many redirects (redirect loop)") == HttpErrorKind.REDIRECT_LOOP, "redirect")
-    check(classify_http_error("http: cancelled") == HttpErrorKind.CANCELLED, "cancelled")
+    check(
+        classify_http_error("connect to x failed") == HttpErrorKind.CONNECT,
+        "connect kind",
+    )
+    check(
+        classify_http_error("tls: handshake with x failed") == HttpErrorKind.TLS,
+        "tls kind",
+    )
+    check(
+        classify_http_error("recv failed or timed out") == HttpErrorKind.TIMEOUT,
+        "timeout-ish",
+    )
+    check(
+        classify_http_error("h2: deadline exceeded") == HttpErrorKind.TIMEOUT,
+        "deadline",
+    )
+    check(
+        classify_http_error("http: connection closed before response headers")
+        == HttpErrorKind.RESET,
+        "reset",
+    )
+    check(
+        classify_http_error("http: response too large (exceeds configured cap)")
+        == HttpErrorKind.TOO_LARGE,
+        "too large",
+    )
+    check(
+        classify_http_error("http: too many redirects (redirect loop)")
+        == HttpErrorKind.REDIRECT_LOOP,
+        "redirect",
+    )
+    check(
+        classify_http_error("http: cancelled") == HttpErrorKind.CANCELLED, "cancelled"
+    )
     check(
         resolve_location("http://a:1/x/y?z=1", "https://b:2/p") == "https://b:2/p",
         "absolute",
@@ -147,22 +179,28 @@ def test_003_redirects() raises:
     var auth = List[String]()
     auth.append("Authorization: Bearer sekrit")
     var r303 = c.request(req1("POST", "http://127.0.0.1:18402/r303", "PAYLOAD", auth))
-    check(body_text(r303.body) == "GET||auth=Bearer sekrit", "303: " + body_text(r303.body))
+    check(
+        body_text(r303.body) == "GET||auth=Bearer sekrit",
+        "303: " + body_text(r303.body),
+    )
     var r307 = c.request(req1("POST", "http://127.0.0.1:18402/r307", "PAYLOAD", auth))
-    check(body_text(r307.body) == "POST|PAYLOAD|auth=Bearer sekrit", "307: " + body_text(r307.body))
+    check(
+        body_text(r307.body) == "POST|PAYLOAD|auth=Bearer sekrit",
+        "307: " + body_text(r307.body),
+    )
     var r302 = c.request(req1("POST", "http://127.0.0.1:18402/r302", "PAYLOAD"))
     check(body_text(r302.body) == "GET||auth=-", "302 POST->GET")
-    var rx = c.request(
-        req1("GET", "http://127.0.0.1:18402/toport18403", "", auth)
+    var rx = c.request(req1("GET", "http://127.0.0.1:18402/toport18403", "", auth))
+    check(
+        body_text(rx.body) == "GET||auth=-", "cross-origin strip: " + body_text(rx.body)
     )
-    check(body_text(rx.body) == "GET||auth=-", "cross-origin strip: " + body_text(rx.body))
     var failed = False
     var kind = -1
     try:
         _ = c.request(req1("GET", "http://127.0.0.1:18402/loop"))
     except e:
         failed = True
-        kind = http_error_kind(e^)
+        kind = http_error_kind(e)
     check(failed and kind == HttpErrorKind.REDIRECT_LOOP, "loop kind=" + String(kind))
     c.close()
     stop_http("r")
@@ -200,7 +238,7 @@ def test_004_streaming_http1() raises:
         chunks2 += 1
         for b in chunk:
             acc2.append(b)
-    check(chunks2 >= 3 and body_text(acc2).find("data: 2") >= 0, "drip chunks")
+    check(chunks2 >= 3 and "data: 2" in body_text(acc2), "drip chunks")
     c.finish1(st2)
 
     var st3 = c.execute1(req1("GET", "http://127.0.0.1:18404/big"))
@@ -219,9 +257,7 @@ def test_004_streaming_http1() raises:
         c2.append(b)
     up.append(c1^)
     up.append(c2^)
-    var st4 = c.execute1(
-        req1("POST", "http://127.0.0.1:18404/echochunked"), True, up^
-    )
+    var st4 = c.execute1(req1("POST", "http://127.0.0.1:18404/echochunked"), True, up)
     var acc4 = List[UInt8]()
     while st4.next_chunk(chunk):
         for b in chunk:
@@ -241,22 +277,20 @@ def test_005_caps_and_errors() raises:
     """GEN-005: max_response_bytes -> TOO_LARGE kind; refused connect ->
     CONNECT kind (programmatic, no string matching)."""
     start_http("e", 18405)
-    var c = GeneralHttpClient(
-        ClientConfig(prefer_h2=False, max_response_bytes=8)
-    )
+    var c = GeneralHttpClient(ClientConfig(prefer_h2=False, max_response_bytes=8))
     var failed = False
     var kind = -1
     try:
         _ = c.request(req1("GET", "http://127.0.0.1:18405/big"))
     except e:
         failed = True
-        kind = http_error_kind(e^)
+        kind = http_error_kind(e)
     check(failed and kind == HttpErrorKind.TOO_LARGE, "too large kind=" + String(kind))
     var kind2 = -1
     try:
         _ = c.request(req1("GET", "http://127.0.0.1:18499/echo"))
     except e2:
-        kind2 = http_error_kind(e2^)
+        kind2 = http_error_kind(e2)
     check(kind2 == HttpErrorKind.CONNECT, "connect kind=" + String(kind2))
     c.close()
     stop_http("e")
@@ -270,7 +304,9 @@ def test_006_retry() raises:
     var c = GeneralHttpClient(ClientConfig(prefer_h2=False))
     var r = c.request_with_retry(req1("GET", "http://127.0.0.1:18406/flaky"), 3, 10)
     check(r.status == 200, "GET retried to 200, got " + String(r.status))
-    var r2 = c.request_with_retry(req1("POST", "http://127.0.0.1:18406/flaky", "x"), 3, 10)
+    var r2 = c.request_with_retry(
+        req1("POST", "http://127.0.0.1:18406/flaky2", "x"), 3, 10
+    )
     check(r2.status == 503, "POST not retried, got " + String(r2.status))
     c.close()
     stop_http("f")
@@ -295,7 +331,10 @@ def test_007_h2c() raises:
             has_trailer = True
     check(has_trailer, "h2 trailer surfaced")
     var r2 = c.request(req1("GET", url))
-    check(r2.status == 200 and c.h2_connects == 1, "h2 pooled, connects=" + String(c.h2_connects))
+    check(
+        r2.status == 200 and c.h2_connects == 1,
+        "h2 pooled, connects=" + String(c.h2_connects),
+    )
 
     var st = c.execute2(req1("POST", url, "streamed"))
     check(st.status == 200, "h2 stream status")
@@ -310,7 +349,7 @@ def test_007_h2c() raises:
         if t.lower().startswith("x-trailer:"):
             has_tr2 = True
     check(has_tr2, "h2 stream trailer")
-    c.finish_h2_stream(st^)
+    c.finish_h2_stream(st)
     c.close()
     stop_h2("echo")
     print("GEN-007 ok")
@@ -335,9 +374,9 @@ def test_008_h2_bounded_streaming() raises:
             first = False
             check(len(chunk) <= 65535, "first chunk bounded: " + String(len(chunk)))
     check(total == 300000, "big streamed total=" + String(total))
-    c.finish_h2_stream(st^)
+    c.finish_h2_stream(st)
     check(c.h2_connects == 1, "one h2 conn")
-    var wu = 0
+    var wu: Int
     try:
         with open("/tmp/mojo_otel_big.wu", "r") as f:
             wu = Int(atol(String(f.read().strip())))

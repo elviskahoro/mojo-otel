@@ -293,9 +293,9 @@ def _parse_head(buf: List[UInt8], header_end: Int) raises -> Response:
     if len(sp) < 2:
         raise Error("http: bad status line: " + status_line)
     var version = String(sp[0])
-    resp.http_version = (
-        String(version[byte=5:]) if version.startswith("HTTP/") else version
-    )
+    resp.http_version = String(version[byte=5:]) if version.startswith(
+        "HTTP/"
+    ) else version
     resp.status = Int(sp[1])
     for i in range(1, len(lines)):
         var l = lines[i]
@@ -326,8 +326,8 @@ def _exchange(
         conn.send_all(body)
     var buf = List[UInt8]()
     var chunk = Buf(16384)
-    var resp = Response()
-    var header_end = -1
+    var resp: Response
+    var header_end: Int
     while True:
         header_end = _read_head(conn, buf, chunk)
         if header_end < 0:
@@ -449,7 +449,7 @@ struct ResponseStream(Movable):
     connection reusable (`reusable()`), otherwise close it.
     """
 
-    var conn: Conn
+    var conns: List[Conn]  # one element; popped when recycled to the pool
     var buf: List[UInt8]
     var chunk: Buf
     var status: Int
@@ -471,15 +471,13 @@ struct ResponseStream(Movable):
     def __init__(
         out self,
         var conn: Conn,
-        head: Response,
-        leftover: List[UInt8],
+        var head: Response,
+        var leftover: List[UInt8],
         max_bytes: Int = 0,
         deadline_ns: Int = 0,
         head_only: Bool = False,
-    ):
-        var chunked_tmp = (
-            head.header("transfer-encoding").lower() == "chunked"
-        )
+    ) raises:
+        var chunked_tmp = head.header("transfer-encoding").lower() == "chunked"
         var cl_tmp = head.header("content-length")
         var conn_hdr = head.header("connection").lower()
         var keep_tmp = (
@@ -487,14 +485,17 @@ struct ResponseStream(Movable):
             and conn_hdr != "close"
             and (head.http_version == "1.1" or conn_hdr == "keep-alive")
         )
-        self.status = head.status
-        self.headers = head.headers^
+        var status_tmp = head.status
+        var version_tmp = head.http_version
+        self.status = status_tmp
+        self.headers = head.headers.copy()
         self.trailers = List[String]()
-        self.http_version = head.http_version
+        self.http_version = version_tmp
         self.keep_alive = keep_tmp
-        self.buf = leftover^
+        self.buf = leftover.copy()
         self.chunk = Buf(16384)
-        self.conn = conn^
+        self.conns = List[Conn]()
+        self.conns.append(conn^)
         self.cancelled = False
         self.in_trailers = False
         self.chunk_left = -1
@@ -528,7 +529,7 @@ struct ResponseStream(Movable):
     def _fill(mut self) raises -> Bool:
         """Append one recv to `buf`; False at EOF."""
         self._check_deadline()
-        var n = self.conn.recv_some(self.chunk.addr(), 16384)
+        var n = self.conns[0].recv_some(self.chunk.addr(), 16384)
         if n == 0:
             return False
         for i in range(n):
@@ -651,11 +652,11 @@ struct ResponseStream(Movable):
         """Abort mid-stream: closes the connection immediately."""
         self.cancelled = True
         self.done = True
-        self.conn.close()
+        self.conns[0].close()
 
     def close(mut self):
         self.done = True
-        self.conn.close()
+        self.conns[0].close()
 
     def reusable(self) -> Bool:
         return self.done and self.keep_alive and not self.cancelled
@@ -792,7 +793,9 @@ struct HttpClient(Movable):
             var fresh = self._acquire_fresh(u, proxy_url)
             conn = fresh^
             try:
-                resp = _exchange(conn, head, payload, True, False, self.max_response_bytes)
+                resp = _exchange(
+                    conn, head, payload, True, False, self.max_response_bytes
+                )
             except e2:
                 conn.close()
                 raise e2^
@@ -878,7 +881,9 @@ struct HttpClient(Movable):
             var fresh = self._acquire_fresh(u, proxy_url)
             conn = fresh^
             try:
-                resp = _exchange(conn, head, body, False, is_head, self.max_response_bytes)
+                resp = _exchange(
+                    conn, head, body, False, is_head, self.max_response_bytes
+                )
             except e2:
                 conn.close()
                 raise e2^
@@ -961,7 +966,7 @@ struct HttpClient(Movable):
             conn.send_all(head.as_bytes())
             if chunked_upload:
                 for ci in range(len(upload_chunks)):
-                    var c = upload_chunks[ci]
+                    var c = upload_chunks[ci].copy()
                     if len(c) == 0:
                         continue
                     var sz = String()
@@ -971,9 +976,8 @@ struct HttpClient(Movable):
                     while v > 0:
                         var d = v % 16
                         sz = (
-                            String(chr(48 + d)) + sz
-                            if d < 10
-                            else String(chr(87 + d)) + sz
+                            String(chr(48 + d)) + sz if d
+                            < 10 else String(chr(87 + d)) + sz
                         )
                         v //= 16
                     var frame_head = sz + "\r\n"
@@ -988,8 +992,8 @@ struct HttpClient(Movable):
             raise e^
         var buf = List[UInt8]()
         var rchunk = Buf(16384)
-        var resp = Response()
-        var header_end = -1
+        var resp: Response
+        var header_end: Int
         while True:
             header_end = _read_head(conn, buf, rchunk)
             if header_end < 0:
@@ -1007,7 +1011,11 @@ struct HttpClient(Movable):
         for i in range(header_end + 4, len(buf)):
             leftover.append(buf[i])
         var stream = ResponseStream(
-            conn^, resp^, leftover^, max_response_bytes, deadline_ns,
+            conn^,
+            resp^,
+            leftover^,
+            max_response_bytes,
+            deadline_ns,
             method == "HEAD",
         )
         stream.pool_key = key
@@ -1016,8 +1024,9 @@ struct HttpClient(Movable):
     def recycle_stream(mut self, mut stream: ResponseStream):
         """Return a drained stream's connection to the keep-alive pool."""
         if self.keep_alive and stream.reusable():
-            self.keys.append(stream.pool_key)
-            self.conns.append(stream.conn^)
+            var key = stream.pool_key
+            self.keys.append(key)
+            self.conns.append(stream.conns.pop(0))
         else:
             stream.close()
 
@@ -1049,7 +1058,9 @@ struct HttpClient(Movable):
         var resp: Response
         var empty = List[UInt8]()
         try:
-            resp = _exchange(conn, head, Span(empty), True, False, self.max_response_bytes)
+            resp = _exchange(
+                conn, head, Span(empty), True, False, self.max_response_bytes
+            )
         except e:
             conn.close()
             if not self.last_reused:
@@ -1057,7 +1068,9 @@ struct HttpClient(Movable):
             var fresh = self._acquire_fresh(u, "")
             conn = fresh^
             try:
-                resp = _exchange(conn, head, Span(empty), True, False, self.max_response_bytes)
+                resp = _exchange(
+                    conn, head, Span(empty), True, False, self.max_response_bytes
+                )
             except e2:
                 conn.close()
                 raise e2^
