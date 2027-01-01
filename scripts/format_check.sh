@@ -2,7 +2,10 @@
 # Fail if `mojo format -l 88` would change any Mojo file. Fix with: pixi run format
 # Works without a git checkout (CI clones without .git).
 set -uo pipefail
-list() { find . -name '*.mojo' -not -path './build/*' -not -path './.pixi/*' -print0 | sort -z; }
+# src/incidentioss/ is Weaver-generated (docs/telemetry.md); formatting it
+# would break the generate-freshness gate, so it is excluded here and in the
+# pixi `format` task.
+list() { find . -name '*.mojo' -not -path './build/*' -not -path './.pixi/*' -not -path './src/incidentioss/*' -print0 | sort -z; }
 sums() { list | xargs -0 cksum | sort -k3; }
 sums > /tmp/format_before.txt
 list | xargs -0 mojo format -l 88 > /tmp/format.out 2>&1

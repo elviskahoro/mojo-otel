@@ -71,7 +71,8 @@ def test_metric_attrs_accepted() raises:
     # exactly one entry per tagged metric (otel-arrow#5159: duplicated across metrics)
     check(
         sh(
-            "test $(cat /tmp/dfe_modelgaps_metrics_*.jsonl | grep -o probe_val | wc -l) -eq "
+            "test $(cat /tmp/dfe_modelgaps_metrics_*.jsonl | grep -o probe_val | wc -l)"
+            " -eq "
             + String(tagged)
         )
         == 0,
