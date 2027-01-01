@@ -1,11 +1,10 @@
 # Module boundaries for mojo-otel, enforced by `tach check` (see
 # .rwx/tach-check.yml; fork tach pinned in .rwx/tach-pin — package_aliases
-# support is elviskahoro/tach#5). Mirrors the top-level modules and edges
-# previously enforced by the homegrown scripts/mojo_boundaries.py
-# (mojo-boundaries.toml); top-level segment = module, deeper files are
-# internal. The collector<->opamp and collector<->otap cycles are the
-# allowed_cycles from that file; circular deps are not forbidden here,
-# so the depends_on edges above are the enforcement.
+# support is elviskahoro/tach#5). Top-level segment = module, deeper files
+# are internal. The collector<->opamp and collector<->otap cycles are
+# intentional; circular deps are not forbidden here, so the depends_on
+# edges below are the enforcement. (Replaced the homegrown
+# scripts/mojo_boundaries.py checker, #38.)
 source_roots = ["."]
 exclude = ["tests/**", ".pixi/**", "build/**", "vendor/**", "docs/**"]
 
@@ -42,7 +41,11 @@ depends_on = ["mojo_otel.net"]
 
 [[modules]]
 path = "mojo_otel.http"
-depends_on = ["mojo_otel.mem", "mojo_otel.net", "mojo_otel.zlib"]
+depends_on = ["mojo_otel.h2", "mojo_otel.mem", "mojo_otel.net", "mojo_otel.zlib", "mojo_otel.zstd"]
+
+[[modules]]
+path = "mojo_otel.incidentioss"
+depends_on = []
 
 [[modules]]
 path = "mojo_otel.mem"
