@@ -44,12 +44,17 @@ Newest Mojo, nightly 1.3 line (`mojo = "*"` on the max-nightly channel), pinned 
   `Authorization` stripping, loop cap), streaming request/response bodies
   (`ResponseStream` / `H2ResponseStream`, bounded h2 receive buffering via
   `H2Client.bounded_recv` + `take_on`), granular timeouts/deadline, an
-  opt-in idempotent-only retry helper, and structured errors via
+  opt-in idempotent-only retry helper, structured errors via
   `HttpErrorKind` + `http_error_kind` (the codebase still raises
-  `Error(String)`). Placement stays in `mojo_otel.http` rather than a new
+  `Error(String)`), gzip/zstd request compression (`request_compression`),
+  and an incremental SSE parser (`SseParser`) over either streaming
+  primitive. Placement stays in `mojo_otel.http` rather than a new
   `mojo-http` package: it shares net/h2/TLS/zstd and the OTLP exporters
   keep using the legacy `HttpClient` unchanged. HTTP/3 is a non-goal;
-  cookies are the caller's job; concurrency is the cooperative
+  cookies are the caller's job; a WebSocket client (RFC 6455) and brotli
+  are explicitly deferred — tracked on issue #99 (P2) rather than built
+  here, since nothing in-tree consumes them yet and brotli needs a new
+  dependency decision; concurrency is the cooperative
   single-threaded model (h2 multiplexing + the 1.1 pool), no async API.
 - `h2/`, `grpc/`, `proto/`: gRPC over HTTP/2 for OTAP, plus the generic
   `open_call` stream machinery the unified client builds on.

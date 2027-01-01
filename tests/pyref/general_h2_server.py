@@ -11,6 +11,7 @@ Each connection is handled until EOF; streams reply as they end.
 import argparse
 import os
 import socket
+import ssl
 import struct
 import sys
 
@@ -22,12 +23,20 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--name", required=True)
     ap.add_argument("--scenario", required=True)
+    ap.add_argument("--tls-cert", default="")
+    ap.add_argument("--tls-key", default="")
     a = ap.parse_args()
     prefix = "/tmp/mojo_otel_" + a.name
     ls = socket.socket()
     ls.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     ls.bind(("127.0.0.1", 0))
     ls.listen(4)
+    if a.tls_cert:
+        # ALPN offers only h2: a client offering "h2,http/1.1" must pick h2.
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        ctx.load_cert_chain(a.tls_cert, a.tls_key)
+        ctx.set_alpn_protocols(["h2"])
+        ls = ctx.wrap_socket(ls, server_side=True)
     with open(prefix + ".pid", "w") as f:
         f.write(str(os.getpid()))
     with open(prefix + ".port.tmp", "w") as f:

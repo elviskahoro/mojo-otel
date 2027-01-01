@@ -34,6 +34,8 @@ from mojo_otel.http.client import (
     classify_http_error,
     http_error_kind,
 )
+from mojo_otel.zlib import gzip_compress
+from mojo_otel.zstd import zstd_compress
 
 
 struct ClientConfig(Movable):
@@ -49,6 +51,7 @@ struct ClientConfig(Movable):
     var keep_alive: Bool
     var allow_h2c: Bool  # plaintext prior-knowledge HTTP/2
     var prefer_h2: Bool
+    var request_compression: String  # "", "gzip", or "zstd" (non-empty bodies)
 
     def __init__(
         out self,
@@ -64,6 +67,7 @@ struct ClientConfig(Movable):
         keep_alive: Bool = True,
         allow_h2c: Bool = False,
         prefer_h2: Bool = True,
+        request_compression: String = "",
     ):
         self.connect_timeout_secs = connect_timeout_secs
         self.read_timeout_secs = read_timeout_secs
@@ -77,6 +81,7 @@ struct ClientConfig(Movable):
         self.keep_alive = keep_alive
         self.allow_h2c = allow_h2c
         self.prefer_h2 = prefer_h2
+        self.request_compression = request_compression
 
 
 struct HttpRequest(Movable):
@@ -397,18 +402,31 @@ struct GeneralHttpClient(Movable):
     def _single(mut self, req: HttpRequest) raises -> HttpResponse:
         var u = Url(req.url)
         var key = http_origin(req.url)
+        var body = req.body.copy()
+        var headers = req.headers.copy()
+        if self.cfg.request_compression.byte_length() > 0 and len(body) > 0:
+            if self.cfg.request_compression == "gzip":
+                body = gzip_compress(Span(body), 1)
+            elif self.cfg.request_compression == "zstd":
+                body = zstd_compress(Span(body), 3)
+            else:
+                raise Error(
+                    "http: unsupported compression " + self.cfg.request_compression
+                )
+            headers.append("Content-Encoding: " + self.cfg.request_compression)
+        var mapped = HttpRequest(req.method, req.url, headers^, body^)
         var want_h2 = self.cfg.prefer_h2 and (u.tls or self.cfg.allow_h2c)
         if want_h2:
             if u.tls:
                 var probe = self._h2_acquire(key, u)
                 if probe.negotiated_alpn() == "h2":
                     self._h2_release(key, probe^)
-                    return self._h2_buffered(req, u, key)
+                    return self._h2_buffered(mapped, u, key)
                 probe.close()
                 # ALPN fallback: peer chose http/1.1 (or none).
             else:
-                return self._h2_buffered(req, u, key)
-        var r = self.h1.request(req.method, req.url, req.headers, Span(req.body))
+                return self._h2_buffered(mapped, u, key)
+        var r = self.h1.request(req.method, req.url, mapped.headers, Span(mapped.body))
         var resp = HttpResponse()
         resp.status = r.status
         resp.http_version = r.http_version
@@ -449,6 +467,7 @@ struct GeneralHttpClient(Movable):
                 if drop_body and name in (
                     "content-length",
                     "content-type",
+                    "content-encoding",
                     "transfer-encoding",
                 ):
                     continue
@@ -571,3 +590,99 @@ struct GeneralHttpClient(Movable):
         self.h1.close()
         for i in range(len(self.h2_conns)):
             self.h2_conns[i].close()
+
+
+struct SseEvent(Movable):
+    var event: String  # "message" when the server sent no event field
+    var data: String
+    var id: String
+
+    def __init__(out self, event: String, data: String, id: String):
+        self.event = event
+        self.data = data
+        self.id = id
+
+
+struct SseParser(Movable):
+    """Incremental `text/event-stream` parser (issue #99 P2): feed raw
+    chunks (from `ResponseStream.next_chunk` or `H2ResponseStream`
+    alike) and collect dispatched events. Implements the common
+    field rules: `data:` appends a line, `event:`/`id:` set fields,
+    comments (`:`-prefixed) and unknown fields are ignored, a blank
+    line dispatches. A trailing partial line stays buffered."""
+
+    var buf: String
+    var ev_type: String
+    var data_lines: String
+    var last_id: String
+    var has_field: Bool
+
+    def __init__(out self):
+        self.buf = ""
+        self.ev_type = ""
+        self.data_lines = ""
+        self.last_id = ""
+        self.has_field = False
+
+    def _dispatch(mut self, mut out: List[SseEvent]):
+        if not self.has_field:
+            return
+        var data = self.data_lines
+        if data.byte_length() > 0 and data[byte = data.byte_length() - 1] == "\n":
+            var cut = String(data[byte = : data.byte_length() - 1])
+            data = cut^
+        var ev = self.ev_type
+        if ev.byte_length() == 0:
+            ev = "message"
+        out.append(SseEvent(ev, data, self.last_id))
+        self.ev_type = ""
+        self.data_lines = ""
+        self.has_field = False
+
+    def feed(mut self, chunk: Span[UInt8, _], mut out: List[SseEvent]):
+        var text = String(from_utf8_lossy=chunk)
+        var merged = self.buf + text
+        var start = 0
+        var i = 0
+        var n = merged.byte_length()
+        while i < n:
+            if merged[byte=i] == "\n":
+                var line = String(merged[byte=start:i])
+                if (
+                    line.byte_length() > 0
+                    and line[byte = line.byte_length() - 1] == "\r"
+                ):
+                    var cut2 = String(line[byte = : line.byte_length() - 1])
+                    line = cut2^
+                self._line(line, out)
+                i += 1
+                start = i
+            else:
+                i += 1
+        var rest = String(merged[byte=start:])
+        self.buf = rest^
+
+    def _line(mut self, line: String, mut out: List[SseEvent]):
+        if line.byte_length() == 0:
+            self._dispatch(out)
+            return
+        if line.startswith(":"):
+            return
+        var colon = line.find(":")
+        var name = line if not colon else String(line[byte = : colon.value()])
+        var value = String()
+        if colon:
+            value = String(line[byte = colon.value() + 1 :])
+            if value.startswith(" "):
+                var trimmed = String(value[byte=1:])
+                value = trimmed^
+        if name == "data":
+            self.data_lines += value + "\n"
+            self.has_field = True
+        elif name == "event":
+            self.ev_type = value
+            self.has_field = True
+        elif name == "id":
+            if not value.find("\x00"):
+                self.last_id = value
+                self.has_field = True

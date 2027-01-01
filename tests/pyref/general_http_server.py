@@ -17,6 +17,7 @@ Counts hits per path in PREFIX.<path>.count files; appends one line per
 request ("METHOD path te=<0|1>") to PREFIX.requests.
 _keep-alive: multiple requests per connection are handled in a loop.
 """
+import gzip
 import socket
 import ssl
 import sys
@@ -27,6 +28,32 @@ PORT = int(sys.argv[1])
 PREFIX = sys.argv[2]
 counts = {}
 lock = threading.Lock()
+
+
+def _zstd_decompress(data):
+    try:
+        from compression import zstd
+        return zstd.decompress(data)
+    except ImportError:
+        pass
+    import ctypes
+    import glob
+    import os
+    lib = None
+    for cand in sorted(glob.glob(os.path.join(os.environ.get("CONDA_PREFIX", ""), "lib", "libzstd.so*"))
+                       + glob.glob("/usr/lib/*/libzstd.so*") + ["libzstd.so.1"]):
+        try:
+            lib = ctypes.CDLL(cand)
+            break
+        except OSError:
+            continue
+    assert lib is not None, "libzstd not found"
+    size = lib.ZSTD_getFrameContentSize(data, len(data))
+    assert size != (1 << 64) - 1 and size != (1 << 64) - 2, "zstd frame size unknown"
+    out = ctypes.create_string_buffer(size)
+    n = lib.ZSTD_decompress(out, size, data, len(data))
+    assert not lib.ZSTD_isError(n), "zstd decompress failed"
+    return out.raw[:n]
 
 
 def bump(path):
@@ -80,7 +107,13 @@ def handle(conn):
                 rf.write("%s %s te=%d\n" % (method, clean,
                          1 if headers.get("transfer-encoding") == "chunked" else 0))
             auth = headers.get("authorization") or "-"
-            echo = ("%s|%s|auth=%s" % (method, body.decode("latin1"), auth)).encode()
+            plain = body
+            enc = headers.get("content-encoding", "")
+            if enc == "gzip" and plain:
+                plain = gzip.decompress(plain)
+            elif enc == "zstd" and plain:
+                plain = _zstd_decompress(plain)
+            echo = ("%s|%s|auth=%s" % (method, plain.decode("latin1"), auth)).encode()
 
             def send(status, payload, ctype="text/plain", extra=""):
                 conn.sendall(("HTTP/1.1 %d X\r\nContent-Type: %s\r\n"

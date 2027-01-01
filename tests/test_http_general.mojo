@@ -8,10 +8,13 @@ from mojo_otel.http.general import (
     ClientConfig,
     GeneralHttpClient,
     HttpRequest,
+    SseEvent,
+    SseParser,
     classify_http_error,
     http_error_kind,
     resolve_location,
 )
+from mojo_otel.zlib import gzip_decompress
 from tests.pyref.harness import check, sh, sleep_ms
 
 
@@ -75,6 +78,29 @@ def _read_port(name: String) raises -> Int:
 
 def stop_h2(name: String):
     _ = sh("kill $(cat /tmp/mo_gen_h2_" + name + ".pid) 2>/dev/null")
+
+
+def start_h2_tls(name: String, scenario: String) raises -> Int:
+    _ = sh("pkill -f '[g]eneral_h2_server.py --name " + name + "' 2>/dev/null; true")
+    sleep_ms(200)
+    _ = sh("rm -f /tmp/mojo_otel_" + name + ".port")
+    _ = sh(
+        "python3 tests/pyref/general_h2_server.py --name "
+        + name
+        + " --scenario "
+        + scenario
+        + " --tls-cert /tmp/mo_gen_tls/server.pem --tls-key /tmp/mo_gen_tls/server.key"
+        + " >/tmp/mo_gen_h2_"
+        + name
+        + ".log 2>&1 & echo $! > /tmp/mo_gen_h2_"
+        + name
+        + ".pid"
+    )
+    for _ in range(200):
+        if sh("test -f /tmp/mojo_otel_" + name + ".port") == 0:
+            break
+        sleep_ms(50)
+    return _read_port(name)
 
 
 def body_text(b: List[UInt8]) -> String:
@@ -405,6 +431,106 @@ def test_009_tls_alpn_fallback() raises:
     print("GEN-009 ok")
 
 
+def test_010_tls_h2() raises:
+    """GEN-010: TLS endpoint selecting only ALPN h2 — the unified client
+    negotiates h2 over TLS and speaks HTTP/2 (not the 1.1 fallback)."""
+    if sh("test -f /tmp/mo_gen_tls/ca.pem") != 0:
+        _ = sh("rm -rf /tmp/mo_gen_tls && mkdir -p /tmp/mo_gen_tls")
+        _ = sh("python3 -I tests/pyref/mkcert.py /tmp/mo_gen_tls")
+    var port = start_h2_tls("tlsecho", "echo")
+    check(port > 0, "tls h2 server port")
+    var url = String("https://localhost:") + String(port) + "/echo"
+    var c = GeneralHttpClient(
+        ClientConfig(ca_file="/tmp/mo_gen_tls/ca.pem", prefer_h2=True)
+    )
+    var r = c.request(req1("POST", url, "over-tls-h2"))
+    check(r.status == 200, "tls h2 status " + String(r.status))
+    check(r.http_version == "2", "tls h2 version=" + r.http_version)
+    check(body_text(r.body) == "h2echo:over-tls-h2", "tls h2 echo")
+    var has_trailer = False
+    for t in r.trailers:
+        if t.lower().startswith("x-trailer:"):
+            has_trailer = True
+    check(has_trailer, "tls h2 trailer")
+    var r2 = c.request(req1("GET", url))
+    check(r2.status == 200 and c.h2_connects == 1, "tls h2 pooled")
+    c.close()
+    stop_h2("tlsecho")
+    print("GEN-010 ok")
+
+
+def test_011_request_compression() raises:
+    """GEN-011: gzip and zstd request compression (Content-Encoding) over
+    1.1; the server decompresses and echoes the original body. Over h2c
+    the gzip body arrives compressed and decompresses to the original."""
+    start_http("c", 18408)
+    var big = String()
+    for _ in range(500):
+        big += "compressible-payload-0123456789"
+    var cg = GeneralHttpClient(
+        ClientConfig(prefer_h2=False, request_compression="gzip")
+    )
+    var r = cg.request(req1("POST", "http://127.0.0.1:18408/echo", big))
+    check(
+        body_text(r.body) == "POST|" + big + "|auth=-",
+        "gzip roundtrip len=" + String(len(r.body)),
+    )
+    cg.close()
+    var cz = GeneralHttpClient(
+        ClientConfig(prefer_h2=False, request_compression="zstd")
+    )
+    var r2 = cz.request(req1("POST", "http://127.0.0.1:18408/echo", big))
+    check(body_text(r2.body) == "POST|" + big + "|auth=-", "zstd roundtrip")
+    cz.close()
+    stop_http("c")
+
+    var port = start_h2("gz", "echo")
+    check(port > 0, "h2 gzip port")
+    var url = String("http://127.0.0.1:") + String(port) + "/echo"
+    var ch = GeneralHttpClient(ClientConfig(allow_h2c=True, request_compression="gzip"))
+    var rh = ch.request(req1("POST", url, big))
+    check(rh.status == 200 and rh.http_version == "2", "h2 gzip status/version")
+    var payload = List[UInt8]()
+    for i in range(7, len(rh.body)):
+        payload.append(rh.body[i])
+    var plain = gzip_decompress(Span(payload), 10 * 1024 * 1024)
+    check(body_text(plain) == big, "h2 gzip body decompresses to original")
+    ch.close()
+    stop_h2("gz")
+    print("GEN-011 ok")
+
+
+def test_012_sse_parser() raises:
+    """GEN-012: SSE parser over the /drip stream (chunk boundaries inside
+    lines included), plus a hand-fed event/id/multi-line case."""
+    var p = SseParser()
+    var evs = List[SseEvent]()
+    p.feed(Span(String("id: 7\nev").as_bytes()), evs)
+    check(len(evs) == 0, "no dispatch mid-event")
+    p.feed(Span(String("ent: note\ndata: hel").as_bytes()), evs)
+    p.feed(Span(String("lo\ndata: world\n\n").as_bytes()), evs)
+    check(len(evs) == 1, "one event")
+    check(evs[0].event == "note" and evs[0].id == "7", "event/id fields")
+    check(evs[0].data == "hello\nworld", "multi-line data: " + evs[0].data)
+
+    start_http("sse", 18409)
+    var c = GeneralHttpClient(ClientConfig(prefer_h2=False))
+    var st = c.execute1(req1("GET", "http://127.0.0.1:18409/drip"))
+    check(st.header("content-type") == "text/event-stream", "sse content type")
+    var parser = SseParser()
+    var events = List[SseEvent]()
+    var chunk = List[UInt8]()
+    while st.next_chunk(chunk):
+        parser.feed(Span(chunk), events)
+    c.finish1(st)
+    check(len(events) == 3, "drip events=" + String(len(events)))
+    check(events[0].data == "0" and events[2].data == "2", "drip data")
+    check(events[0].event == "message", "default event name")
+    c.close()
+    stop_http("sse")
+    print("GEN-012 ok")
+
+
 def main() raises:
     test_001_units()
     test_002_http1_methods()
@@ -415,4 +541,7 @@ def main() raises:
     test_007_h2c()
     test_008_h2_bounded_streaming()
     test_009_tls_alpn_fallback()
+    test_010_tls_h2()
+    test_011_request_compression()
+    test_012_sse_parser()
     print("test_http_general: all passed")
