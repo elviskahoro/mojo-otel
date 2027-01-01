@@ -112,7 +112,14 @@ def _parse_ipv4(host: String, port: Int) raises -> List[UInt8]:
 
 
 struct Conn(Movable):
-    """One blocking connection, plain TCP or TLS."""
+    """One blocking connection, plain TCP or TLS.
+
+    `negotiated_alpn` is the protocol the peer selected when an ALPN
+    preference list was offered (`alpn_list`, issue #99); "" when no ALPN
+    list was offered, the connection is plaintext, or the peer selected
+    none. The legacy single `alpn` remains strict: the peer must
+    negotiate exactly it or the handshake fails.
+    """
 
     var fd: Int32
     var tls: Bool
@@ -120,6 +127,7 @@ struct Conn(Movable):
     var ctx: Int
     var lib: OwnedDLHandle
     var crypto: OwnedDLHandle
+    var negotiated_alpn: String
 
     def __init__(
         out self,
@@ -130,10 +138,12 @@ struct Conn(Movable):
         ca_file: String = "",
         timeout_secs: Int = 10,
         alpn: String = "",
+        alpn_list: String = "",
     ) raises:
         self.tls = use_tls
         self.ssl = 0
         self.ctx = 0
+        self.negotiated_alpn = ""
         # Writing to a connection the peer closed (stale keep-alive) must
         # fail with EPIPE, not kill the process with SIGPIPE.
         _ = external_call["signal", Int](Int(13), Int(1))  # SIGPIPE, SIG_IGN
@@ -179,7 +189,7 @@ struct Conn(Movable):
             _ = external_call["close", Int32](self.fd)
             raise Error("connect to " + host + ":" + String(port) + " failed")
         if use_tls:
-            self._handshake(host, verify, ca_file, prefix, alpn)
+            self._handshake(host, verify, ca_file, prefix, alpn, alpn_list)
 
     def _handshake(
         mut self,
@@ -188,6 +198,7 @@ struct Conn(Movable):
         ca_file: String,
         prefix: String,
         alpn: String = "",
+        alpn_list: String = "",
     ) raises:
         var method = self.lib.call["TLS_client_method", Int]()
         self.ctx = self.lib.call["SSL_CTX_new", Int](method)
@@ -237,12 +248,18 @@ struct Conn(Movable):
             self.lib.call["SSL_CTX_set_verify", NoneType](
                 self.ctx, SSL_VERIFY_PEER, Int(0)
             )
-        if alpn.byte_length() > 0:
-            # ALPN wire format: one length-prefixed protocol name.
+        var offer = alpn_list if alpn_list.byte_length() > 0 else alpn
+        if offer.byte_length() > 0:
+            # ALPN wire format: length-prefixed protocol names in
+            # preference order (`alpn_list` is comma-separated).
             var proto = List[UInt8]()
-            proto.append(UInt8(alpn.byte_length()))
-            for b in alpn.as_bytes():
-                proto.append(b)
+            for part in offer.split(","):
+                var name = String(part.strip())
+                if name.byte_length() == 0:
+                    continue
+                proto.append(UInt8(name.byte_length()))
+                for b in name.as_bytes():
+                    proto.append(b)
             var arc = self.lib.call["SSL_CTX_set_alpn_protos", Int32](
                 self.ctx, Int(proto.unsafe_ptr()), Int32(len(proto))
             )
@@ -280,20 +297,26 @@ struct Conn(Movable):
                 + String(verr)
                 + ")"
             )
-        if alpn.byte_length() > 0:
+        if offer.byte_length() > 0:
             var sel = Buf(16)  # [0..8) = pointer, [8..16) = length
             self.lib.call["SSL_get0_alpn_selected", NoneType](
                 self.ssl, sel.addr(), sel.addr() + 8
             )
             var sp = sel.get_int(0)
-            var ok = sp != 0 and sel.get_int(8) == alpn.byte_length()
-            if ok:
-                var ab = alpn.as_bytes()
-                for i in range(len(ab)):
-                    if byte_at(sp, i) != ab[i]:
-                        ok = False
-            if not ok:
-                raise Error("tls: peer did not negotiate ALPN " + alpn)
+            var nsel = sel.get_int(8)
+            var negotiated = String()
+            if sp != 0 and nsel > 0:
+                var nb = List[UInt8](capacity=nsel)
+                for i in range(nsel):
+                    nb.append(byte_at(sp, i))
+                negotiated = String(from_utf8_lossy=Span(nb))
+            self.negotiated_alpn = negotiated
+            if alpn_list.byte_length() == 0:
+                # Legacy single-protocol mode: exact match or fail.
+                if negotiated != alpn:
+                    raise Error("tls: peer did not negotiate ALPN " + alpn)
+            # List mode never raises here: "" means the peer selected no
+            # ALPN protocol (callers fall back to HTTP/1.1 semantics).
 
     def upgrade_tls(
         mut self,
@@ -301,6 +324,7 @@ struct Conn(Movable):
         verify: Bool = True,
         ca_file: String = "",
         alpn: String = "",
+        alpn_list: String = "",
     ) raises:
         """Start TLS on an already connected plain socket (CONNECT tunnel)."""
         if self.tls:
@@ -320,7 +344,7 @@ struct Conn(Movable):
         self.lib = OwnedDLHandle(sslname)
         self.crypto = OwnedDLHandle(cryptoname)
         self.tls = True
-        self._handshake(host, verify, ca_file, prefix, alpn)
+        self._handshake(host, verify, ca_file, prefix, alpn, alpn_list)
 
     def send_all(mut self, data: Span[UInt8, _]) raises:
         var off = 0

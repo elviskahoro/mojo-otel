@@ -202,6 +202,12 @@ struct H2Client(Movable):
     var streams: List[H2Stream]
     var peer_max_streams: Int
     var rcv_custom: Bool
+    # When True, multiplexed DATA does not eagerly replenish the stream
+    # receive window; `take_on` sends WINDOW_UPDATE as the caller drains
+    # `data_buf`, bounding per-stream buffering to one initial window
+    # (issue #99). Default False keeps the legacy eager behaviour that
+    # gRPC callers rely on.
+    var bounded_recv: Bool
 
     def __init__(
         out self,
@@ -211,11 +217,13 @@ struct H2Client(Movable):
         verify: Bool = True,
         ca_file: String = "",
         timeout_secs: Int = 30,
+        alpn_list: String = "",
     ) raises:
         """Connect and perform the HTTP/2 preface exchange.
 
-        TLS connections negotiate ALPN "h2"; plaintext uses prior knowledge
-        (h2c).
+        TLS connections negotiate ALPN "h2" (strictly, unless `alpn_list`
+        is given, in which case `negotiated_alpn()` reports what the peer
+        selected); plaintext uses prior knowledge (h2c).
         """
         self.conn = Conn(
             host,
@@ -224,8 +232,10 @@ struct H2Client(Movable):
             verify=verify,
             ca_file=ca_file,
             timeout_secs=timeout_secs,
-            alpn="h2" if use_tls else "",
+            alpn="h2" if (use_tls and alpn_list.byte_length() == 0) else "",
+            alpn_list=alpn_list,
         )
+        self.bounded_recv = False
         self.enc = HpackEncoder()
         self.dec = HpackDecoder()
         self.rbuf = List[UInt8]()
@@ -464,7 +474,8 @@ struct H2Client(Movable):
                     if (flags & FLAG_END_STREAM) != 0:
                         self.streams[k].remote_closed = True
                     if (
-                        not self.streams[k].remote_closed
+                        not self.bounded_recv
+                        and not self.streams[k].remote_closed
                         and self.streams[k].recv_window < DEFAULT_WINDOW // 2
                     ):
                         var inc = DEFAULT_WINDOW - self.streams[k].recv_window
@@ -767,6 +778,39 @@ struct H2Client(Movable):
                 pass
         self.streams[slot].local_closed = True
         self.streams[slot].remote_closed = True
+
+    def negotiated_alpn(self) -> String:
+        """ALPN protocol selected by the peer ("" if none/plaintext)."""
+        return self.conn.negotiated_alpn
+
+    def take_on(mut self, slot: Int, mut out: List[UInt8]) raises -> Bool:
+        """Next buffered chunk of a multiplexed stream (streaming reads).
+
+        Pumps frames until data is available, the stream ends, or it is
+        reset. Returns False only at end of stream (buffer drained and
+        remote side closed); raises on reset. Drained bytes replenish the
+        stream receive window, which is what bounds buffering when
+        `bounded_recv` is set.
+        """
+        while True:
+            if self.streams[slot].reset_code >= 0:
+                raise Error(
+                    "h2: stream reset by peer (code "
+                    + String(self.streams[slot].reset_code)
+                    + ")"
+                )
+            if len(self.streams[slot].data_buf) > 0:
+                out = self.streams[slot].data_buf^
+                self.streams[slot].data_buf = List[UInt8]()
+                if not self.streams[slot].remote_closed:
+                    var inc = DEFAULT_WINDOW - self.streams[slot].recv_window
+                    if inc > 0:
+                        self.streams[slot].recv_window += inc
+                        self._send_window_update(self.streams[slot].id, inc)
+                return True
+            if self.streams[slot].remote_closed:
+                return False
+            self.pump()
 
     def release_call(mut self, slot: Int, code: Int = ERR_CANCEL):
         """Free the slot of a finished call for reuse. A stream still open on
