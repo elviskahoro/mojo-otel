@@ -45,6 +45,7 @@ the same inputs.
 | --- | --- | --- |
 | TCP + TLS 1.2+ (verified, SNI, ALPN), non-blocking server TLS | `src/net.mojo`, `src/server/` | Python HTTPS/gRPC servers and clients, private CA |
 | HTTP/1.1 client (keep-alive, gzip, proxy) and server | `src/http/`, `src/server/` | Python `http.server`, `curl`, the real Collector's exporters |
+| General HTTP client (`GeneralHttpClient`: ALPN h2/1.1 fallback, h2c opt-in, redirects, streaming bodies, retries, typed error kinds) | `src/http/general.mojo` | Raw Python 1.1/h2/TLS-ALPN servers (`tests/test_http_general.mojo`) |
 | HTTP/2, HPACK, gRPC client and server (streaming, concurrent streams, gzip, zstd) | `src/h2/`, `src/grpc/`, `src/server/` | `grpcio`, the real Collector's exporters |
 | Protobuf: OTLP and OTAP messages | `src/proto/`, `src/otlp/` | Python `protobuf` and `opentelemetry-proto`, byte for byte |
 | Arrow IPC writer and reader | `src/arrow/` | `pyarrow`, and the real Go encoder's output |

@@ -23,6 +23,9 @@ tasks:
     call: git/clone 2.5.0
     with:
       preserve-git-dir: true
+      # mojo-otel has no submodules; monorepo-level recursive init breaks on
+      # unrelated subtree gitlinks (packages/mojo-agent/vendor/*).
+      submodules: false
       repository: https://github.com/elviskahoro/mojo-monorepo.git
       ref: ${{ init.commit-sha }}
       github-token: ${{ github.token }}
