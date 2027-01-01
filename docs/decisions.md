@@ -51,10 +51,18 @@ Newest Mojo, nightly 1.3 line (`mojo = "*"` on the max-nightly channel), pinned 
   primitive. Placement stays in `mojo_otel.http` rather than a new
   `mojo-http` package: it shares net/h2/TLS/zstd and the OTLP exporters
   keep using the legacy `HttpClient` unchanged. HTTP/3 is a non-goal;
-  cookies are the caller's job; a WebSocket client (RFC 6455) and brotli
-  are explicitly deferred — tracked on issue #99 (P2) rather than built
-  here, since nothing in-tree consumes them yet and brotli needs a new
-  dependency decision; concurrency is the cooperative
+  cookies are the caller's job. The deferred P2 items of issue #99
+  (now closed) are promotion decisions, not builds: a full RFC 6455
+  WebSocket client already exists at `opamp/ws.mojo`, coupled to OpAMP
+  framing, so no second client lives in `http/` — extract its transport
+  half into `http/websocket.mojo` (and re-point OpAMP, byte-identical)
+  only when a second consumer (a generated mojo-openapi client, a
+  warp-server client mode) actually needs one; mojo-warp-server's own
+  `wsproto.mojo` is the server half, not such a consumer. Brotli is
+  skipped: it is never advertised, zstd already covers request
+  compression, and it needs a new pinned dependency — revisit only for
+  a named consumer or test corpus, mirroring `src/zstd.mojo`.
+  Concurrency is the cooperative
   single-threaded model (h2 multiplexing + the 1.1 pool), no async API.
 - `h2/`, `grpc/`, `proto/`: gRPC over HTTP/2 for OTAP, plus the generic
   `open_call` stream machinery the unified client builds on.

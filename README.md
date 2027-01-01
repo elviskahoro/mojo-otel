@@ -54,6 +54,7 @@ the same inputs.
 | SDK: `Telemetry`, tracer, meter, views, exemplars, logger | `src/sdk/`, `src/telemetry.mojo` | the real Collector's file exporter output |
 | Collector `mojo-otelcol` | `src/collector/`, `cmd/mojo-otelcol/` | the real Collector in both directions; a real ClickHouse |
 | OpAMP agent | `src/opamp/` | the real `opamp` extension and `opampsupervisor` |
+| WebSocket client (RFC 6455 over `net.Conn` via the OpAMP client; a general `http/websocket.mojo` extraction waits for a second consumer, and brotli is deferred — see [docs/decisions.md](docs/decisions.md)) | `src/opamp/ws.mojo` | `tests/test_opamp_e2e.mojo`, `tests/test_opamp_tls.mojo` |
 
 Licensed under Apache-2.0 (see [LICENSE](LICENSE)).
 
