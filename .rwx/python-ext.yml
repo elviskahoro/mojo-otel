@@ -109,3 +109,19 @@ tasks:
       gh release view "$TAG" --repo "$R" >/dev/null 2>&1 \
         || gh release create "$TAG" --repo "$R" --target "$SHA" --notes "Python extension wheels (cp314, linux x86_64 and aarch64). Built with Mojo $MOJO."
       gh release upload "$TAG" dist/* --clobber --repo "$R"
+  - key: publish-pypi
+    tool-cache: mojo-otel-python-ext-publish-pypi
+    use: [build, pixi, pixi-install]
+    # Release-tag only: PyPI version files are immutable, so every main push
+    # must not retry the same version. Bump pixi.toml `version` per release.
+    if: ${{ init.release-tag != '' }}
+    env:
+      TWINE_USERNAME: __token__
+      TWINE_PASSWORD:
+        value: ${{ vaults.default.secrets.PYPI_TOKEN }}
+        cache-key: excluded
+    run: |
+      pixi run -e python314 python -m venv /tmp/tw
+      /tmp/tw/bin/pip install -q twine
+      /tmp/tw/bin/twine check dist/*.whl
+      /tmp/tw/bin/twine upload --non-interactive dist/*.whl
