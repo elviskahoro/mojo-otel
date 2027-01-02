@@ -23,6 +23,7 @@ environments:
     - url: https://conda.modular.com/max-nightly/
     - url: https://conda.modular.com/max/
     - url: https://conda.anaconda.org/conda-forge/
+    - url: https://forge.mojolang.org/
     indexes:
     - https://pypi.org/simple
     packages:
@@ -411,6 +412,7 @@ environments:
     - url: https://conda.modular.com/max-nightly/
     - url: https://conda.modular.com/max/
     - url: https://conda.anaconda.org/conda-forge/
+    - url: https://forge.mojolang.org/
     indexes:
     - https://pypi.org/simple
     packages:
